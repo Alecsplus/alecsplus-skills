@@ -169,6 +169,19 @@ function openSummary(days, bounds) {
   return { open, since };
 }
 
+// Grilling questions with the answer already in them, over all grilling questions; days saved before that was kept are left out and the line says from when it counts.
+function closedSummary(days, bounds) {
+  const inPeriod = Object.entries(days).filter(([day]) => day >= bounds.from && day <= bounds.to).sort(([left], [right]) => left.localeCompare(right));
+  const countOf = (facts) => facts.grillingCites?.['*/*'] || facts.grilling;
+  const isCounted = (facts) => typeof countOf(facts)?.selfAnswered === 'number';
+  const counted = inPeriod.filter(([, facts]) => isCounted(facts));
+  const closed = counted.reduce((sum, [, facts]) => sum + countOf(facts).selfAnswered, 0);
+  const questions = counted.reduce((sum, [, facts]) => sum + countOf(facts).questions, 0);
+  const hasOldQuestions = inPeriod.some(([, facts]) => !isCounted(facts) && (facts.grilling?.questions || 0) > 0);
+  const since = hasOldQuestions && counted.length > 0 ? ` (counted since ${counted[0][0]})` : '';
+  return { closed, questions, since };
+}
+
 function ordinal(number) {
   const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[number] || 'th';
   return `${number}${suffix}`;
@@ -212,16 +225,18 @@ function summarize(ledger, currentFolder, options, now) {
   const before = isAll ? null : sumDays(days, isoDate(now - (2 * length - 1) * DAY_IN_MILLISECONDS), isoDate(now - length * DAY_IN_MILLISECONDS));
   const rows = rowsOf(totals, files);
   const inFile = rows.filter((row) => row.level !== NOT_IN_A_FILE);
-  const closed = inFile.reduce((sum, row) => sum + row.decided, 0);
   const sorted = [...inFile].sort(byDecisions(files));
   const label = (row) => `${row.name} ${row.decided} (${row.level}, #${files[row.level].indexOf(row.name) + 1})`;
 
   const grilling = totals.grilling;
   const adviceWhole = grilling.chosenRecommended + grilling.chosenOther;
   const { open, since } = openSummary(days, bounds);
+  const closing = closedSummary(days, bounds);
   const lines = [
     `Answers: ${totals.answers}, with the line ${totals.withLine} (${share(totals.withLine, totals.answers)}%${before ? `, before ${share(before.withLine, before.answers)}%` : ''})`,
-    `Decided alone: ${closed} of ${closed + totals.questionsAsked} choices (${share(closed, closed + totals.questionsAsked)}%)`,
+    closing.questions > 0
+      ? `Decided alone: ${closing.closed} of ${closing.questions} grilling questions (${share(closing.closed, closing.questions)}%)${closing.since}`
+      : 'Decided alone: no grilling question',
     adviceWhole > 0
       ? `Advice taken: ${grilling.chosenRecommended} of ${adviceWhole} grilling advices (${share(grilling.chosenRecommended, adviceWhole)}%)`
       : 'Advice taken: no grilling advice',

@@ -72,13 +72,13 @@ export const TEXTS = {
   tileClosedTitle: 'Decided on its own',
   tileTakenTitle: 'Advised you and you took the advice',
   tileOpenTitle: 'Was not enough and said so',
-  infoTileClosed: 'Out of the times there was a choice to make, how many a principle closed without asking you. The others are the questions that reached you. It counts only the principles chosen in the filters.',
+  infoTileClosed: 'Of the grilling questions that named these principles, how many were written with the answer already in them, because a principle closed them instead of asking you. Outside the grilling a principle that decides instead of asking leaves no trace yet, so it is not counted.',
   infoTileTaken: 'Out of the grilling questions you answered, how many times you chose exactly the answer that was recommended. With Principles and List it counts only the questions that name those principles.',
   infoTileOpen: 'Out of the questions that reached you, how many said the principles did not decide. With Principles and List it counts only the ones that name those principles.',
-  shareOfClosed: '{part} choices out of {whole}',
+  shareOfClosed: '{part} grilling questions out of {whole}',
   shareOfTaken: '{part} pieces of advice out of {whole}',
   shareOfOpen: '{part} questions out of {whole}',
-  numbersClosed: 'choices closed · {asked} questions to you · {share}',
+  numbersClosed: 'closed by a principle · out of {whole} grilling questions · {share}',
   numbersTaken: 'advice taken · {other} other choice · {share}',
   numbersOpen: 'questions left open · out of {whole} · {share}',
   partOfWhole: '{part} of {whole}',
@@ -93,20 +93,20 @@ export const TEXTS = {
   chartSharesTitle: 'The three shares, per {unit}',
   chartNumbersTitle: 'The three things, per {unit}, in numbers',
   chartAriaShares: 'The three shares per {unit}',
-  chartAriaNumbers: 'Bars per {unit}: choices closed, advice taken, questions left open, and in grey the questions that reached you',
+  chartAriaNumbers: 'Bars per {unit}: grilling questions closed by a principle, advice taken, questions left open, and in grey all the grilling questions that named the principles',
   infoChart: 'The three shares of «How much they weigh», one point per step. Hover a point for the numbers behind it. With «Numbers» at the top the same chart shows the counts.',
-  legendClosed: 'decided on its own',
+  legendClosed: 'closed by a principle',
   legendTaken: 'advice taken',
   legendOpen: 'not enough',
-  legendAsked: 'questions that reached you',
+  legendAsked: 'grilling questions that named them',
   chartHintShares: 'Hover a point to see the share and the numbers it comes from. With «Numbers» at the top the same chart shows the counts.',
-  chartHintNumbers: 'The grey outline, on the left of each step, is all the questions that reached you in that step: the coloured bars beside it are read against it. With «Shares %» at the top the chart goes back to lines from 0 to 100.',
+  chartHintNumbers: 'The grey outline, on the left of each step, is all the grilling questions that named the principles in that step: the first coloured bar is read against it. With «Shares %» at the top the chart goes back to lines from 0 to 100.',
   tipWeek: 'Week of {label}',
   whereTitle: 'Where to act',
   legendGlobal: '{mark} = global principle; the others belong to the project written next to them',
   globalMarkTitle: 'Global principle',
   tableTitle: 'The principles, one per row',
-  infoTable: 'For each principle: how many times it decided, how many times it was not enough, how many times it was named as the one the work went against. The last column is the trend of Decided. Principles with no decision or tie in the period sit in one grey row at the bottom.',
+  infoTable: 'For each principle: how many times it decided, how many times it was not enough, how many times it was named as the one the work went against. The last column is the trend of Decided. Decided here counts every time a principle is named in the Principles line, in any answer; it is not the tile above. Principles with no decision or tie in the period sit in one grey row at the bottom.',
   colPrinciple: 'Principle',
   colDecided: 'Decided',
   colNotEnough: 'Not enough',
@@ -123,7 +123,7 @@ export const TEXTS = {
   noLevel: 'named without a level',
   inProjects: 'in {n} projects',
   unknownTitle: 'Names cited that no file has',
-  infoUnknown: 'Names that came up in the Principles line but are in no THE-WAY.md of the right level, with how many times. They do not count among the choices closed.',
+  infoUnknown: 'Names that came up in the Principles line but are in no THE-WAY.md of the right level, with how many times. They are not in the rows of the table.',
   unknownEmpty: 'None.',
   wayTitle: 'The plugin in use: runs of its skills in the period',
   infoWayInUse: 'How many times each skill of the plugin was started, per step. It follows the projects and the period, not the Principles and List filters.',
@@ -311,14 +311,20 @@ function adviceOf(facts, key) {
   const own = cites ? (cites[key] || { chosenRecommended: 0, chosenOther: 0 }) : null;
   return key === '*/*' ? (cites ? (cites[key] || { questions: 0, chosenRecommended: 0, chosenOther: 0 }) : facts.grilling) : own;
 }
-function emptyBucket() { return { answers: 0, withLine: 0, asked: 0, closed: 0, taken: 0, other: 0, open: 0, openWhole: 0, skills: {} }; }
+// The grilling questions of a day that name the filtered principles, and how many were written with the answer already in; null when the day was saved before that was kept.
+function closingOf(facts, key) {
+  const cites = facts.grillingCites;
+  const found = cites ? (cites[key] || { questions: 0, selfAnswered: 0 }) : (key === '*/*' ? facts.grilling : null);
+  return found && typeof found.selfAnswered === 'number' ? found : null;
+}
+function emptyBucket() { return { answers: 0, withLine: 0, questions: 0, closed: 0, taken: 0, other: 0, open: 0, openWhole: 0, skills: {} }; }
 function rowOf(rows, found, folder) {
   const id = found.level === 'global' ? 'global:' + found.base : found.level + ':' + folder + ':' + found.base;
   rows[id] = rows[id] || { name: found.base, level: found.level, project: found.level === 'global' ? '' : ledger.projects[folder].name, decided: 0, ties: 0, against: 0, perBucket: {} };
   return rows[id];
 }
 function aggregate() {
-  const total = { answers: 0, withLine: 0, asked: 0, closed: 0, taken: 0, other: 0, open: 0, openWhole: 0, skills: {}, rows: {}, pairs: {}, unknown: {}, buckets: {}, missing: { taken: false, open: false }, since: { taken: '', open: '' } };
+  const total = { answers: 0, withLine: 0, questions: 0, closed: 0, taken: 0, other: 0, open: 0, openWhole: 0, skills: {}, rows: {}, pairs: {}, unknown: {}, buckets: {}, missing: { closed: false, taken: false, open: false }, since: { closed: '', taken: '', open: '' } };
   const key = citeKey();
   selectedFolders().forEach(function (folder) {
     const days = ledger.projects[folder].days;
@@ -329,11 +335,14 @@ function aggregate() {
       const targets = [total, total.buckets[bucket]];
       const add = function (field, amount) { targets.forEach(function (target) { target[field] += amount; }); };
       const advice = adviceOf(facts, key);
+      const closing = closingOf(facts, key);
       const hasOpen = Boolean(facts.openCites);
-      add('answers', facts.answers); add('withLine', facts.withLine); add('asked', facts.questionsAsked);
+      add('answers', facts.answers); add('withLine', facts.withLine);
+      add('closed', closing ? closing.selfAnswered : 0); add('questions', closing ? closing.questions : 0);
       add('taken', advice ? advice.chosenRecommended : 0); add('other', advice ? advice.chosenOther : 0);
       add('open', hasOpen ? (facts.openCites[key] || 0) : 0); add('openWhole', hasOpen ? facts.questionsAsked : 0);
-      total.missing.taken = total.missing.taken || !advice; total.missing.open = total.missing.open || !hasOpen;
+      total.missing.closed = total.missing.closed || !closing; total.missing.taken = total.missing.taken || !advice; total.missing.open = total.missing.open || !hasOpen;
+      total.since.closed = closing && (!total.since.closed || day < total.since.closed) ? day : total.since.closed;
       total.since.taken = advice && (!total.since.taken || day < total.since.taken) ? day : total.since.taken;
       total.since.open = hasOpen && (!total.since.open || day < total.since.open) ? day : total.since.open;
       Object.keys(facts.skills).forEach(function (skill) { increase(total.skills, skill, facts.skills[skill]); increase(total.buckets[bucket].skills, skill, facts.skills[skill]); });
@@ -353,7 +362,7 @@ function aggregate() {
           if (passes(found, folder) && isKnown) {
             const row = rowOf(total.rows, found, folder);
             row[field] += facts[field][name];
-            if (field === 'decided') { increase(row.perBucket, bucket, facts.decided[name]); add('closed', facts.decided[name]); }
+            if (field === 'decided') { increase(row.perBucket, bucket, facts.decided[name]); }
           }
           if (passes(found, folder) && !isKnown) { increase(total.unknown, found.base, facts[field][name]); }
         });
@@ -378,7 +387,7 @@ function bucketsBetween() {
 // The three quantities of the tiles for a total or a bucket: what counted, out of how much.
 function quantities(source) {
   return [
-    { part: source.closed, whole: source.closed + source.asked },
+    { part: source.closed, whole: source.questions },
     { part: source.taken, whole: source.taken + source.other },
     { part: source.open, whole: source.openWhole }
   ];
@@ -413,10 +422,10 @@ function renderTiles(total, list) {
   element('tiles').innerHTML = TILES.map(function (tile, index) {
     const found = numbers[index];
     const share = shareText(found.part, found.whole);
-    const small = isShares ? fill(texts[tile.shares], found) : fill(texts[tile.numbers], { asked: total.asked, other: total.other, whole: found.whole, share: share });
+    const small = isShares ? fill(texts[tile.shares], found) : fill(texts[tile.numbers], { other: total.other, whole: found.whole, share: share });
     const trend = trendSvg(pointsOf(total, list, index), tile.cls);
     const scale = isShares ? perUnit(texts.tileScaleShares) : fill(texts.tileScaleNumbers, { unit: unitWord(), maximum: trend.maximum });
-    const since = [null, 'taken', 'open'][index];
+    const since = ['closed', 'taken', 'open'][index];
     const note = since && total.missing[since] ? '<div class="note">' + escapeHtml(fill(texts.countedSince, { date: total.since[since] ? dayLabel(total.since[since]) : '—' })) + '</div>' : '';
     return '<article class="card tile"><div class="tileHead"><span>' + escapeHtml(texts[tile.title]) + '</span>' + infoMarkup(texts, tile.info, 'right', 'infoCounts') + '</div>'
       + '<div class="big ' + tile.cls + '"><b>' + escapeHtml(isShares ? share : found.part) + '</b><span>' + escapeHtml(small) + '</span></div>' + trend.html
@@ -465,8 +474,8 @@ function sharesChart(total, list) {
 function numbersChart(total, list) {
   const count = Math.max(list.length, 1);
   const series = TILES.map(function (tile, index) { return pointsOf(total, list, index); });
-  const asked = list.map(function (bucket) { return (total.buckets[bucket] || emptyBucket()).asked; });
-  const maximum = niceMaximum(Math.max.apply(null, asked.concat(series.map(function (points) { return Math.max.apply(null, points.map(function (point) { return point.part; })); }))));
+  const questions = list.map(function (bucket) { return (total.buckets[bucket] || emptyBucket()).questions; });
+  const maximum = niceMaximum(Math.max.apply(null, questions.concat(series.map(function (points) { return Math.max.apply(null, points.map(function (point) { return point.part; })); }))));
   const slot = (RIGHT - LEFT) / count;
   const centerOf = function (index) { return LEFT + slot * (index + 0.5); };
   const groupWidth = Math.min(slot * 0.72, 120);
@@ -476,12 +485,12 @@ function numbersChart(total, list) {
   const groupStartOf = function (index) { return centerOf(index) - groupWidth / 2; };
   const yOf = function (value) { return BASE - 180 * value / maximum; };
   const startOf = function (index, tileIndex) { return groupStartOf(index) + outlineWidth + gap + tileIndex * (barWidth + gap); };
-  const outlines = list.map(function (bucket, index) { return '<rect class="outline" x="' + round(groupStartOf(index)) + '" y="' + round(yOf(asked[index])) + '" width="' + round(outlineWidth) + '" height="' + round(BASE - yOf(asked[index])) + '"><title>' + escapeHtml(texts.legendAsked + ': ' + asked[index]) + '</title></rect>'; }).join('');
+  const outlines = list.map(function (bucket, index) { return '<rect class="outline" x="' + round(groupStartOf(index)) + '" y="' + round(yOf(questions[index])) + '" width="' + round(outlineWidth) + '" height="' + round(BASE - yOf(questions[index])) + '"><title>' + escapeHtml(texts.legendAsked + ': ' + questions[index]) + '</title></rect>'; }).join('');
   const bars = TILES.map(function (tile, tileIndex) {
     return series[tileIndex].map(function (point, index) { return '<rect class="bar ' + tile.cls + '" x="' + round(startOf(index, tileIndex)) + '" y="' + round(yOf(point.part)) + '" width="' + round(barWidth) + '" height="' + round(BASE - yOf(point.part)) + '">' + titleOf(texts[tile.legend], point) + '</rect>'; }).join('');
   }).join('');
   const labelOf = function (values, x, y, cls) { const top = Math.max.apply(null, values); return top > 0 ? '<text class="' + cls + '" x="' + round(x(values.indexOf(top))) + '" y="' + round(y(top) - 6) + '" text-anchor="middle">' + top + '</text>' : ''; };
-  const labels = labelOf(asked, function (index) { return groupStartOf(index) + outlineWidth / 2; }, yOf, 'outlineLabel')
+  const labels = labelOf(questions, function (index) { return groupStartOf(index) + outlineWidth / 2; }, yOf, 'outlineLabel')
     + TILES.map(function (tile, tileIndex) { return labelOf(series[tileIndex].map(function (point) { return point.part; }), function (index) { return startOf(index, tileIndex) + barWidth / 2; }, yOf, 'valueLabel ' + tile.cls); }).join('');
   return '<svg viewBox="0 0 1240 240" width="100%" height="240" role="img" aria-label="' + escapeHtml(perUnit(texts.chartAriaNumbers)) + '">' + gridLines([maximum, maximum / 2, 0]) + xLabels(list, centerOf) + outlines + bars + labels + '</svg>';
 }

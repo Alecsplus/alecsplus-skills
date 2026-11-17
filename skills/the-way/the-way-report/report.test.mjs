@@ -78,7 +78,7 @@ test('counts per day, keeps old days, writes the dashboard and the summary', () 
   });
   assert.deepEqual(ledger.files['*'].globalLists, { result: ['CERTEZZA'], work: [] });
   assert.match(output, /Answers: 5/);
-  assert.match(output, /Decided alone: 2 of 5 choices \(40%\)/);
+  assert.match(output, /Decided alone: 0 of 2 grilling questions \(0%\)/);
   assert.match(output, /Advice taken: 1 of 2 grilling advices \(50%\)/);
   assert.match(output, /Left open: 1 of 3 questions to you \(33%\)/);
   assert.match(output, /CERTEZZA 1 \(global, #1\)/);
@@ -169,7 +169,7 @@ function incoherences(page, situation, { level, kind, mode }) {
     expect(mode === 'numbers' || found[1] <= tiles[index].whole, `chart ${cls}: the points count ${found[1]} of ${tiles[index].whole}`);
   });
   if (mode === 'numbers') {
-    expect(chartSum(/<rect class="outline".*?<\/rect>/g)[0] === tiles[0].whole - tiles[0].part, 'the grey outline is not the questions asked to you');
+    expect(chartSum(/<rect class="outline".*?<\/rect>/g)[0] === tiles[0].whole, 'the grey outline is not the grilling questions of the tile');
   }
   const habit = /<b>([^<]*)<\/b>, (\d+) \S+ (\d+);/.exec(nodes.habit.innerHTML);
   expect(habit && habit[1] === shareOf(Number(habit[2]), Number(habit[3])), `habit line ${habit && habit[0]}`);
@@ -183,8 +183,7 @@ function incoherences(page, situation, { level, kind, mode }) {
     expect(row.marks === row.names.filter((name) => name.level === 'global').length, `row ${row.names[0]?.name}: the globe is not on exactly the global names`);
     expect(row.names.length !== 1 || row.line === row.cells[0], `row ${row.names[0]?.name}: decided ${row.cells[0]}, its line sums ${row.line}`);
   });
-  const decidedSum = rows.reduce((sum, row) => sum + row.cells[0], 0);
-  expect(decidedSum === tiles[0].part, `the rows decide ${decidedSum}, the tile ${tiles[0].part}`);
+
   const pairItems = nodes.pairs.innerHTML.split('<li>').slice(1);
   pairItems.forEach((item) => {
     const names = [...item.matchAll(/<b class="name" data-level="([^"]*)">([^<]*)<\/b>/g)].map((match) => ({ level: match[1], name: match[2] }));
@@ -200,13 +199,13 @@ test('the dashboard agrees with itself under every filter', () => {
   const root = mkdtempSync(join(tmpdir(), 'dashboard-'));
   const daysAgo = (count) => new Date(Date.now() - count * DAY).toISOString().slice(0, 10);
   const grilling = { questions: 3, withRecommendation: 2, notDecided: 2, selfAnswered: 1, chosenRecommended: 1, chosenOther: 1 };
-  const advice = { questions: 3, chosenRecommended: 1, chosenOther: 1 };
+  const advice = { questions: 3, selfAnswered: 1, chosenRecommended: 1, chosenOther: 1 };
   const alphaDay = { answers: 10, withLine: 6, questionsAsked: 2,
     lineCites: { 'project/*': 4, 'project/result': 3, 'project/work': 2, 'global/*': 1, 'global/result': 1, '*/result': 3, '*/work': 2 },
     openCites: { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1 }, grillingCites: { '*/*': advice, 'project/*': advice, 'project/result': advice, '*/result': advice },
     decided: { SIMPLE: 2, LIGHT: 1, CERTEZZA_globale: 1, FOO: 1 }, against: { LIGHT: 1 },
     ties: { SIMPLE: 1, LIGHT: 1 }, tiePairs: { 'LIGHT × SIMPLE': 1, 'FOO × SIMPLE': 1 }, grilling, skills: { 'alecsplus-skills:the-way-grilling': 1, grilling: 1 } };
-  const savedBeforeCites = { ...alphaDay, lineCites: undefined, openCites: undefined, grillingCites: undefined };
+  const savedBeforeCites = { ...alphaDay, lineCites: undefined, openCites: undefined, grillingCites: undefined, grilling: { ...grilling, selfAnswered: undefined } };
   const betaDay = { answers: 4, withLine: 1, questionsAsked: 1, lineCites: { 'global/*': 1, 'global/work': 1, '*/work': 1 }, openCites: { '*/*': 1, 'global/*': 1, 'global/work': 1, '*/work': 1 },
     grillingCites: { '*/*': advice, 'global/*': advice, 'global/work': advice, '*/work': advice }, decided: { OWN: 3, UNICO_globale: 2 }, against: {},
     ties: { OWN: 1, UNICO_globale: 1 }, tiePairs: { 'OWN × UNICO_globale': 1 }, grilling: { ...grilling, questions: 2 }, skills: {} };
@@ -232,7 +231,7 @@ test('the dashboard agrees with itself under every filter', () => {
   const page = openPage(html);
   page.press('days', 'all');
   const tileSums = () => page.nodes.tiles.innerHTML.split('<article class="card tile">').slice(1).map((tile) => sumOf(/<svg.*<\/svg>/s.exec(tile)[0]));
-  assert.deepEqual(tileSums()[0], [20, 30], 'closed 20 (16 of alpha, 4 of beta), asked 10');
+  assert.deepEqual(tileSums()[0], [5, 15], 'closed 5 of 15 grilling questions: 3 days of alpha and 2 of beta, the old day left out');
   assert.ok(page.nodes.tiles.innerHTML.includes(TEXTS.countedSince.replace(' {date}', '')), 'the old day without the counts says from when, in the open question tile');
   const habitOf = () => /<b>([^<]*)<\/b>, (\d+) \S+ (\d+);/.exec(page.nodes.habit.innerHTML).slice(1).join(' ');
   assert.equal(habitOf(), `${shareOf(26, 48)} 26 48`, 'the habit counts every answer of every day');
@@ -315,7 +314,7 @@ test('counts the open answers and the grilling questions by the principles they 
     person('q1 a', at(5)),
     assistant('❓ *Q2 – Another?*\n**A) one**\nB) two\n*NOTINANYFILE_globale ●●●*', at(6)),
     person('q2 b', at(7)),
-    assistant('❓ *Q3 – Third?*\n**A) one**\nB) two\n*SIMPLE ●●●*', at(8)),
+    assistant('❓ *Q3 – Third?*\n**A) one**\nB) two\n*SIMPLE ●●●*\nRisposta già dentro: A', at(8)),
     person('q3 a', at(9)),
   ];
   writeFileSync(fixture.transcript, `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`);
@@ -326,10 +325,10 @@ test('counts the open answers and the grilling questions by the principles they 
   assert.deepEqual(today.openCites, { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1, 'project/work': 1, '*/work': 1, 'global/*': 1, 'global/result': 1 });
   assert.equal(today.questionsAsked, 2); // the quoted instruction is no tie; the unnamed tie still counts as a question
   assert.equal(today.grilling.questions, 3);
-  const cited = { questions: 2, chosenRecommended: 2, chosenOther: 0 };
+  const cited = { questions: 2, selfAnswered: 1, chosenRecommended: 2, chosenOther: 0 };
   assert.deepEqual(today.grillingCites['*/*'], cited);
   assert.deepEqual(today.grillingCites['project/*'], cited);
-  assert.deepEqual(today.grillingCites['global/*'], { questions: 1, chosenRecommended: 1, chosenOther: 0 });
+  assert.deepEqual(today.grillingCites['global/*'], { questions: 1, selfAnswered: 0, chosenRecommended: 1, chosenOther: 0 });
   ['openCites', 'grillingCites'].forEach((field) => {
     const amountOf = (key) => (typeof today[field][key] === 'number' ? today[field][key] : (today[field][key]?.questions || 0));
     assert.ok(amountOf('*/*') <= amountOf('project/*') + amountOf('global/*'), `${field}: union above the sum`);

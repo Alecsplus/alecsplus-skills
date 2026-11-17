@@ -35,21 +35,21 @@ It reads `~/.claude/projects/*/*.jsonl` (the folder of a project is its director
 - **grilling**: every `❓` question; whether it has a recommended answer (a bold option), whether it says the principles do not decide, whether the answer was already in it; and, from the person's next message, whether they chose the recommended option or another one;
 - **skills run**: every `Skill` call, by name.
 
-Each folder's project file is found by the counter itself, from the working directory (`cwd`) its transcripts name: `THE-WAY.md` in that directory, or the file its `CLAUDE.md` imports with an `@…/THE-WAY.md` line; `--way` overrides it only for the folder you run from, and a directory that is gone keeps what the ledger already has. Every number of the page is counted by principle names. So, per day and per level and list (Result, Work), the counter keeps three things: the answers whose line cites the names, the answers whose "do not decide" line names them, and the grilling questions whose text names them. This is how the Principles and List filters can narrow every number.
+Each folder's project file is found by the counter itself, from the working directory (`cwd`) its transcripts name: `THE-WAY.md` in that directory, or the file its `CLAUDE.md` imports with an `@…/THE-WAY.md` line; `--way` overrides it only for the folder you run from, and a directory that is gone keeps what the ledger already has. Every number of the page is counted by principle names. So, per day and per level and list (Result, Work), the counter keeps three things: the answers whose line cites the names, the answers whose "do not decide" line names them, and the grilling questions whose text names them, with the ones written with the answer already in kept apart. This is how the Principles and List filters can narrow every number.
 
 It writes them into `~/.claude/the-way-reports/days.json` (one entry per project and day; days already there are kept, days seen again are rewritten), renders `~/.claude/the-way-reports/dashboard.html` from the whole ledger, opens it in the browser, and prints a short summary of the period for you, ending with the page's path. The dashboard is self-contained and works offline. Nothing of it is estimated by you.
 
 **The question.** "How much do the principles weigh", answered in three shares, each with its counts beside it and its trend per day, week or month on a fixed 0–100 scale:
 
-- **Decided alone**: choices the principles closed without asking, over those plus the questions that came to the person.
+- **Decided alone**: of the grilling questions that name the principles, those written with the answer already in them, because a principle closed them instead of asking the person. Outside the grilling a principle that decides instead of asking leaves no trace yet, so it is not counted.
 - **Advice taken**: grilling questions where the person took the recommended answer, over those answered either way.
 - **Not enough and said so**: answers that say "the principles do not decide", over the questions that came to the person.
 
-Under them, one line, the habit: answers with the Principles line over all answers. A switch "Shares % / Numbers" shows the same things as counts (bars, with the questions to the person as a grey outline). A light/dark switch is remembered.
+Under them, one line, the habit: answers with the Principles line over all answers. A switch "Shares % / Numbers" shows the same things as counts (bars, with the grilling questions that name the principles as a grey outline). A light/dark switch is remembered.
 
 **Filters**, in two cards. "What the numbers speak of": projects as chips with a search box and "all N"; principles of the project, global or all; list Result, Work or all. "When": period presets and dates; step day, week or month. Principles and List choose which names count in every number of the page.
 
-**Where to act.** One row per principle: decided, not enough (named where the principles did not decide), against (chosen against it out loud), and its trend. Global principles carry a small globe, with its legend right there; when more than one project is chosen, the project's name sits beside a project principle. Silent ones share one grey row, and the rest hide behind "show all". Then the pairs that pulled in opposite directions, and the names no file has (these do not count in the shares).
+**Where to act.** One row per principle: decided (every time the Principles line names it, in any answer: not the tile above), not enough (named where the principles did not decide), against (chosen against it out loud), and its trend. Global principles carry a small globe, with its legend right there; when more than one project is chosen, the project's name sits beside a project principle. Silent ones share one grey row, and the rest hide behind "show all". Then the pairs that pulled in opposite directions, and the names no file has (these do not count in the shares).
 
 **At the bottom**, outside the Principles and List filters: the plugin in use, with the runs, per step, of the-way-grilling, the-way-self-answer, the-way-new, the-way-global-new, and Pocock's grilling without the principles.
 
@@ -60,7 +60,7 @@ Every tile, chart and card has an "i" with one sentence that says what it counts
 Say in chat, in the language of the project, for someone who reads fast and never saw the counter (no column names), in this order:
 
 1. The habit: answers, how many with the line, the share and the share before.
-2. Decided alone.
+2. Decided alone: how many grilling questions a principle closed with the answer already in, out of all of them.
 3. Advice taken.
 4. Left open.
 5. The grilling line, only if there were grilling questions.

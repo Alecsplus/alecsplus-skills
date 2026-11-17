@@ -152,8 +152,9 @@ function recordAssistant(entry, day, context, state) {
     grillingQuestionsOf(lines, context).forEach((question) => {
       day.grilling.questions += 1;
       question.openKeys.forEach((key) => {
-        day.grillingCites[key] = day.grillingCites[key] || { questions: 0, chosenRecommended: 0, chosenOther: 0 };
+        day.grillingCites[key] = day.grillingCites[key] || { questions: 0, selfAnswered: 0, chosenRecommended: 0, chosenOther: 0 };
         day.grillingCites[key].questions += 1;
+        day.grillingCites[key].selfAnswered += question.isSelfAnswered ? 1 : 0;
       });
       day.grilling.withRecommendation += question.hasRecommendation ? 1 : 0;
       day.grilling.notDecided += question.isNotDecided ? 1 : 0;
