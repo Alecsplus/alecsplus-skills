@@ -29,7 +29,7 @@ node <this skill's folder>/report.mjs --way <project THE-WAY.md or none> --globa
 
 It reads `~/.claude/projects/*/*.jsonl` (the folder of a project is its directory path with every character that is not a letter, a digit or `_` turned into `-`), only the main conversation (not subagents, not tool results), and takes for every day and every project:
 
-- **answers**: messages that end Claude's turn with text; those **with the line** (a line starting with `Princip…:`, any language, at the top of a text block); in that line every `NAME →` is a **decision** of NAME, `🔻 NAME →` an **against**, a lowercase suffix (`_global`, `_globale`) the global level; the **level** is `project` for a bare name in the project's file, `global` for a suffixed name in the global file, `not in a file` otherwise;
+- **answers**: messages that end Claude's turn with text; those **with the line** (a line starting with `Princip…:`, any language, at the top of a text block); in that line every `NAME →` is a **decision** of NAME, `🔻 NAME →` an **against**, `❔ NAME →` a principle closed a question instead of asking, a lowercase suffix (`_global`, `_globale`) the global level; the **level** is `project` for a bare name in the project's file, `global` for a suffixed name in the global file, `not in a file` otherwise;
 - **ties**: a line with the words of step 2, the names in it and their pair. An answer that says the principles do not decide is a question to the person, whatever its last line;
 - **questions asked**: answers whose last line ends with a question mark, plus the ties above, so the person had to answer;
 - **grilling**: every `❓` question; whether it has a recommended answer (a bold option), whether it says the principles do not decide, whether the answer was already in it; and, from the person's next message, whether they chose the recommended option or another one;
@@ -41,11 +41,11 @@ It writes them into `~/.claude/the-way-reports/days.json` (one entry per project
 
 **The question.** "How much do the principles weigh", answered in three shares, each with its counts beside it and its trend per day, week or month on a fixed 0–100 scale:
 
-- **Decided alone**: of the grilling questions that name the principles, those written with the answer already in them, because a principle closed them instead of asking the person. Outside the grilling a principle that decides instead of asking leaves no trace yet, so it is not counted.
+- **Decided alone**: choices a principle closed instead of asking (an answer with ❔ in its Principles line, or a grilling question written with the answer already in it), over those plus the questions that named the principles and came to the person (grilling questions and answers that say the principles do not decide).
 - **Advice taken**: grilling questions where the person took the recommended answer, over those answered either way.
 - **Not enough and said so**: answers that say "the principles do not decide", over the questions that came to the person.
 
-Under them, one line, the habit: answers with the Principles line over all answers. A switch "Shares % / Numbers" shows the same things as counts (bars, with the grilling questions that name the principles as a grey outline). A light/dark switch is remembered.
+Under them, one line, the habit: answers with the Principles line over all answers. A switch "Shares % / Numbers" shows the same things as counts (bars, with the questions that name the principles as a grey outline). A light/dark switch is remembered.
 
 **Filters**, in two cards. "What the numbers speak of": projects as chips with a search box and "all N"; principles of the project, global or all; list Result, Work or all. "When": period presets and dates; step day, week or month. Principles and List choose which names count in every number of the page.
 
@@ -60,7 +60,7 @@ Every tile, chart and card has an "i" with one sentence that says what it counts
 Say in chat, in the language of the project, for someone who reads fast and never saw the counter (no column names), in this order:
 
 1. The habit: answers, how many with the line, the share and the share before.
-2. Decided alone: how many grilling questions a principle closed with the answer already in, out of all of them.
+2. Decided alone: how many questions a principle closed instead of asking, out of all the questions that named the principles.
 3. Advice taken.
 4. Left open.
 5. The grilling line, only if there were grilling questions.

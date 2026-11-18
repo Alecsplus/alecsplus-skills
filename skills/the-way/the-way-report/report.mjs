@@ -169,17 +169,19 @@ function openSummary(days, bounds) {
   return { open, since };
 }
 
-// Grilling questions with the answer already in them, over all grilling questions; days saved before that was kept are left out and the line says from when it counts.
+// Questions a principle closed (❔ in the Principles line, or a grilling question with the answer already in), over those plus the ones that came to the person; days saved before closedCites was kept are left out and the line says from when it counts.
 function closedSummary(days, bounds) {
   const inPeriod = Object.entries(days).filter(([day]) => day >= bounds.from && day <= bounds.to).sort(([left], [right]) => left.localeCompare(right));
-  const countOf = (facts) => facts.grillingCites?.['*/*'] || facts.grilling;
-  const isCounted = (facts) => typeof countOf(facts)?.selfAnswered === 'number';
+  // A day saved with the per-name counts but no name in a file has no '*/*' key: zero grilling questions, as on the page.
+  const grillingOf = (facts) => (facts.grillingCites ? (facts.grillingCites['*/*'] || { questions: 0, selfAnswered: 0 }) : facts.grilling);
+  const isCounted = (facts) => Boolean(facts.closedCites) && typeof grillingOf(facts)?.selfAnswered === 'number';
+  const closedOf = (facts) => facts.closedCites['*/*'] || 0;
   const counted = inPeriod.filter(([, facts]) => isCounted(facts));
-  const closed = counted.reduce((sum, [, facts]) => sum + countOf(facts).selfAnswered, 0);
-  const questions = counted.reduce((sum, [, facts]) => sum + countOf(facts).questions, 0);
-  const hasOldQuestions = inPeriod.some(([, facts]) => !isCounted(facts) && (facts.grilling?.questions || 0) > 0);
+  const closed = counted.reduce((sum, [, facts]) => sum + closedOf(facts) + grillingOf(facts).selfAnswered, 0);
+  const whole = counted.reduce((sum, [, facts]) => sum + closedOf(facts) + (facts.openCites?.['*/*'] || 0) + grillingOf(facts).questions, 0);
+  const hasOldQuestions = inPeriod.some(([, facts]) => !isCounted(facts) && ((facts.grilling?.questions || 0) > 0 || facts.questionsAsked > 0 || facts.withLine > 0));
   const since = hasOldQuestions && counted.length > 0 ? ` (counted since ${counted[0][0]})` : '';
-  return { closed, questions, since };
+  return { closed, whole, since };
 }
 
 function ordinal(number) {
@@ -234,9 +236,9 @@ function summarize(ledger, currentFolder, options, now) {
   const closing = closedSummary(days, bounds);
   const lines = [
     `Answers: ${totals.answers}, with the line ${totals.withLine} (${share(totals.withLine, totals.answers)}%${before ? `, before ${share(before.withLine, before.answers)}%` : ''})`,
-    closing.questions > 0
-      ? `Decided alone: ${closing.closed} of ${closing.questions} grilling questions (${share(closing.closed, closing.questions)}%)${closing.since}`
-      : 'Decided alone: no grilling question',
+    closing.whole > 0
+      ? `Decided alone: ${closing.closed} of ${closing.whole} questions that named the principles (${share(closing.closed, closing.whole)}%)${closing.since}`
+      : 'Decided alone: no question named a principle',
     adviceWhole > 0
       ? `Advice taken: ${grilling.chosenRecommended} of ${adviceWhole} grilling advices (${share(grilling.chosenRecommended, adviceWhole)}%)`
       : 'Advice taken: no grilling advice',

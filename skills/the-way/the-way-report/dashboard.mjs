@@ -72,13 +72,13 @@ export const TEXTS = {
   tileClosedTitle: 'Decided on its own',
   tileTakenTitle: 'Advised you and you took the advice',
   tileOpenTitle: 'Was not enough and said so',
-  infoTileClosed: 'Of the grilling questions that named these principles, how many were written with the answer already in them, because a principle closed them instead of asking you. Outside the grilling a principle that decides instead of asking leaves no trace yet, so it is not counted.',
+  infoTileClosed: 'Of the questions that named these principles, how many a principle closed instead of asking you: an answer whose Principles line carries ❔ before the name, or a grilling question written with the answer already in it. The others reached you: grilling questions and answers that said the principles do not decide.',
   infoTileTaken: 'Out of the grilling questions you answered, how many times you chose exactly the answer that was recommended. With Principles and List it counts only the questions that name those principles.',
   infoTileOpen: 'Out of the questions that reached you, how many said the principles did not decide. With Principles and List it counts only the ones that name those principles.',
-  shareOfClosed: '{part} grilling questions out of {whole}',
+  shareOfClosed: '{part} questions out of {whole}',
   shareOfTaken: '{part} pieces of advice out of {whole}',
   shareOfOpen: '{part} questions out of {whole}',
-  numbersClosed: 'closed by a principle · out of {whole} grilling questions · {share}',
+  numbersClosed: 'closed by a principle · out of {whole} questions that named them · {share}',
   numbersTaken: 'advice taken · {other} other choice · {share}',
   numbersOpen: 'questions left open · out of {whole} · {share}',
   partOfWhole: '{part} of {whole}',
@@ -93,14 +93,14 @@ export const TEXTS = {
   chartSharesTitle: 'The three shares, per {unit}',
   chartNumbersTitle: 'The three things, per {unit}, in numbers',
   chartAriaShares: 'The three shares per {unit}',
-  chartAriaNumbers: 'Bars per {unit}: grilling questions closed by a principle, advice taken, questions left open, and in grey all the grilling questions that named the principles',
+  chartAriaNumbers: 'Bars per {unit}: questions closed by a principle, advice taken, questions left open, and in grey all the questions that named the principles',
   infoChart: 'The three shares of «How much they weigh», one point per step. Hover a point for the numbers behind it. With «Numbers» at the top the same chart shows the counts.',
   legendClosed: 'closed by a principle',
   legendTaken: 'advice taken',
   legendOpen: 'not enough',
-  legendAsked: 'grilling questions that named them',
+  legendAsked: 'questions that named them, closed or asked',
   chartHintShares: 'Hover a point to see the share and the numbers it comes from. With «Numbers» at the top the same chart shows the counts.',
-  chartHintNumbers: 'The grey outline, on the left of each step, is all the grilling questions that named the principles in that step: the first coloured bar is read against it. With «Shares %» at the top the chart goes back to lines from 0 to 100.',
+  chartHintNumbers: 'The grey outline, on the left of each step, is all the questions that named the principles in that step: the first coloured bar is read against it. With «Shares %» at the top the chart goes back to lines from 0 to 100.',
   tipWeek: 'Week of {label}',
   whereTitle: 'Where to act',
   legendGlobal: '{mark} = global principle; the others belong to the project written next to them',
@@ -311,11 +311,13 @@ function adviceOf(facts, key) {
   const own = cites ? (cites[key] || { chosenRecommended: 0, chosenOther: 0 }) : null;
   return key === '*/*' ? (cites ? (cites[key] || { questions: 0, chosenRecommended: 0, chosenOther: 0 }) : facts.grilling) : own;
 }
-// The grilling questions of a day that name the filtered principles, and how many were written with the answer already in; null when the day was saved before that was kept.
+// The questions of a day that named the filtered principles: part = closed by a principle (a Principles line with the closed marker, or a grilling question written with the answer already in), whole = those plus the ones that came to the person; null when the day was saved before closedCites was kept.
 function closingOf(facts, key) {
   const cites = facts.grillingCites;
-  const found = cites ? (cites[key] || { questions: 0, selfAnswered: 0 }) : (key === '*/*' ? facts.grilling : null);
-  return found && typeof found.selfAnswered === 'number' ? found : null;
+  const grilling = cites ? (cites[key] || { questions: 0, selfAnswered: 0 }) : (key === '*/*' ? facts.grilling : null);
+  const isCounted = Boolean(facts.closedCites) && grilling && typeof grilling.selfAnswered === 'number';
+  const closed = isCounted ? (facts.closedCites[key] || 0) : 0;
+  return isCounted ? { part: closed + grilling.selfAnswered, whole: closed + ((facts.openCites || {})[key] || 0) + grilling.questions } : null;
 }
 function emptyBucket() { return { answers: 0, withLine: 0, questions: 0, closed: 0, taken: 0, other: 0, open: 0, openWhole: 0, skills: {} }; }
 function rowOf(rows, found, folder) {
@@ -338,7 +340,7 @@ function aggregate() {
       const closing = closingOf(facts, key);
       const hasOpen = Boolean(facts.openCites);
       add('answers', facts.answers); add('withLine', facts.withLine);
-      add('closed', closing ? closing.selfAnswered : 0); add('questions', closing ? closing.questions : 0);
+      add('closed', closing ? closing.part : 0); add('questions', closing ? closing.whole : 0);
       add('taken', advice ? advice.chosenRecommended : 0); add('other', advice ? advice.chosenOther : 0);
       add('open', hasOpen ? (facts.openCites[key] || 0) : 0); add('openWhole', hasOpen ? facts.questionsAsked : 0);
       total.missing.closed = total.missing.closed || !closing; total.missing.taken = total.missing.taken || !advice; total.missing.open = total.missing.open || !hasOpen;

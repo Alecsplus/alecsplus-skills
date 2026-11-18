@@ -15,8 +15,8 @@ const IGNORED_PERSON_TEXTS = ['<', 'Another Claude session', 'Base directory for
 
 export function emptyDay() {
   return {
-    answers: 0, withLine: 0, lineCites: {}, openCites: {}, grillingCites: {}, decided: {}, against: {}, ties: {}, tiePairs: {},
-    questionsAsked: 0,
+    answers: 0, withLine: 0, lineCites: {}, openCites: {}, closedCites: {}, grillingCites: {}, decided: {}, against: {}, ties: {}, tiePairs: {},
+    questionsAsked: 0, closed: 0,
     grilling: { questions: 0, withRecommendation: 0, notDecided: 0, selfAnswered: 0, chosenRecommended: 0, chosenOther: 0 },
     skills: {},
   };
@@ -38,6 +38,8 @@ export function sumDays(days, fromDay, toDay) {
   const total = emptyDay();
   Object.entries(days).filter(([day]) => day >= fromDay && day <= toDay).forEach(([, facts]) => {
     ['answers', 'withLine', 'questionsAsked'].forEach((field) => { total[field] += facts[field]; });
+    total.closed += facts.closed || 0;
+    mergeCounts(total.closedCites, facts.closedCites || {});
     ['decided', 'against', 'ties', 'tiePairs', 'skills'].forEach((field) => mergeCounts(total[field], facts[field]));
     Object.keys(total.grilling).forEach((field) => { total.grilling[field] += facts.grilling[field]; });
   });
@@ -45,10 +47,10 @@ export function sumDays(days, fromDay, toDay) {
 }
 
 function decisionsOf(lineRest) {
-  const pattern = new RegExp(`(🔻\\s*)?${NAME_PATTERN}\\s*→`, 'gu');
+  const pattern = new RegExp(`(🔻\\s*|❔\\s*)?${NAME_PATTERN}\\s*→`, 'gu');
   return [...lineRest.matchAll(pattern)]
     .filter((match) => !PLACEHOLDER_NAMES.has(match[2]))
-    .map((match) => ({ key: keyOf(match[2], match[3]), name: match[2], level: match[3] ? 'global' : 'project', isAgainst: Boolean(match[1]) }));
+    .map((match) => ({ key: keyOf(match[2], match[3]), name: match[2], level: match[3] ? 'global' : 'project', isAgainst: Boolean(match[1]?.startsWith('🔻')), isClosed: Boolean(match[1]?.startsWith('❔')) }));
 }
 
 // The level/list keys an answer counts in: a bare name in the project's file is project, a suffixed name in the global file is global; a name no file has counts in none.
@@ -166,6 +168,9 @@ function recordAssistant(entry, day, context, state) {
   day.answers += isTurn ? 1 : 0;
   day.withLine += isTurn && hasLine ? 1 : 0;
   (isTurn && hasLine ? citedKeysOf(lineDecisions, context.lists) : []).forEach((key) => increase(day.lineCites, key));
+  const closedDecisions = lineDecisions.filter((decision) => decision.isClosed);
+  (isTurn ? citedKeysOf(closedDecisions, context.lists) : []).forEach((key) => increase(day.closedCites, key));
+  day.closed += isTurn && closedDecisions.length > 0 ? 1 : 0;
   const openKeys = isTurn ? tieCitedKeysOf(answerLines, context) : [];
   openKeys.forEach((key) => increase(day.openCites, key));
   // An answer that says the principles do not decide is a question to the person, whatever its last line.

@@ -86,6 +86,7 @@ How to use them:
 - Try first: if you already know what the person would answer, a principle has decided. The answer that looks too obvious is the answer.
 - Ask only when no principle decides or two pull in opposite directions. Then the question carries its comparison right under it, starting with the words "the principles do not decide:" and saying which two principles pull in opposite directions (X toward B, Y toward A).
 - Never go against a principle in silence: if a choice goes against one, say which one and why before doing it, in the same top line, with a red triangle before its name ("🔻 NAME → why").
+- When a principle closes a question you were about to ask, say so in the same top line, with a grey question mark before its name ("❔ NAME → what it decided"): no question, no words added.
 - The same holds for a "to decide" coming back from a subagent's report: compare first, then ask only if needed.
 - End every task you give to a subagent with this line: "In the report, next to each choice, write the principle that decided it." Do not copy any principle into the task.
 - A rule said for all projects is a principle waiting to be named: find what the person wants behind it and propose that, not the rule. A new or changed global principle goes through the criterion of the `the-way-global-new` skill and the yes of the person.

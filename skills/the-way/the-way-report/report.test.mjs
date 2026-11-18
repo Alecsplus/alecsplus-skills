@@ -78,7 +78,7 @@ test('counts per day, keeps old days, writes the dashboard and the summary', () 
   });
   assert.deepEqual(ledger.files['*'].globalLists, { result: ['CERTEZZA'], work: [] });
   assert.match(output, /Answers: 5/);
-  assert.match(output, /Decided alone: 0 of 2 grilling questions \(0%\)/);
+  assert.match(output, /Decided alone: 0 of 1 questions that named the principles \(0%\)/);
   assert.match(output, /Advice taken: 1 of 2 grilling advices \(50%\)/);
   assert.match(output, /Left open: 1 of 3 questions to you \(33%\)/);
   assert.match(output, /CERTEZZA 1 \(global, #1\)/);
@@ -202,11 +202,11 @@ test('the dashboard agrees with itself under every filter', () => {
   const advice = { questions: 3, selfAnswered: 1, chosenRecommended: 1, chosenOther: 1 };
   const alphaDay = { answers: 10, withLine: 6, questionsAsked: 2,
     lineCites: { 'project/*': 4, 'project/result': 3, 'project/work': 2, 'global/*': 1, 'global/result': 1, '*/result': 3, '*/work': 2 },
-    openCites: { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1 }, grillingCites: { '*/*': advice, 'project/*': advice, 'project/result': advice, '*/result': advice },
+    openCites: { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1 }, closedCites: { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1 }, grillingCites: { '*/*': advice, 'project/*': advice, 'project/result': advice, '*/result': advice },
     decided: { SIMPLE: 2, LIGHT: 1, CERTEZZA_globale: 1, FOO: 1 }, against: { LIGHT: 1 },
     ties: { SIMPLE: 1, LIGHT: 1 }, tiePairs: { 'LIGHT × SIMPLE': 1, 'FOO × SIMPLE': 1 }, grilling, skills: { 'alecsplus-skills:the-way-grilling': 1, grilling: 1 } };
-  const savedBeforeCites = { ...alphaDay, lineCites: undefined, openCites: undefined, grillingCites: undefined, grilling: { ...grilling, selfAnswered: undefined } };
-  const betaDay = { answers: 4, withLine: 1, questionsAsked: 1, lineCites: { 'global/*': 1, 'global/work': 1, '*/work': 1 }, openCites: { '*/*': 1, 'global/*': 1, 'global/work': 1, '*/work': 1 },
+  const savedBeforeCites = { ...alphaDay, lineCites: undefined, openCites: undefined, closedCites: undefined, grillingCites: undefined, grilling: { ...grilling, selfAnswered: undefined } };
+  const betaDay = { answers: 4, withLine: 1, questionsAsked: 1, lineCites: { 'global/*': 1, 'global/work': 1, '*/work': 1 }, openCites: { '*/*': 1, 'global/*': 1, 'global/work': 1, '*/work': 1 }, closedCites: { '*/*': 1, 'global/*': 1, 'global/work': 1, '*/work': 1 },
     grillingCites: { '*/*': advice, 'global/*': advice, 'global/work': advice, '*/work': advice }, decided: { OWN: 3, UNICO_globale: 2 }, against: {},
     ties: { OWN: 1, UNICO_globale: 1 }, tiePairs: { 'OWN × UNICO_globale': 1 }, grilling: { ...grilling, questions: 2 }, skills: {} };
   const globalFile = { global: ['CERTEZZA', 'UNICO'], globalLists: { result: ['CERTEZZA'], work: ['UNICO'] } };
@@ -231,7 +231,7 @@ test('the dashboard agrees with itself under every filter', () => {
   const page = openPage(html);
   page.press('days', 'all');
   const tileSums = () => page.nodes.tiles.innerHTML.split('<article class="card tile">').slice(1).map((tile) => sumOf(/<svg.*<\/svg>/s.exec(tile)[0]));
-  assert.deepEqual(tileSums()[0], [5, 15], 'closed 5 of 15 grilling questions: 3 days of alpha and 2 of beta, the old day left out');
+  assert.deepEqual(tileSums()[0], [10, 25], 'closed 10 of 25 questions that named the principles: 3 days of alpha and 2 of beta, the old day left out');
   assert.ok(page.nodes.tiles.innerHTML.includes(TEXTS.countedSince.replace(' {date}', '')), 'the old day without the counts says from when, in the open question tile');
   const habitOf = () => /<b>([^<]*)<\/b>, (\d+) \S+ (\d+);/.exec(page.nodes.habit.innerHTML).slice(1).join(' ');
   assert.equal(habitOf(), `${shareOf(26, 48)} 26 48`, 'the habit counts every answer of every day');
@@ -316,6 +316,7 @@ test('counts the open answers and the grilling questions by the principles they 
     person('q2 b', at(7)),
     assistant('❓ *Q3 – Third?*\n**A) one**\nB) two\n*SIMPLE ●●●*\nRisposta già dentro: A', at(8)),
     person('q3 a', at(9)),
+    assistant('Principi: ❔ SIMPLE → the filter stays in the card\n\nDone.', at(10)),
   ];
   writeFileSync(fixture.transcript, `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`);
   run(fixture);
@@ -323,6 +324,10 @@ test('counts the open answers and the grilling questions by the principles they 
   const [folder] = Object.keys(ledger.projects);
   const [today] = Object.values(ledger.projects[folder].days);
   assert.deepEqual(today.openCites, { '*/*': 1, 'project/*': 1, 'project/result': 1, '*/result': 1, 'project/work': 1, '*/work': 1, 'global/*': 1, 'global/result': 1 });
+  assert.equal(today.closedCites['project/*'], 1);
+  assert.equal(today.closedCites['*/*'], 1);
+  assert.equal(today.closed, 1);
+  assert.ok(today.decided.SIMPLE >= 1, 'a closed decision still counts as decided');
   assert.equal(today.questionsAsked, 2); // the quoted instruction is no tie; the unnamed tie still counts as a question
   assert.equal(today.grilling.questions, 3);
   const cited = { questions: 2, selfAnswered: 1, chosenRecommended: 2, chosenOther: 0 };
