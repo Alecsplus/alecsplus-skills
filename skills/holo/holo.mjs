@@ -1,11 +1,15 @@
-// Builds an .excalidraw file from a script: holo() returns a page that collects elements, save() writes them.
+// Builds an .excalidraw file from a script: holo({ says, sources }) returns a page that collects elements,
+// save() checks them (refusals.mjs) and writes them with the sentence the drawing says and where the source says so.
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assertDrawable } from './refusals.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
 const PADDING = 16;
+const CORNER_INSET = 12;
+const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
 const DASHED_GRAY = '#9a9a9a';
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
@@ -14,8 +18,11 @@ function lightTint(color) {
   return `#${channels.map((channel) => Math.round(channel + (255 - channel) * 0.6).toString(16).padStart(2, '0')).join('')}`;
 }
 
-export function holo({ background = '#121212' } = {}) {
+const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+
+export function holo({ says, sources, background = '#121212' } = {}) {
   const elements = [];
+  const marks = [];
   let counter = 0;
 
   function add(type, x, y, width, height, fields) {
@@ -36,7 +43,7 @@ export function holo({ background = '#121212' } = {}) {
     return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
   }
 
-  function text(x, y, content, { size = 18, color = '#ffffff', opacity = 100, align = 'left' } = {}) {
+  function unmarkedText(x, y, content, { size = 18, color = '#ffffff', opacity = 100, align = 'left' } = {}) {
     const { width, height } = measure(content, size);
     const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
     return add('text', left, y, width, height, {
@@ -45,22 +52,36 @@ export function holo({ background = '#121212' } = {}) {
     });
   }
 
+  function text(x, y, content, options) {
+    const element = unmarkedText(x, y, content, options);
+    marks.push({ kind: 'text', name: content, box: boxOf(element) });
+    return element;
+  }
+
   function card(x, y, width, content, { color, corner, opacity = 100, size = 18 } = {}) {
-    const textHeight = measure(content, size).height;
-    const cornerHeight = corner ? measure(corner, 13).height : 0;
-    const height = textHeight + 2 * PADDING + (corner ? cornerHeight : 0);
+    const words = measure(content, size);
+    const cornerWords = corner ? measure(corner, 13) : { width: 0, height: 0 };
+    const height = words.height + 2 * PADDING + cornerWords.height;
     add('rectangle', x, y, width, height, {
       strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity,
     });
-    text(x + PADDING, y + PADDING, content, { size, opacity });
-    if (corner) text(x + width - 12, y + height - cornerHeight - 8, corner, { size: 13, color: lightTint(color), align: 'right', opacity });
+    unmarkedText(x + PADDING, y + PADDING, content, { size, opacity });
+    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: 13, color: lightTint(color), align: 'right', opacity });
+    marks.push({
+      kind: 'card', name: content, box: { x, y, width, height },
+      words: [
+        { text: content, width: words.width, room: width - 2 * PADDING },
+        ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
+      ],
+    });
     return height;
   }
 
   function fence(x, y, width, height, label, { color, opacity = 18 } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
-    text(x + 14, y + 10, label, { size: 16 });
+    unmarkedText(x + 14, y + 10, label, { size: 16 });
+    marks.push({ kind: 'fence', name: label, box: { x, y, width, height } });
   }
 
   function slot(x, y, width, height, content) {
@@ -68,23 +89,34 @@ export function holo({ background = '#121212' } = {}) {
       strokeColor: DASHED_GRAY, strokeStyle: 'dashed', fillStyle: 'hachure', roughness: 1, roundness: { type: 3 },
     });
     const { height: textHeight } = measure(content, 14);
-    text(x + width / 2, y + (height - textHeight) / 2, content, { size: 14, color: DASHED_GRAY, align: 'center' });
+    unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: 14, color: DASHED_GRAY, align: 'center' });
+    marks.push({ kind: 'slot', name: content, box: { x, y, width, height } });
   }
 
-  function line(from, to, { color = '#6f6f6f', width = 3, opacity = 100 } = {}) {
+  function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100 } = {}) {
     return add('line', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
       points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width, opacity,
       roundness: null, startArrowhead: null, endArrowhead: null,
     });
   }
 
+  function line(from, to, options) {
+    const element = unmarkedLine(from, to, options);
+    marks.push({ kind: 'line', from, to });
+    return element;
+  }
+
   function person(x, y, caption, { color = '#e6e6e6' } = {}) {
-    add('ellipse', x, y, 16, 16, { strokeColor: color, strokeWidth: 2, roughness: 1 });
-    line([x + 8, y + 16], [x + 8, y + 34], { color, width: 2 });
-    line([x - 4, y + 22], [x + 20, y + 22], { color, width: 2 });
-    line([x + 8, y + 34], [x, y + 46], { color, width: 2 });
-    line([x + 8, y + 34], [x + 16, y + 46], { color, width: 2 });
-    if (caption) text(x + 30, y + 8 - measure(caption, 15).height / 2, caption, { size: 15, color });
+    const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
+    const spine = x + head / 2;
+    const limb = { color, width: 2 };
+    add('ellipse', x, y, head, head, { strokeColor: color, strokeWidth: 2, roughness: 1 });
+    unmarkedLine([spine, y + head], [spine, y + hips], limb);
+    unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
+    unmarkedLine([spine, y + hips], [x, y + feet], limb);
+    unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
+    if (caption) text(x + 30, y + head / 2 - measure(caption, 15).height / 2, caption, { size: 15, color });
+    marks.push({ kind: 'person', name: caption, box: { x: x + armsFrom, y, width: armsTo - armsFrom, height: feet } });
   }
 
   function arrow(from, to, { dotted = false, color = '#f2f2f2', width = 2, label } = {}) {
@@ -94,14 +126,15 @@ export function holo({ background = '#121212' } = {}) {
     });
     if (label) {
       const { height } = measure(label, 14);
-      text((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: 14, color, align: 'center' });
+      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: 14, color, align: 'center' });
     }
+    marks.push({ kind: 'arrow', name: label, from, to });
   }
 
   function legend(x, y, items) {
     let cursor = y;
     for (const { sample, color, text: label } of items) {
-      const rowHeight = sample === 'person' ? 46 : 26;
+      const rowHeight = sample === 'person' ? FIGURE.feet : 26;
       if (sample === 'card') add('rectangle', x, cursor, 60, 26, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
       if (sample === 'fence') {
         add('rectangle', x, cursor, 60, 26, { backgroundColor: color, roundness: { type: 3 }, opacity: 18 });
@@ -109,16 +142,21 @@ export function holo({ background = '#121212' } = {}) {
       }
       if (sample === 'dashed') add('rectangle', x, cursor, 60, 26, { strokeColor: color ?? DASHED_GRAY, strokeStyle: 'dashed', roughness: 1, roundness: { type: 3 } });
       if (sample === 'person') person(x + 22, cursor, '', { color });
-      text(x + 76, cursor + (rowHeight - measure(label, 16).height) / 2, label, { size: 16 });
+      unmarkedText(x + 76, cursor + (rowHeight - measure(label, 16).height) / 2, label, { size: 16 });
       cursor += rowHeight + 12;
     }
     return cursor - y - 12;
   }
 
   function save(path, { render = false } = {}) {
-    const drawing = { type: 'excalidraw', version: 2, source: 'holo', appState: { viewBackgroundColor: background }, elements };
+    assertDrawable(path, { says, sources, marks });
+    const drawing = {
+      type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
+      appState: { viewBackgroundColor: background }, elements,
+    };
     writeFileSync(path, JSON.stringify(drawing, null, 2));
     if (render) process.stdout.write(execFileSync(process.execPath, [renderPath, path], { encoding: 'utf8' }));
+    process.stdout.write([`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n'));
     return path;
   }
 

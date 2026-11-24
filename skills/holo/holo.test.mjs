@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { holo } from './holo.mjs';
+
+const helperUrl = new URL('./holo.mjs', import.meta.url).href;
+const says = 'the Patatine are one row in MySQL';
+const sources = ['db/schema.sql:42'];
+
+function inTemporaryDirectory(use) {
+  const directory = mkdtempSync(join(tmpdir(), 'holo-'));
+  try {
+    use(join(directory, 'topic.excalidraw'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function assertRefused(page, expected) {
+  inTemporaryDirectory((path) => {
+    assert.throws(() => page.save(path), expected);
+    assert.equal(existsSync(path), false);
+  });
+}
+
+function assertSaved(page) {
+  inTemporaryDirectory((path) => {
+    page.save(path);
+    assert.equal(existsSync(path), true);
+  });
+}
+
+test('without the sentence and its sources nothing is saved, and the refusal says both are missing', () => {
+  assertRefused(holo(), /no sentence[\s\S]*no sources/);
+});
+
+test('a sentence with no sources, or with a source of spaces, is refused for its sources only', () => {
+  const onlySources = (error) => /no sources/.test(error.message) && !/no sentence/.test(error.message);
+  assertRefused(holo({ says, sources: [] }), onlySources);
+  assertRefused(holo({ says, sources: ['   '] }), onlySources);
+});
+
+test('a text wider than its card is refused, naming the card', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 120, 'one row in MySQL');
+  assertRefused(page, /card "one row in MySQL": "one row in MySQL" is \d+ px wide, the card leaves 88 px/);
+});
+
+test('a text exactly as wide as the room its card leaves is saved; one pixel less room is refused', () => {
+  const fits = holo({ says, sources });
+  fits.card(0, 0, 142, 'abcdefghij', { size: 20 });
+  assertSaved(fits);
+  const tight = holo({ says, sources });
+  tight.card(0, 0, 141, 'abcdefghij', { size: 20 });
+  assertRefused(tight, /the card leaves 109 px/);
+});
+
+test('a multi-line text is measured by its longest line', () => {
+  const page = holo({ says, sources });
+  const height = page.card(0, 0, 150, 'one row\nin MySQL');
+  page.card(0, height, 150, 'two\ndocuments');
+  assertSaved(page);
+  const oneLine = holo({ says, sources });
+  oneLine.card(0, 0, 150, 'one row in MySQL');
+  assertRefused(oneLine, /card "one row in MySQL"/);
+});
+
+test('a corner word gets the room it is drawn in, up to 12 px from the right edge', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'Patatine', { color: '#5e2a4b', corner: 'x'.repeat(24) });
+  assertSaved(page);
+});
+
+test('two cards overlapping are refused, naming both; cards touching at an edge are saved', () => {
+  const overlapping = holo({ says, sources });
+  overlapping.card(0, 0, 300, 'MySQL row');
+  overlapping.card(100, 20, 300, 'Mongo document');
+  assertRefused(overlapping, /cards "MySQL row" and "Mongo document" overlap/);
+  const touching = holo({ says, sources });
+  const height = touching.card(0, 0, 200, 'MySQL row');
+  touching.card(0, height, 200, 'Mongo document');
+  touching.card(200, 0, 200, 'store init');
+  assertSaved(touching);
+});
+
+test('a card crossing a fence border is refused, naming the card and the fence', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 300, 200, 'the store keeps');
+  page.card(200, 50, 300, 'two prices');
+  assertRefused(page, /card "two prices" crosses the border of fence "the store keeps"/);
+});
+
+test('a card on the inner or on the outer edge of a fence is saved', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 200, 'the store keeps');
+  page.card(200, 50, 200, 'inside');
+  page.card(400, 50, 200, 'outside');
+  assertSaved(page);
+});
+
+test('an arrow whose end lands on no element is refused, naming the arrow and the end', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 300, 'MySQL row');
+  page.arrow([300, 30], [600, 30], { label: 'becomes' });
+  assertRefused(page, /arrow "becomes": its end \(600, 30\) lands on no element/);
+});
+
+test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
+  const near = holo({ says, sources });
+  near.card(0, 0, 300, 'MySQL row');
+  near.arrow([150, 30], [312, 30]);
+  assertSaved(near);
+  const far = holo({ says, sources });
+  far.card(0, 0, 300, 'MySQL row');
+  far.arrow([150, 30], [313, 30]);
+  assertRefused(far, /its end \(313, 30\) lands on no element/);
+});
+
+test('inside a fence an arrow lands on its border, not on its empty interior', () => {
+  const border = holo({ says, sources });
+  border.fence(0, 0, 800, 600, 'the store keeps');
+  border.card(100, 100, 200, 'MySQL row');
+  border.arrow([200, 154], [200, 600]);
+  assertSaved(border);
+  const interior = holo({ says, sources });
+  interior.fence(0, 0, 800, 600, 'the store keeps');
+  interior.arrow([120, 60], [500, 400]);
+  assertRefused(interior, /its start \(120, 60\) lands on no element[\s\S]*its end \(500, 400\) lands on no element/);
+});
+
+test('a bent connection and a fork land on the ends of their lines and arrows', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'MySQL row');
+  page.line([200, 20], [260, 20]);
+  page.line([260, 20], [260, 200]);
+  page.arrow([260, 200], [400, 200]);
+  page.arrow([260, 200], [400, 300]);
+  page.arrow([100, 54], [260, 200]);
+  page.card(400, 180, 200, 'shop document');
+  page.card(400, 280, 200, 'kitchen document');
+  assertSaved(page);
+});
+
+test('every problem is listed in one refusal', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 300, 'MySQL row');
+  page.card(100, 20, 300, 'Mongo document');
+  page.arrow([300, 30], [600, 30]);
+  assertRefused(page, /overlap[\s\S]*arrow from \(300, 30\) to \(600, 30\): its end/);
+});
+
+test('a correct drawing is saved with its sentence and sources, and save prints the sentence', () => {
+  inTemporaryDirectory((path) => {
+    const script = `
+      import { holo } from ${JSON.stringify(helperUrl)};
+      const page = holo({ says: ${JSON.stringify(says)}, sources: ${JSON.stringify(sources)} });
+      page.fence(0, 0, 400, 200, 'the store keeps');
+      page.card(20, 50, 300, 'MySQL row');
+      page.person(500, 40, 'the cashier');
+      page.arrow([320, 70], [500, 60], { label: 'reads' });
+      page.save(${JSON.stringify(path)});
+    `;
+    const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    const drawing = JSON.parse(readFileSync(path, 'utf8'));
+    assert.deepEqual(drawing.holo, { says, sources });
+    assert.ok(output.includes(`says: ${says}`), output);
+    assert.ok(output.includes(`source: ${sources[0]}`), output);
+  });
+});
