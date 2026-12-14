@@ -34,4 +34,4 @@ The principles in this list say how we work to get there. The Armorer works one 
 
 **SAID_FIRST** — Before the first line, the drawing is one written sentence with, beside it, where the source says so; the drawing shows that sentence and the hand-over repeats it. What the sentence does not say, with its source, is not drawn.
 
-**MEASURED** — What a machine can measure, the machine checks and refuses: a word wider than its card, two cards overlapping, an arrow pointing at nothing. Eyes are kept for what only eyes see: whether the drawing still says its thing with the words covered.
+**MEASURED** — What a machine can measure, the machine checks and refuses: a word wider than its card, two cards overlapping, an arrow pointing at nothing, an arrow over a card a hand just moved. Eyes are kept for what only eyes see: whether the drawing still says its thing with the words covered.
