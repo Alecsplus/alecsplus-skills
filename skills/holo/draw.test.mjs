@@ -174,7 +174,7 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^store\.svg\nnew: N, in a provisional place beside B\nsays: /);
     const { boxes } = placesIn(join(directory, 'store.svg'));
-    assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { kind: 'card', x: 400, y: -20, width: 340 }, false, true]);
+    assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { ...first.boxes.get('B'), x: 400, y: -20, width: 340 }, false, true]);
     const unknown = run(directory, drawPath, 'store.holo.md', '--move', 'Z', '0', '0');
     assert.deepEqual([unknown.status, unknown.output], [1, 'draw.mjs did not move anything: the text has no thing named "Z"\n']);
   });
