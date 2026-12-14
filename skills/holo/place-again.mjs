@@ -7,7 +7,9 @@
 //   ties it to: below it if the first drawing puts it below, beside it if beside; when that place is taken, or an
 //   arrow would cross it, the other places beside what ties it are tried, then the bottom of its fence or drawing;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new.
+// Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { cardHeight } from './holo.mjs';
+import { Refusal } from './refusals.mjs';
 import {
   COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings,
 } from './layout.mjs';
@@ -288,4 +290,35 @@ export function placeAgain(text, before) {
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
   things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) }));
   return { places: sheet.places(things), news };
+}
+
+// The size a thing moved by hand can be given, by kind: a card's height and the size of the rest come from their words.
+const GIVEN_SIZE = { card: ['width'], slot: ['width', 'height'], fence: ['width', 'height'] };
+
+function assertMovable(name, thing, size) {
+  const takes = ['x', 'y', ...(GIVEN_SIZE[thing?.kind] ?? [])];
+  const problem = thing === undefined ? `the text has no thing named "${name}"`
+    : `"${name}" is a ${thing.kind}: it takes ${takes.slice(0, -1).join(', ')} and ${takes.at(-1)}`;
+  if (thing === undefined || size.length > takes.length - 2) throw new Refusal(`draw.mjs did not move anything: ${problem}`);
+}
+
+/**
+ * The places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner to (x, y) and, in
+ * `size`, the width a card takes, or the width and height of a fence or slot; the size stays in later drawings.
+ * A fence takes what it holds along, a legend entry its legend; nothing else moves. Throws a Refusal for a name the
+ * text does not have, or a size the thing does not take.
+ */
+export function moveThing({ boxes, legends }, things, { name, x, y, size }) {
+  const thing = things.find((candidate) => candidate.name === name);
+  assertMovable(name, thing, size);
+  const legend = legends.find(({ items }) => items.some((item) => item.name === name));
+  const moved = thing.kind === 'legend' ? legend : boxes.get(name);
+  const [dx, dy] = [x - moved.x, y - moved.y];
+  const carried = new Set([name, ...treeOf(things).under(name).map((inside) => inside.name)]);
+  const given = Object.fromEntries((GIVEN_SIZE[thing.kind] ?? []).map((key, index) => [key, size[index]]).filter(([, value]) => value !== undefined));
+  const along = (box) => ({ ...box, x: box.x + dx, y: box.y + dy });
+  return {
+    boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...given } : carried.has(other) ? along(box) : box])),
+    legends: legends.map((each) => (each === legend || carried.has(each.items[0].parent) ? along(each) : each)),
+  };
 }

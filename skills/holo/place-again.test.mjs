@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeAgain } from './place-again.mjs';
+import { moveThing, placeAgain } from './place-again.mjs';
+import { Refusal } from './refusals.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
@@ -91,4 +92,25 @@ test('a new fence around things already drawn wraps them where they stand', () =
   assert.deepEqual(news, [{ name: 'F', where: 'around its things' }]);
   assert.ok(['A', 'B'].every((name) => holds(places.boxes.get('F'), places.boxes.get(name))));
   assert.deepEqual([places.boxes.get('A'), places.boxes.get('B')], [before.boxes.get('A'), before.boxes.get('B')]);
+});
+
+test('a thing moved by hand goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
+  const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'k["plum: the store"]:::legend', 'end', 'B["Mongo document"]', 'F --> B');
+  const before = placeThings(text);
+  const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] });
+  assert.deepEqual(card.boxes.get('B'), { ...before.boxes.get('B'), x: 400, y: 10, width: 340 });
+  assert.deepEqual([card.boxes.get('F'), card.boxes.get('A'), card.legends], [before.boxes.get('F'), before.boxes.get('A'), before.legends]);
+  const fence = moveThing(before, text.things, { name: 'F', x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, size: [500, 300] });
+  assert.deepEqual(fence.boxes.get('F'), { x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, width: 500, height: 300 });
+  assert.deepEqual([fence.boxes.get('A').x, fence.boxes.get('A').y], [before.boxes.get('A').x + 5, before.boxes.get('A').y + 7]);
+  assert.deepEqual([fence.legends[0].x, fence.legends[0].y], [before.legends[0].x + 5, before.legends[0].y + 7]);
+  assert.deepEqual(fence.boxes.get('B'), before.boxes.get('B'));
+});
+
+test('moving a name the text does not have, or giving a size to a thing whose words make it, is refused with the name', () => {
+  const text = textOf('A["MySQL row"]', 'you["the cashier"]:::persona', 'you --> A');
+  const before = placeThings(text);
+  assert.throws(() => moveThing(before, text.things, { name: 'C', x: 0, y: 0, size: [] }), (error) => error instanceof Refusal && /the text has no thing named "C"/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'you', x: 0, y: 0, size: [90] }), (error) => error instanceof Refusal && /"you" is a person: it takes x and y/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'A', x: 0, y: 0, size: [300, 90] }), (error) => error instanceof Refusal && /"A" is a card: it takes x, y and width/.test(error.message));
 });
