@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawText } from './draw.mjs';
+import { checkedDrawing, drawText } from './draw.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
@@ -20,7 +20,8 @@ function drawn(markdown) {
   assert.deepEqual(text.problems, []);
   const places = placeThings(text);
   const page = drawText(text, places, 'the text topic.holo.md');
-  return { text, places, elements: page.drawingFor('topic.excalidraw').elements };
+  const { drawing, crossings } = checkedDrawing(page, 'topic.excalidraw', undefined);
+  return { text, places, crossings, elements: drawing.elements };
 }
 
 const arrowsOf = (elements) => elements.filter(({ type }) => type === 'arrow')
@@ -90,7 +91,7 @@ const apart = (one, other) => one.x + one.width <= other.x || other.x + other.wi
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
-test('the drawing of a valid text passes every measure at the first go, and each fence holds its own things and no other', () => {
+test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other', () => {
   for (let seed = 1; seed <= 1000; seed += 1) {
     const { text, places: { boxes } } = drawn(generatedText(seed));
     const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
@@ -410,6 +411,56 @@ test('the only arrow between two things is bent by them alone, and keeps its ben
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
     assert.deepEqual(pathsDrawn(directory)[0].slice(1, 2), [[500, 20]]);
+  });
+});
+
+test('a thing moved onto an arrow is refused by the arrow and the thing, and fixed by the move; nothing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|becomes| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const before = readFileSync(join(directory, 'store.svg'), 'utf8');
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'C', '70', '80', '82', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or --move C 70 80 82, not the check:\n- arrow from "A" to "B" labelled "becomes" passes over card "C"/);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), before);
+  });
+});
+
+test('a bend that makes an arrow pass over a thing is refused by the arrow and the thing, and fixed by the bend', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { x, y, width, height } = placesIn(join(directory, 'store.svg')).boxes.get('C');
+    const through = `${x + width / 2},${y + height / 2}`;
+    const refused = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', through, '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the bends of the arrow \(--bend A B <x>,<y> \.\.\.\) or the position of C[^\n]*, not the check:\n- arrow from "A" to "B" passes over card "C"/);
+  });
+});
+
+test('an arrow passing over a thing whose position the drawing kept is fixed in that position or in the text', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--move', 'C', '44', '250', '--no-png').status, 0);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'A --> C');
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the position of B \(--move B <x> <y>\)[^\n]*, not the check:\n- arrow from "A" to "C" passes over card "B"/);
+  });
+});
+
+test('a first drawing whose arrow passes over a thing is written and says so; drawn again unchanged it is the same and says it again', () => {
+  inDirectory((directory, write) => {
+    write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C', 'C --> A');
+    const first = run(directory, drawPath, 'ring.holo.md', '--no-png');
+    assert.equal(first.status, 0, first.output);
+    assert.match(first.output, /^crosses: arrow C → A over B$/m);
+    const drawnFirst = readFileSync(join(directory, 'ring.svg'), 'utf8');
+    const again = run(directory, drawPath, 'ring.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^crosses: arrow C → A over B$/m);
+    assert.equal(readFileSync(join(directory, 'ring.svg'), 'utf8'), drawnFirst);
   });
 });
 

@@ -1,10 +1,15 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
-// a line or an arrow { kind, name, from, to }.
+// a line { kind, from, to }, an arrow { kind, name, from, to, bends } (the points it passes, in order, between `from` and `to`).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing).
+// An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
+// (the mark's own name is empty when the label stands beside the arrow) and, when its bends are not the text's, where they are fixed.
+// A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
+
+import { crosses, strokesOf } from './strokes.mjs';
 
 const ARROW_REACH = 12;
 
@@ -61,12 +66,56 @@ function arrowsPointingAtNothing({ marks }) {
     .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [] })));
 }
 
+// The things an arrow of a text must not pass over: what is drawn filled or written, by name, not a fence (it holds things) and
+// not what a script drew, which names nothing.
+const OBSTACLE_KINDS = ['card', 'slot', 'person', 'claude', 'text'];
+const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
+
+// The names of the fences a thing is in, the innermost first, as the text puts it there.
+function fencesAround(marks) {
+  const fences = new Map(ofKind(marks.filter(({ thing }) => thing !== undefined), 'fence').map((fence) => [fence.thing.name, fence]));
+  const around = (name) => (fences.has(name) ? [name, ...around(fences.get(name).thing.fence)] : []);
+  return around;
+}
+
+// Each arrow of a text that passes over a thing it does not join, by the lines it is drawn as, with the marks of the
+// arrow, of the thing and of the two things it joins; what stands inside a fence it joins is its own.
+function crossingMarks(marks) {
+  const around = fencesAround(marks);
+  const markOf = (name) => marks.find(({ thing }) => thing?.name === name);
+  const things = marks.filter(({ kind, thing }) => OBSTACLE_KINDS.includes(kind) && thing !== undefined);
+  return ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined).flatMap((arrow) => {
+    const { from, to } = arrow.joins;
+    const strokes = strokesOf([arrow.from, ...arrow.bends, arrow.to]);
+    const joined = [markOf(from), markOf(to)].filter((mark) => mark !== undefined);
+    return things.filter(({ thing }) => ![from, to].includes(thing.name) && ![from, to].some((end) => around(thing.fence).includes(end)))
+      .filter(({ box }) => strokes.some((stroke) => crosses(box, stroke)))
+      .map((thing) => ({ arrow, thing, joined }));
+  });
+}
+
+const crossingNamed = ({ arrow: { joins: { from, to } }, thing }) => ({ from, to, over: thing.thing.name });
+const sameCrossing = (one) => (other) => ['from', 'to', 'over'].every((key) => one[key] === other[key]);
+
+/**
+ * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
+ * arrow joins and of the thing it passes over; two arrows between the same things passing over the same thing are one.
+ */
+export const crossingsOf = (marks) => crossingMarks(marks).map(crossingNamed)
+  .filter((crossing, index, crossings) => crossings.findIndex(sameCrossing(crossing)) === index);
+
+// A crossing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
+function arrowsOverThings({ marks, seen }) {
+  return crossingMarks(marks).filter((crossing) => !seen.some(sameCrossing(crossingNamed(crossing))))
+    .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${thing.kind} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
+}
+
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
 // and the reader only looks at the drawing. Marks drawn by a script, which say no thing, are left alone.
 function thingsWhereTheTextDoesNotPutThem({ marks }) {
   const ofText = marks.filter(({ thing }) => thing !== undefined);
   const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
-  const around = (name) => (fences.has(name) ? [name, ...around(fences.get(name).thing.fence)] : []);
+  const around = fencesAround(marks);
   return ofText.flatMap((mark) => {
     const said = fences.get(mark.thing.fence);
     const holders = around(mark.thing.fence);
@@ -88,6 +137,7 @@ const CHECKS = [
   [overlappingCards, ['placed']],
   [cardsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
+  [arrowsOverThings, ['said', 'placed']],
   [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
 ];
 
@@ -115,11 +165,12 @@ export function assertNoProblems(path, writtenIn, problems) {
 /**
  * Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure;
  * what it says is fixed in `writtenIn`, where a thing stands in the `placed` of its mark ("--move B 100 20"),
- * both in either; a thing with no `placed` stands where `writtenIn` puts it.
+ * both in either; a thing with no `placed` stands where `writtenIn` puts it. An arrow of a holo text passing over a thing is
+ * refused unless the drawing's `seen` has it.
  */
 export function assertDrawable(path, drawing, writtenIn) {
   const placedIn = (marks) => {
-    const places = marks.map(({ thing }) => thing?.placed).filter((place) => place !== undefined);
+    const places = marks.map(({ thing, joins }) => (thing ?? joins)?.placed).filter((place) => place !== undefined);
     return places.length > 0 ? places : [writtenIn];
   };
   const where = { said: () => [writtenIn], placed: placedIn };

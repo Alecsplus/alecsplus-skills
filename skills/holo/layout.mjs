@@ -7,7 +7,8 @@
 // - two or more scenes, sibling fences no arrow crosses, stand side by side, the same things in the same place;
 // - a card is as wide as its words; the label of an arrow down the column stands beside it.
 // Every thing is placed in a column or in a lane beside it, below the one before, so none overlaps another and none
-// crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go.
+// crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go, but for an arrow that
+// passes over a thing it does not join, which draw.mjs says by name for Claude to retouch with --move or --bend.
 import {
   ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
 } from './holo.mjs';
