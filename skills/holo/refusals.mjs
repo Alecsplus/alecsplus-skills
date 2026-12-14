@@ -9,7 +9,7 @@
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
-import { crosses, strokesOf } from './strokes.mjs';
+import { crossingsAmong } from './strokes.mjs';
 
 const ARROW_REACH = 12;
 
@@ -66,9 +66,6 @@ function arrowsPointingAtNothing({ marks }) {
     .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [] })));
 }
 
-// The things an arrow of a text must not pass over: what is drawn filled or written, by name, not a fence (it holds things) and
-// not what a script drew, which names nothing.
-const OBSTACLE_KINDS = ['card', 'slot', 'person', 'claude', 'text'];
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
 
 // The names of the fences a thing is in, the innermost first, as the text puts it there.
@@ -78,20 +75,17 @@ function fencesAround(marks) {
   return around;
 }
 
-// Each arrow of a text that passes over a thing it does not join, by the lines it is drawn as, with the marks of the
-// arrow, of the thing and of the two things it joins; what stands inside a fence it joins is its own.
+// Each arrow of a text that passes over a thing it does not join, as `crossingsAmong` (strokes.mjs) judges it, with the
+// marks of the arrow, of the thing and of the two things it joins. What a script drew names nothing, so is judged by no one.
 function crossingMarks(marks) {
-  const around = fencesAround(marks);
   const markOf = (name) => marks.find(({ thing }) => thing?.name === name);
-  const things = marks.filter(({ kind, thing }) => OBSTACLE_KINDS.includes(kind) && thing !== undefined);
-  return ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined).flatMap((arrow) => {
-    const { from, to } = arrow.joins;
-    const strokes = strokesOf([arrow.from, ...arrow.bends, arrow.to]);
-    const joined = [markOf(from), markOf(to)].filter((mark) => mark !== undefined);
-    return things.filter(({ thing }) => ![from, to].includes(thing.name) && ![from, to].some((end) => around(thing.fence).includes(end)))
-      .filter(({ box }) => strokes.some((stroke) => crosses(box, stroke)))
-      .map((thing) => ({ arrow, thing, joined }));
-  });
+  const things = marks.filter(({ thing }) => thing !== undefined)
+    .map((mark) => ({ name: mark.thing.name, kind: mark.kind, fence: mark.thing.fence, box: mark.box, mark }));
+  const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined)
+    .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, path: [mark.from, ...mark.bends, mark.to], mark }));
+  return crossingsAmong(things, arrows).map(({ arrow: { from, to, mark }, over }) => ({
+    arrow: mark, thing: over.mark, joined: [markOf(from), markOf(to)].filter((joined) => joined !== undefined),
+  }));
 }
 
 const crossingNamed = ({ arrow: { joins: { from, to } }, thing }) => ({ from, to, over: thing.thing.name });

@@ -1,5 +1,6 @@
-// What an arrow occupies on the page, and whether it passes through a thing: one count for the arrow as it is drawn
-// (arrow-ends.mjs), the place chosen for a thing (place-again.mjs) and the drawing refused (refusals.mjs).
+// What an arrow occupies on the page, and what it passes over: one count for the arrow as it is drawn (arrow-ends.mjs),
+// and one judgment of what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs) and
+// the drawing refused (refusals.mjs).
 
 /** The lines an arrow is drawn as, `[[from, to], ...]`, one for each stretch between the points of its `path`. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
@@ -12,4 +13,27 @@ export function crosses(box, [from, to]) {
     return step === 0 ? still : [(low - from[axis]) / step, (low + size - from[axis]) / step].sort((one, other) => one - other);
   });
   return Math.max(0, ...spans.map(([enter]) => enter)) < Math.min(1, ...spans.map(([, leave]) => leave));
+}
+
+// The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
+// so it is none.
+const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
+
+/**
+ * Each arrow of a holo text that passes over a thing it does not join, `[{ arrow, over }]`, an item of `arrows` with an
+ * item of `things`, arrow by arrow in their order: `arrows` are `{ from, to, path }`, the names of the two things an
+ * arrow joins and the points it passes; `things` are `{ name, kind, fence, box }`, with the name of the fence the text
+ * puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things and what stands inside a
+ * fence it joins, at any depth: it passes over none of them.
+ */
+export function crossingsAmong(things, arrows) {
+  const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
+  const fencesAround = (name) => ((fenceOf.get(name) ?? null) === null ? [] : [fenceOf.get(name), ...fencesAround(fenceOf.get(name))]);
+  const obstacles = things.filter(({ kind }) => OBSTACLE_KINDS.has(kind));
+  return arrows.flatMap((arrow) => {
+    const joined = (name) => [name, ...fencesAround(name)].some((holder) => holder === arrow.from || holder === arrow.to);
+    const strokes = strokesOf(arrow.path);
+    return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
+      .map((over) => ({ arrow, over }));
+  });
 }

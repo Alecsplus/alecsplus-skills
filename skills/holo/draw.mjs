@@ -11,7 +11,9 @@
 // nothing of the thing moved by hand, each arrow that passes over a thing it does not join, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
-// drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew.
+// drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
+// only where a hand puts it now (the --move or the --bend given); what the text brings, a thing, a line, a word or an
+// arrow, and where placing things again puts it, passes, said.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
@@ -90,18 +92,28 @@ function bentInBy(move, bend) {
   };
 }
 
+const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
+// The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
+const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
+
 /**
  * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
+ * `byNoHand` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from no hand of this drawing:
+ * none of the three moved by `move`, the arrow not the one bent by `bend`.
  */
-function placesFor(text, before, move) {
-  const { places, ...said } = before === undefined
+function placesFor(text, before, move, bend) {
+  const { places: again, ...said } = before === undefined
     ? { places: placeThings(text), news: [], stayed: [], moved: [] }
     : placeAgain(text, before);
+  const places = move === undefined ? again : moveThing(again, text.things, move);
   const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
+  const byHand = placedBetween(again.boxes, places.boxes);
+  const bent = ({ from, to }) => bend !== undefined && bend.from === from && bend.to === to;
   return {
-    places: move === undefined ? places : moveThing(places, text.things, move),
+    places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
+    byNoHand: ({ from, to, over }) => !bent({ from, to }) && [from, to, over].every((name) => !byHand.has(name)),
   };
 }
 
@@ -121,11 +133,13 @@ const SAYS = {
 /**
  * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
  * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
- * keeps what that one passed over, and refuses an arrow passing over a thing anew.
+ * keeps what that one passed over, says what passes over anew where no hand of this drawing put it (`byNoHand`, as
+ * `placesFor` gives it), and refuses the rest, which a hand put there now.
  */
-export function checkedDrawing(page, path, before) {
+function checkedDrawing(page, path, before, byNoHand) {
   const crossings = page.crossings();
-  return { drawing: page.drawingFor(path, before?.crossings ?? crossings), crossings };
+  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(byNoHand)];
+  return { drawing: page.drawingFor(path, seen), crossings };
 }
 // Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
 // there is no move, a thing kept from the SVG, by the move that would put it elsewhere; a thing the text places, nowhere.
@@ -136,6 +150,21 @@ function placedInBy(move, fromSvg) {
   return (name) => (move === undefined ? keptPlace(name) : move.name === name ? moveGiven : undefined);
 }
 
+/**
+ * What draw.mjs writes for the holo text `read` by `readHoloText` at `svgPath`, `writtenIn` naming it for refusals: placed the
+ * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by `move`
+ * and bent by `bend` as the command line gives them; checked, so a Refusal is thrown when it fails a measure.
+ * `{ text, places, said, drawing, crossings }`: the text with the bends of its arrows, where each thing stands, what placing
+ * them again has to say, the drawing and what its arrows pass over.
+ */
+export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
+  const kept = withBends(read.arrows, before?.arrows ?? []);
+  const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
+  const { places, said, byNoHand } = placesFor(text, before, move, bend);
+  const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
+  return { text, places, said, ...checkedDrawing(page, svgPath, before, byNoHand) };
+}
+
 function draw({ textPath, png, excalidraw, move, bend }) {
   const base = textPath.slice(0, -'.holo.md'.length);
   const svgPath = `${base}.svg`;
@@ -143,11 +172,7 @@ function draw({ textPath, png, excalidraw, move, bend }) {
   const read = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, read.problems);
   const before = existsSync(svgPath) ? readPositions(readFileSync(svgPath, 'utf8'), svgPath) : undefined;
-  const kept = withBends(read.arrows, before?.arrows ?? []);
-  const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
-  const { places, said } = placesFor(text, before, move);
-  const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
-  const { drawing, crossings } = checkedDrawing(page, svgPath, before);
+  const { text, places, said, drawing, crossings } = drawingOf(read, before, { move, bend }, svgPath, writtenIn);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows, crossings) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
