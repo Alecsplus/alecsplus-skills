@@ -16,8 +16,9 @@ const DASHED_GRAY = '#9a9a9a';
 const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
 const FENCE_LABEL_SIZE = 16;
-/** The colour of an arrow, and of its label, when the drawing does not choose one. */
+/** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
 export const ARROW_COLOR = '#f2f2f2';
+export const ARROW_LABEL_SIZE = 14;
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
 function lightTint(color) {
@@ -202,8 +203,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: null, startArrowhead: null, endArrowhead: 'arrow',
     });
     if (label) {
-      const { height } = measure(label, 14);
-      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: 14, color, align: 'center' });
+      const { height } = measure(label, ARROW_LABEL_SIZE);
+      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
     }
     marks.push({ kind: 'arrow', name: label, from, to });
   }
