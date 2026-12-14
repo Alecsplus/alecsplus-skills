@@ -77,7 +77,7 @@ function generatedText(seed) {
     }
   };
   fill(0);
-  if (random() < 0.3) lines.splice(Math.floor(random() * lines.length), 0, 'key["plum: the store"]:::legend');
+  if (random() < 0.3) lines.splice(random() < 0.5 ? 0 : lines.length, 0, 'key["plum: the store"]:::legend'); // a legend belongs to the drawing, not to a fence
   for (let count = Math.floor(random() * 2 * names.length); count > 0; count -= 1) {
     const [from, to] = [pick(names), pick(names)];
     if (from !== to) lines.push(`${from} ${pick(['-->', '-.->'])}${random() < 0.3 ? `|${pick(words)}|` : ''} ${to}`);

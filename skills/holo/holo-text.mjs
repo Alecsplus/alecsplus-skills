@@ -175,6 +175,7 @@ function styledThings(statements, declared, arrows, problems) {
     if (fence && kinds.length > 0) problems.push(at(line, `"${name}" is a subgraph, a fence: it takes no ${kinds.join(' or ')} class`));
     if (!fence && kinds.length > 1) problems.push(at(line, `"${name}" is given two kinds of mark: ${kinds.join(' and ')}`));
     if (corner !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a corner word`));
+    if (kind === 'legend' && parent !== null) problems.push(at(line, `"${name}" is a legend entry inside the fence "${parent}": a legend belongs to the drawing, not to a fence`));
     const style = Object.assign({}, ...given.map(([className]) => classDefs.get(className)), styles.get(name));
     return { name, kind, text, corner, parent, style };
   });

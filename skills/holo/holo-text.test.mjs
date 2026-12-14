@@ -130,3 +130,11 @@ test('what a mark cannot be or have is a problem with its line', () => {
     `line ${lineOf(block, block[4])}: class "typo" has no classDef`,
   ]);
 });
+
+test('a legend entry inside a fence is a problem naming the entry, the fence and the line; outside every fence it reads', () => {
+  const block = ['subgraph store["the store"]', '  subgraph shelf[shelf]', '    key["plum: the store"]:::legend', '  end', '  A["MySQL row"]', '  B["Mongo document"]', 'end', 'key2["red: old"]:::legend', 'class B legend'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[2])}: "key" is a legend entry inside the fence "shelf": a legend belongs to the drawing, not to a fence`,
+    `line ${lineOf(block, block[5])}: "B" is a legend entry inside the fence "store": a legend belongs to the drawing, not to a fence`,
+  ]);
+});
