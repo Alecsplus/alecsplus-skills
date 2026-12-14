@@ -1,0 +1,291 @@
+// Where the things of a holo text stand when the text is drawn again, from the positions its drawing carried
+// (positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
+// - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change;
+// - a thing gone from the text is gone;
+// - a new fence around things already drawn wraps them where they stand;
+// - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
+//   ties it to: below it if the first drawing puts it below, beside it if beside; when that place is taken, or an
+//   arrow would cross it, the other places beside what ties it are tried, then the bottom of its fence or drawing;
+// - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new.
+import { cardHeight } from './holo.mjs';
+import {
+  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings,
+} from './layout.mjs';
+
+const SIDES = ['below', 'right', 'left', 'above'];
+const centred = (anchor, { width }) => anchor.x + anchor.width / 2 - width / 2;
+// Where a new thing of this size stands on each side of what ties it; only below does it push down what is under it.
+const BESIDE = {
+  below: (anchor, size) => ({ x: centred(anchor, size), y: anchor.y + anchor.height + COLUMN_GAP }),
+  right: (anchor) => ({ x: anchor.x + anchor.width + SIDE_GAP, y: anchor.y }),
+  left: (anchor, size) => ({ x: anchor.x - SIDE_GAP - size.width, y: anchor.y }),
+  above: (anchor, size) => ({ x: centred(anchor, size), y: anchor.y - COLUMN_GAP - size.height }),
+};
+const PUSHES_DOWN = new Set(['below']);
+
+const bottomOf = ({ y, height }) => y + height;
+const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
+  && one.y < other.y + other.height && other.y < one.y + one.height;
+const across = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width;
+const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
+const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+
+/** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
+function crosses(box, [from, to]) {
+  const spans = [[box.x, box.width], [box.y, box.height]].map(([low, size], axis) => {
+    const step = to[axis] - from[axis];
+    const still = from[axis] > low && from[axis] < low + size ? [-Infinity, Infinity] : [Infinity, -Infinity];
+    return step === 0 ? still : [(low - from[axis]) / step, (low + size - from[axis]) / step].sort((one, other) => one - other);
+  });
+  return Math.max(0, ...spans.map(([enter]) => enter)) < Math.min(1, ...spans.map(([, leave]) => leave));
+}
+
+/** Where a thing at the provisional `box` stands from `anchor`, by the first drawing: the side to try first. */
+function sideOf(box, anchor) {
+  const vertical = box.y >= anchor.y ? 'below' : 'above';
+  const horizontal = box.x >= anchor.x + anchor.width ? 'right' : 'left';
+  return across(box, anchor) ? vertical : horizontal;
+}
+
+const legendKey = (items) => `legend ${items[0].name}`; // a space: no name of a text has one
+
+/**
+ * The drawing being made: a box for every thing and legend placed so far, by key (a thing's name, or a legend key).
+ * Every change happens on a copy, so a place that is not free leaves nothing behind.
+ */
+class Sheet {
+  constructor(byName, boxes = new Map(), legends = new Map()) {
+    this.byName = byName;
+    this.boxes = boxes;
+    this.legends = legends;
+  }
+
+  copy() {
+    return new Sheet(this.byName, new Map([...this.boxes].map(([key, box]) => [key, { ...box }])), new Map(this.legends));
+  }
+
+  containerOf(key) {
+    return this.legends.has(key) ? this.legends.get(key)[0].parent : this.byName.get(key).parent;
+  }
+
+  fencesAround(key) {
+    const fence = this.containerOf(key);
+    return fence === null ? [] : [fence, ...this.fencesAround(fence)];
+  }
+
+  blocksIn(container) {
+    return [...this.boxes.keys()].filter((key) => this.containerOf(key) === container);
+  }
+
+  under(key) {
+    return [...this.boxes.keys()].filter((other) => this.fencesAround(other).includes(key));
+  }
+
+  isFence(key) {
+    return !this.legends.has(key) && this.byName.get(key).kind === 'fence';
+  }
+
+  setLegend(items, x, y) {
+    this.legends.set(legendKey(items), items);
+    this.boxes.set(legendKey(items), { x, y, ...legendFootprint(items) });
+  }
+
+  shift(key, dx, dy) {
+    [key, ...this.under(key)].forEach((moved) => {
+      const box = this.boxes.get(moved);
+      Object.assign(box, { x: box.x + dx, y: box.y + dy });
+    });
+  }
+
+  /** `key` grew or moved down from `before`: what is below it comes down to keep the gap it had (at most a column gap). */
+  makeRoom(key, before) {
+    const box = this.boxes.get(key);
+    const line = bottomOf(before);
+    const below = this.blocksIn(this.containerOf(key))
+      .filter((other) => other !== key && this.boxes.get(other).y >= line && across(this.boxes.get(other), box))
+      .sort((one, other) => this.boxes.get(one).y - this.boxes.get(other).y)
+      .map((other) => ({ other, gap: Math.min(COLUMN_GAP, this.boxes.get(other).y - line) }));
+    for (const { other, gap } of below) {
+      const was = { ...this.boxes.get(other) };
+      const down = bottomOf(box) + gap - was.y;
+      if (down > 0) {
+        this.shift(other, 0, down);
+        this.makeRoom(other, was);
+      }
+    }
+    this.growAround(key);
+  }
+
+  /** The fence `key` is in grows, never shrinks, to hold what it holds with its margin, and makes room in turn. */
+  growAround(key) {
+    const fence = this.containerOf(key);
+    if (fence !== null) {
+      const box = this.boxes.get(fence);
+      const was = { ...box };
+      const held = bounds(this.blocksIn(fence).map((inside) => this.boxes.get(inside)));
+      const left = Math.min(was.x, held.x - FENCE_MARGIN);
+      const right = Math.max(was.x + was.width, held.x + held.width + FENCE_MARGIN);
+      Object.assign(box, { x: left, width: right - left, height: Math.max(bottomOf(was), bottomOf(held) + FENCE_MARGIN) - was.y });
+      if (box.x !== was.x || box.width !== was.width || box.height !== was.height) this.makeRoom(fence, was);
+    }
+  }
+
+  /**
+   * Whether `key`, just placed, has room: below the label of its fence, a lane gap from what stands beside it,
+   * its fences grown over nothing, no arrow of it through another thing, no other arrow through it.
+   */
+  hasRoom(key, arrows) {
+    const box = this.boxes.get(key);
+    const fence = this.containerOf(key);
+    const around = this.fencesAround(key);
+    const own = new Set([key, ...this.under(key)]);
+    const belowLabel = fence === null || box.y >= this.boxes.get(fence).y + headerOf(this.byName.get(fence));
+    const apart = this.blocksIn(fence).every((other) => other === key || !overlaps(grown(box, LANE_GAP), this.boxes.get(other)));
+    const fencesApart = around.every((outer) => this.blocksIn(this.containerOf(outer))
+      .every((other) => other === outer || !overlaps(this.boxes.get(outer), this.boxes.get(other))));
+    const arrowsClear = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to) && !around.includes(from) && !around.includes(to))
+      .every(({ from, to }) => {
+        const segment = [centreOf(this.boxes.get(from)), centreOf(this.boxes.get(to))];
+        const ends = new Set([from, to, ...this.under(from), ...this.under(to)]);
+        const obstacles = [...this.boxes.keys()].filter((other) => !own.has(other) && !ends.has(other) && !this.isFence(other));
+        return own.has(from) === own.has(to)
+          ? own.has(from) || !crosses(box, segment)
+          : obstacles.every((other) => !crosses(this.boxes.get(other), segment));
+      });
+    return belowLabel && apart && fencesApart && arrowsClear;
+  }
+
+  /** Where something new goes when nothing beside what ties it has room: below everything in `container`, at its left. */
+  bottomPlace(container) {
+    const held = this.blocksIn(container).map((key) => this.boxes.get(key));
+    const fence = container === null ? undefined : this.boxes.get(container);
+    const start = fence === undefined ? { x: ORIGIN, y: ORIGIN } : { x: fence.x + FENCE_MARGIN, y: fence.y + headerOf(this.byName.get(container)) };
+    const x = fence === undefined && held.length > 0 ? Math.min(...held.map((box) => box.x)) : start.x;
+    const y = held.length > 0 ? Math.max(...held.map(bottomOf)) + COLUMN_GAP : start.y;
+    return { x, y };
+  }
+
+  /** A new fence around things already on the sheet, wrapping them where they stand. */
+  wrap(fence) {
+    const held = bounds(this.blocksIn(fence.name).map((key) => this.boxes.get(key)));
+    const header = headerOf(fence);
+    this.boxes.set(fence.name, {
+      x: held.x - FENCE_MARGIN, y: held.y - header, width: Math.max(held.width + 2 * FENCE_MARGIN, labelRoom(fence)), height: header + held.height + FENCE_MARGIN,
+    });
+  }
+
+  /** A new legend entry joins the legend of its fence, which grows; with none, it starts one at the bottom. Says where. */
+  addLegendEntry(entry) {
+    const key = [...this.legends.keys()].find((legend) => this.containerOf(legend) === entry.parent);
+    const was = key === undefined ? this.bottomPlace(entry.parent) : this.boxes.get(key);
+    const items = key === undefined ? [entry] : [...this.legends.get(key), entry];
+    this.setLegend(items, was.x, was.y);
+    this.makeRoom(legendKey(items), key === undefined ? { y: was.y - COLUMN_GAP, height: 0 } : was);
+    return key === undefined ? atTheBottom(entry.parent) : 'in the legend';
+  }
+
+  /** The places of the things of the text, in its order, and the legends: what `drawText` draws. */
+  places(things) {
+    return {
+      boxes: new Map(things.filter(({ name }) => this.boxes.has(name)).map(({ name }) => [name, this.boxes.get(name)])),
+      legends: [...this.legends].map(([key, items]) => ({ x: this.boxes.get(key).x, y: this.boxes.get(key).y, items })),
+    };
+  }
+}
+
+const KEPT_SIZE = {
+  card: (thing, stored) => ({ width: stored.width, height: cardHeight(thing.text, { corner: thing.corner }) }),
+  slot: (thing, { width, height }) => ({ width, height }),
+  fence: (thing, { width, height }) => ({ width, height }),
+  person: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
+  claude: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
+  text: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
+};
+
+const atTheBottom = (container) => (container === null ? 'at the bottom' : `at the bottom of ${container}`);
+
+/** Who holds whom in the text: what a fence holds, at any depth, and how deep a thing is. */
+function treeOf(things) {
+  const parentOf = new Map(things.map(({ name, parent }) => [name, parent]));
+  const fencesAround = (name) => (parentOf.get(name) === null ? [] : [parentOf.get(name), ...fencesAround(parentOf.get(name))]);
+  return { under: (name) => things.filter((thing) => fencesAround(thing.name).includes(name)), depth: (name) => fencesAround(name).length };
+}
+
+/**
+ * A copy of the sheet with a new thing and what it holds, as the first drawing lays them out, its top left corner at
+ * `at`; what is below it pushed down when it comes down the column, its fences grown to hold it.
+ */
+function setNew(sheet, root, at, pushesDown, { layout, tree }) {
+  const trial = sheet.copy();
+  const from = layout.boxes.get(root.name);
+  const [dx, dy] = [at.x - from.x, at.y - from.y];
+  const inside = tree.under(root.name);
+  [root, ...inside.filter(({ kind }) => kind !== 'legend')].forEach(({ name }) => {
+    const box = layout.boxes.get(name);
+    trial.boxes.set(name, { ...box, x: box.x + dx, y: box.y + dy });
+  });
+  const holders = new Set([root.name, ...inside.map(({ name }) => name)]);
+  layout.legends.filter(({ items }) => holders.has(items[0].parent)).forEach(({ x, y, items }) => trial.setLegend(items, x + dx, y + dy));
+  if (pushesDown) trial.makeRoom(root.name, { y: at.y - COLUMN_GAP, height: 0 });
+  else trial.growAround(root.name);
+  return trial;
+}
+
+/** The sheet with a new thing placed beside what ties it, or at the bottom when nothing beside has room; and where it went. */
+function placeNew(sheet, root, context) {
+  const own = new Set([root.name, ...context.tree.under(root.name).map(({ name }) => name)]);
+  const siblingOf = (key) => {
+    const outer = sheet.containerOf(key);
+    return outer === root.parent ? key : outer === null ? undefined : siblingOf(outer);
+  };
+  const anchors = [...new Set(context.arrows.filter(({ from, to }) => own.has(from) !== own.has(to))
+    .map(({ from, to }) => (own.has(from) ? to : from)).filter((other) => sheet.boxes.has(other)).map(siblingOf).filter(Boolean))];
+  const size = context.layout.boxes.get(root.name);
+  const tries = anchors.flatMap((anchor) => {
+    const first = sideOf(size, context.layout.boxes.get(anchor));
+    return [first, ...SIDES.filter((side) => side !== first)].map((side) => ({ anchor, side }));
+  });
+  let placed;
+  for (let index = 0; placed === undefined && index < tries.length; index += 1) {
+    const { anchor, side } = tries[index];
+    const trial = setNew(sheet, root, BESIDE[side](sheet.boxes.get(anchor), size), PUSHES_DOWN.has(side), context);
+    if (trial.hasRoom(root.name, context.arrows)) placed = { sheet: trial, where: `beside ${anchor}` };
+  }
+  const noRoom = anchors.length === 0 ? '' : `: no place beside ${anchors.join(', ')} had room`;
+  return placed ?? { sheet: setNew(sheet, root, sheet.bottomPlace(root.parent), true, context), where: `${atTheBottom(root.parent)}${noRoom}` };
+}
+
+/**
+ * Where the things of a holo text read by `readHoloText` stand when it is drawn again from the positions `before`
+ * (as `readPositions` gives them): `{ places, news }`, with `places` as `placeThings` gives them, for `drawText`,
+ * and `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed.
+ */
+export function placeAgain(text, before) {
+  const { things, arrows } = text;
+  const byName = new Map(things.map((thing) => [thing.name, thing]));
+  const tree = treeOf(things);
+  const context = { layout: placeThings(text), tree, arrows };
+  const kept = new Sheet(byName);
+  things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind).forEach((thing) => {
+    const stored = before.boxes.get(thing.name);
+    kept.boxes.set(thing.name, { x: stored.x, y: stored.y, ...KEPT_SIZE[thing.kind](thing, stored) });
+  });
+  before.legends.map(({ names, x, y }) => ({ x, y, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }))
+    .filter(({ items }) => items.length > 0).forEach(({ x, y, items }) => kept.setLegend(items, x, y));
+  const news = [];
+  const wraps = things.filter(({ name, kind }) => kind === 'fence' && !kept.boxes.has(name) && tree.under(name).some((inside) => kept.boxes.has(inside.name)))
+    .sort((one, other) => tree.depth(other.name) - tree.depth(one.name));
+  wraps.forEach((fence) => {
+    kept.wrap(fence);
+    news.push({ name: fence.name, where: 'around its things' });
+  });
+  const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !kept.boxes.has(name) && (parent === null || kept.boxes.has(parent)));
+  const sheet = roots.reduce((current, root) => {
+    const { sheet: next, where } = placeNew(current, root, context);
+    news.push({ name: root.name, where });
+    return next;
+  }, kept);
+  const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
+  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) }));
+  return { places: sheet.places(things), news };
+}
