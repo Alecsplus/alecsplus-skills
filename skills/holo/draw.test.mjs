@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawText, drawingOf } from './draw.mjs';
+import { drawnLine } from './drawn-line.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
@@ -35,6 +36,16 @@ test('the label of an arrow down the column stands beside it; the label of an ar
   assert.ok(besideDown.y > down.start[1] && besideDown.y + besideDown.height < down.end[1], 'between its ends');
   const aboveAcross = textNamed(elements, 'is read by');
   assert.ok(aboveAcross.y + aboveAcross.height <= Math.min(across.start[1], across.end[1]), 'above the arrow');
+});
+
+test('the line drawn for an arrow that the first drawing bends round a card never passes over its own label', () => {
+  const { elements } = drawn(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]',
+    'A -->|becomes| B', 'B -->|is copied to| C', 'C -->|invalidates the row| A'));
+  const back = elements.find(({ type, points }) => type === 'arrow' && points.at(-1)[1] < 0);
+  const line = drawnLine(back.points.map(([x, y]) => [back.x + x, back.y + y]));
+  const label = textNamed(elements, 'invalidates the row');
+  const inside = line.filter(([x, y]) => x > label.x && x < label.x + label.width && y > label.y && y < label.y + label.height);
+  assert.deepEqual(inside, []);
 });
 
 test('colours, opacity, corner words, sizes and dashes reach the page as the block gives them', () => {

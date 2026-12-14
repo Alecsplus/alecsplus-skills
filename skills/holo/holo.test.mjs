@@ -335,7 +335,7 @@ test('an arrow drawn by a script, which says no things, is not judged for what i
   assertSaved(page);
 });
 
-test('an arrow with bends is one element through all its points, with its label beside the middle of its longest stretch when that goes down the page', () => {
+test('an arrow with bends is one element through all its points, with its label beside the middle of its longest stretch as drawn when that goes down the page', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'MySQL row');
   page.card(0, 300, 200, 'shop document');
@@ -345,8 +345,9 @@ test('an arrow with bends is one element through all its points, with its label 
   assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
   assert.deepEqual(arrow.roundness, { type: 2 });
   const label = elements.find(({ text }) => text === 'becomes');
-  assert.equal(label.x, 300 + 14);
-  assert.equal(label.y + label.height / 2, 180);
+  const [x, y] = drawnLine([[200, 30], [300, 30], [300, 330], [200, 330]])[1 * 16 + 8];
+  assert.equal(label.x, x + 14);
+  assert.equal(label.y + label.height / 2, y);
 });
 
 test('the line the page draws for an arrow never passes over its label, whichever way the arrow goes', () => {
