@@ -32,3 +32,15 @@ test('an arrow passes over the things it does not join; a fence, the two things 
   const over = (crossings) => crossings.map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
   assert.deepEqual(over(crossingsAmong(things, [across, intoFence])), ['A-B over K', 'A-B over P', 'A-F over K']);
 });
+
+test('what an arrow passes over is judged on the arc the page draws, not on the straight line between its ends', () => {
+  const things = [
+    { name: 'A', kind: 'card', fence: null, box: { x: -50, y: 75, width: 50, height: 50 } },
+    { name: 'B', kind: 'card', fence: null, box: { x: 800, y: 75, width: 50, height: 50 } },
+    { name: 'K', kind: 'card', fence: null, box: { x: 350, y: 40, width: 100, height: 50 } },
+    { name: 'L', kind: 'card', fence: null, box: { x: 300, y: 92, width: 200, height: 60 } },
+  ];
+  const long = { from: 'A', to: 'B', path: [[0, 100], [800, 100]] };
+  const over = crossingsAmong(things, [long]).map(({ over: { name } }) => name);
+  assert.deepEqual(over, ['K']);
+});

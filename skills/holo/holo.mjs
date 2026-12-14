@@ -4,6 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
+import { handDrawnPoints } from './drawn-line.mjs';
+import { strokesOf } from './strokes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
@@ -30,23 +32,8 @@ const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
 /** The stretch of a path of points, `[start, end]`, that is the longest; the first of those equally long. */
 export function longestStretch(path) {
-  const stretches = path.slice(1).map((point, index) => [path[index], point]);
   const length = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
-  return stretches.reduce((longest, stretch) => (length(stretch) > length(longest) ? stretch : longest));
-}
-
-// An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 12 px at
-// most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
-const BOW_SHARE = 0.05;
-const BOW_AT_MOST = 36;
-
-/** The points the arrow along `path` is drawn through: `path` when it bends, else its two ends with a point beside their middle. */
-function handDrawnPoints(path) {
-  const [from, to] = [path[0], path.at(-1)];
-  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const bow = Math.min(length * BOW_SHARE, BOW_AT_MOST) / (length || 1);
-  const beside = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * bow, (from[1] + to[1]) / 2 - (to[0] - from[0]) * bow];
-  return path.length > 2 ? path : [from, beside, to];
+  return strokesOf(path).reduce((longest, stretch) => (length(stretch) > length(longest) ? stretch : longest));
 }
 
 /** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */

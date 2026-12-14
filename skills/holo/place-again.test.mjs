@@ -266,9 +266,11 @@ test('a card that takes lines more where it would push what is below it onto an 
   const first = placeThings(old);
   const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
   const below = first.boxes.get('K').height + COLUMN_GAP;
-  const arrowAt = below + first.boxes.get('B').height + 10;
+  // The arrow from X to Y, over 720 px long, is drawn as an arc that bows 36 px below the straight line between its
+  // ends, the most an arc bows: the line passes over B, the arc 10 px below it.
+  const arrowAt = below + first.boxes.get('B').height + 10 - 36;
   const centred = (name) => arrowAt - first.boxes.get(name).height / 2;
-  const before = drawnBefore(old, { boxes: new Map([at('K', 0, 0), at('B', 0, below), at('X', 400, centred('X')), at('Y', -400, centred('Y'))]), legends: [] });
+  const before = drawnBefore(old, { boxes: new Map([at('K', 0, 0), at('B', 0, below), at('X', 600, centred('X')), at('Y', -600, centred('Y'))]), legends: [] });
   const { places, stayed, moved } = placeAgain(textOf(...block('shop init<br>for every till')), before);
   assert.deepEqual([stayed, moved], [[], [{ name: 'K', where: 'at the bottom' }]]);
   assert.equal(places.boxes.get('B').y, below);

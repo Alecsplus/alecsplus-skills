@@ -240,7 +240,7 @@ test('an arrow that passes over a thing that is neither its start nor its end is
   const things = {
     card: (page, x, y) => page.card(x, y, 100, 'in the way', { thing: named('C') }),
     slot: (page, x, y) => page.slot(x, y, 100, 40, 'in the way', { thing: named('C') }),
-    person: (page, x, y) => page.person(x + 30, y, 'in the way', { thing: named('C') }),
+    person: (page, x, y) => page.person(x + 40, y, 'in the way', { thing: named('C') }),
     claude: (page, x, y) => page.claude(x + 60, y + 60, 'in the way', { thing: named('C') }),
     text: (page, x, y) => page.text(x, y, 'in the way', { thing: named('C') }),
   };
