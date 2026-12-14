@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bendArrow, nameOfArrow, withBends } from './bends.mjs';
+import { bendArrow, bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { Refusal } from './refusals.mjs';
 
 const arrow = (from, to, label) => ({ from, to, dotted: false, label });
@@ -73,4 +73,13 @@ test('the only arrow between two things is bent by them alone, whatever label it
   const only = [arrow('A', 'B', 'becomes')];
   assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', points: [[5, 6]] }).arrows.map(({ bends }) => bends), [[[5, 6]]]);
   assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', label: 'becomes', points: [[5, 6]] }).arrows.map(({ bends }) => bends), [[[5, 6]]]);
+});
+
+test('several bends are applied in order, the last of an arrow winning, and bentNow is the arrows bent, as they stand in the result', () => {
+  const { arrows: bent, bentNow } = bendArrows(arrows, [
+    { from: 'B', to: 'C', points: [[1, 1]] }, { from: 'A', to: 'B', label: 'becomes', points: [[2, 2]] }, { from: 'B', to: 'C', points: [[3, 3]] },
+  ]);
+  assert.deepEqual(bent.map(({ bends }) => bends), [[[2, 2]], undefined, [[3, 3]]]);
+  assert.deepEqual(bentNow, [bent[2], bent[0]]);
+  assert.deepEqual(bendArrows(arrows, []), { arrows, bentNow: [] });
 });
