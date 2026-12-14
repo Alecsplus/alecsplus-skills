@@ -25,9 +25,16 @@ test('the name of an arrow in the drawing carries its label only when another ar
 
 test('an arrow is bent by the things it joins, with its label when it has one; no points makes it straight again', () => {
   const bent = bendArrow(arrows, { from: 'A', to: 'B', label: 'becomes', points: [[10, 20], [30, 40]] });
-  assert.deepEqual(bent.map(({ bends }) => bends), [[[10, 20], [30, 40]], undefined, undefined]);
-  assert.deepEqual(bendArrow(bent, { from: 'A', to: 'B', label: 'becomes', points: [] }).map(({ bends }) => bends), [[], undefined, undefined]);
-  assert.deepEqual(bendArrow(arrows, { from: 'A', to: 'B', points: [[5, 6]] }).map(({ bends }) => bends), [undefined, [[5, 6]], undefined]);
+  assert.deepEqual(bent.arrows.map(({ bends }) => bends), [[[10, 20], [30, 40]], undefined, undefined]);
+  assert.deepEqual(bendArrow(bent.arrows, { from: 'A', to: 'B', label: 'becomes', points: [] }).arrows.map(({ bends }) => bends), [[], undefined, undefined]);
+  assert.deepEqual(bendArrow(arrows, { from: 'A', to: 'B', points: [[5, 6]] }).arrows.map(({ bends }) => bends), [undefined, [[5, 6]], undefined]);
+});
+
+test('bending says which arrow it bent, as the arrow the text has now and not as a way to find it among the arrows', () => {
+  const { arrows: bent, bentNow } = bendArrow(arrows, { from: 'A', to: 'B', label: 'becomes', points: [[10, 20]] });
+  assert.deepEqual(bentNow, [{ ...arrow('A', 'B', 'becomes'), bends: [[10, 20]] }]);
+  assert.ok(bent.includes(bentNow[0]));
+  assert.deepEqual(bendArrow(arrows, { from: 'B', to: 'C', points: [] }).bentNow, [{ ...arrow('B', 'C'), bends: [] }]);
 });
 
 test('an arrow the text does not have is refused by its things and label; one of several between the same things, asked with no label, by the labels it can take', () => {
@@ -45,6 +52,6 @@ test('an arrow the text does not have is refused by its things and label; one of
 
 test('the only arrow between two things is bent by them alone, whatever label it has', () => {
   const only = [arrow('A', 'B', 'becomes')];
-  assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', points: [[5, 6]] }).map(({ bends }) => bends), [[[5, 6]]]);
-  assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', label: 'becomes', points: [[5, 6]] }).map(({ bends }) => bends), [[[5, 6]]]);
+  assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', points: [[5, 6]] }).arrows.map(({ bends }) => bends), [[[5, 6]]]);
+  assert.deepEqual(bendArrow(only, { from: 'A', to: 'B', label: 'becomes', points: [[5, 6]] }).arrows.map(({ bends }) => bends), [[[5, 6]]]);
 });
