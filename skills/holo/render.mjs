@@ -5,24 +5,13 @@ import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'no
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
+import { cssFontFamily, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 
 const MARGIN = 20;
 const ARROWHEAD_LENGTH = 15;
-const FONT_FAMILIES = { 1: 'Virgil, Excalifont, cursive', 2: 'Helvetica, Arial, sans-serif', 3: '"Cascadia Code", monospace', 5: 'Excalifont, Virgil, cursive' };
-// Excalifont comes split by unicode range, as Excalidraw ships it (vendor/excalifont/<hash>.woff2).
-const EXCALIFONT_RANGES = {
-  a88b72a24fb54c9f94e3b5fdaa7481c9: 'U+20-7e,U+a0-a3,U+a5-a6,U+a8-ab,U+ad-b1,U+b4,U+b6-b8,U+ba-ff,U+131,U+152-153,U+2bc,U+2c6,U+2da,U+2dc,U+304,U+308,U+2013-2014,U+2018-201a,U+201c-201e,U+2020,U+2022,U+2024-2026,U+2030,U+2039-203a,U+20ac,U+2122,U+2212',
-  be310b9bcd4f1a43f571c46df7809174: 'U+100-130,U+132-137,U+139-149,U+14c-151,U+154-17e,U+192,U+1fc-1ff,U+218-21b,U+237,U+1e80-1e85,U+1ef2-1ef3,U+2113',
-  b9dcf9d2e50a1eaf42fc664b50a3fd0d: 'U+400-45f,U+490-491,U+2116',
-  '41b173a47b57366892116a575a43e2b6': 'U+37e,U+384-38a,U+38c,U+38e-393,U+395-3a1,U+3a3-3a8,U+3aa-3cf,U+3d7',
-  '3f2c5db56cc93c5a6873b1361d730c16': 'U+2c7,U+2d8-2d9,U+2db,U+2dd,U+302,U+306-307,U+30a-30c,U+326-328,U+212e,U+2211,U+fb01-fb02',
-  '349fac6ca4700ffec595a7150a0d1e1d': 'U+462-463,U+472-475,U+4d8-4d9,U+4e2-4e3,U+4e6-4e9,U+4ee-4ef',
-  '623ccf21b21ef6b3a0d87738f77eb071': 'U+300-301,U+303',
-};
 const SCALE = 2;
 const WINDOW_EXTRA_HEIGHT = 200; // headless Chrome paints a viewport shorter than --window-size; the PNG is cropped back after
 const BROWSER_NAMES = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
@@ -105,7 +94,7 @@ function textMarkup(element) {
   const step = fontSize * (element.lineHeight || 1.25);
   const anchor = { center: 'middle', right: 'end' }[element.textAlign] || 'start';
   const anchorX = element.x + ({ center: element.width / 2, right: element.width }[element.textAlign] || 0);
-  const family = FONT_FAMILIES[element.fontFamily] || FONT_FAMILIES[5];
+  const family = cssFontFamily(element.fontFamily);
   return element.text.split('\n').map((line, index) => {
     const baseline = element.y + step * 0.8 + index * step;
     return `<text x="${anchorX}" y="${baseline}" font-size="${fontSize}" font-family='${family}' text-anchor="${anchor}" fill="${element.strokeColor}" xml:space="preserve">${escapeXml(line)}</text>`;
@@ -175,12 +164,10 @@ export function renderSvg(drawing, { metadata } = {}) {
   const top = boundsTop - MARGIN;
   const width = Math.ceil(boundsRight + MARGIN - left);
   const height = Math.ceil(boundsBottom + MARGIN - top);
-  const vendorDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor');
-  const fontFace = (family, file, range) => `@font-face { font-family: ${family};${range ? ` unicode-range: ${range};` : ''} src: url(data:font/woff2;base64,${readFileSync(path.join(vendorDirectory, file)).toString('base64')}) format("woff2"); }`;
-  const fontFaces = fontFace('Virgil', 'Virgil-Regular.woff2')
-    + Object.entries(EXCALIFONT_RANGES).map(([hash, range]) => fontFace('Excalifont', `excalifont/${hash}.woff2`, range)).join('');
+  const { css, uncovered } = embeddedFonts(drawing.elements.filter((element) => !element.isDeleted && element.type === 'text'));
+  uncovered.forEach((missing) => process.stderr.write(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
-    + `<style>${fontFaces}</style>${metadata === undefined ? '' : `<metadata>${metadata}</metadata>`}`
+    + `${css === '' ? '' : `<style>${css}</style>`}${metadata === undefined ? '' : `<metadata>${metadata}</metadata>`}`
     + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}</svg>`;
   return { svg, width, height, background };
 }
