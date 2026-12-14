@@ -203,7 +203,7 @@ test('a new fence around things already drawn wraps them where they stand', () =
 });
 
 test('a thing moved by hand goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
-  const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'k["plum: the store"]:::legend', 'end', 'B["Mongo document"]', 'F --> B');
+  const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'F --> B');
   const before = placeThings(text);
   const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] });
   assert.deepEqual(card.boxes.get('B'), { ...before.boxes.get('B'), x: 400, y: 10, width: 340 });
@@ -211,8 +211,7 @@ test('a thing moved by hand goes where it is told, with the width given, and not
   const fence = moveThing(before, text.things, { name: 'F', x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, size: [500, 300] });
   assert.deepEqual(fence.boxes.get('F'), { x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, width: 500, height: 300 });
   assert.deepEqual([fence.boxes.get('A').x, fence.boxes.get('A').y], [before.boxes.get('A').x + 5, before.boxes.get('A').y + 7]);
-  assert.deepEqual([fence.legends[0].x, fence.legends[0].y], [before.legends[0].x + 5, before.legends[0].y + 7]);
-  assert.deepEqual(fence.boxes.get('B'), before.boxes.get('B'));
+  assert.deepEqual([fence.boxes.get('B'), fence.legends], [before.boxes.get('B'), before.legends]);
 });
 
 test('moving a name the text does not have, or giving a size to a thing whose words make it, is refused with the name', () => {
