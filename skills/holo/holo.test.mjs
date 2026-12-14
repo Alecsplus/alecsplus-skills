@@ -287,6 +287,45 @@ test('the page gives what its arrows pass over, once for two arrows between the 
   assert.ok(page.drawingFor('topic.excalidraw', page.crossings()).elements.length > 0);
 });
 
+const labelOn = (page, content) => page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === content);
+
+test('an arrow of a text that passes over the label of another is given by the page, by the arrow that label belongs to, and is not refused', () => {
+  const page = holo({ says, sources });
+  arrowBetweenAAndB(page, { label: 'becomes' });
+  page.card(400, 160, 100, 'cache', { thing: named('C') });
+  page.card(-150, 160, 100, 'log', { thing: named('D') });
+  // Through a bend on its straight line, so that it is drawn straight, across the label beside the arrow from A to B.
+  page.arrow([400, 177], [-50, 177], { bends: [[175, 177]], joins: { from: 'C', to: 'D' } });
+  const { x, y, width, height } = labelOn(page, 'becomes');
+  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', overLabel: { from: 'A', to: 'B', label: 'becomes', box: { x, y, width, height } } }]);
+  assertSaved(page);
+});
+
+test('the label of an arrow stands on its other side when its own covers a thing or the label of an arrow drawn before it', () => {
+  const overCard = holo({ says, sources });
+  overCard.card(0, 0, 200, 'one row');
+  overCard.card(0, 300, 200, 'one document');
+  overCard.card(120, 150, 100, 'beside');
+  overCard.arrow([100, 54], [100, 300], { label: 'becomes' });
+  const moved = labelOn(overCard, 'becomes');
+  assert.ok(moved.x + moved.width <= 100, JSON.stringify(moved));
+  const overLabel = holo({ says, sources });
+  arrowBetweenAAndB(overLabel, { label: 'becomes' });
+  overLabel.arrow([110, 54], [110, 300], { label: 'is copied to' });
+  const [first, second] = ['becomes', 'is copied to'].map((content) => labelOn(overLabel, content));
+  assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
+});
+
+test('arrows drawn together keep their labels clear of the lines of each other, also of those drawn after them', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'one row');
+  page.card(0, 300, 200, 'one document');
+  // The second through a bend on its straight line, so that it is drawn straight, where the label of the first stands first.
+  page.arrows([{ from: [100, 54], to: [100, 300], label: 'becomes' }, { from: [150, 54], to: [150, 300], bends: [[150, 177]] }]);
+  const label = labelOn(page, 'becomes');
+  assert.ok(label.x + label.width <= 100, JSON.stringify(label));
+});
+
 test('an arrow drawn by a script, which says no things, is not judged for what it passes over', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'one row');
@@ -296,7 +335,7 @@ test('an arrow drawn by a script, which says no things, is not judged for what i
   assertSaved(page);
 });
 
-test('an arrow with bends is one element through all its points, with its label above the middle of its longest stretch', () => {
+test('an arrow with bends is one element through all its points, with its label beside the middle of its longest stretch when that goes down the page', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'MySQL row');
   page.card(0, 300, 200, 'shop document');
@@ -306,9 +345,8 @@ test('an arrow with bends is one element through all its points, with its label 
   assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
   assert.deepEqual(arrow.roundness, { type: 2 });
   const label = elements.find(({ text }) => text === 'becomes');
-  const [middleX, middleY] = drawnLine([[200, 30], [300, 30], [300, 330], [200, 330]])[16 + 8];
-  assert.equal(label.x + label.width / 2, middleX);
-  assert.equal(label.y + label.height + 8, middleY);
+  assert.equal(label.x, 300 + 14);
+  assert.equal(label.y + label.height / 2, 180);
 });
 
 test('the line the page draws for an arrow never passes over its label, whichever way the arrow goes', () => {

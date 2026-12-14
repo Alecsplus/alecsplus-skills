@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
-import { crosses, crossingsAmong, strokesOf } from './strokes.mjs';
+import { covers, crosses, crossingsAmong, passingOver, strokesOf } from './strokes.mjs';
 
 const box = { x: 100, y: 100, width: 100, height: 50 };
 
@@ -29,8 +29,8 @@ test('an arrow passes over the things it does not join; a fence, the two things 
     { name: 'P', kind: 'person', fence: 'G', box: at(200) },
     { name: 'B', kind: 'card', fence: 'F', box: at(350) },
   ];
-  const across = { from: 'A', to: 'B', path: [[25, 25], [375, 25]] };
-  const intoFence = { from: 'A', to: 'F', path: [[25, 25], [375, 25]] };
+  const across = { from: 'A', to: 'B', line: drawnLine([[25, 25], [375, 25]]) };
+  const intoFence = { from: 'A', to: 'F', line: drawnLine([[25, 25], [375, 25]]) };
   const over = (crossings) => crossings.map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
   assert.deepEqual(over(crossingsAmong(things, [across, intoFence])), ['A-B over K', 'A-B over P', 'A-F over K']);
 });
@@ -42,9 +42,35 @@ test('what an arrow passes over is judged on the arc the page draws, not on the 
     { name: 'K', kind: 'card', fence: null, box: { x: 350, y: 40, width: 100, height: 50 } },
     { name: 'L', kind: 'card', fence: null, box: { x: 300, y: 92, width: 200, height: 60 } },
   ];
-  const long = { from: 'A', to: 'B', path: [[0, 100], [800, 100]] };
+  const long = { from: 'A', to: 'B', line: drawnLine([[0, 100], [800, 100]]) };
   const over = crossingsAmong(things, [long]).map(({ over: { name } }) => name);
   assert.deepEqual(over, ['K']);
+});
+
+test('the line of an arrow passes over the label of another arrow, never over its own; a label over the label of an arrow before it is said', () => {
+  const at = (x, y) => ({ x, y, width: 50, height: 50 });
+  const things = [['A', at(0, 0)], ['B', at(350, 0)], ['C', at(175, -250)], ['D', at(175, 200)]]
+    .map(([name, box]) => ({ name, kind: 'card', fence: null, box }));
+  // Each through a bend on its straight line, so that it is drawn straight.
+  const across = { from: 'A', to: 'B', line: drawnLine([[25, 25], [200, 25], [375, 25]]), labelBox: { x: 150, y: 15, width: 60, height: 20 } };
+  const down = { from: 'C', to: 'D', line: drawnLine([[200, -200], [200, 0], [200, 200]]), labelBox: { x: 160, y: 20, width: 60, height: 20 } };
+  const named = ({ from, to }) => `${from}-${to}`;
+  const said = crossingsAmong(things, [across, down])
+    .map(({ arrow, part, over }) => `${named(arrow)} ${part} over ${over.kind === 'label' ? `label ${named(over.arrow)}` : over.name}`);
+  assert.deepEqual(said, ['A-B line over label C-D', 'C-D line over label A-B', 'C-D label over label A-B']);
+});
+
+test('a box is covered by what an arrow may not pass over, the boxes of labels and the lines drawn; not by a fence, nor by what only touches it', () => {
+  const around = {
+    things: [{ kind: 'card', box }, { kind: 'fence', box: { x: 0, y: 0, width: 600, height: 600 } }],
+    labels: [{ x: 300, y: 300, width: 60, height: 20 }],
+    passing: [passingOver([[500, 0], [500, 300], [500, 600]])],
+  };
+  assert.equal(covers({ x: 150, y: 140, width: 60, height: 20 }, around), true);
+  assert.equal(covers({ x: 330, y: 310, width: 60, height: 20 }, around), true);
+  assert.equal(covers({ x: 480, y: 100, width: 60, height: 20 }, around), true);
+  assert.equal(covers({ x: 200, y: 200, width: 60, height: 20 }, around), false);
+  assert.equal(covers({ x: 200, y: 100, width: 60, height: 20 }, around), false);
 });
 
 // `crossingsAmong` as it was before it set aside the things apart from the line's rectangle: every stroke of every arrow
@@ -54,9 +80,9 @@ function crossingsAmongEachStroke(things, arrows) {
   const obstacles = things.filter(({ kind }) => ['card', 'slot', 'person', 'claude', 'text'].includes(kind));
   return arrows.flatMap((arrow) => {
     const joined = (name) => [name, ...fencesAround(name, (held) => fenceOf.get(held))].some((holder) => holder === arrow.from || holder === arrow.to);
-    const strokes = strokesOf(drawnLine(arrow.path));
+    const strokes = strokesOf(arrow.line);
     return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
-      .map((over) => ({ arrow, over }));
+      .map((over) => ({ arrow, part: 'line', over }));
   });
 }
 
@@ -80,7 +106,7 @@ test('setting aside what lies apart from the line gives the same crossings as me
     }));
     const arrows = Array.from({ length: 1 + next(8) }, () => ({
       from: `T${next(things.length)}`, to: `T${next(things.length)}`,
-      path: Array.from({ length: 2 + next(3) }, () => [next(40) * 20, next(30) * 20]),
+      line: drawnLine(Array.from({ length: 2 + next(3) }, () => [next(40) * 20, next(30) * 20])),
     }));
     assert.deepEqual(crossingsAmong(things, arrows), crossingsAmongEachStroke(things, arrows), `seed ${seed}`);
   }

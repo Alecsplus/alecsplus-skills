@@ -4,8 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
-import { handDrawnPoints, labelBox, longestStretchIndex } from './drawn-line.mjs';
-import { strokesOf } from './strokes.mjs';
+import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
+import { covers, passingOver } from './strokes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
@@ -19,7 +19,7 @@ const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
 const FENCE_LABEL_SIZE = 16;
 /** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
-export const ARROW_COLOR = '#f2f2f2';
+const ARROW_COLOR = '#f2f2f2';
 export const ARROW_LABEL_SIZE = 14;
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
@@ -29,11 +29,6 @@ function lightTint(color) {
 }
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
-
-/** The stretch of a path of points, `[start, end]`, that is the longest; the first of those equally long. */
-export function longestStretch(path) {
-  return strokesOf(path)[longestStretchIndex(path)];
-}
 
 /** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
 export function measure(text, size) {
@@ -221,12 +216,37 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /**
-   * An arrow from `from` to `to`, through the points of `bends` in order; its label beside the middle of its longest stretch as drawn
-   * (drawn-line.mjs), on the side the arc does not bow to.
+   * Where the label `content` of the arrow along `path` stands: of the two places beside it (`labelBoxes`, drawn-line.mjs),
+   * the first that covers no thing an arrow may not pass over and no label drawn before it, and that the line of no other
+   * arrow passes over, `passing` being what each of those lines passes over (`passingOver`, strokes.mjs); else the first.
+   */
+  function labelPlace(path, content, passing) {
+    const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
+    const labels = marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
+    return places.find((place) => !covers(place, { things: marks, labels, passing })) ?? places[0];
+  }
+
+  /**
+   * Arrows drawn together, in order, each `{ from, to, ...options }` as `arrow` takes it: the label of each keeps clear of
+   * the lines of the arrows on the page and of all of these, also of those drawn after it.
+   */
+  function arrows(list) {
+    const lines = list.map(({ from, to, bends = [] }) => drawnLine([from, ...bends, to]));
+    const passing = [...marks.filter(({ kind }) => kind === 'arrow').map(({ line }) => line), ...lines].map(passingOver);
+    const drawnBefore = passing.length - lines.length;
+    list.forEach((one, index) => drawArrow(one, lines[index], passing.filter((_, at) => at !== drawnBefore + index)));
+  }
+
+  /**
+   * An arrow from `from` to `to`, through the points of `bends` in order; its label beside the middle of its longest stretch
+   * (`labelPlace`), its box kept with the arrow as `labelBox`.
    * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
-  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label, bends = [], joins } = {}) {
+  const arrow = (from, to, options = {}) => arrows([{ from, to, ...options }]);
+
+  // An arrow as `arrow` draws it, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
+  function drawArrow({ from, to, dotted = false, color = ARROW_COLOR, width = 2, label, bends = [], joins }, pageLine, passing) {
     const path = [from, ...bends, to];
     const drawn = handDrawnPoints(path);
     const [left, top] = [0, 1].map((axis) => Math.min(...drawn.map((point) => point[axis])));
@@ -235,11 +255,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: width,
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: { type: 2 }, startArrowhead: null, endArrowhead: 'arrow',
     });
-    if (label) {
-      const { x, y } = labelBox(path, measure(label, ARROW_LABEL_SIZE));
-      unmarkedText(x, y, label, { size: ARROW_LABEL_SIZE, color });
-    }
-    marks.push({ kind: 'arrow', name: label, from, to, bends, joins });
+    const labelBox = label ? labelPlace(path, label, passing) : undefined;
+    if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color });
+    marks.push({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });
   }
 
   function legend(x, y, items) {
@@ -281,5 +299,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, line, legend, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, legend, crossings, drawingFor, save };
 }

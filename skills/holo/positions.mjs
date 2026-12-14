@@ -10,11 +10,12 @@
 //   </holo-places>
 // The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
 // and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
-// has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new.
+// has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new:
+// an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 
-import { Refusal } from './refusals.mjs';
+import { Refusal, isOverThing } from './refusals.mjs';
 
 const VERSION = '1';
 const PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;
@@ -26,7 +27,8 @@ const xmlSafe = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replac
 /**
  * The positions of a drawing, as markup for the metadata of its SVG: the box of every thing of a holo text read by
  * `readHoloText`, placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
- * `arrows` (`{ from, to, label, bends }`) that have some, and what they pass over, `crossings` (`[{ from, to, over }]`).
+ * `arrows` (`{ from, to, label, bends }`) that have some, and the things they pass over, of `crossings` as `crossingsOf`
+ * (refusals.mjs) gives them.
  */
 export function positionsMarkup({ boxes, legends }, things, arrows = [], crossings = []) {
   const entries = [
@@ -36,7 +38,7 @@ export function positionsMarkup({ boxes, legends }, things, arrows = [], crossin
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
     ...arrows.filter(({ bends = [] }) => bends.length > 0).map(({ from, to, label, bends }) => ({ kind: 'arrow', from, to, label, bends })),
-    ...crossings.map(({ from, to, over }) => ({ kind: 'crossing', from, to, over })),
+    ...crossings.filter(isOverThing).map(({ from, to, over }) => ({ kind: 'crossing', from, to, over })),
   ];
   return `<holo-places version="${VERSION}">\n${entries.map((entry) => `${xmlSafe(entry)}\n`).join('')}</holo-places>`;
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
 // [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and places what it says: the first time as
-// layout.mjs lays it out, each arrow that passes over a thing turned around it when a detour clears it (detours.mjs), its
-// bends kept as those of --bend; then where the drawing before put each thing, read back from its SVG (positions.mjs,
+// layout.mjs lays it out, each arrow that passes over a thing, or then over the label of another, turned around it when a
+// detour clears it (detours.mjs), its bends kept as those of --bend; then where the drawing before put each thing, read back from its SVG (positions.mjs,
 // place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
 // pass through points (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in later drawings (bends.mjs). Then it draws its
 // arrows (arrow-ends.mjs) on a page of holo.mjs and
@@ -10,14 +10,15 @@
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
 // nothing of a thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
-// (`dropped bends:`), each arrow that passes over a thing it does not join, and the sentence and its sources.
+// (`dropped bends:`), each arrow that passes over a thing it does not join or the label of another arrow, each label over
+// another, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
 // only when a hand brings it (a --move or a --bend given): what the same drawing made with no hand has too, whether
 // the text brings it (a thing, a line, a word, an arrow) or placing things again puts it, passes, said.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
+import { holo, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { arrowPaths } from './arrow-ends.mjs';
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
@@ -31,7 +32,6 @@ import { renderSvg, writePng } from './render.mjs';
 
 const CARD_COLOR = '#2b3340';
 const FENCE_COLOR = '#1f4e8c';
-const LABEL_BESIDE = 14;
 
 const figureAt = (thing, box) => {
   const [dx, dy] = footprint(thing).at;
@@ -68,19 +68,10 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
     DRAWERS[thing.kind](page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
   for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ sample: 'card', color: fill ?? CARD_COLOR, text })));
-  arrowPaths(arrows, things, boxes).forEach((path, index) => {
-    const { dotted, label, color } = arrows[index];
-    const [start, end] = longestStretch(path);
-    const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-    page.arrow(path[0], path.at(-1), {
-      dotted, color, label: steep ? undefined : label, bends: path.slice(1, -1),
-      joins: { from: arrows[index].from, to: arrows[index].to, label, placed: bentIn(arrows[index], arrows) },
-    });
-    if (steep && label) {
-      const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
-      page.text(middle[0] + LABEL_BESIDE, middle[1] - measure(label, ARROW_LABEL_SIZE).height / 2, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_COLOR });
-    }
-  });
+  page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
+    const { from, to, dotted, label, color } = arrows[index];
+    return { from: path[0], to: path.at(-1), dotted, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };
+  }));
   return page;
 }
 
@@ -152,8 +143,10 @@ function fixedIn({ thing, bend, handed }) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
+// A label by its words and the arrow it belongs to: two arrows can have the same words.
+const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
 // What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
-// then of each arrow passing over a thing, by `crossingsOf` (refusals.mjs).
+// then of each arrow passing over a thing or a label, and each label over another, by `crossingsOf` (refusals.mjs).
 const SAYS = {
   stayed: ({ name, was, size }) => [
     ...(size.width > was.width ? [`wider: ${name}, ${size.width} px so its words fit`] : []),
@@ -162,7 +155,7 @@ const SAYS = {
   moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
   news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
   dropped: ({ from, to, label }) => [`dropped bends: arrow ${from} → ${to}${label === undefined ? '' : ` labelled "${label}"`}`],
-  crosses: ({ from, to, over }) => [`crosses: arrow ${from} → ${to} over ${over}`],
+  crosses: ({ from, to, label, over, overLabel }) => [`crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${over ?? labelSaid(overLabel)}`],
 };
 
 /**

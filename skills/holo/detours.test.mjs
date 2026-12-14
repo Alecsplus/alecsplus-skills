@@ -27,3 +27,15 @@ test('a detour that brings another arrow over a thing is not taken', () => {
   const bringing = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => another)];
   assert.deepEqual(detoured(ring, boxes, bringing)[2].bends, [[-30, 125]]);
 });
+
+test('an arrow that passes over the label of another on the whole page is turned around it, when the whole page finds the detour clean', () => {
+  const label = { from: 'A', to: 'B', label: 'reads', box: { x: 200, y: 300, width: 60, height: 20 } };
+  // On the left of that label, the label of the arrow from C to A would stand where the arrow from A to B passes.
+  const own = { from: 'C', to: 'A', label: 'writes', box: { x: 0, y: 0, width: 60, height: 20 } };
+  const page = (overOwn) => (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => [
+    ...(bends.length === 0 ? [{ from: 'C', to: 'A', overLabel: label }] : []),
+    ...(arrows.length === ring.length && overOwn(bends) ? [{ from: 'A', to: 'B', overLabel: own }] : []),
+  ]);
+  assert.deepEqual(detoured(ring, boxes, page(() => false))[2].bends, [[110, 310]]);
+  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, []);
+});

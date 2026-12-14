@@ -9,6 +9,7 @@ import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
+import { isOverThing } from './refusals.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
 const renderPath = new URL('./render.mjs', import.meta.url).pathname;
@@ -92,12 +93,17 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 // How many of the 1000 generated texts have, at the first drawing, an arrow passing over a thing no detour took it around:
 // 244 before the first drawing turned arrows around things.
 const CROSSED_AT_MOST = 68;
+// How many have a label over another, or an arrow over a label, that neither its other side nor a detour took away:
+// 147 with labels only on their free side, before the first drawing turned arrows around them.
+const LABELS_CROSSED_AT_MOST = 111;
 
-test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing', () => {
+test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered', () => {
   let crossed = 0;
+  let labelsCrossed = 0;
   for (let seed = 1; seed <= 1000; seed += 1) {
     const { text, places: { boxes }, crossings } = drawn(generatedText(seed));
-    crossed += crossings.length > 0 ? 1 : 0;
+    crossed += crossings.some(isOverThing) ? 1 : 0;
+    labelsCrossed += crossings.some((crossing) => !isOverThing(crossing)) ? 1 : 0;
     const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
     const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
     const placed = text.things.filter(({ kind }) => kind !== 'legend');
@@ -109,6 +115,7 @@ test('the drawing of a valid text passes every measure at the first go, what its
     }
   }
   assert.ok(crossed <= CROSSED_AT_MOST, `${crossed} first drawings have an arrow passing over a thing`);
+  assert.ok(labelsCrossed <= LABELS_CROSSED_AT_MOST, `${labelsCrossed} first drawings have a label covered`);
 });
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
@@ -681,18 +688,49 @@ test('a card added in a fence with an arrow to it is drawn again and said, with 
   });
 });
 
+// The block of the holo of evolvo, where two labels stood one on the other and an arrow passed over a label.
+const EVOLVO = [
+  'padrone["padrone di casa"]:::persona',
+  'subgraph repo["repo evolvo: il motore"]', 'ingest["ingest<br>telegram, terminale, carteggio"]', 'porta["porta d\'ingresso<br>ingresso-dell-evento"]',
+  'motore["engine<br>index.ts, coda"]', 'runner["runner<br>sveglia il job"]', 'imbuto["imbuto<br>5 controlli"]',
+  'exec["executors<br>chat.send, registro.add"]', 'mani["mani<br>operaio nel recinto"]', 'end',
+  'subgraph casa["casa: cartella di dati"]', 'carte["carta, chiavi, nucleo"]', 'personaggio["personaggio<br>quaderno, scheda"]', 'journal["journal e registro"]', 'end',
+  'pompiere["pompiere<br>fuori dal motore"]',
+  'padrone -->|scrive| ingest', 'ingest -->|consegna l\'evento| porta', 'porta -->|accoda| motore', 'motore -->|sveglia| runner',
+  'runner -->|legge| personaggio', 'runner -->|propone azioni| imbuto', 'imbuto -->|chiede il sì| padrone', 'imbuto -->|lascia passare| exec',
+  'exec -->|scrive| journal', 'exec -->|manda| mani', 'motore -.->|legge| carte', 'pompiere -.->|rianima| motore', 'classDef persona fill:#fde7c8',
+];
+
+test('the first drawing of evolvo has no label over another and no arrow over a label', () => {
+  const { crossings, elements } = drawn(textOf(...EVOLVO));
+  assert.deepEqual(crossings.filter((crossing) => !isOverThing(crossing)), []);
+  const labels = elements.filter(({ type, fontSize }) => type === 'text' && fontSize === 14);
+  const overlapping = labels.flatMap((label, index) => labels.slice(index + 1).filter((other) => !apart(label, other)).map((other) => `${label.text} on ${other.text}`));
+  assert.deepEqual(overlapping, []);
+});
+
+test('an arrow the text adds over the label of another arrow is drawn and said, by the words of that label and its arrow', () => {
+  inDirectory((directory, write) => {
+    const cards = ['A["one row"]', 'B["one document"]', 'C["cache"]', 'D["log"]'];
+    write('store', ...cards);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { boxes } = placesIn(join(directory, 'store.svg'));
+    // A and B on one row, C above the middle between them and D below it: the arrow from C to D passes over the label
+    // of the arrow from A to B, which stands below the middle of it.
+    const middle = (boxes.get('A').width + 600) / 2;
+    const moves = [['A', 0, 300], ['B', 600, 300], ['C', middle - boxes.get('C').width / 2, 0], ['D', middle - boxes.get('D').width / 2, 600]];
+    assert.equal(run(directory, drawPath, 'store.holo.md', ...moves.flatMap(([name, x, y]) => ['--move', name, `${x}`, `${y}`]), '--no-png').status, 0);
+    write('store', ...cards, 'A -->|is read every night by| B', 'C --> D');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^crosses: arrow C → D over label "is read every night by" of A → B$/m);
+    assert.deepEqual(placesIn(join(directory, 'store.svg')).crossings, []);
+  });
+});
+
 test('an arrow the text adds between things that were there, passing over cards, is drawn again and said, never refused', () => {
   inDirectory((directory, write) => {
-    const evolvo = (...added) => write('evolvo',
-      'padrone["padrone di casa"]:::persona',
-      'subgraph repo["repo evolvo: il motore"]', 'ingest["ingest<br>telegram, terminale, carteggio"]', 'porta["porta d\'ingresso<br>ingresso-dell-evento"]',
-      'motore["engine<br>index.ts, coda"]', 'runner["runner<br>sveglia il job"]', 'imbuto["imbuto<br>5 controlli"]',
-      'exec["executors<br>chat.send, registro.add"]', 'mani["mani<br>operaio nel recinto"]', 'end',
-      'subgraph casa["casa: cartella di dati"]', 'carte["carta, chiavi, nucleo"]', 'personaggio["personaggio<br>quaderno, scheda"]', 'journal["journal e registro"]', 'end',
-      'pompiere["pompiere<br>fuori dal motore"]',
-      'padrone -->|scrive| ingest', 'ingest -->|consegna l\'evento| porta', 'porta -->|accoda| motore', 'motore -->|sveglia| runner',
-      'runner -->|legge| personaggio', 'runner -->|propone azioni| imbuto', 'imbuto -->|chiede il sì| padrone', 'imbuto -->|lascia passare| exec',
-      'exec -->|scrive| journal', 'exec -->|manda| mani', 'motore -.->|legge| carte', 'pompiere -.->|rianima| motore', 'classDef persona fill:#fde7c8', ...added);
+    const evolvo = (...added) => write('evolvo', ...EVOLVO, ...added);
     evolvo();
     assert.equal(run(directory, drawPath, 'evolvo.holo.md', '--no-png').status, 0);
     evolvo('padrone -->|legge| journal');

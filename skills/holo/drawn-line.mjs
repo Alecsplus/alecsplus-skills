@@ -9,8 +9,9 @@ const BOW_AT_MOST = 36;
 // Even, so the middle of a stretch is one of them.
 const STEPS = 16;
 
-// How far from the drawn line its label stands.
+// How far from the drawn line its label stands: above or below a stretch that goes across, beside one that goes down the page.
 const LABEL_GAP = 8;
+const LABEL_BESIDE = 14;
 
 const lengthOf = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
 
@@ -20,12 +21,17 @@ const leftOf = ([ax, ay], [bx, by]) => {
   return [(by - ay) / length, -(bx - ax) / length];
 };
 
+/** How far, and which way, an arrow with no bends from `from` to `to` bows at its middle: `[x, y]` from the straight line. */
+const bowOf = (from, to) => {
+  const bow = Math.min(Math.hypot(to[0] - from[0], to[1] - from[1]) * BOW_SHARE, BOW_AT_MOST);
+  return leftOf(from, to).map((step) => step * bow);
+};
+
 /** The points the arrow along `path` is drawn through: `path` when it bends, else its two ends with a point beside their middle. */
 export function handDrawnPoints(path) {
   const [from, to] = [path[0], path.at(-1)];
-  const bow = Math.min(Math.hypot(to[0] - from[0], to[1] - from[1]) * BOW_SHARE, BOW_AT_MOST);
-  const [left, top] = leftOf(from, to);
-  const beside = [(from[0] + to[0]) / 2 + left * bow, (from[1] + to[1]) / 2 + top * bow];
+  const [bowX, bowY] = bowOf(from, to);
+  const beside = [(from[0] + to[0]) / 2 + bowX, (from[1] + to[1]) / 2 + bowY];
   return path.length > 2 ? path : [from, beside, to];
 }
 
@@ -35,10 +41,8 @@ export function longestStretchIndex(path) {
   return lengths.indexOf(Math.max(...lengths));
 }
 
-const along = (controls, t) => [0, 1].map((axis) => {
-  const [a, b, c, d] = controls.map((point) => point[axis]);
-  return (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-});
+const bezier = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+const along = ([start, first, second, end], t) => [bezier(start[0], first[0], second[0], end[0], t), bezier(start[1], first[1], second[1], end[1], t)];
 
 /**
  * The line the page draws for the arrow along `path` (`[start, ...bends, end]`), `[[x, y], ...]` from its start to its
@@ -58,16 +62,26 @@ export function drawnLine(path) {
 }
 
 /**
- * Where the label of the arrow along `path` goes, `{ x, y }` its top left corner for a label of `width` × `height`.
- * With no bends the arrow is an arc that stays on one side of the straight line between its ends, so the label stands on
- * the other side, its box 8 px from the middle of that line: the drawn line never passes over it, whatever its length.
- * With bends the label stands 8 px above the middle of the longest stretch as the page draws it.
+ * The two places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of
+ * `width` × `height`, the one it takes when nothing is in the way first; by the longest stretch of the arrow.
+ * One that goes down the page more than across has it 14 px beside its straight middle, on the right, else on the left.
+ * One that goes across has it, with bends, 8 px above the middle of it as the page draws it, else below; with no bends,
+ * 8 px from the middle of the straight line between its ends, on the side the arc does not bow to, else on the other.
+ * With no bends the arc stays on one side of that line, bowing most at its middle: on that side the label stands as far
+ * again, past the arc, so the drawn line never passes over it, whatever its length.
  */
-export function labelBox(path, { width, height }) {
+export function labelBoxes(path, { width, height }) {
   const bends = path.length > 2;
-  const [from, to] = [path[0], path.at(-1)];
-  const [x, y] = bends ? drawnLine(path)[longestStretchIndex(path) * STEPS + STEPS / 2] : [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-  const [awayX, awayY] = bends ? [0, -1] : leftOf(from, to).map((step) => -step);
-  const distance = LABEL_GAP + Math.abs(awayX) * width / 2 + Math.abs(awayY) * height / 2;
-  return { x: x + awayX * distance - width / 2, y: y + awayY * distance - height / 2 };
+  const index = longestStretchIndex(path);
+  const [start, end] = [path[index], path[index + 1]];
+  const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
+  const [x, y] = bends && !steep ? drawnLine(path)[index * STEPS + STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
+  const left = leftOf(start, end);
+  const away = steep ? [[1, 0], [-1, 0]] : bends ? [[0, -1], [0, 1]] : [left.map((step) => -step), left];
+  const gap = steep ? LABEL_BESIDE : LABEL_GAP;
+  return away.map(([awayX, awayY]) => {
+    const distance = gap + Math.max(0, bowX * awayX + bowY * awayY) + Math.abs(awayX) * width / 2 + Math.abs(awayY) * height / 2;
+    return { x: x + awayX * distance - width / 2, y: y + awayY * distance - height / 2, width, height };
+  });
 }
