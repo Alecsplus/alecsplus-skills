@@ -101,6 +101,8 @@ function fenceBlock(fence, inside) {
 
 /** The width and height of the legend of these legend entries of a holo text, each shown as a card of its colour. */
 export const legendFootprint = (items) => legendSize(items.map(({ text }) => ({ sample: 'card', text })));
+/** The gap between a thing and what stands beside it, wide enough for the labels of the arrows that join them. */
+export const sideGap = (arrows) => Math.max(SIDE_GAP, ...arrows.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).width + 40));
 
 function legendBlock(items) {
   const { width, height } = legendFootprint(items);
@@ -212,12 +214,11 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
   };
   return sides.map((side) => {
     const toPerson = side.crossing.some(({ other, outward }) => outward && context.byName.get(other).kind === 'person');
-    const labels = side.crossing.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).width + 40);
     return {
       ...side,
       anchor: withinContainer(side, anchors.get(side) ?? declaredBefore(side)),
       side: side.thing.kind === 'person' || toPerson ? 'left' : 'right',
-      gap: Math.max(SIDE_GAP, ...labels),
+      gap: sideGap(side.crossing),
     };
   });
 }

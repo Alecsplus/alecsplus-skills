@@ -5,7 +5,7 @@ import { Refusal } from './refusals.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
-import { cardHeight, cardWidth } from './holo.mjs';
+import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
 
 const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
@@ -128,6 +128,18 @@ test('a new card whose first place is taken tries the other places beside what t
   const [shop, added] = ['K', 'N'].map((name) => places.boxes.get(name));
   assert.deepEqual(news, [{ name: 'N', where: 'beside K' }]);
   assert.ok(added.x + added.width <= shop.x && added.y === shop.y, JSON.stringify({ shop, added }));
+});
+
+test('a new card beside what ties it keeps room for the label of the arrow between them, at its right as at its left', () => {
+  const label = 'puts it last in the queue of the day';
+  const column = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'T --> K', 'K --> B'];
+  [['right', column], ['left', crowded]].forEach(([side, lines]) => {
+    const { places, news } = placeAgain(textOf(...lines, 'N["two prices"]', `K -.->|${label}| N`), drawnBefore(textOf(...lines)));
+    const [shop, added] = ['K', 'N'].map((name) => places.boxes.get(name));
+    const [left, right] = side === 'right' ? [shop, added] : [added, shop];
+    assert.deepEqual(news, [{ name: 'N', where: 'beside K' }]);
+    assert.ok(right.x - (left.x + left.width) >= measure(label, ARROW_LABEL_SIZE).width && added.y === shop.y, JSON.stringify({ side, shop, added }));
+  });
 });
 
 test('a new card with no free place beside what ties it goes to the bottom, below everything, and says so', () => {

@@ -6,24 +6,26 @@
 // - a thing gone from the text is gone;
 // - a new fence around things already drawn wraps them where they stand;
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
-//   ties it to: below it if the first drawing puts it below, beside it if beside; when that place is taken, or an
-//   arrow would cross it, the other places beside what ties it are tried, then the bottom of its fence or drawing;
+//   ties it to: below it if the first drawing puts it below, beside it if beside, with room for the labels of the
+//   arrows between them as the first drawing keeps; when that place is taken, or an arrow would cross it, the other
+//   places beside what ties it are tried, then the bottom of its fence or drawing;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
-  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings,
+  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings, sideGap,
 } from './layout.mjs';
 
 const SIDES = ['below', 'right', 'left', 'above'];
 const centred = (anchor, { width }) => anchor.x + anchor.width / 2 - width / 2;
-// Where a new thing of this size stands on each side of what ties it; only below does it push down what is under it.
+// Where a new thing of this size stands on each side of what ties it, `gap` apart when beside it; only below does it
+// push down what is under it.
 const BESIDE = {
   below: (anchor, size) => ({ x: centred(anchor, size), y: anchor.y + anchor.height + COLUMN_GAP }),
-  right: (anchor) => ({ x: anchor.x + anchor.width + SIDE_GAP, y: anchor.y }),
-  left: (anchor, size) => ({ x: anchor.x - SIDE_GAP - size.width, y: anchor.y }),
+  right: (anchor, size, gap) => ({ x: anchor.x + anchor.width + gap, y: anchor.y }),
+  left: (anchor, size, gap) => ({ x: anchor.x - gap - size.width, y: anchor.y }),
   above: (anchor, size) => ({ x: centred(anchor, size), y: anchor.y - COLUMN_GAP - size.height }),
 };
 const PUSHES_DOWN = new Set(['below']);
@@ -262,17 +264,20 @@ function placeNew(sheet, root, context) {
     const outer = sheet.containerOf(key);
     return outer === root.parent ? key : outer === null ? undefined : siblingOf(outer);
   };
-  const anchors = [...new Set(context.arrows.filter(({ from, to }) => own.has(from) !== own.has(to))
-    .map(({ from, to }) => (own.has(from) ? to : from)).filter((other) => sheet.boxes.has(other)).map(siblingOf).filter(Boolean))];
+  const ties = context.arrows.filter(({ from, to }) => own.has(from) !== own.has(to))
+    .map((arrow) => ({ arrow, other: own.has(arrow.from) ? arrow.to : arrow.from })).filter(({ other }) => sheet.boxes.has(other))
+    .map(({ arrow, other }) => ({ arrow, anchor: siblingOf(other) })).filter(({ anchor }) => anchor);
+  const anchors = [...new Set(ties.map(({ anchor }) => anchor))];
   const size = context.layout.boxes.get(root.name);
   const tries = anchors.flatMap((anchor) => {
     const first = sideOf(size, context.layout.boxes.get(anchor));
-    return [first, ...SIDES.filter((side) => side !== first)].map((side) => ({ anchor, side }));
+    const gap = sideGap(ties.filter((tie) => tie.anchor === anchor).map(({ arrow }) => arrow));
+    return [first, ...SIDES.filter((side) => side !== first)].map((side) => ({ anchor, side, gap }));
   });
   let placed;
   for (let index = 0; placed === undefined && index < tries.length; index += 1) {
-    const { anchor, side } = tries[index];
-    const trial = setNew(sheet, root, BESIDE[side](sheet.boxes.get(anchor), size), PUSHES_DOWN.has(side), context);
+    const { anchor, side, gap } = tries[index];
+    const trial = setNew(sheet, root, BESIDE[side](sheet.boxes.get(anchor), size, gap), PUSHES_DOWN.has(side), context);
     if (trial.hasRoom(root.name, context.arrows)) placed = { sheet: trial, where: `beside ${anchor}` };
   }
   const noRoom = anchors.length === 0 ? '' : `: no place beside ${anchors.join(', ')} had room`;
