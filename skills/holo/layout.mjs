@@ -182,7 +182,7 @@ function columnOf({ arrows, context, standsFor, fencesAround }) {
  * last column thing declared before it; within a column fence, one of that fence's.
  */
 function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
-  const childrenIn = (container) => (container === null ? items : context.childrenOf.get(container)).filter(({ kind }) => kind !== 'legend');
+  const childrenIn = (container) => (container === null ? items : context.childrenOf.get(container));
   const sides = [null, ...column.fences].flatMap((container) => childrenIn(container)
     .filter(({ name }) => !column.index.has(name) && !column.fences.has(name))
     .map((thing) => {

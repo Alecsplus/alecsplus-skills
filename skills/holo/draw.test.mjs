@@ -105,24 +105,15 @@ test('the drawing of a valid text passes every measure at the first go, and each
   }
 });
 
-// The first drawing leaves out a legend entry inside a fence the column goes through (layout.mjs): drawn again, that
-// entry is new, and the drawing makes room for it; every other text comes back as it was.
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
-  let whole = 0;
   for (let seed = 1; seed <= 1000; seed += 1) {
     const text = readHoloText(generatedText(seed));
     const first = placeThings(text);
     const carried = readPositions(`<svg><metadata>${positionsMarkup(first, text.things)}</metadata></svg>`, 'topic.svg');
     const again = placeAgain(text, carried);
-    const inLegends = new Set(first.legends.flatMap(({ items }) => items.map(({ name }) => name)));
-    const leftOut = text.things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).map(({ name }) => name);
-    assert.deepEqual(again.news.map(({ name }) => name), leftOut, `seed ${seed}`);
-    if (leftOut.length === 0) {
-      assert.deepEqual(again.places, first, `seed ${seed}`);
-      whole += 1;
-    }
+    assert.deepEqual(again.news, [], `seed ${seed}`);
+    assert.deepEqual(again.places, first, `seed ${seed}`);
   }
-  assert.ok(whole > 900, `${whole} texts came back whole`);
 });
 
 // Runs draw.mjs, or another script beside it, in `directory` with no browser on the PATH: what it printed, and how it ended.
