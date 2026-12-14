@@ -34,3 +34,22 @@ test('a thing without its height is not a drawing of draw.mjs: the SVG is refuse
   assert.throws(() => readPositions(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n</holo-places>'), 'topic.svg'),
     (error) => error instanceof Refusal && /- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/.test(error.message));
 });
+
+test('the bends of an arrow are written with the things it joins and its label, only for an arrow that has them, and read back by those names', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B', 'B --> A', 'A --> B');
+  const bent = { ...text.arrows[0], bends: [[300, 40], [300, 90.5]] };
+  const arrows = [bent, { ...text.arrows[1], bends: [] }, text.arrows[2]];
+  const markup = positionsMarkup(placeThings(text), text.things, arrows);
+  assert.equal(markup.split('\n').filter((line) => line.includes('"kind":"arrow"')).join('\n'), '{"kind":"arrow","from":"A","to":"B","label":"becomes","bends":[[300,40],[300,90.5]]}');
+  const read = readPositions(svgWith(markup), 'topic.svg');
+  assert.deepEqual(read.arrows, [{ from: 'A', to: 'B', label: 'becomes', bends: [[300, 40], [300, 90.5]] }]);
+  assert.deepEqual([...read.boxes.keys()], ['A', 'B']);
+});
+
+test('a line of an arrow without its things, or with bends that are not points, is refused, naming the line', () => {
+  const refused = (line, expected) => assert.throws(() => readPositions(svgWith(`<holo-places version="1">\n${line}\n</holo-places>`), 'topic.svg'),
+    (error) => error instanceof Refusal && expected.test(error.message));
+  refused('{"kind":"arrow","from":"A","bends":[[1,2]]}', /- line 1 of the positions: an arrow needs "from" and "to", the things it joins, and its "label" if it has one\nmove it away/);
+  refused('{"kind":"arrow","from":"A","to":"B","bends":[[1,"high"]]}', /- line 1 of the positions: it needs "bends", its points, each as \[x, y\] numbers\nmove it away/);
+  refused('{"kind":"arrow","from":"A","to":"B","bends":[]}', /- line 1 of the positions: it needs "bends"/);
+});

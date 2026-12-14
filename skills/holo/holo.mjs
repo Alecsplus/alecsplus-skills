@@ -28,6 +28,13 @@ function lightTint(color) {
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
+/** The stretch of a path of points, `[start, end]`, that is the longest; the first of those equally long. */
+export function longestStretch(path) {
+  const stretches = path.slice(1).map((point, index) => [path[index], point]);
+  const length = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
+  return stretches.reduce((longest, stretch) => (length(stretch) > length(longest) ? stretch : longest));
+}
+
 /** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
 export function measure(text, size) {
   const lines = text.split('\n');
@@ -208,14 +215,19 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
   }
 
-  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label } = {}) {
-    add('arrow', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
-      points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width,
+  /** An arrow from `from` to `to`, through the points of `bends` in order; its label above the middle of its longest stretch. */
+  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label, bends = [] } = {}) {
+    const path = [from, ...bends, to];
+    const [left, top] = [0, 1].map((axis) => Math.min(...path.map((point) => point[axis])));
+    const [right, bottom] = [0, 1].map((axis) => Math.max(...path.map((point) => point[axis])));
+    add('arrow', from[0], from[1], right - left, bottom - top, {
+      points: path.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: width,
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: null, startArrowhead: null, endArrowhead: 'arrow',
     });
     if (label) {
       const { height } = measure(label, ARROW_LABEL_SIZE);
-      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
+      const [start, end] = longestStretch(path);
+      unmarkedText((start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
     }
     marks.push({ kind: 'arrow', name: label, from, to });
   }

@@ -209,6 +209,19 @@ test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
   assertRefused(far, /its end \(313, 30\) lands on no element/);
 });
 
+test('an arrow with bends is one element through all its points, with its label above the middle of its longest stretch', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'MySQL row');
+  page.card(0, 300, 200, 'shop document');
+  page.arrow([200, 30], [200, 330], { bends: [[300, 30], [300, 330]], label: 'becomes' });
+  const { elements } = page.drawingFor('topic.excalidraw');
+  const arrow = elements.find(({ type }) => type === 'arrow');
+  assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
+  const label = elements.find(({ text }) => text === 'becomes');
+  assert.equal(label.x + label.width / 2, 300);
+  assert.equal(label.y + label.height + 8, 180);
+});
+
 test('Claude is the terracotta burst of twelve rays with its caption on the left, as the scripts drew it by hand', () => {
   const byHand = holo({ says, sources });
   for (let ray = 0; ray < 12; ray += 1) {

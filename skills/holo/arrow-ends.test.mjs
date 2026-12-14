@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrowEnds, arrowStrokes } from './arrow-ends.mjs';
+import { arrowEnds, arrowPaths, arrowStrokes } from './arrow-ends.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const arrow = (from, to, label) => ({ from, to, dotted: false, label });
@@ -28,8 +28,26 @@ test('an arrow from a fence to a thing it holds leaves from the border of the fe
   assert.deepEqual([start, end], [[100, -80], [100, 0]]);
 });
 
-test('the strokes of an arrow are the lines it is drawn as: today one, from its start to its end', () => {
+test('the strokes of a straight arrow are the one line from its start to its end', () => {
   const things = ['A', 'B', 'C'].map(card);
   const arrows = [arrow('A', 'B'), arrow('B', 'A'), arrow('A', 'C')];
   assert.deepEqual(arrowStrokes(arrows, things, boxes), arrowEnds(arrows, things, boxes).map((ends) => [ends]));
+});
+
+const bent = (from, to, bends) => ({ ...arrow(from, to), bends });
+
+test('an arrow with bends runs from the border of one thing, toward its first bend, through every bend, to the border of the other, seen from its last bend', () => {
+  assert.deepEqual(arrowPaths([bent('A', 'B', [[300, 110]])], ['A', 'B'].map(card), boxes), [[[175, 60], [300, 110], [175, 160]]]);
+  const [[start, , , end]] = arrowPaths([bent('A', 'B', [[300, 30], [300, 190]])], ['A', 'B'].map(card), boxes);
+  assert.deepEqual([start, end], [[200, 30], [200, 190]]);
+});
+
+test('an arrow with bends is drawn as one line for each stretch between its points, in the order of its path', () => {
+  assert.deepEqual(arrowStrokes([bent('A', 'B', [[300, 110]])], ['A', 'B'].map(card), boxes), [[[[175, 60], [300, 110]], [[300, 110], [175, 160]]]]);
+});
+
+test('an arrow with bends does not take a place beside the straight arrows between the same two things, which stay as they would without it', () => {
+  const things = ['A', 'B'].map(card);
+  const [, straight] = arrowEnds([bent('A', 'B', [[300, 110]]), arrow('B', 'A')], things, boxes);
+  assert.deepEqual(straight, arrowEnds([arrow('B', 'A')], things, boxes)[0]);
 });
