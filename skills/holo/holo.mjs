@@ -90,6 +90,11 @@ export function legendSize(items) {
   return { width, height };
 }
 
+/** What a saved drawing prints, for Claude to hand over word for word: the sentence it says, then each source, a line each. */
+export function spokenSentence({ says, sources }) {
+  return [`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n');
+}
+
 /** A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from. */
 export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
   const elements = [];
@@ -238,7 +243,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function save(path, { render = false } = {}) {
     writeFileSync(path, JSON.stringify(drawingFor(path), null, 2));
     if (render) process.stdout.write(execFileSync(process.execPath, [renderPath, path], { encoding: 'utf8' }));
-    process.stdout.write([`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n'));
+    process.stdout.write(spokenSentence({ says, sources }));
     return path;
   }
 
