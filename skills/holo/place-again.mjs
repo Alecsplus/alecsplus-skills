@@ -8,7 +8,8 @@
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
 //   ties it to: below it if the first drawing puts it below, beside it if beside; when that place is taken, or an
 //   arrow would cross it, the other places beside what ties it are tried, then the bottom of its fence or drawing;
-// - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new.
+// - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
+//   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
@@ -28,15 +29,17 @@ const BESIDE = {
 const PUSHES_DOWN = new Set(['below']);
 
 const bottomOf = ({ y, height }) => y + height;
-const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
-  && one.y < other.y + other.height && other.y < one.y + one.height;
 const across = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width;
+const alongside = (one, other) => one.y < other.y + other.height && other.y < one.y + one.height;
+const overlaps = (one, other) => across(one, other) && alongside(one, other);
 // A new thing comes down the column into its box: it pushes away what is below as if grown from a line a gap above.
 const arrivedAt = (box) => ({ ...box, y: box.y - COLUMN_GAP, height: 0 });
 // The ways a thing that grew or moved pushes away what stands beyond it in its container, measured along that way:
 // `lead` is the edge of a box facing that way, `trail` the one facing back; `facing` tells what stands in its path.
 const AWAY = [
   { lead: bottomOf, trail: ({ y }) => y, facing: across, most: COLUMN_GAP, step: (by) => [0, by] },
+  { lead: ({ x, width }) => x + width, trail: ({ x }) => x, facing: alongside, most: SIDE_GAP, step: (by) => [by, 0] },
+  { lead: ({ x }) => -x, trail: ({ x, width }) => -(x + width), facing: alongside, most: SIDE_GAP, step: (by) => [-by, 0] },
 ];
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
