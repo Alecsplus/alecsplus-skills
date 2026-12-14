@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
 // [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and places what it says: the first time as
-// layout.mjs lays it out, then where the drawing before put each thing, read back from its SVG (positions.mjs,
+// layout.mjs lays it out, each arrow that passes over a thing turned around it when a detour clears it (detours.mjs), its
+// bends kept as those of --bend; then where the drawing before put each thing, read back from its SVG (positions.mjs,
 // place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
 // pass through points (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in later drawings (bends.mjs). Then it draws its
 // arrows (arrow-ends.mjs) on a page of holo.mjs and
@@ -21,6 +22,7 @@ import { readHoloText } from './holo-text.mjs';
 import { arrowPaths } from './arrow-ends.mjs';
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
+import { detoured } from './detours.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
@@ -87,15 +89,26 @@ const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height
 const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
 
 /**
- * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
+ * The first drawing of `text`: where layout.mjs lays each thing out, and the arrows of the text, each one that passes over a
+ * thing it does not join turned around it (detours.mjs), but for those any `--bend` bent (`bentNow`), which the hand places.
+ */
+function firstPlaces(text, bentNow) {
+  const places = placeThings(text);
+  const crossingsWith = (arrows) => drawText({ ...text, arrows }, places).crossings();
+  return { places, arrows: detoured(text.arrows, places.boxes, crossingsWith, bentNow), kept: [], news: [], stayed: [], moved: [] };
+}
+
+/**
+ * Where each thing stands: as laid out the first time (`firstPlaces`), else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
+ * `text` is the text as placed: a first drawing turns its arrows around what they pass over.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`).
  */
 function placesFor(text, before, moves, bentNow) {
-  const { places: again, kept, ...said } = before === undefined
-    ? { places: placeThings(text), kept: [], news: [], stayed: [], moved: [] }
-    : placeAgain(text, before);
+  const { places: again, arrows, kept, ...said } = before === undefined
+    ? firstPlaces(text, bentNow)
+    : { ...placeAgain(text, before), arrows: text.arrows };
   const { places, byHand } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move);
     return { places: next, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.boxes)]]] };
@@ -103,10 +116,11 @@ function placesFor(text, before, moves, bentNow) {
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
     thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
-    bend: placersOf(['layout', text.arrows], ['svg', text.arrows.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
+    bend: placersOf(['layout', arrows], ['svg', text.arrows.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
     handed: byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
   };
   return {
+    text: { ...text, arrows },
     places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
     ...fixedIn(placers),
@@ -155,8 +169,8 @@ const SAYS = {
  * What the arrows of `text` pass over in the drawing of it with no hand of this launch (no --move, no --bend): where placing
  * things again puts each thing, the bends as the SVG before kept them. It is the measure of what the hands have broken.
  */
-function crossingsWithoutHands(text, before, writtenIn) {
-  const { places } = placesFor(text, before, [], []);
+function crossingsWithoutHands(read, before, writtenIn) {
+  const { text, places } = placesFor(read, before, [], []);
   return drawText(text, places, writtenIn).crossings();
 }
 
@@ -182,8 +196,7 @@ function checkedDrawing(page, path, before, unhanded) {
 export function drawingOf(read, before, { moves = [], bends = [] }, svgPath, writtenIn) {
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bendArrows(kept, bends);
-  const text = { ...read, arrows };
-  const { places, said, placedIn, bentIn } = placesFor(text, before, moves, bentNow);
+  const { text, places, said, placedIn, bentIn } = placesFor({ ...read, arrows }, before, moves, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
   const handed = moves.length > 0 || bends.length > 0;
   const unhanded = handed ? crossingsWithoutHands({ ...read, arrows: kept }, before, writtenIn) : page.crossings();

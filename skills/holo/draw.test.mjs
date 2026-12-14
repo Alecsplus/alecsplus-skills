@@ -89,9 +89,15 @@ const apart = (one, other) => one.x + one.width <= other.x || other.x + other.wi
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
-test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other', () => {
+// How many of the 1000 generated texts have, at the first drawing, an arrow passing over a thing no detour took it around:
+// 244 before the first drawing turned arrows around things.
+const CROSSED_AT_MOST = 68;
+
+test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing', () => {
+  let crossed = 0;
   for (let seed = 1; seed <= 1000; seed += 1) {
-    const { text, places: { boxes } } = drawn(generatedText(seed));
+    const { text, places: { boxes }, crossings } = drawn(generatedText(seed));
+    crossed += crossings.length > 0 ? 1 : 0;
     const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
     const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
     const placed = text.things.filter(({ kind }) => kind !== 'legend');
@@ -102,6 +108,7 @@ test('the drawing of a valid text passes every measure at the first go, what its
       }
     }
   }
+  assert.ok(crossed <= CROSSED_AT_MOST, `${crossed} first drawings have an arrow passing over a thing`);
 });
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
@@ -627,18 +634,33 @@ test('an arrow the text adds whose arc passes over a card its straight line miss
   });
 });
 
-test('a first drawing whose arrow passes over a thing is written and says so; drawn again unchanged it is the same and says it again', () => {
+test('a first drawing turns an arrow that goes back up the column around what it passes over, writes its bends as --bend does, and says no crossing; drawn again unchanged it is the same, and --bend changes the bends', () => {
   inDirectory((directory, write) => {
     write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C', 'C --> A');
     const first = run(directory, drawPath, 'ring.holo.md', '--no-png');
     assert.equal(first.status, 0, first.output);
-    assert.match(first.output, /^crosses: arrow C → A over B$/m);
+    assert.doesNotMatch(first.output, /^crosses:/m);
+    const [ring] = placesIn(join(directory, 'ring.svg')).arrows;
+    assert.deepEqual([ring.from, ring.to], ['C', 'A']);
+    assert.ok(ring.bends.length > 0);
     const drawnFirst = readFileSync(join(directory, 'ring.svg'), 'utf8');
     const again = run(directory, drawPath, 'ring.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^crosses: arrow C → A over B$/m);
+    assert.doesNotMatch(again.output, /^crosses:/m);
     assert.equal(readFileSync(join(directory, 'ring.svg'), 'utf8'), drawnFirst);
+    const left = ring.bends.map(([, y]) => `-200,${y}`);
+    assert.equal(run(directory, drawPath, 'ring.holo.md', '--bend', 'C', 'A', ...left, '--no-png').status, 0);
+    assert.deepEqual(placesIn(join(directory, 'ring.svg')).arrows[0].bends, ring.bends.map(([, y]) => [-200, y]));
   });
+});
+
+test('a first drawing turns an arrow from a thing on the left of the column to one on its right around the thing of the column it passes over', () => {
+  const { crossings, text } = drawn(textOf(
+    'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'P["the cashier"]:::persona', 'R["Report"]',
+    'A --> B', 'B --> C', 'P --> B', 'B --> R', 'P --> R',
+  ));
+  assert.deepEqual(crossings, []);
+  assert.ok(text.arrows.find(({ from, to }) => from === 'P' && to === 'R').bends.length > 0);
 });
 
 test('a card added in a fence with an arrow to it is drawn again and said, with what the arrows pass over, never refused', () => {

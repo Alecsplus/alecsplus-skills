@@ -11,6 +11,8 @@ const centre = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 const inside = ({ x, y, width, height }, [px, py]) => px >= x && px <= x + width && py >= y && py <= y + height;
 const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
 const bendsOf = ({ bends = [] }) => bends;
+/** The two things an arrow joins, in either direction: arrows with the same one run side by side (`arrowEnds`). */
+export const pairOf = ({ from, to }) => [from, to].sort().join('\u0000');
 
 /** Where the straight line from a point of `box` toward `target` crosses its border; on the border nearest a target inside. */
 function borderToward(box, from, target) {
@@ -42,7 +44,6 @@ function endOn(parts, shift, target) {
  */
 export function arrowEnds(arrows, things, boxes) {
   const partsByName = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
-  const pairOf = ({ from, to }) => [from, to].sort().join('\u0000');
   return arrows.map((arrow) => {
     const bends = bendsOf(arrow);
     const together = arrows.filter((other) => pairOf(other) === pairOf(arrow) && bendsOf(other).length === 0);
