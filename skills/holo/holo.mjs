@@ -13,6 +13,12 @@ const CORNER_SIZE = 13;
 const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
 const BURST = { rays: 12, outer: 26, inner: 7, shortBy: 6, color: '#d97757' };
 const DASHED_GRAY = '#9a9a9a';
+const CAPTION_SIZE = 15;
+const SLOT_SIZE = 14;
+const FENCE_LABEL_SIZE = 16;
+/** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
+export const ARROW_COLOR = '#f2f2f2';
+export const ARROW_LABEL_SIZE = 14;
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
 function lightTint(color) {
@@ -22,7 +28,8 @@ function lightTint(color) {
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
-function measure(text, size) {
+/** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
+export function measure(text, size) {
   const lines = text.split('\n');
   const longest = Math.max(...lines.map((line) => line.length));
   return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
@@ -34,7 +41,57 @@ export function cardHeight(content, { corner, size = 18 } = {}) {
   return measure(content, size).height + 2 * PADDING + cornerHeight;
 }
 
-export function holo({ says, sources, background = '#121212' } = {}) {
+/** The narrowest card that holds its text and its corner word, in whole pixels. */
+export function cardWidth(content, { corner, size = 18 } = {}) {
+  const forText = Math.ceil(measure(content, size).width) + 2 * PADDING;
+  return corner ? Math.max(forText, Math.ceil(measure(corner, CORNER_SIZE).width) + PADDING + CORNER_INSET) : forText;
+}
+
+/** The smallest dashed box `page.slot` needs for its words, padded as a card. */
+export function slotSize(content) {
+  const { width, height } = measure(content, SLOT_SIZE);
+  return { width: Math.ceil(width) + 2 * PADDING, height: Math.ceil(height) + 2 * PADDING };
+}
+
+const fenceLabelAt = (x, y) => [x + 14, y + 10];
+
+/** Where `page.fence` writes its label, as a box relative to the fence's top left corner. */
+export function fenceLabelBox(label) {
+  const [x, y] = fenceLabelAt(0, 0);
+  return { x, y, ...measure(label, FENCE_LABEL_SIZE) };
+}
+
+const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
+const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
+
+/** Where `page.person(x, y, caption)` draws, as boxes relative to (x, y): its figure, then its caption if it has one. */
+export function personParts(caption) {
+  const { head, armsFrom, armsTo, feet } = FIGURE;
+  const figure = { x: armsFrom, y: 0, width: armsTo - armsFrom, height: feet };
+  if (!caption) return [figure];
+  const [left, top] = personCaptionAt(0, 0, caption);
+  return [figure, { x: left, y: top, ...measure(caption, CAPTION_SIZE) }];
+}
+
+/** Where `page.claude(x, y, caption)` draws, as boxes relative to (x, y): its burst, then its caption. */
+export function claudeParts(caption) {
+  const { outer } = BURST;
+  const [right, top] = claudeCaptionEnd(0, 0);
+  const words = measure(caption, CAPTION_SIZE);
+  return [{ x: -outer, y: -outer, width: 2 * outer, height: 2 * outer }, { x: right - words.width, y: top, ...words }];
+}
+
+const legendRowHeight = (sample) => (sample === 'person' ? FIGURE.feet : 26);
+
+/** The width and height `page.legend` takes for these items. */
+export function legendSize(items) {
+  const width = 76 + Math.max(...items.map(({ text: label }) => measure(label, 16).width));
+  const height = items.reduce((total, { sample }) => total + legendRowHeight(sample) + 12, 0) - 12;
+  return { width, height };
+}
+
+/** A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from. */
+export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
   const elements = [];
   const marks = [];
   let counter = 0;
@@ -88,7 +145,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
   function fence(x, y, width, height, label, { color, opacity = 18 } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
-    unmarkedText(x + 14, y + 10, label, { size: 16 });
+    unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
     marks.push({ kind: 'fence', name: label, box: { x, y, width, height } });
   }
 
@@ -96,8 +153,8 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     add('rectangle', x, y, width, height, {
       strokeColor: DASHED_GRAY, strokeStyle: 'dashed', fillStyle: 'hachure', roughness: 1, roundness: { type: 3 },
     });
-    const { height: textHeight } = measure(content, 14);
-    unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: 14, color: DASHED_GRAY, align: 'center' });
+    const { height: textHeight } = measure(content, SLOT_SIZE);
+    unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: SLOT_SIZE, color: DASHED_GRAY, align: 'center' });
     marks.push({ kind: 'slot', name: content, box: { x, y, width, height } });
   }
 
@@ -123,8 +180,9 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    if (caption) text(x + 30, y + head / 2 - measure(caption, 15).height / 2, caption, { size: 15, color });
-    marks.push({ kind: 'person', name: caption, box: { x: x + armsFrom, y, width: armsTo - armsFrom, height: feet } });
+    const [figure] = personParts(caption);
+    if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color });
+    marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y } });
   }
 
   /** The Claude mark: its terracotta burst centred on (x, y), the caption to its left. One mark for the checks, as `person`. */
@@ -134,18 +192,19 @@ export function holo({ says, sources, background = '#121212' } = {}) {
       const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
       unmarkedLine([x + inner * Math.cos(angle), y + inner * Math.sin(angle)], [x + length * Math.cos(angle), y + length * Math.sin(angle)], { color, width: 5 });
     }
-    text(x - outer - 8, y - 9, caption, { size: 15, color, align: 'right' });
-    marks.push({ kind: 'claude', name: caption, box: { x: x - outer, y: y - outer, width: 2 * outer, height: 2 * outer } });
+    text(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' });
+    const [burst] = claudeParts(caption);
+    marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y } });
   }
 
-  function arrow(from, to, { dotted = false, color = '#f2f2f2', width = 2, label } = {}) {
+  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label } = {}) {
     add('arrow', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
       points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width,
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: null, startArrowhead: null, endArrowhead: 'arrow',
     });
     if (label) {
-      const { height } = measure(label, 14);
-      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: 14, color, align: 'center' });
+      const { height } = measure(label, ARROW_LABEL_SIZE);
+      unmarkedText((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
     }
     marks.push({ kind: 'arrow', name: label, from, to });
   }
@@ -153,7 +212,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
   function legend(x, y, items) {
     let cursor = y;
     for (const { sample, color, text: label } of items) {
-      const rowHeight = sample === 'person' ? FIGURE.feet : 26;
+      const rowHeight = legendRowHeight(sample);
       if (sample === 'card') add('rectangle', x, cursor, 60, 26, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
       if (sample === 'fence') {
         add('rectangle', x, cursor, 60, 26, { backgroundColor: color, roundness: { type: 3 }, opacity: 18 });
@@ -169,7 +228,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
 
   /** The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing. */
   function drawingFor(path) {
-    assertDrawable(path, { says, sources, marks });
+    assertDrawable(path, { says, sources, marks }, writtenIn);
     return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
       appState: { viewBackgroundColor: background }, elements,
