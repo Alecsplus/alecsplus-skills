@@ -8,19 +8,38 @@ const arrows = [arrow('A', 'B', 'becomes'), arrow('A', 'B'), arrow('B', 'C')];
 
 test('an arrow takes the bends the drawing before carried for the arrow of the same things, and label when two arrows go between them, and none otherwise', () => {
   const kept = [{ from: 'A', to: 'B', label: 'becomes', bends: [[10, 20]] }, { from: 'C', to: 'B', bends: [[1, 2]] }, { from: 'A', to: 'B', label: 'old', bends: [[3, 4]] }];
-  assert.deepEqual(withBends(arrows, kept).map(({ bends }) => bends), [[[10, 20]], [], []]);
+  assert.deepEqual(withBends(arrows, kept).arrows.map(({ bends }) => bends), [[[10, 20]], [], []]);
 });
 
 test('the only arrow between two things keeps its bends when its label changes or goes', () => {
   const kept = [{ from: 'B', to: 'C', bends: [[1, 2]] }];
-  assert.deepEqual(withBends([arrow('B', 'C', 'works on')], kept).map(({ bends }) => bends), [[[1, 2]]]);
-  assert.deepEqual(withBends([arrow('B', 'C')], kept).map(({ bends }) => bends), [[[1, 2]]]);
-  assert.deepEqual(withBends([arrow('B', 'C', 'works on')], [{ from: 'B', to: 'C', label: 'works on', bends: [[3, 4]] }]).map(({ bends }) => bends), [[[3, 4]]]);
+  assert.deepEqual(withBends([arrow('B', 'C', 'works on')], kept).arrows.map(({ bends }) => bends), [[[1, 2]]]);
+  assert.deepEqual(withBends([arrow('B', 'C')], kept).arrows.map(({ bends }) => bends), [[[1, 2]]]);
+  assert.deepEqual(withBends([arrow('B', 'C', 'works on')], [{ from: 'B', to: 'C', label: 'works on', bends: [[3, 4]] }]).arrows.map(({ bends }) => bends), [[[3, 4]]]);
 });
 
-test('the name of an arrow in the drawing carries its label only when another arrow goes between the same things', () => {
+test('--bend names an arrow by its label only when another arrow goes between the same things', () => {
   assert.deepEqual(arrows.map((one) => nameOfArrow(one, arrows)), [{ from: 'A', to: 'B', label: 'becomes' }, { from: 'A', to: 'B', label: undefined }, { from: 'B', to: 'C', label: undefined }]);
   assert.deepEqual(nameOfArrow(arrow('B', 'C', 'works on'), [arrow('B', 'C', 'works on')]), { from: 'B', to: 'C', label: undefined });
+});
+
+const bendsOfLabels = (arrowsNow, kept) => withBends(arrowsNow, kept).arrows.map(({ bends }) => bends);
+
+test('a bend kept for the only arrow between two things goes to it whatever its label, and one saved with a label does not jump to a new arrow with none', () => {
+  const kept = [{ from: 'A', to: 'B', label: 'reads', bends: [[1, 2]] }];
+  assert.deepEqual(bendsOfLabels([arrow('A', 'B', 'works on')], kept), [[[1, 2]]]);
+  assert.deepEqual(bendsOfLabels([arrow('A', 'B', 'reads'), arrow('A', 'B')], kept), [[[1, 2]], []]);
+  assert.deepEqual(bendsOfLabels([arrow('A', 'B'), arrow('A', 'B', 'reads')], kept), [[], [[1, 2]]]);
+});
+
+test('a kept bend that no arrow takes is given back as dropped: its arrow went, was turned round, or changed its label beside another', () => {
+  const two = [arrow('A', 'B', 'x'), arrow('A', 'B', 'y')];
+  const kept = [{ from: 'A', to: 'B', label: 'x', bends: [[1, 2]] }, { from: 'A', to: 'C', bends: [[3, 4]] }, { from: 'D', to: 'E', label: 'z', bends: [[5, 6]] }];
+  assert.deepEqual(withBends(two, kept).dropped, kept.slice(1));
+  assert.deepEqual(withBends([arrow('A', 'B', 'z'), arrow('A', 'B', 'y')], kept.slice(0, 1)).dropped.map(({ from, to, label }) => ({ from, to, label })), [{ from: 'A', to: 'B', label: 'x' }]);
+  assert.deepEqual(withBends([arrow('A', 'B', 'z')], [{ from: 'A', to: 'B', label: 'x', bends: [[1, 2]] }, { from: 'A', to: 'B', label: 'y', bends: [[7, 8]] }]).dropped.map(({ label }) => label), ['y']);
+  assert.deepEqual(withBends([arrow('B', 'A', 'x')], kept.slice(0, 1)).dropped.map(({ from, to }) => `${from}${to}`), ['AB']);
+  assert.deepEqual(withBends(arrows, []).dropped, []);
 });
 
 test('an arrow is bent by the things it joins, with its label when it has one; no points makes it straight again', () => {

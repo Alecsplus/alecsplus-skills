@@ -8,7 +8,8 @@
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
-// nothing of the thing moved by hand, each arrow that passes over a thing it does not join, and the sentence and its sources.
+// nothing of the thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
+// (`dropped bends:`), each arrow that passes over a thing it does not join, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
@@ -147,6 +148,7 @@ const SAYS = {
   ],
   moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
   news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
+  dropped: ({ from, to, label }) => [`dropped bends: arrow ${from} → ${to}${label === undefined ? '' : ` labelled "${label}"`}`],
   crosses: ({ from, to, over }) => [`crosses: arrow ${from} → ${to} over ${over}`],
 };
 
@@ -166,16 +168,16 @@ function checkedDrawing(page, path, before, byNoHand) {
  * What draw.mjs writes for the holo text `read` by `readHoloText` at `svgPath`, `writtenIn` naming it for refusals: placed the
  * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by `move`
  * and bent by `bend` as the command line gives them; checked, so a Refusal is thrown when it fails a measure.
- * `{ text, places, said, drawing, crossings }`: the text with the bends of its arrows, where each thing stands, what placing
- * them again has to say, the drawing and what its arrows pass over.
+ * `{ text, places, said, dropped, drawing, crossings }`: the text with the bends of its arrows, where each thing stands, what placing
+ * them again has to say, the bends kept in `before` that no arrow of the text took, the drawing and what its arrows pass over.
  */
 export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
-  const kept = withBends(read.arrows, before?.arrows ?? []);
+  const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bend === undefined ? { arrows: kept, bentNow: [] } : bendArrow(kept, bend);
   const text = { ...read, arrows };
   const { places, said, placedIn, bentIn, byNoHand } = placesFor(text, before, move, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
-  return { text, places, said, ...checkedDrawing(page, svgPath, before, byNoHand) };
+  return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, byNoHand) };
 }
 
 function draw({ textPath, png, excalidraw, move, bend }) {
@@ -185,7 +187,7 @@ function draw({ textPath, png, excalidraw, move, bend }) {
   const read = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, read.problems);
   const before = existsSync(svgPath) ? readPositions(readFileSync(svgPath, 'utf8'), svgPath) : undefined;
-  const { text, places, said, drawing, crossings } = drawingOf(read, before, { move, bend }, svgPath, writtenIn);
+  const { text, places, said, dropped, drawing, crossings } = drawingOf(read, before, { move, bend }, svgPath, writtenIn);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows, crossings) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
@@ -194,7 +196,7 @@ function draw({ textPath, png, excalidraw, move, bend }) {
     writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
     console.log(`${base}.excalidraw`);
   }
-  const saying = { ...said, crosses: crossings };
+  const saying = { ...said, dropped, crosses: crossings };
   Object.entries(SAYS).forEach(([list, say]) => saying[list].flatMap(say).forEach((line) => console.log(line)));
   process.stdout.write(spokenSentence(text));
 }

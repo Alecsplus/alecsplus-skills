@@ -1,7 +1,8 @@
 // The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the drawing carries (positions.mjs):
 // an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
 // another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
-// changing the words of the only arrow between two things does not lose them.
+// changing the words of the only arrow between two things does not lose them. The drawing saves the label of every
+// arrow it bent; a bend no arrow of the text takes is given back as dropped, so the command can say it.
 import { Refusal } from './refusals.mjs';
 
 const sameThings = (one, other) => one.from === other.from && one.to === other.to;
@@ -9,18 +10,29 @@ const between = (arrows, joined) => arrows.filter((arrow) => sameThings(arrow, j
 const labelled = (label) => (label === undefined ? 'with no label' : `labelled "${label}"`);
 const theOne = (label) => (label === undefined ? 'the one with no label' : `the one labelled "${label}"`);
 
-/** How the drawing names `arrow` of `arrows`: the things it joins, and its label only when another arrow goes between them. */
+/** How `--bend` names `arrow` of `arrows`: the things it joins, and its label only when another arrow goes between them. */
 export function nameOfArrow(arrow, arrows) {
   const { from, to } = arrow;
   return { from, to, label: between(arrows, arrow).length > 1 ? arrow.label : undefined };
 }
 
-// What the drawing kept for `arrow` is named by the things alone when it is the only one between them, so an old label does not matter.
-const keptFor = (arrow, arrows) => (entry) => sameThings(entry, arrow) && (entry.label === arrow.label || (entry.label === undefined && between(arrows, arrow).length === 1));
+// What the drawing kept for `arrow`: the entry of its label, or, when it is the only arrow between its things, the entry of those
+// things whatever its label (the words of the only arrow may have changed since).
+function keptFor(arrow, arrows, kept) {
+  const entries = between(kept, arrow);
+  return entries.find(({ label }) => label === arrow.label) ?? (between(arrows, arrow).length === 1 ? entries[0] : undefined);
+}
 
-/** The `arrows` of a holo text, each with the `bends` the drawing before carried for it (`readPositions` gives them as `kept`), none when it carried none. */
+/**
+ * `{ arrows, dropped }`: the `arrows` of a holo text, each with the `bends` the drawing before carried for it (`readPositions` gives
+ * them as `kept`), none when it carried none; and `dropped`, the kept entries no arrow took.
+ */
 export function withBends(arrows, kept) {
-  return arrows.map((arrow) => ({ ...arrow, bends: kept.find(keptFor(arrow, arrows))?.bends ?? [] }));
+  const taken = arrows.map((arrow) => keptFor(arrow, arrows, kept));
+  return {
+    arrows: arrows.map((arrow, index) => ({ ...arrow, bends: taken[index]?.bends ?? [] })),
+    dropped: kept.filter((entry) => !taken.includes(entry)),
+  };
 }
 
 /**

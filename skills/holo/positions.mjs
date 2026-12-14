@@ -8,13 +8,12 @@
 //   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent by hand)
 //   {"kind":"crossing","from":"A","to":"B","over":"C"}      (an arrow from A to B passes over C, and draw.mjs said so)
 //   </holo-places>
-// The height is what the next drawing measures a thing grown in its words against. An arrow is the one the text names
-// by what it joins, and its label (none, when it has none) when another arrow goes between the same things (bends.mjs);
-// only an arrow with bends is written, one with none is straight. What the arrows pass over is carried so the next drawing
-// tells what Claude was told of from what is new.
+// The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
+// and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
+// is straight. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
-import { nameOfArrow } from './bends.mjs';
+
 import { Refusal } from './refusals.mjs';
 
 const VERSION = '1';
@@ -36,7 +35,7 @@ export function positionsMarkup({ boxes, legends }, things, arrows = [], crossin
       return { name, kind, x, y, width, height };
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
-    ...arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => ({ kind: 'arrow', ...nameOfArrow(arrow, arrows), bends: arrow.bends })),
+    ...arrows.filter(({ bends = [] }) => bends.length > 0).map(({ from, to, label, bends }) => ({ kind: 'arrow', from, to, label, bends })),
     ...crossings.map(({ from, to, over }) => ({ kind: 'crossing', from, to, over })),
   ];
   return `<holo-places version="${VERSION}">\n${entries.map((entry) => `${xmlSafe(entry)}\n`).join('')}</holo-places>`;

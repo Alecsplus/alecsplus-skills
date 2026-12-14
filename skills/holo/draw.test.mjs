@@ -427,13 +427,37 @@ test('the only arrow between two things is bent by them alone, and keeps its ben
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
     const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '--no-png');
     assert.equal(bent.status, 0, bent.output);
-    assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","bends":[[500,20]]}']);
+    assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[500,20]]}']);
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|works on| B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
     assert.deepEqual(pathsDrawn(directory)[0].slice(1, 2), [[500, 20]]);
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
     assert.deepEqual(pathsDrawn(directory)[0].slice(1, 2), [[500, 20]]);
+  });
+});
+
+test('a bend that no arrow of the text takes is said as dropped, after what is new and before what is crossed, and the drawing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|x| B', 'A -->|y| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', 'x', '500,20', '--no-png').status, 0);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|z| B', 'A -->|y| B');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^dropped bends: arrow A → B labelled "x"$/m);
+    assert.deepEqual(arrowLines(directory), []);
+  });
+});
+
+test('a bend of the only arrow between two things stays on it when another arrow with no label is added', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|reads| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '--no-png').status, 0);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|reads| B', 'A --> B');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.doesNotMatch(again.output, /dropped bends/);
+    assert.deepEqual(arrowLines(directory).map((line) => JSON.parse(line).label), ['reads']);
   });
 });
 
