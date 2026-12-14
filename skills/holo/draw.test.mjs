@@ -180,6 +180,17 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
   });
 });
 
+test('drawn again, a card whose words no longer fit is drawn wider, and the command says it by name', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'A["MySQL row of every night shift"]', 'B["Mongo document"]', 'A --> B');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\nwider: A, 329 px so its words fit\nsays: /);
+  });
+});
+
 test('with --excalidraw the drawing is also written for Excalidraw, with the same boxes: render.mjs draws the same SVG from it', () => {
   inDirectory((directory, write) => {
     write('store', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'you["the cashier"]:::persona', 'you -->|reads| A');

@@ -5,7 +5,9 @@ import { Refusal } from './refusals.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
-import { cardHeight } from './holo.mjs';
+import { cardHeight, cardWidth } from './holo.mjs';
+
+const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
 const textOf = (...block) => {
   const text = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
@@ -20,15 +22,39 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
   || one.y + one.height <= other.y || other.y + other.height <= one.y;
 
-test('a card with other words stays where it was with its width, and a thing gone from the text is gone from the drawing', () => {
+test('a card with narrower words stays where it was with its width, and a thing gone from the text is gone from the drawing', () => {
   const before = placeThings(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C'));
-  const { places, news } = placeAgain(textOf('A["MySQL row<br>every night"]', 'B["Mongo document"]', 'A --> B'),
+  const { places, news, widened } = placeAgain(textOf('A["MySQL<br>row"]', 'B["Mongo document"]', 'A --> B'),
     drawnBefore(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C')));
   const { x, y, width } = before.boxes.get('A');
-  assert.deepEqual(places.boxes.get('A'), { x, y, width, height: cardHeight('MySQL row\nevery night') });
+  assert.deepEqual(places.boxes.get('A'), { x, y, width, height: cardHeight('MySQL\nrow') });
   assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
   assert.equal(places.boxes.has('C'), false);
-  assert.deepEqual(news, []);
+  assert.deepEqual([news, widened], [[], []]);
+});
+
+test('a card whose words no longer fit grows from its centre as much as they need, where it stood, and its fence grows to hold it', () => {
+  const old = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'F --> B');
+  const before = placeThings(old);
+  const words = 'MySQL row of every night shift';
+  const { places, widened } = placeAgain(textOf('subgraph F["the store keeps"]', `A["${words}"]`, 'end', 'B["Mongo document"]', 'F --> B'), drawnBefore(old));
+  const [was, card] = [before.boxes.get('A'), places.boxes.get('A')];
+  assert.deepEqual(widened, [{ name: 'A', width: cardWidth(words), where: null }]);
+  assert.deepEqual([card.x + card.width / 2, card.y, card.width], [was.x + was.width / 2, was.y, cardWidth(words)]);
+  assert.ok(holds(places.boxes.get('F'), card), JSON.stringify({ fence: places.boxes.get('F'), card }));
+  assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
+});
+
+test('a card grown over another where it stood tries the places beside what ties it, as a new card does, and what is below comes down', () => {
+  const old = textOf(...crowded);
+  const before = placeThings(old);
+  const words = 'shop init for every till in the shop';
+  const { places, widened } = placeAgain(textOf(...crowded.map((line) => (line.startsWith('K[') ? `K["${words}"]` : line))), drawnBefore(old));
+  const card = places.boxes.get('K');
+  assert.deepEqual(widened, [{ name: 'K', width: cardWidth(words), where: 'beside T' }]);
+  assert.ok(['T', 'B', 'R'].every((name) => apart(card, places.boxes.get(name))), JSON.stringify(Object.fromEntries(places.boxes)));
+  assert.deepEqual([places.boxes.get('T'), places.boxes.get('R').x], [before.boxes.get('T'), before.boxes.get('R').x]);
+  assert.ok(places.boxes.get('R').y > before.boxes.get('R').y);
 });
 
 test('a new card an arrow brings down the column goes below what ties it, and what is below it in the column comes down as much as needed', () => {
@@ -55,7 +81,7 @@ test('a new card in a fence goes inside it, and the fence grows to hold it, push
   assert.equal(report.y - bottom(fence), before.boxes.get('Z').y - bottom(before.boxes.get('F')));
 });
 
-const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
+
 
 test('a new card whose first place is taken tries the other places beside what ties it', () => {
   const old = textOf(...crowded);

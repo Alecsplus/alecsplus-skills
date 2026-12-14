@@ -1,6 +1,8 @@
 // Where the things of a holo text stand when the text is drawn again, from the positions its drawing carried
 // (positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
-// - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change;
+// - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
+//   and when they no longer fit it grows from its centre as much as they need; with no room there, it is placed as a
+//   new thing is;
 // - a thing gone from the text is gone;
 // - a new fence around things already drawn wraps them where they stand;
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
@@ -8,7 +10,7 @@
 //   arrow would cross it, the other places beside what ties it are tried, then the bottom of its fence or drawing;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new.
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
-import { cardHeight } from './holo.mjs';
+import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
   COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings,
@@ -64,6 +66,12 @@ class Sheet {
 
   copy() {
     return new Sheet(this.byName, new Map([...this.boxes].map(([key, box]) => [key, { ...box }])), new Map(this.legends));
+  }
+
+  without(key) {
+    const trial = this.copy();
+    trial.boxes.delete(key);
+    return trial;
   }
 
   containerOf(key) {
@@ -133,16 +141,16 @@ class Sheet {
   }
 
   /**
-   * Whether `key`, just placed, has room: below the label of its fence, a lane gap from what stands beside it,
+   * Whether `key`, just placed, has room: below the label of its fence, `gap` from what stands beside it,
    * its fences grown over nothing, no arrow of it through another thing, no other arrow through it.
    */
-  hasRoom(key, arrows) {
+  hasRoom(key, arrows, gap = LANE_GAP) {
     const box = this.boxes.get(key);
     const fence = this.containerOf(key);
     const around = this.fencesAround(key);
     const own = new Set([key, ...this.under(key)]);
     const belowLabel = fence === null || box.y >= this.boxes.get(fence).y + headerOf(this.byName.get(fence));
-    const apart = this.blocksIn(fence).every((other) => other === key || !overlaps(grown(box, LANE_GAP), this.boxes.get(other)));
+    const apart = this.blocksIn(fence).every((other) => other === key || !overlaps(grown(box, gap), this.boxes.get(other)));
     const fencesApart = around.every((outer) => this.blocksIn(this.containerOf(outer))
       .every((other) => other === outer || !overlaps(this.boxes.get(outer), this.boxes.get(other))));
     const arrowsClear = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to) && !around.includes(from) && !around.includes(to))
@@ -257,9 +265,22 @@ function placeNew(sheet, root, context) {
 }
 
 /**
+ * The sheet with a kept card grown from its centre to `width`, its fence grown to hold it, where it stood when it lies
+ * over nothing and no arrow crosses it there; else placed as a new card, and where it went (null: where it stood).
+ */
+function widen(sheet, card, width, context) {
+  const trial = sheet.copy();
+  const box = trial.boxes.get(card.name);
+  Object.assign(box, { x: box.x - (width - box.width) / 2, width });
+  trial.growAround(card.name);
+  return trial.hasRoom(card.name, context.arrows, 0) ? { sheet: trial, where: null } : placeNew(sheet.without(card.name), card, context);
+}
+
+/**
  * Where the things of a holo text read by `readHoloText` stand when it is drawn again from the positions `before`
- * (as `readPositions` gives them): `{ places, news }`, with `places` as `placeThings` gives them, for `drawText`,
- * and `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed.
+ * (as `readPositions` gives them): `{ places, news, widened }`, with `places` as `placeThings` gives them, for
+ * `drawText`; `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;
+ * `widened` the cards whose words no longer fit their width, `{ name, width, where }`, `where` null when they stayed.
  */
 export function placeAgain(text, before) {
   const { things, arrows } = text;
@@ -280,15 +301,24 @@ export function placeAgain(text, before) {
     kept.wrap(fence);
     news.push({ name: fence.name, where: 'around its things' });
   });
-  const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !kept.boxes.has(name) && (parent === null || kept.boxes.has(parent)));
+  const widened = [];
+  const fitted = things.filter(({ name, kind }) => kind === 'card' && kept.boxes.has(name))
+    .map((card) => ({ card, width: cardWidth(card.text, { corner: card.corner }) }))
+    .filter(({ card, width }) => width > kept.boxes.get(card.name).width)
+    .reduce((current, { card, width }) => {
+      const { sheet: next, where } = widen(current, card, width, context);
+      widened.push({ name: card.name, width, where });
+      return next;
+    }, kept);
+  const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !fitted.boxes.has(name) && (parent === null || fitted.boxes.has(parent)));
   const sheet = roots.reduce((current, root) => {
     const { sheet: next, where } = placeNew(current, root, context);
     news.push({ name: root.name, where });
     return next;
-  }, kept);
+  }, fitted);
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
   things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) }));
-  return { places: sheet.places(things), news };
+  return { places: sheet.places(things), news, widened };
 }
 
 // The size a thing moved by hand can be given, by kind: a card's height and the size of the rest come from their words.
