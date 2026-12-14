@@ -141,6 +141,16 @@ test('a corner word gets the room it is drawn in, up to 12 px from the right edg
   assertSaved(page);
 });
 
+test('the corner word of a card is the light tint of its colour, or holo grey when the card has none', () => {
+  const cornerColorOf = (options) => {
+    const page = holo({ says, sources });
+    page.card(0, 0, 200, 'Patatine', { corner: 'store', ...options });
+    return page.drawingFor('topic.excalidraw').elements.find((element) => element.text === 'store').strokeColor;
+  };
+  assert.equal(cornerColorOf({}), '#9a9a9a');
+  assert.equal(cornerColorOf({ color: '#5e2a4b' }), '#bfaab7');
+});
+
 test('two cards overlapping are refused, naming both; cards touching at an edge are saved', () => {
   const overlapping = holo({ says, sources });
   overlapping.card(0, 0, 300, 'MySQL row');

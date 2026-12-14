@@ -163,7 +163,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity,
     });
     unmarkedText(x + PADDING, y + PADDING, content, { size, opacity });
-    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
+    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
     marks.push({
       kind: 'card', name: content, box: { x, y, width, height }, thing,
       words: [
