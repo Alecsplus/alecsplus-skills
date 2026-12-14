@@ -13,8 +13,8 @@
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
-// only where a hand puts it now (the --move or the --bend given); what the text brings, a thing, a line, a word or an
-// arrow, and where placing things again puts it, passes, said.
+// only when a hand brings it (the --move or the --bend given): what the same drawing made with no hand has too, whether
+// the text brings it (a thing, a line, a word, an arrow) or placing things again puts it, passes, said.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
@@ -24,7 +24,7 @@ import { isLaunchedAsCommand } from './command.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
-import { Refusal, assertNoProblems } from './refusals.mjs';
+import { Refusal, assertNoProblems, sameCrossing } from './refusals.mjs';
 import { renderSvg, writePng } from './render.mjs';
 
 const CARD_COLOR = '#2b3340';
@@ -91,8 +91,6 @@ const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sam
  * `bentNow` is the arrows of `text` that `--bend` bent in this drawing (none, or the one).
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`).
- * `byNoHand` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from no hand of this drawing:
- * none of the three put by a hand, the arrow not the one bent now.
  */
 function placesFor(text, before, move, bentNow) {
   const { places: again, kept, ...said } = before === undefined
@@ -110,8 +108,6 @@ function placesFor(text, before, move, bentNow) {
     places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
     ...fixedIn(placers, move),
-    byNoHand: ({ from, to, over }) => [from, to, over].every((name) => placers.thing.get(name) !== 'hand')
-      && !bentNow.some((arrow) => arrow.from === from && arrow.to === to),
   };
 }
 
@@ -153,14 +149,23 @@ const SAYS = {
 };
 
 /**
+ * What the arrows of `text` pass over in the drawing of it with no hand of this launch (no --move, no --bend): where placing
+ * things again puts each thing, the bends as the SVG before kept them. It is the measure of what the hands have broken.
+ */
+function crossingsWithoutHands(text, before, writtenIn) {
+  const { places } = placesFor(text, before, undefined, []);
+  return drawText(text, places, writtenIn).crossings();
+}
+
+/**
  * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
  * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
- * keeps what that one passed over, says what passes over anew where no hand of this drawing put it (`byNoHand`, as
- * `placesFor` gives it), and refuses the rest, which a hand put there now.
+ * keeps what that one passed over, says what passes over anew when the drawing with no hand of this launch has it too
+ * (`unhanded`, as `crossingsWithoutHands` gives it), and refuses the rest, which a hand brings there now.
  */
-function checkedDrawing(page, path, before, byNoHand) {
+function checkedDrawing(page, path, before, unhanded) {
   const crossings = page.crossings();
-  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(byNoHand)];
+  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter((crossing) => unhanded.some(sameCrossing(crossing)))];
   return { drawing: page.drawingFor(path, seen), crossings };
 }
 
@@ -175,9 +180,11 @@ export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bend === undefined ? { arrows: kept, bentNow: [] } : bendArrow(kept, bend);
   const text = { ...read, arrows };
-  const { places, said, placedIn, bentIn, byNoHand } = placesFor(text, before, move, bentNow);
+  const { places, said, placedIn, bentIn } = placesFor(text, before, move, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
-  return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, byNoHand) };
+  const handed = move !== undefined || bend !== undefined;
+  const unhanded = handed ? crossingsWithoutHands({ ...read, arrows: kept }, before, writtenIn) : page.crossings();
+  return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, unhanded) };
 }
 
 function draw({ textPath, png, excalidraw, move, bend }) {

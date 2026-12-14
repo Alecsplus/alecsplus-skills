@@ -516,6 +516,45 @@ test('an arrow the text adds over a thing a hand moved in a drawing before is sa
   });
 });
 
+test('a thing moved by a few pixels under an arrow the text added over it is said as before, not refused: the hand did not bring the arrow there', () => {
+  inDirectory((directory, write) => {
+    write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C');
+    assert.equal(run(directory, drawPath, 'ring.holo.md', '--no-png').status, 0);
+    write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C', 'C --> A');
+    const { x, y } = placesIn(join(directory, 'ring.svg')).boxes.get('B');
+    const moved = run(directory, drawPath, 'ring.holo.md', '--move', 'B', `${x + 2}`, `${y}`, '--no-png');
+    assert.equal(moved.status, 0, moved.output);
+    assert.match(moved.output, /^crosses: arrow C → A over B$/m);
+  });
+});
+
+test('a card moved by hand onto the way of an arrow the text added is refused: the hand brings the arrow over it', () => {
+  inDirectory((directory, write) => {
+    const ring = ['A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C'];
+    write('ring', ...ring);
+    assert.equal(run(directory, drawPath, 'ring.holo.md', '--no-png').status, 0);
+    const { x, y } = placesIn(join(directory, 'ring.svg')).boxes.get('B');
+    assert.equal(run(directory, drawPath, 'ring.holo.md', '--move', 'B', `${x + 300}`, `${y}`, '--no-png').status, 0);
+    write('ring', ...ring, 'C --> A');
+    const back = run(directory, drawPath, 'ring.holo.md', '--move', 'B', `${x}`, `${y}`, '--no-png');
+    assert.equal(back.status, 1);
+    assert.match(back.output, new RegExp(`^holo did not save ring\\.svg; fix the text ring\\.holo\\.md or --move B ${x} ${y}, not the check:\\n- arrow from "C" to "A" passes over card "B"`));
+  });
+});
+
+test('a bend that does not clear a crossing the drawing has without it is said, not refused', () => {
+  inDirectory((directory, write) => {
+    const ring = ['A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C'];
+    write('ring', ...ring);
+    assert.equal(run(directory, drawPath, 'ring.holo.md', '--no-png').status, 0);
+    write('ring', ...ring, 'C --> A');
+    const { x, y, width, height } = placesIn(join(directory, 'ring.svg')).boxes.get('B');
+    const bent = run(directory, drawPath, 'ring.holo.md', '--bend', 'C', 'A', `${x + width / 2},${y + height / 2}`, '--no-png');
+    assert.equal(bent.status, 0, bent.output);
+    assert.match(bent.output, /^crosses: arrow C → A over B$/m);
+  });
+});
+
 test('a first drawing whose arrow passes over a thing is written and says so; drawn again unchanged it is the same and says it again', () => {
   inDirectory((directory, write) => {
     write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C', 'C --> A');
