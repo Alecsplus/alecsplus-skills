@@ -1,15 +1,22 @@
 #!/usr/bin/env node
-// Draws a holo text: `node draw.mjs <name>.holo.md` reads the text (holo-text.mjs), places what it says (layout.mjs)
-// and its arrows (arrow-ends.mjs), draws it on a page of holo.mjs and saves it beside the text as the page saves it,
-// with its sentence and sources.
-// A text holo does not read, or a drawing that fails a measure, is refused with every problem listed; nothing is written.
-import { existsSync, realpathSync, readFileSync } from 'node:fs';
+// Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]`
+// reads the text (holo-text.mjs) and places what it says: the first time as layout.mjs lays it out, then where the
+// drawing before put each thing, read back from its SVG (positions.mjs, place-again.mjs), with what is new beside what
+// ties it; `--move` moves one thing by its name. Then it draws its arrows (arrow-ends.mjs) on a page of holo.mjs and
+// writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
+// and `<name>.excalidraw` with `--excalidraw`; it says each new thing by name, and the sentence and its sources.
+// A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
+// positions is refused with every problem listed; nothing is written.
+import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, measure } from './holo.mjs';
+import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { arrowEnds } from './arrow-ends.mjs';
 import { footprint, placeThings } from './layout.mjs';
+import { moveThing, placeAgain } from './place-again.mjs';
+import { positionsMarkup, readPositions } from './positions.mjs';
 import { Refusal, assertNoProblems } from './refusals.mjs';
+import { renderSvg, writePng } from './render.mjs';
 
 const CARD_COLOR = '#2b3340';
 const FENCE_COLOR = '#1f4e8c';
@@ -56,17 +63,62 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
   return page;
 }
 
-function drawFromCommandLine([textPath]) {
-  const usable = textPath !== undefined && textPath.endsWith('.holo.md') && existsSync(textPath);
-  const problem = textPath === undefined || !textPath.endsWith('.holo.md') ? 'usage: node draw.mjs <name>.holo.md' : `file not found: ${textPath}`;
-  if (usable) {
-    const drawingPath = `${textPath.slice(0, -'.holo.md'.length)}.excalidraw`;
-    const writtenIn = `the text ${textPath}`;
-    const text = readHoloText(readFileSync(textPath, 'utf8'));
-    assertNoProblems(drawingPath, writtenIn, text.problems);
-    drawText(text, placeThings(text), writtenIn).save(drawingPath, { render: true });
+/** Where each thing stands: as laid out the first time, else where the SVG of the drawing before puts it; then moved. */
+function placesFor(text, svgPath, move) {
+  const { places, news } = existsSync(svgPath)
+    ? placeAgain(text, readPositions(readFileSync(svgPath, 'utf8'), svgPath))
+    : { places: placeThings(text), news: [] };
+  return { places: move === undefined ? places : moveThing(places, text.things, move), news };
+}
+
+function draw({ textPath, png, excalidraw, move }) {
+  const base = textPath.slice(0, -'.holo.md'.length);
+  const svgPath = `${base}.svg`;
+  const writtenIn = `the text ${textPath}`;
+  const text = readHoloText(readFileSync(textPath, 'utf8'));
+  assertNoProblems(svgPath, writtenIn, text.problems);
+  const { places, news } = placesFor(text, svgPath, move);
+  const drawing = drawText(text, places, writtenIn).drawingFor(svgPath);
+  const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
+  writeFileSync(svgPath, rendered.svg);
+  console.log(svgPath);
+  if (png) writePng(rendered, `${base}.png`);
+  if (excalidraw) {
+    writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
+    console.log(`${base}.excalidraw`);
+  }
+  news.forEach(({ name, where }) => console.log(`new: ${name}, in a provisional place ${where}`));
+  process.stdout.write(spokenSentence(text));
+}
+
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]';
+const FLAGS = ['--no-png', '--excalidraw'];
+
+/** What the command line asks: the text, the outputs, the thing to move; or the problem that stops it. */
+function commandOf(args) {
+  const moveAt = args.indexOf('--move');
+  const afterMove = moveAt === -1 ? [] : args.slice(moveAt + 1);
+  const moveLength = afterMove.findIndex((word) => word.startsWith('--'));
+  const [name, ...numbers] = moveLength === -1 ? afterMove : afterMove.slice(0, moveLength);
+  const [textPath, ...flags] = args.filter((word, index) => moveAt === -1 || index < moveAt || index > moveAt + 1 + numbers.length);
+  const [x, y, ...size] = numbers.map(Number);
+  const moveRead = moveAt === -1 || (name !== undefined && numbers.length >= 2 && numbers.length <= 4 && [x, y, ...size].every(Number.isFinite));
+  const formed = moveRead && textPath !== undefined && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
+  return {
+    textPath,
+    png: !flags.includes('--no-png'),
+    excalidraw: flags.includes('--excalidraw'),
+    move: moveAt === -1 ? undefined : { name, x, y, size },
+    problem: !formed ? USAGE : !existsSync(textPath) ? `file not found: ${textPath}` : undefined,
+  };
+}
+
+function drawFromCommandLine(args) {
+  const command = commandOf(args);
+  if (command.problem === undefined) {
+    draw(command);
   } else {
-    process.stderr.write(`draw.mjs: ${problem}\n`);
+    process.stderr.write(`draw.mjs: ${command.problem}\n`);
     process.exitCode = 1;
   }
 }
