@@ -14,6 +14,7 @@
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { arrowStrokes } from './arrow-ends.mjs';
+import { crosses } from './strokes.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
@@ -47,16 +48,6 @@ const AWAY = [
   { lead: ({ x }) => -x, trail: ({ x, width }) => -(x + width), facing: alongside, most: SIDE_GAP, step: (by) => [-by, 0] },
 ];
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
-
-/** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
-function crosses(box, [from, to]) {
-  const spans = [[box.x, box.width], [box.y, box.height]].map(([low, size], axis) => {
-    const step = to[axis] - from[axis];
-    const still = from[axis] > low && from[axis] < low + size ? [-Infinity, Infinity] : [Infinity, -Infinity];
-    return step === 0 ? still : [(low - from[axis]) / step, (low + size - from[axis]) / step].sort((one, other) => one - other);
-  });
-  return Math.max(0, ...spans.map(([enter]) => enter)) < Math.min(1, ...spans.map(([, leave]) => leave));
-}
 
 /** Where a thing at the provisional `box` stands from `anchor`, by the first drawing: the side to try first. */
 function sideOf(box, anchor) {

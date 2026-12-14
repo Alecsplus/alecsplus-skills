@@ -8,15 +8,16 @@
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
-// nothing of the thing moved by hand, and the sentence and its sources.
+// nothing of the thing moved by hand, each arrow that passes over a thing it does not join, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
-// positions is refused with every problem listed; nothing is written.
+// positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
+// drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { arrowPaths } from './arrow-ends.mjs';
-import { bendArrow, withBends } from './bends.mjs';
+import { bendArrow, nameOfArrow, withBends } from './bends.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
@@ -52,9 +53,10 @@ const DRAWERS = {
 /**
  * The page of a holo text read by `readHoloText` (its arrows with their `bends`, if any), drawn where `placeThings` puts each thing; `writtenIn` names the text
  * for refusals; `placedIn` gives, by the name of a thing, where its place is fixed when that is not the text
- * (a --move, a position of the SVG), or undefined when the text places it.
+ * (a --move, a position of the SVG), or undefined when the text places it; `bentIn` gives the same for the bends of an arrow
+ * of the text (a --bend), when it has any.
  */
-export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn, placedIn = () => undefined) {
+export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn, placedIn = () => undefined, bentIn = () => undefined) {
   const page = holo({ says, sources, writtenIn });
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
@@ -65,13 +67,27 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
     const { dotted, label, color } = arrows[index];
     const [start, end] = longestStretch(path);
     const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-    page.arrow(path[0], path.at(-1), { dotted, color, label: steep ? undefined : label, bends: path.slice(1, -1) });
+    page.arrow(path[0], path.at(-1), {
+      dotted, color, label: steep ? undefined : label, bends: path.slice(1, -1),
+      joins: { from: arrows[index].from, to: arrows[index].to, label, placed: bentIn(arrows[index], arrows) },
+    });
     if (steep && label) {
       const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
       page.text(middle[0] + LABEL_BESIDE, middle[1] - measure(label, ARROW_LABEL_SIZE).height / 2, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_COLOR });
     }
   });
   return page;
+}
+
+// Where the bends of an arrow are fixed, as who bent it says, which is `--bend` with the arrow named as it names it; none for an arrow
+// that has no bends. With a move, the bends of drawings before stand where a drawing that passed put them; the arrow bent now is no
+// such, and any arrow is taken for it when a bend is given.
+function bentInBy(move, bend) {
+  return (arrow, arrows) => {
+    const { from, to, label } = nameOfArrow(arrow, arrows);
+    return arrow.bends.length > 0 && (move === undefined || bend !== undefined)
+      ? `the bends of the arrow (--bend ${[from, to, label, '<x>,<y> ...'].filter((word) => word !== undefined).join(' ')})` : undefined;
+  };
 }
 
 /**
@@ -90,7 +106,8 @@ function placesFor(text, before, move) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
-// What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order.
+// What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
+// then of each arrow passing over a thing, by `crossingsOf` (refusals.mjs).
 const SAYS = {
   stayed: ({ name, was, size }) => [
     ...(size.width > was.width ? [`wider: ${name}, ${size.width} px so its words fit`] : []),
@@ -98,7 +115,18 @@ const SAYS = {
   ],
   moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
   news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
+  crosses: ({ from, to, over }) => [`crosses: arrow ${from} → ${to} over ${over}`],
 };
+
+/**
+ * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
+ * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
+ * keeps what that one passed over, and refuses an arrow passing over a thing anew.
+ */
+export function checkedDrawing(page, path, before) {
+  const crossings = page.crossings();
+  return { drawing: page.drawingFor(path, before?.crossings ?? crossings), crossings };
+}
 // Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
 // there is no move, a thing kept from the SVG, by the move that would put it elsewhere; a thing the text places, nowhere.
 // With a move, what is not moved stands where a drawing that passed put it, and is not what the move spoils.
@@ -118,8 +146,9 @@ function draw({ textPath, png, excalidraw, move, bend }) {
   const kept = withBends(read.arrows, before?.arrows ?? []);
   const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
   const { places, said } = placesFor(text, before, move);
-  const drawing = drawText(text, places, writtenIn, placedInBy(move, before !== undefined)).drawingFor(svgPath);
-  const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows) });
+  const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
+  const { drawing, crossings } = checkedDrawing(page, svgPath, before);
+  const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows, crossings) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
   if (png) writePng(rendered, `${base}.png`);
@@ -127,7 +156,8 @@ function draw({ textPath, png, excalidraw, move, bend }) {
     writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
     console.log(`${base}.excalidraw`);
   }
-  Object.entries(SAYS).forEach(([list, say]) => said[list].flatMap(say).forEach((line) => console.log(line)));
+  const saying = { ...said, crosses: crossings };
+  Object.entries(SAYS).forEach(([list, say]) => saying[list].flatMap(say).forEach((line) => console.log(line)));
   process.stdout.write(spokenSentence(text));
 }
 

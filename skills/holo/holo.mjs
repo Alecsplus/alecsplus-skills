@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertDrawable } from './refusals.mjs';
+import { assertDrawable, crossingsOf } from './refusals.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
@@ -215,8 +215,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
   }
 
-  /** An arrow from `from` to `to`, through the points of `bends` in order; its label above the middle of its longest stretch. */
-  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label, bends = [] } = {}) {
+  /**
+   * An arrow from `from` to `to`, through the points of `bends` in order; its label above the middle of its longest stretch.
+   * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
+   * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
+   */
+  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label, bends = [], joins } = {}) {
     const path = [from, ...bends, to];
     const [left, top] = [0, 1].map((axis) => Math.min(...path.map((point) => point[axis])));
     const [right, bottom] = [0, 1].map((axis) => Math.max(...path.map((point) => point[axis])));
@@ -229,7 +233,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       const [start, end] = longestStretch(path);
       unmarkedText((start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
     }
-    marks.push({ kind: 'arrow', name: label, from, to });
+    marks.push({ kind: 'arrow', name: label, from, to, bends, joins });
   }
 
   function legend(x, y, items) {
@@ -249,9 +253,15 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return cursor - y - 12;
   }
 
-  /** The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing. */
-  function drawingFor(path) {
-    assertDrawable(path, { says, sources, marks }, writtenIn);
+  /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
+  const crossings = () => crossingsOf(marks);
+
+  /**
+   * The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing.
+   * The arrows of a holo text may pass over what `seen` has, as `crossings` gives it: whoever draws has been told of it.
+   */
+  function drawingFor(path, seen = []) {
+    assertDrawable(path, { says, sources, marks, seen }, writtenIn);
     return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
       appState: { viewBackgroundColor: background }, elements,
@@ -265,5 +275,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, line, legend, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, line, legend, crossings, drawingFor, save };
 }

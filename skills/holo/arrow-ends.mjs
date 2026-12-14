@@ -3,6 +3,7 @@
 // `bends` when the arrow has them, which Claude puts by hand.
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { bounds, partsAt } from './layout.mjs';
+import { strokesOf } from './strokes.mjs';
 
 const PARALLEL_SPACING = 14; // between two arrows that join the same two things, plus the height of their labels
 
@@ -68,5 +69,5 @@ export function arrowPaths(arrows, things, boxes) {
  * occupies on the page, for whoever asks if a place is free of it. An arrow is a line for each stretch between its points.
  */
 export function arrowStrokes(arrows, things, boxes) {
-  return arrowPaths(arrows, things, boxes).map((path) => path.slice(1).map((point, index) => [path[index], point]));
+  return arrowPaths(arrows, things, boxes).map(strokesOf);
 }

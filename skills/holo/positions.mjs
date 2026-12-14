@@ -6,10 +6,12 @@
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
 //   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent by hand)
+//   {"kind":"crossing","from":"A","to":"B","over":"C"}      (an arrow from A to B passes over C, and draw.mjs said so)
 //   </holo-places>
 // The height is what the next drawing measures a thing grown in its words against. An arrow is the one the text names
 // by what it joins, and its label (none, when it has none) when another arrow goes between the same things (bends.mjs);
-// only an arrow with bends is written, one with none is straight.
+// only an arrow with bends is written, one with none is straight. What the arrows pass over is carried so the next drawing
+// tells what Claude was told of from what is new.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 import { nameOfArrow } from './bends.mjs';
@@ -25,9 +27,9 @@ const xmlSafe = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replac
 /**
  * The positions of a drawing, as markup for the metadata of its SVG: the box of every thing of a holo text read by
  * `readHoloText`, placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
- * `arrows` (`{ from, to, label, bends }`) that have some.
+ * `arrows` (`{ from, to, label, bends }`) that have some, and what they pass over, `crossings` (`[{ from, to, over }]`).
  */
-export function positionsMarkup({ boxes, legends }, things, arrows = []) {
+export function positionsMarkup({ boxes, legends }, things, arrows = [], crossings = []) {
   const entries = [
     ...things.filter(({ kind }) => kind !== 'legend').map(({ name, kind }) => {
       const { x, y, width, height } = boxes.get(name);
@@ -35,6 +37,7 @@ export function positionsMarkup({ boxes, legends }, things, arrows = []) {
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
     ...arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => ({ kind: 'arrow', ...nameOfArrow(arrow, arrows), bends: arrow.bends })),
+    ...crossings.map(({ from, to, over }) => ({ kind: 'crossing', from, to, over })),
   ];
   return `<holo-places version="${VERSION}">\n${entries.map((entry) => `${xmlSafe(entry)}\n`).join('')}</holo-places>`;
 }
@@ -54,6 +57,9 @@ const NEEDS = {
     [(entry) => isName(entry.from) && isName(entry.to) && (entry.label === undefined || isName(entry.label)), 'an arrow needs "from" and "to", the things it joins, and its "label" if it has one'],
     [(entry) => Array.isArray(entry.bends) && entry.bends.length > 0 && entry.bends.every(isPoint), 'it needs "bends", its points, each as [x, y] numbers'],
   ],
+  crossing: [
+    [(entry) => [entry.from, entry.to, entry.over].every(isName), 'a crossing needs "from" and "to", the things the arrow joins, and "over", the thing it passes over'],
+  ],
   thing: [
     [(entry) => BOXED.has(entry.kind) && isName(entry.name), 'it needs a "name" and a "kind" holo draws'],
     [(entry) => allNumbers(entry.x, entry.y, entry.width, entry.height), 'it needs "x", "y", "width" and "height" as numbers'],
@@ -62,7 +68,7 @@ const NEEDS = {
 
 function entryProblem(line) {
   const entry = line ?? {};
-  const shape = entry.kind === 'legend' || entry.kind === 'arrow' ? entry.kind : 'thing';
+  const shape = ['legend', 'arrow', 'crossing'].includes(entry.kind) ? entry.kind : 'thing';
   return NEEDS[shape].find(([holds]) => !holds(entry))?.[1];
 }
 
@@ -88,7 +94,7 @@ function assertReadable(svgPath, problems) {
 /**
  * The positions written by `positionsMarkup` in the SVG `svg` (at `svgPath`, named in refusals):
  * `{ boxes, legends, arrows }`, with `boxes` a Map from name to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y }]`
- * and `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`.
+ * `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`, and `crossings` what the arrows passed over, `[{ from, to, over }]`.
  * Throws a Refusal when the SVG carries no positions (render.mjs or a hand drew it) or when they do not read:
  * then the drawing is not drawn over, since what was moved by hand would be lost.
  */
@@ -106,5 +112,6 @@ export function readPositions(svg, svgPath) {
     boxes: new Map(entries.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [name, box])),
     legends: entries.filter(({ kind }) => kind === 'legend').map(({ names, x, y }) => ({ names, x, y })),
     arrows: entries.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from, to, label, bends })),
+    crossings: entries.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from, to, over })),
   };
 }
