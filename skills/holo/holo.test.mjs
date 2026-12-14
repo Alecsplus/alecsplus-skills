@@ -208,6 +208,14 @@ test('an arrow whose end lands on no element is refused, naming the arrow and th
   assertRefused(page, /arrow "becomes": its end \(600, 30\) lands on no element/);
 });
 
+test('an arrow that ends on a legend sample is refused, whatever the sample', () => {
+  const page = holo({ says, sources });
+  page.card(300, 0, 200, 'MySQL row');
+  page.legend(0, 0, [{ sample: 'person', text: 'someone' }, { sample: 'card', color: '#5e2a4b', text: 'plum: the store' }]);
+  page.arrow([300, 20], [30, 10]);
+  assertRefused(page, /its end \(30, 10\) lands on no element/);
+});
+
 test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
   const near = holo({ says, sources });
   near.card(0, 0, 300, 'MySQL row');
