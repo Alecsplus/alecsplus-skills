@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Renders an .excalidraw file to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG.
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+// Renders a drawing to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG.
+// Imported, it gives renderSvg and writePng; launched as `node render.mjs <file.excalidraw> [--no-png]`, it writes them beside the file.
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -146,7 +147,8 @@ function elementBounds(element) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-function renderSvg(drawing) {
+/** An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }. */
+export function renderSvg(drawing) {
   const background = drawing.appState?.viewBackgroundColor || '#ffffff';
   const groups = [];
   const bounds = [];
@@ -221,7 +223,8 @@ function cropPngRows(png, rows) {
   return Buffer.concat([png.subarray(0, 8), pngChunk('IHDR', header), pngChunk('IDAT', deflateSync(raw.subarray(0, rows * bytesPerRow))), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-function writePng({ svg, width, height, background }, pngPath) {
+/** Writes what renderSvg returned as a PNG at `pngPath` through a headless Chrome, and prints the path or why it did not. */
+export function writePng({ svg, width, height, background }, pngPath) {
   const browser = findBrowser();
   if (!browser) {
     console.log('PNG not written: no Chrome or Chromium found (set HOLO_BROWSER to the path of one)');
@@ -242,19 +245,26 @@ function writePng({ svg, width, height, background }, pngPath) {
   }
 }
 
-const [inputPath, ...flags] = process.argv.slice(2);
-if (!inputPath) fail('usage: node render.mjs <file.excalidraw> [--no-png]');
-if (!existsSync(inputPath)) fail(`file not found: ${inputPath}`);
-let drawing;
-try {
-  drawing = JSON.parse(readFileSync(inputPath, 'utf8'));
-} catch (error) {
-  fail(`${inputPath} is not valid JSON: ${error.message}`);
-}
-if (!Array.isArray(drawing.elements)) fail(`${inputPath} has no "elements" list: not an Excalidraw file`);
+function renderFromCommandLine([inputPath, ...flags]) {
+  if (!inputPath) fail('usage: node render.mjs <file.excalidraw> [--no-png]');
+  if (!existsSync(inputPath)) fail(`file not found: ${inputPath}`);
+  let drawing;
+  try {
+    drawing = JSON.parse(readFileSync(inputPath, 'utf8'));
+  } catch (error) {
+    fail(`${inputPath} is not valid JSON: ${error.message}`);
+  }
+  if (!Array.isArray(drawing.elements)) fail(`${inputPath} has no "elements" list: not an Excalidraw file`);
 
-const result = renderSvg(drawing);
-const basePath = inputPath.replace(/\.[^./\\]*$/, '') || inputPath;
-writeFileSync(`${basePath}.svg`, result.svg);
-console.log(`${basePath}.svg`);
-if (!flags.includes('--no-png')) writePng(result, `${basePath}.png`);
+  const result = renderSvg(drawing);
+  const basePath = inputPath.replace(/\.[^./\\]*$/, '') || inputPath;
+  writeFileSync(`${basePath}.svg`, result.svg);
+  console.log(`${basePath}.svg`);
+  if (!flags.includes('--no-png')) writePng(result, `${basePath}.png`);
+}
+
+// Node 18 has no import.meta.main: this file is the command when Node was launched on it, also through a symlink.
+const launchedPath = process.argv[1];
+const launchedAsCommand = launchedPath !== undefined && existsSync(launchedPath)
+  && realpathSync(launchedPath) === fileURLToPath(import.meta.url);
+if (launchedAsCommand) renderFromCommandLine(process.argv.slice(2));
