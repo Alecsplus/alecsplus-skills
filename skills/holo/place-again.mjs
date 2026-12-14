@@ -31,6 +31,13 @@ const bottomOf = ({ y, height }) => y + height;
 const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
   && one.y < other.y + other.height && other.y < one.y + one.height;
 const across = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width;
+// A new thing comes down the column into its box: it pushes away what is below as if grown from a line a gap above.
+const arrivedAt = (box) => ({ ...box, y: box.y - COLUMN_GAP, height: 0 });
+// The ways a thing that grew or moved pushes away what stands beyond it in its container, measured along that way:
+// `lead` is the edge of a box facing that way, `trail` the one facing back; `facing` tells what stands in its path.
+const AWAY = [
+  { lead: bottomOf, trail: ({ y }) => y, facing: across, most: COLUMN_GAP, step: (by) => [0, by] },
+];
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 
@@ -107,23 +114,28 @@ class Sheet {
     });
   }
 
-  /** `key` grew or moved down from `before`: what is below it comes down to keep the gap it had (at most a column gap). */
+  /** `key` grew or moved from the box `before`: what stands beyond it moves away to keep the gap it had, and its fence grows. */
   makeRoom(key, before) {
+    AWAY.forEach((away) => this.pushAway(key, before, away));
+    this.growAround(key);
+  }
+
+  /** What stood beyond `key` one way, in its path, moves that way to keep the gap it had from `before` (at most `most`). */
+  pushAway(key, before, { lead, trail, facing, most, step }) {
     const box = this.boxes.get(key);
-    const line = bottomOf(before);
-    const below = this.blocksIn(this.containerOf(key))
-      .filter((other) => other !== key && this.boxes.get(other).y >= line && across(this.boxes.get(other), box))
-      .sort((one, other) => this.boxes.get(one).y - this.boxes.get(other).y)
-      .map((other) => ({ other, gap: Math.min(COLUMN_GAP, this.boxes.get(other).y - line) }));
-    for (const { other, gap } of below) {
+    const line = lead(before);
+    const beyond = this.blocksIn(this.containerOf(key))
+      .filter((other) => other !== key && trail(this.boxes.get(other)) >= line && facing(this.boxes.get(other), box))
+      .sort((one, other) => trail(this.boxes.get(one)) - trail(this.boxes.get(other)))
+      .map((other) => ({ other, gap: Math.min(most, trail(this.boxes.get(other)) - line) }));
+    for (const { other, gap } of beyond) {
       const was = { ...this.boxes.get(other) };
-      const down = bottomOf(box) + gap - was.y;
-      if (down > 0) {
-        this.shift(other, 0, down);
+      const by = lead(box) + gap - trail(was);
+      if (by > 0) {
+        this.shift(other, ...step(by));
         this.makeRoom(other, was);
       }
     }
-    this.growAround(key);
   }
 
   /** The fence `key` is in grows, never shrinks, to hold what it holds with its margin, and makes room in turn. */
@@ -190,7 +202,7 @@ class Sheet {
     const was = key === undefined ? this.bottomPlace(entry.parent) : this.boxes.get(key);
     const items = key === undefined ? [entry] : [...this.legends.get(key), entry];
     this.setLegend(items, was.x, was.y);
-    this.makeRoom(legendKey(items), key === undefined ? { y: was.y - COLUMN_GAP, height: 0 } : was);
+    this.makeRoom(legendKey(items), key === undefined ? arrivedAt(this.boxes.get(legendKey(items))) : was);
     return key === undefined ? atTheBottom(entry.parent) : 'in the legend';
   }
 
@@ -235,7 +247,7 @@ function setNew(sheet, root, at, pushesDown, { layout, tree }) {
   });
   const holders = new Set([root.name, ...inside.map(({ name }) => name)]);
   layout.legends.filter(({ items }) => holders.has(items[0].parent)).forEach(({ x, y, items }) => trial.setLegend(items, x + dx, y + dy));
-  if (pushesDown) trial.makeRoom(root.name, { y: at.y - COLUMN_GAP, height: 0 });
+  if (pushesDown) trial.makeRoom(root.name, arrivedAt(trial.boxes.get(root.name)));
   else trial.growAround(root.name);
   return trial;
 }
