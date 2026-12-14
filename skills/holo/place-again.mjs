@@ -405,6 +405,6 @@ export function moveThing({ boxes, legends }, things, { name, x, y, size }) {
   const along = (box) => ({ ...box, x: box.x + dx, y: box.y + dy });
   return {
     boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...given } : carried.has(other) ? along(box) : box])),
-    legends: legends.map((each) => (each === legend || carried.has(each.items[0].parent) ? along(each) : each)),
+    legends: legends.map((each) => (each === legend ? along(each) : each)),
   };
 }
