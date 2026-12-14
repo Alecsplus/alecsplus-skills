@@ -46,6 +46,12 @@ test('the bends of an arrow are written with the things it joins and its label, 
   assert.deepEqual([...read.boxes.keys()], ['A', 'B']);
 });
 
+test('the only arrow between two things is written without its label, so changing the words of the arrow does not lose its bends', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B');
+  const markup = positionsMarkup(placeThings(text), text.things, [{ ...text.arrows[0], bends: [[300, 40]] }]);
+  assert.equal(markup.split('\n').filter((line) => line.includes('"kind":"arrow"')).join('\n'), '{"kind":"arrow","from":"A","to":"B","bends":[[300,40]]}');
+});
+
 test('a line of an arrow without its things, or with bends that are not points, is refused, naming the line', () => {
   const refused = (line, expected) => assert.throws(() => readPositions(svgWith(`<holo-places version="1">\n${line}\n</holo-places>`), 'topic.svg'),
     (error) => error instanceof Refusal && expected.test(error.message));

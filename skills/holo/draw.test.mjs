@@ -397,6 +397,22 @@ test('--bend and --move can be given together, in either order, and --bend names
   });
 });
 
+test('the only arrow between two things is bent by them alone, and keeps its bends when its label is changed in the text', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|reads| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '--no-png');
+    assert.equal(bent.status, 0, bent.output);
+    assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","bends":[[500,20]]}']);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|works on| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
+    assert.deepEqual(pathsDrawn(directory)[0].slice(1, 2), [[500, 20]]);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
+    assert.deepEqual(pathsDrawn(directory)[0].slice(1, 2), [[500, 20]]);
+  });
+});
+
 test('--bend with an arrow the text does not have is refused by its things, and nothing is written', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');

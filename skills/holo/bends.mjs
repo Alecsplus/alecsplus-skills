@@ -1,28 +1,39 @@
 // The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the drawing carries (positions.mjs):
-// an arrow is the one the text names by the things it joins and its label (none, when it has none), so the bends of
-// an arrow stay with it when the text is drawn again.
+// an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
+// another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
+// changing the words of the only arrow between two things does not lose them.
 import { Refusal } from './refusals.mjs';
 
-const sameArrow = (one, other) => one.from === other.from && one.to === other.to && one.label === other.label;
+const sameThings = (one, other) => one.from === other.from && one.to === other.to;
+const between = (arrows, joined) => arrows.filter((arrow) => sameThings(arrow, joined));
 const labelled = (label) => (label === undefined ? 'with no label' : `labelled "${label}"`);
 const theOne = (label) => (label === undefined ? 'the one with no label' : `the one labelled "${label}"`);
 
+/** How the drawing names `arrow` of `arrows`: the things it joins, and its label only when another arrow goes between them. */
+export function nameOfArrow(arrow, arrows) {
+  const { from, to } = arrow;
+  return { from, to, label: between(arrows, arrow).length > 1 ? arrow.label : undefined };
+}
+
+// What the drawing kept for `arrow` is named by the things alone when it is the only one between them, so an old label does not matter.
+const keptFor = (arrow, arrows) => (entry) => sameThings(entry, arrow) && (entry.label === arrow.label || (entry.label === undefined && between(arrows, arrow).length === 1));
+
 /** The `arrows` of a holo text, each with the `bends` the drawing before carried for it (`readPositions` gives them as `kept`), none when it carried none. */
 export function withBends(arrows, kept) {
-  return arrows.map((arrow) => ({ ...arrow, bends: kept.find((other) => sameArrow(other, arrow))?.bends ?? [] }));
+  return arrows.map((arrow) => ({ ...arrow, bends: kept.find(keptFor(arrow, arrows))?.bends ?? [] }));
 }
 
 /**
- * The `arrows` with the one from `from` to `to`, labelled `label` (none, when the text has it with none), made to
- * pass through `points` (`[[x, y], ...]`); with no points it is straight again. Throws a Refusal naming the arrow
- * the text does not have, and what it has between the same things.
+ * The `arrows` with the one from `from` to `to` made to pass through `points` (`[[x, y], ...]`); with no points it is
+ * straight again. `label` tells which when two arrows go between the same things (none: the one with no label); the
+ * only one between them needs none. Throws a Refusal naming the arrow the text does not have, and what it has between the same things.
  */
 export function bendArrow(arrows, { from, to, label, points }) {
-  const asked = { from, to, label };
-  const between = arrows.filter((arrow) => arrow.from === from && arrow.to === to);
-  if (!arrows.some((arrow) => sameArrow(arrow, asked))) {
-    const instead = between.length === 0 ? '' : ` ${labelled(label)}, only ${between.map((arrow) => theOne(arrow.label)).join(' and ')}`;
+  const joining = between(arrows, { from, to });
+  const asked = joining.length === 1 && label === undefined ? joining[0] : joining.find((arrow) => arrow.label === label);
+  if (asked === undefined) {
+    const instead = joining.length === 0 ? '' : ` ${labelled(label)}, only ${joining.map((arrow) => theOne(arrow.label)).join(' and ')}`;
     throw new Refusal(`draw.mjs did not bend anything: the text has no arrow from "${from}" to "${to}"${instead}`);
   }
-  return arrows.map((arrow) => (sameArrow(arrow, asked) ? { ...arrow, bends: points } : arrow));
+  return arrows.map((arrow) => (arrow === asked ? { ...arrow, bends: points } : arrow));
 }
