@@ -5,10 +5,14 @@
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
+//   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent by hand)
 //   </holo-places>
-// The height is what the next drawing measures a thing grown in its words against.
+// The height is what the next drawing measures a thing grown in its words against. An arrow is the one the text names
+// by what it joins, and its label (none, when it has none) when another arrow goes between the same things (bends.mjs);
+// only an arrow with bends is written, one with none is straight.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
+import { nameOfArrow } from './bends.mjs';
 import { Refusal } from './refusals.mjs';
 
 const VERSION = '1';
@@ -20,29 +24,46 @@ const xmlSafe = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replac
 
 /**
  * The positions of a drawing, as markup for the metadata of its SVG: the box of every thing of a holo text read by
- * `readHoloText`, placed in `places` ({ boxes, legends }, as `placeThings` gives them).
+ * `readHoloText`, placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
+ * `arrows` (`{ from, to, label, bends }`) that have some.
  */
-export function positionsMarkup({ boxes, legends }, things) {
+export function positionsMarkup({ boxes, legends }, things, arrows = []) {
   const entries = [
     ...things.filter(({ kind }) => kind !== 'legend').map(({ name, kind }) => {
       const { x, y, width, height } = boxes.get(name);
       return { name, kind, x, y, width, height };
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
+    ...arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => ({ kind: 'arrow', ...nameOfArrow(arrow, arrows), bends: arrow.bends })),
   ];
   return `<holo-places version="${VERSION}">\n${entries.map((entry) => `${xmlSafe(entry)}\n`).join('')}</holo-places>`;
 }
 
 const isName = (value) => typeof value === 'string' && value !== '';
 
-function entryProblem(entry) {
-  const legend = entry?.kind === 'legend';
-  const named = legend ? Array.isArray(entry.names) && entry.names.every(isName) : BOXED.has(entry?.kind) && isName(entry.name);
-  const placed = [entry?.x, entry?.y, entry?.width, ...(legend ? [] : [entry?.height])].every(Number.isFinite);
-  return [
-    [named, legend ? 'a legend needs "names", its entries' : 'it needs a "name" and a "kind" holo draws'],
-    [placed, `it needs ${legend ? '"x", "y" and "width"' : '"x", "y", "width" and "height"'} as numbers`],
-  ].find(([good]) => !good)?.[1];
+const isPoint = (value) => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
+const allNumbers = (...values) => values.every(Number.isFinite);
+
+// What a line of the positions needs, by what it is: for its name, then for where it stands, a test and what is said when it fails.
+const NEEDS = {
+  legend: [
+    [(entry) => Array.isArray(entry.names) && entry.names.every(isName), 'a legend needs "names", its entries'],
+    [(entry) => allNumbers(entry.x, entry.y, entry.width), 'it needs "x", "y" and "width" as numbers'],
+  ],
+  arrow: [
+    [(entry) => isName(entry.from) && isName(entry.to) && (entry.label === undefined || isName(entry.label)), 'an arrow needs "from" and "to", the things it joins, and its "label" if it has one'],
+    [(entry) => Array.isArray(entry.bends) && entry.bends.length > 0 && entry.bends.every(isPoint), 'it needs "bends", its points, each as [x, y] numbers'],
+  ],
+  thing: [
+    [(entry) => BOXED.has(entry.kind) && isName(entry.name), 'it needs a "name" and a "kind" holo draws'],
+    [(entry) => allNumbers(entry.x, entry.y, entry.width, entry.height), 'it needs "x", "y", "width" and "height" as numbers'],
+  ],
+};
+
+function entryProblem(line) {
+  const entry = line ?? {};
+  const shape = entry.kind === 'legend' || entry.kind === 'arrow' ? entry.kind : 'thing';
+  return NEEDS[shape].find(([holds]) => !holds(entry))?.[1];
 }
 
 function readLine(line, number) {
@@ -66,7 +87,8 @@ function assertReadable(svgPath, problems) {
 
 /**
  * The positions written by `positionsMarkup` in the SVG `svg` (at `svgPath`, named in refusals):
- * `{ boxes, legends }`, with `boxes` a Map from name to `{ kind, x, y, width, height }` and `legends` `[{ names, x, y }]`.
+ * `{ boxes, legends, arrows }`, with `boxes` a Map from name to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y }]`
+ * and `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`.
  * Throws a Refusal when the SVG carries no positions (render.mjs or a hand drew it) or when they do not read:
  * then the drawing is not drawn over, since what was moved by hand would be lost.
  */
@@ -81,7 +103,8 @@ export function readPositions(svg, svgPath) {
   ]);
   const entries = read.map(({ entry }) => entry);
   return {
-    boxes: new Map(entries.filter(({ kind }) => kind !== 'legend').map(({ name, ...box }) => [name, box])),
+    boxes: new Map(entries.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [name, box])),
     legends: entries.filter(({ kind }) => kind === 'legend').map(({ names, x, y }) => ({ names, x, y })),
+    arrows: entries.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from, to, label, bends })),
   };
 }

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]`
-// reads the text (holo-text.mjs) and places what it says: the first time as layout.mjs lays it out, then where the
-// drawing before put each thing, read back from its SVG (positions.mjs, place-again.mjs), with what is new beside what
-// ties it; `--move` moves one thing by its name. Then it draws its arrows (arrow-ends.mjs) on a page of holo.mjs and
+// Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]
+// [--bend <from> <to> [<label>] [<x>,<y> ...]]` reads the text (holo-text.mjs) and places what it says: the first time as
+// layout.mjs lays it out, then where the drawing before put each thing, read back from its SVG (positions.mjs,
+// place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
+// pass through points (none: straight again), and the bends stay in later drawings (bends.mjs). Then it draws its
+// arrows (arrow-ends.mjs) on a page of holo.mjs and
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
@@ -11,9 +13,10 @@
 // positions is refused with every problem listed; nothing is written.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, measure, spokenSentence } from './holo.mjs';
+import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { arrowEnds } from './arrow-ends.mjs';
+import { arrowPaths } from './arrow-ends.mjs';
+import { bendArrow, withBends } from './bends.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
@@ -47,7 +50,7 @@ const DRAWERS = {
 };
 
 /**
- * The page of a holo text read by `readHoloText`, drawn where `placeThings` puts each thing; `writtenIn` names the text
+ * The page of a holo text read by `readHoloText` (its arrows with their `bends`, if any), drawn where `placeThings` puts each thing; `writtenIn` names the text
  * for refusals; `placedIn` gives, by the name of a thing, where its place is fixed when that is not the text
  * (a --move, a position of the SVG), or undefined when the text places it.
  */
@@ -58,10 +61,11 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
     DRAWERS[thing.kind](page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
   for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ sample: 'card', color: fill ?? CARD_COLOR, text })));
-  arrowEnds(arrows, things, boxes).forEach(([start, end], index) => {
+  arrowPaths(arrows, things, boxes).forEach((path, index) => {
     const { dotted, label, color } = arrows[index];
+    const [start, end] = longestStretch(path);
     const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-    page.arrow(start, end, { dotted, color, label: steep ? undefined : label });
+    page.arrow(path[0], path.at(-1), { dotted, color, label: steep ? undefined : label, bends: path.slice(1, -1) });
     if (steep && label) {
       const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
       page.text(middle[0] + LABEL_BESIDE, middle[1] - measure(label, ARROW_LABEL_SIZE).height / 2, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_COLOR });
@@ -71,13 +75,13 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
 }
 
 /**
- * Where each thing stands: as laid out the first time, else where the SVG of the drawing before puts it; then moved.
+ * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
  */
-function placesFor(text, svgPath, move) {
-  const { places, ...said } = existsSync(svgPath)
-    ? placeAgain(text, readPositions(readFileSync(svgPath, 'utf8'), svgPath))
-    : { places: placeThings(text), news: [], stayed: [], moved: [] };
+function placesFor(text, before, move) {
+  const { places, ...said } = before === undefined
+    ? { places: placeThings(text), news: [], stayed: [], moved: [] }
+    : placeAgain(text, before);
   const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
   return {
     places: move === undefined ? places : moveThing(places, text.things, move),
@@ -104,15 +108,18 @@ function placedInBy(move, fromSvg) {
   return (name) => (move === undefined ? keptPlace(name) : move.name === name ? moveGiven : undefined);
 }
 
-function draw({ textPath, png, excalidraw, move }) {
+function draw({ textPath, png, excalidraw, move, bend }) {
   const base = textPath.slice(0, -'.holo.md'.length);
   const svgPath = `${base}.svg`;
   const writtenIn = `the text ${textPath}`;
-  const text = readHoloText(readFileSync(textPath, 'utf8'));
-  assertNoProblems(svgPath, writtenIn, text.problems);
-  const { places, said } = placesFor(text, svgPath, move);
-  const drawing = drawText(text, places, writtenIn, placedInBy(move, existsSync(svgPath))).drawingFor(svgPath);
-  const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
+  const read = readHoloText(readFileSync(textPath, 'utf8'));
+  assertNoProblems(svgPath, writtenIn, read.problems);
+  const before = existsSync(svgPath) ? readPositions(readFileSync(svgPath, 'utf8'), svgPath) : undefined;
+  const kept = withBends(read.arrows, before?.arrows ?? []);
+  const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
+  const { places, said } = placesFor(text, before, move);
+  const drawing = drawText(text, places, writtenIn, placedInBy(move, before !== undefined)).drawingFor(svgPath);
+  const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
   if (png) writePng(rendered, `${base}.png`);
@@ -124,24 +131,65 @@ function draw({ textPath, png, excalidraw, move }) {
   process.stdout.write(spokenSentence(text));
 }
 
-const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]';
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]] [--bend <from> <to> [<label>] [<x>,<y> ...]]';
 const FLAGS = ['--no-png', '--excalidraw'];
+const POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
-/** What the command line asks: the text, the outputs, the thing to move; or the problem that stops it. */
-function commandOf(args) {
-  const moveAt = args.indexOf('--move');
-  const afterMove = moveAt === -1 ? [] : args.slice(moveAt + 1);
-  const moveLength = afterMove.findIndex((word) => word.startsWith('--'));
-  const [name, ...numbers] = moveLength === -1 ? afterMove : afterMove.slice(0, moveLength);
-  const [textPath, ...flags] = args.filter((word, index) => moveAt === -1 || index < moveAt || index > moveAt + 1 + numbers.length);
+/** What `--move` takes, `{ name, x, y, size }`, or null when its words are not a move. */
+function moveOf([name, ...numbers]) {
   const [x, y, ...size] = numbers.map(Number);
-  const moveRead = moveAt === -1 || (name !== undefined && numbers.length >= 2 && numbers.length <= 4 && [x, y, ...size].every(Number.isFinite));
-  const formed = moveRead && textPath !== undefined && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
+  return name !== undefined && numbers.length >= 2 && numbers.length <= 4 && [x, y, ...size].every(Number.isFinite) ? { name, x, y, size } : null;
+}
+
+/** What `--bend` takes, `{ from, to, label, points }`, or null when its words are not a bend: the label is the word before the points that is not one. */
+function bendOf([from, to, ...rest]) {
+  const labelled = rest.length > 0 && !POINT.test(rest[0]);
+  const [label, points] = labelled ? [rest[0], rest.slice(1)] : [undefined, rest];
+  return from !== undefined && to !== undefined && points.every((point) => POINT.test(point))
+    ? { from, to, label, points: points.map((point) => point.split(',').map(Number)) } : null;
+}
+
+// The flags that take words after them, up to the next flag, and how each reads them.
+const WORDED = { '--move': moveOf, '--bend': bendOf };
+
+/** The words of the command line: the ones beside no flag, the flags that take none, and each flag that takes words with its words. */
+function sorted(args) {
+  const loose = [];
+  const flags = [];
+  const worded = [];
+  let taking;
+  for (const word of args) {
+    if (Object.hasOwn(WORDED, word)) {
+      taking = { flag: word, words: [] };
+      worded.push(taking);
+    } else if (word.startsWith('--')) {
+      taking = undefined;
+      flags.push(word);
+    } else if (taking !== undefined) {
+      taking.words.push(word);
+    } else {
+      loose.push(word);
+    }
+  }
+  return { loose, flags, worded };
+}
+
+/** What the command line asks: the text, the outputs, the thing to move, the arrow to bend; or the problem that stops it. */
+function commandOf(args) {
+  const { loose, flags, worded } = sorted(args);
+  const asked = (flag) => {
+    const given = worded.filter((each) => each.flag === flag);
+    return given.length === 0 ? undefined : given.length === 1 ? WORDED[flag](given[0].words) : null;
+  };
+  const [move, bend] = ['--move', '--bend'].map(asked);
+  const [textPath] = loose;
+  const formed = move !== null && bend !== null && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
   return {
     textPath,
     png: !flags.includes('--no-png'),
     excalidraw: flags.includes('--excalidraw'),
-    move: moveAt === -1 ? undefined : { name, x, y, size },
+    move,
+    bend,
     problem: !formed ? USAGE : !existsSync(textPath) ? `file not found: ${textPath}` : undefined,
   };
 }
