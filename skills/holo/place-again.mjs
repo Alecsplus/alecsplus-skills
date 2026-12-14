@@ -248,8 +248,7 @@ class Sheet {
 }
 
 // The size the words of a kept thing take now, by kind: a card keeps the width it had unless they need more. A slot and
-// a fence are not in the table: they keep the size they had. `was` is the box of the drawing before, whose height a
-// drawing written before it was kept does not carry.
+// a fence are not in the table: they keep the size they had. `was` is the box of the drawing before.
 const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const SIZE_NOW = {
   card: (thing, was) => ({ width: Math.max(was.width, cardWidth(thing.text, { corner: thing.corner })), height: cardHeight(thing.text, { corner: thing.corner }) }),
@@ -342,7 +341,7 @@ export function placeAgain(text, before) {
   const kept = new Sheet(byName);
   const sizeNow = (thing) => SIZE_NOW[thing.kind]?.(thing, before.boxes.get(thing.name));
   things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind).forEach((thing) => {
-    const { x, y, width, height = sizeNow(thing).height } = before.boxes.get(thing.name);
+    const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
   });
   before.legends.map(({ names, x, y }) => ({ x, y, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }))

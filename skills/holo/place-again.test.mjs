@@ -46,15 +46,6 @@ test('a card whose words no longer fit grows from its centre as much as they nee
   assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
 });
 
-test('drawn again from a drawing that kept no height for its cards, each is measured on the height its words give: a card grown over the next moves as from a drawing that kept them', () => {
-  const old = textOf(...crowded);
-  const kept = positionsMarkup(placeThings(old), old.things);
-  const heightless = kept.replace(/,"height":[\d.]+(?=\}\n)/g, '');
-  const grown = textOf(...crowded.map((line) => (line.startsWith('K[') ? 'K["shop init for every till in the shop"]' : line)));
-  const [fromKept, fromHeightless] = [kept, heightless].map((positions) => placeAgain(grown, readPositions(`<svg><metadata>${positions}</metadata></svg>`, 'topic.svg')));
-  assert.notEqual(fromKept.widened[0].where, null, 'K grew over R where it stood');
-  assert.deepEqual(fromHeightless, fromKept);
-});
 
 test('a card grown over another where it stood tries the places beside what ties it, as a new card does, and what is below comes down', () => {
   const old = textOf(...crowded);
