@@ -38,7 +38,7 @@ export function longestStretch(path) {
 // An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 12 px at
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
 const BOW_SHARE = 0.05;
-const BOW_AT_MOST = 12;
+const BOW_AT_MOST = 36;
 
 /** The points the arrow along `path` is drawn through: `path` when it bends, else its two ends with a point beside their middle. */
 function handDrawnPoints(path) {

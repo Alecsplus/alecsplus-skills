@@ -290,7 +290,7 @@ test('an arrow with bends is one element through all its points, with its label 
   assert.equal(label.y + label.height + 8, 180);
 });
 
-test('an arrow with no bends is drawn as a light arc, the curved arrow of Excalidraw: it passes beside the middle of the straight line, by a little', () => {
+test('an arrow with no bends is drawn as a light arc, the curved arrow of Excalidraw: it passes beside the middle of the straight line, by a little on a short one, more on a long one (Alessandro, 14 dic 2026)', () => {
   const arcOf = (from, to) => {
     const page = holo({ says, sources });
     [from, to].forEach(([x, y], index) => page.card(x - 50, y - 10, 100, `end ${index}`));
@@ -306,7 +306,7 @@ test('an arrow with no bends is drawn as a light arc, the curved arrow of Excali
   assert.ok(short.aside > 0 && short.aside <= 5, `aside ${short.aside}`);
   assert.deepEqual(short.box, [100, short.aside]);
   const long = arcOf([0, 0], [0, 900]);
-  assert.ok(long.aside > short.aside && long.aside <= 12, `aside ${long.aside}`);
+  assert.ok(long.aside > short.aside && long.aside <= 36, `aside ${long.aside}`);
 });
 
 test('Claude is the terracotta burst of twelve rays with its caption on the left, as the scripts drew it by hand', () => {
