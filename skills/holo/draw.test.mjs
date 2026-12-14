@@ -191,6 +191,15 @@ test('a move that puts a thing over another is refused by naming the move to fix
   });
 });
 
+test('a text with no sentence, drawn with a move, is refused by naming the text to fix, not the move', () => {
+  inDirectory((directory) => {
+    writeFileSync(join(directory, 'store.holo.md'), textOf('runner["runner"]', 'B["Mongo document"]', 'runner --> B').replace(/^Says: .*\n\n/, ''));
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'runner', '413', '492', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md, not the check:\n- no sentence/);
+  });
+});
+
 test('drawn again, a card whose words no longer fit is drawn wider, and the command says it by name', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');

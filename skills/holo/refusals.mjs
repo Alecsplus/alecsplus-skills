@@ -76,22 +76,45 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
   });
 }
 
-const CHECKS = [missingSentence, wordsWiderThanCards, overlappingCards, cardsCrossingFences, arrowsPointingAtNothing, thingsWhereTheTextDoesNotPutThem];
+// Each check with what can cause its problems, so a refusal names where to fix them: what the drawing says
+// (its sentence, its words, the fence the text puts a thing in) or where its things stand; words in a card are both,
+// as wide as their text says and as wide as the card is placed, and so is a thing in a fence.
+const CHECKS = [
+  [missingSentence, ['said']],
+  [wordsWiderThanCards, ['said', 'placed']],
+  [overlappingCards, ['placed']],
+  [cardsCrossingFences, ['placed']],
+  [arrowsPointingAtNothing, ['placed']],
+  [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
+];
 
 /** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
 export class Refusal extends Error {}
+
+// Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
+// each problem `{ problem, fixedIn }` is listed under where it is fixed, in the order those places first come.
+function assertFixed(path, fixes) {
+  if (fixes.length > 0) {
+    const places = [...new Set(fixes.map(({ fixedIn }) => fixedIn))];
+    const listed = places.map((place) => `fix ${place}, not the check:\n${fixes.filter(({ fixedIn }) => fixedIn === place).map(({ problem }) => `- ${problem}`).join('\n')}`);
+    throw new Refusal(`holo did not save ${path}; ${listed.join('\n')}`);
+  }
+}
 
 /**
  * Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
  * `writtenIn` is where whoever wrote the drawing fixes them ("the script", "the text topic.holo.md").
  */
 export function assertNoProblems(path, writtenIn, problems) {
-  if (problems.length > 0) {
-    throw new Refusal(`holo did not save ${path}; fix ${writtenIn}, not the check:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
-  }
+  assertFixed(path, problems.map((problem) => ({ problem, fixedIn: writtenIn })));
 }
 
-/** Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure. */
-export function assertDrawable(path, drawing, writtenIn) {
-  assertNoProblems(path, writtenIn, CHECKS.flatMap((check) => check(drawing)));
+/**
+ * Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure;
+ * what it says is fixed in `writtenIn`, where its things stand in `placedIn` ("--move B 100 20"), both in either.
+ */
+export function assertDrawable(path, drawing, writtenIn, placedIn = writtenIn) {
+  const where = { said: writtenIn, placed: placedIn };
+  assertFixed(path, CHECKS.flatMap(([check, causes]) => check(drawing)
+    .map((problem) => ({ problem, fixedIn: [...new Set(causes.map((cause) => where[cause]))].join(' or ') }))));
 }

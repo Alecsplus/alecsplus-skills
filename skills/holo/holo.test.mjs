@@ -43,6 +43,20 @@ test('a refusal says to fix where the drawing is written: the script, or the tex
   assertRefused(holo({ says, writtenIn: 'the text topic.holo.md' }), /fix the text topic\.holo\.md, not the check:\n- no sources/);
 });
 
+test('a refusal says where each problem is fixed: what is said where it is written, where things stand where they are placed, words in a card in both', () => {
+  const page = holo({ sources, writtenIn: 'the text topic.holo.md', placedIn: '--move B 100 20' });
+  page.card(0, 0, 120, 'one row in MySQL');
+  page.card(100, 20, 300, 'Mongo document');
+  assertRefused(page, new RegExp([
+    '; fix the text topic\\.holo\\.md, not the check:',
+    '- no sentence: [^\\n]*',
+    'fix the text topic\\.holo\\.md or --move B 100 20, not the check:',
+    '- card "one row in MySQL": [^\\n]*',
+    'fix --move B 100 20, not the check:',
+    '- cards "one row in MySQL" and "Mongo document" overlap$',
+  ].join('\\n')));
+});
+
 test('a sentence with no sources, or with a source of spaces, is refused for its sources only', () => {
   const onlySources = (error) => /no sources/.test(error.message) && !/no sentence/.test(error.message);
   assertRefused(holo({ says, sources: [] }), onlySources);

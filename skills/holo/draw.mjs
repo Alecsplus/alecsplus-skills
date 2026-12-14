@@ -44,9 +44,12 @@ const DRAWERS = {
   claude: (page, thing, box) => page.claude(...figureAt(thing, box), thing.text, { thing: named(thing) }),
 };
 
-/** The page of a holo text read by `readHoloText`, drawn where `placeThings` puts each thing; `writtenIn` names the text for refusals. */
-export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn) {
-  const page = holo({ says, sources, writtenIn });
+/**
+ * The page of a holo text read by `readHoloText`, drawn where `placeThings` puts each thing; `writtenIn` names the text
+ * for refusals, `placedIn` where its things were placed when not by the text (a --move).
+ */
+export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn, placedIn = writtenIn) {
+  const page = holo({ says, sources, writtenIn, placedIn });
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
     DRAWERS[thing.kind](page, thing, boxes.get(thing.name));
@@ -75,8 +78,8 @@ function placesFor(text, svgPath, move) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
-// Where a drawing that fails a measure is fixed: the move, when one was asked, else the text.
-const fixedIn = (writtenIn, move) => (move === undefined ? writtenIn : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`);
+// Where the things of a drawing are placed, so where one that stands wrong is fixed: the move, when one was asked, else the text.
+const placedIn = (writtenIn, move) => (move === undefined ? writtenIn : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`);
 
 function draw({ textPath, png, excalidraw, move }) {
   const base = textPath.slice(0, -'.holo.md'.length);
@@ -85,7 +88,7 @@ function draw({ textPath, png, excalidraw, move }) {
   const text = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, text.problems);
   const { places, news, widened } = placesFor(text, svgPath, move);
-  const drawing = drawText(text, places, fixedIn(writtenIn, move)).drawingFor(svgPath);
+  const drawing = drawText(text, places, writtenIn, placedIn(writtenIn, move)).drawingFor(svgPath);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);

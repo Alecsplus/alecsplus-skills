@@ -96,12 +96,13 @@ export function spokenSentence({ says, sources }) {
 }
 
 /**
- * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from.
+ * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from;
+ * `placedIn`, where its things are placed, when that is not where it is written (a --move of draw.mjs).
  * A drawing made from a text gives each card, fence, slot, person, Claude mark and text the option
  * `thing: { name, fence }`, the thing's name in the text and the fence the text puts it in (null: none), so the checks
  * hold the drawing to what the text says.
  */
-export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
+export function holo({ says, sources, background = '#121212', writtenIn = 'the script', placedIn = writtenIn } = {}) {
   const elements = [];
   const marks = [];
   let counter = 0;
@@ -238,7 +239,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /** The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing. */
   function drawingFor(path) {
-    assertDrawable(path, { says, sources, marks }, writtenIn);
+    assertDrawable(path, { says, sources, marks }, writtenIn, placedIn);
     return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
       appState: { viewBackgroundColor: background }, elements,
