@@ -9,6 +9,7 @@ const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
 const PADDING = 16;
 const CORNER_INSET = 12;
+const CORNER_SIZE = 13;
 const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
 const DASHED_GRAY = '#9a9a9a';
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
@@ -19,6 +20,18 @@ function lightTint(color) {
 }
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+
+function measure(text, size) {
+  const lines = text.split('\n');
+  const longest = Math.max(...lines.map((line) => line.length));
+  return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
+}
+
+/** How tall `page.card` draws a card with this text, corner word and size: known before drawing it. */
+export function cardHeight(content, { corner, size = 18 } = {}) {
+  const cornerHeight = corner ? measure(corner, CORNER_SIZE).height : 0;
+  return measure(content, size).height + 2 * PADDING + cornerHeight;
+}
 
 export function holo({ says, sources, background = '#121212' } = {}) {
   const elements = [];
@@ -35,12 +48,6 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     };
     elements.push(element);
     return element;
-  }
-
-  function measure(text, size) {
-    const lines = text.split('\n');
-    const longest = Math.max(...lines.map((line) => line.length));
-    return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
   }
 
   function unmarkedText(x, y, content, { size = 18, color = '#ffffff', opacity = 100, align = 'left' } = {}) {
@@ -60,13 +67,13 @@ export function holo({ says, sources, background = '#121212' } = {}) {
 
   function card(x, y, width, content, { color, corner, opacity = 100, size = 18 } = {}) {
     const words = measure(content, size);
-    const cornerWords = corner ? measure(corner, 13) : { width: 0, height: 0 };
-    const height = words.height + 2 * PADDING + cornerWords.height;
+    const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
+    const height = cardHeight(content, { corner, size });
     add('rectangle', x, y, width, height, {
       strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity,
     });
     unmarkedText(x + PADDING, y + PADDING, content, { size, opacity });
-    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: 13, color: lightTint(color), align: 'right', opacity });
+    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     marks.push({
       kind: 'card', name: content, box: { x, y, width, height },
       words: [
@@ -148,17 +155,21 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     return cursor - y - 12;
   }
 
-  function save(path, { render = false } = {}) {
+  /** The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing. */
+  function drawingFor(path) {
     assertDrawable(path, { says, sources, marks });
-    const drawing = {
+    return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
       appState: { viewBackgroundColor: background }, elements,
     };
-    writeFileSync(path, JSON.stringify(drawing, null, 2));
+  }
+
+  function save(path, { render = false } = {}) {
+    writeFileSync(path, JSON.stringify(drawingFor(path), null, 2));
     if (render) process.stdout.write(execFileSync(process.execPath, [renderPath, path], { encoding: 'utf8' }));
     process.stdout.write([`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n'));
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, arrow, line, legend, save };
+  return { measure, text, card, fence, slot, person, arrow, line, legend, drawingFor, save };
 }

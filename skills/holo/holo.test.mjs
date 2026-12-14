@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { holo } from './holo.mjs';
+import { holo, cardHeight } from './holo.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
 const says = 'the Patatine are one row in MySQL';
@@ -21,6 +21,7 @@ function inTemporaryDirectory(use) {
 
 function assertRefused(page, expected) {
   inTemporaryDirectory((path) => {
+    assert.throws(() => page.drawingFor(path), expected);
     assert.throws(() => page.save(path), expected);
     assert.equal(existsSync(path), false);
   });
@@ -66,6 +67,25 @@ test('a multi-line text is measured by its longest line', () => {
   const oneLine = holo({ says, sources });
   oneLine.card(0, 0, 150, 'one row in MySQL');
   assertRefused(oneLine, /card "one row in MySQL"/);
+});
+
+test('the drawing for a path is the one save writes there, and getting it writes nothing', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 200, 'the store keeps');
+  page.card(20, 50, 300, 'MySQL row', { color: '#5e2a4b', corner: 'store' });
+  inTemporaryDirectory((path) => {
+    const drawing = page.drawingFor(path);
+    assert.equal(existsSync(path), false);
+    page.save(path);
+    assert.equal(readFileSync(path, 'utf8'), JSON.stringify(drawing, null, 2));
+  });
+});
+
+test('the height of a card is known before drawing it, with its corner word and size', () => {
+  const cases = [['MySQL row', {}], ['one row\nin MySQL', { size: 20 }], ['MySQL row', { color: '#5e2a4b', corner: 'store\nkeeps' }]];
+  for (const [content, options] of cases) {
+    assert.equal(cardHeight(content, options), holo({ says, sources }).card(0, 0, 300, content, options));
+  }
 });
 
 test('a corner word gets the room it is drawn in, up to 12 px from the right edge', () => {
