@@ -369,9 +369,11 @@ function scenesBlock(scenes, context) {
         const all = { boxes: new Map(), legends: [] };
         frame.placeAt(x, y, all);
         const own = namesUnder(scene, context);
-        own.forEach((name) => out.boxes.set(name, all.boxes.get(name === scene.name ? name : keyOf.get(name))));
+        own.filter((name) => context.byName.get(name).kind !== 'legend')
+          .forEach((name) => out.boxes.set(name, all.boxes.get(name === scene.name ? name : keyOf.get(name))));
         const ownKeys = new Map(own.map((name) => [keyOf.get(name), context.byName.get(name)]));
-        all.legends.forEach((legend) => out.legends.push({ ...legend, items: legend.items.filter(({ name }) => ownKeys.has(name)).map(({ name }) => ownKeys.get(name)) }));
+        all.legends.map((legend) => ({ ...legend, items: legend.items.filter(({ name }) => ownKeys.has(name)).map(({ name }) => ownKeys.get(name)) }))
+          .filter(({ items }) => items.length > 0).forEach((legend) => out.legends.push(legend));
       },
     };
   });
