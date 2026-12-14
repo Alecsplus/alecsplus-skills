@@ -11,7 +11,8 @@
 // nothing of the thing moved by hand, each arrow that passes over a thing it does not join, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
-// drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew.
+// drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
+// only where a hand put it (--move, --bend, a position of the SVG it kept); what it placed itself passes, said.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';

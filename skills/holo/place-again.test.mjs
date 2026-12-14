@@ -234,6 +234,20 @@ test('a card grown where an arrow with bends passes is placed as a new thing is,
   const before = drawnBefore(old, { boxes: new Map([at('X', 200, -300), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
   const grown = textOf(...block('shop init<br>for<br>every<br>till'));
   assert.deepEqual([placeAgain(grown, before).moved, placeAgain(grown, before).stayed.map(({ name }) => name)], [[], ['X']]);
-  const bent = { ...grown, arrows: grown.arrows.map((arrow) => ({ ...arrow, bends: [[290, -280]] })) };
+  const bent = { ...grown, arrows: grown.arrows.map((arrow) => ({ ...arrow, bends: [[290, -200]] })) };
   assert.deepEqual([placeAgain(bent, before).moved, placeAgain(bent, before).stayed], [[{ name: 'X', where: 'at the bottom' }], []]);
+});
+
+test('a card that takes lines more where it would push what is below it onto an arrow is placed as a new thing is, where no arrow passes over anything', () => {
+  const block = (words) => [`K["${words}"]`, 'B["MySQL row"]', 'X["Mongo document"]', 'Y["two prices"]', 'X --> Y'];
+  const old = textOf(...block('shop init'));
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const below = first.boxes.get('K').height + COLUMN_GAP;
+  const arrowAt = below + first.boxes.get('B').height + 10;
+  const centred = (name) => arrowAt - first.boxes.get(name).height / 2;
+  const before = drawnBefore(old, { boxes: new Map([at('K', 0, 0), at('B', 0, below), at('X', 400, centred('X')), at('Y', -400, centred('Y'))]), legends: [] });
+  const { places, stayed, moved } = placeAgain(textOf(...block('shop init<br>for every till')), before);
+  assert.deepEqual([stayed, moved], [[], [{ name: 'K', where: 'at the bottom' }]]);
+  assert.equal(places.boxes.get('B').y, below);
 });

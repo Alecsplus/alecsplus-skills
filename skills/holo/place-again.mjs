@@ -3,22 +3,25 @@
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows from its centre as much as they need, as do a person, Claude and a text; when
 //   its words take more lines, what is below it in its column comes down as much as it grew taller, and its fence grows;
-//   with no room there, it is placed as a new thing is;
+//   with no room there, or with an arrow passing over a thing there when a new place would have none, it is placed as
+//   a new thing is;
 // - a thing gone from the text is gone;
 // - a new fence around things already drawn wraps them where they stand;
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
 //   ties it to: below it if the first drawing puts it below, beside it if beside, with room for the labels of the
-//   arrows between them as the first drawing keeps; when that place is taken, or an arrow would cross it, the other
-//   places beside what ties it are tried, then the bottom of its fence or drawing;
+//   arrows between them as the first drawing keeps; when that place is taken, or an arrow would pass over a thing
+//   there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
+//   free of arrows passing over things, it stands where the fewest do;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
+// An arrow passes over a thing as the drawing is refused for it (crossingsAmong, strokes.mjs).
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
-import { arrowStrokes } from './arrow-ends.mjs';
-import { crosses } from './strokes.mjs';
+import { arrowPaths } from './arrow-ends.mjs';
+import { crossingsAmong } from './strokes.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
-  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, placeThings, sideGap,
+  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, partsAt, placeThings, sideGap,
 } from './layout.mjs';
 
 const SIDES = ['below', 'right', 'left', 'above'];
@@ -97,9 +100,6 @@ class Sheet {
     return [...this.boxes.keys()].filter((other) => this.fencesAround(other).includes(key));
   }
 
-  isFence(key) {
-    return !this.legends.has(key) && this.byName.get(key).kind === 'fence';
-  }
 
   setLegend(items, x, y) {
     this.legends.set(legendKey(items), items);
@@ -175,11 +175,8 @@ class Sheet {
     }
   }
 
-  /**
-   * Whether `key`, just placed, has room: below the label of its fence, `gap` from what stands beside it,
-   * its fences grown over nothing, no arrow of it through another thing, no other arrow through it.
-   */
-  hasRoom(key, arrows, gap = LANE_GAP) {
+  /** Whether `key`, just placed, has room: below the label of its fence, `gap` from what stands beside it, its fences grown over nothing. */
+  hasRoom(key, gap = LANE_GAP) {
     const box = this.boxes.get(key);
     const fence = this.containerOf(key);
     const around = this.fencesAround(key);
@@ -187,24 +184,26 @@ class Sheet {
     const apart = this.blocksIn(fence).every((other) => other === key || !overlaps(grown(box, gap), this.boxes.get(other)));
     const fencesApart = around.every((outer) => this.blocksIn(this.containerOf(outer))
       .every((other) => other === outer || !overlaps(this.boxes.get(outer), this.boxes.get(other))));
-    return belowLabel && apart && fencesApart && this.arrowsClear(key, arrows);
+    return belowLabel && apart && fencesApart;
   }
 
-  /** Whether no arrow of `key` passes through another thing and no other arrow through `key`, the arrows as they are drawn. */
-  arrowsClear(key, arrows) {
-    const box = this.boxes.get(key);
-    const around = this.fencesAround(key);
-    const own = new Set([key, ...this.under(key)]);
-    const drawn = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to) && !around.includes(from) && !around.includes(to));
+  /**
+   * What the `arrows` drawn on the sheet, those whose two things are placed, pass over, as `crossingsAmong` judges the
+   * drawing: a set of `from`, `to` and `over` joined by a space, which no name of a text has.
+   */
+  crossings(arrows) {
     const placed = [...this.byName.values()].filter(({ name }) => this.boxes.has(name));
-    const strokes = arrowStrokes(drawn, placed, this.boxes);
-    return drawn.every(({ from, to }, index) => {
-      const ends = new Set([from, to, ...this.under(from), ...this.under(to)]);
-      const obstacles = [...this.boxes.keys()].filter((other) => !own.has(other) && !ends.has(other) && !this.isFence(other));
-      return own.has(from) === own.has(to)
-        ? own.has(from) || strokes[index].every((stroke) => !crosses(box, stroke))
-        : obstacles.every((other) => strokes[index].every((stroke) => !crosses(this.boxes.get(other), stroke)));
-    });
+    const drawn = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to));
+    const paths = arrowPaths(drawn, placed, this.boxes);
+    // The box the page draws a thing in (holo.mjs): for a person or Claude its figure, not its caption.
+    const things = placed.map((thing) => ({ name: thing.name, kind: thing.kind, fence: thing.parent, box: partsAt(thing, this.boxes.get(thing.name))[0] }));
+    const crossings = crossingsAmong(things, drawn.map(({ from, to }, index) => ({ from, to, path: paths[index] })));
+    return new Set(crossings.map(({ arrow: { from, to }, over: { name } }) => `${from} ${to} ${name}`));
+  }
+
+  /** How many arrows pass over a thing on the sheet that did not on the sheet whose `crossings` were `before`. */
+  countCrossingsAnew(before, arrows) {
+    return [...this.crossings(arrows)].filter((crossing) => !before.has(crossing)).length;
   }
 
   /** Where something new goes when nothing beside what ties it has room: below everything in `container`, at its left. */
@@ -279,8 +278,14 @@ function setNew(sheet, root, at, pushesDown, { layout, tree }) {
   return trial;
 }
 
-/** The sheet with a new thing placed beside what ties it, or at the bottom when nothing beside has room; and where it went. */
-function placeNew(sheet, root, context) {
+const fewer = (one, other) => (other.crossingsAnew < one.crossingsAnew ? other : one);
+
+/**
+ * The sheet with a new thing placed beside what ties it, or at the bottom when nothing beside has room; where it went;
+ * and how many arrows pass over a thing that did not on the sheet whose `crossings` were `before`. The first place with
+ * room and none is taken, else the one with the fewest, the first of them.
+ */
+function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)) {
   const own = new Set([root.name, ...context.tree.under(root.name).map(({ name }) => name)]);
   const siblingOf = (key) => {
     const outer = sheet.containerOf(key);
@@ -296,21 +301,25 @@ function placeNew(sheet, root, context) {
     const gap = sideGap(ties.filter((tie) => tie.anchor === anchor).map(({ arrow }) => arrow));
     return [first, ...SIDES.filter((side) => side !== first)].map((side) => ({ anchor, side, gap }));
   });
-  let placed;
-  for (let index = 0; placed === undefined && index < tries.length; index += 1) {
+  const placing = (trial, where) => ({ sheet: trial, where, crossingsAnew: trial.countCrossingsAnew(before, context.arrows) });
+  const roomy = [];
+  const freeFound = () => roomy.at(-1)?.crossingsAnew === 0;
+  for (let index = 0; !freeFound() && index < tries.length; index += 1) {
     const { anchor, side, gap } = tries[index];
     const trial = setNew(sheet, root, BESIDE[side](sheet.boxes.get(anchor), size, gap), PUSHES_DOWN.has(side), context);
-    if (trial.hasRoom(root.name, context.arrows)) placed = { sheet: trial, where: `beside ${anchor}` };
+    if (trial.hasRoom(root.name)) roomy.push(placing(trial, `beside ${anchor}`));
   }
   const noRoom = anchors.length === 0 ? '' : `: no place beside ${anchors.join(', ')} had room`;
-  return placed ?? { sheet: setNew(sheet, root, sheet.bottomPlace(root.parent), true, context), where: `${atTheBottom(root.parent)}${noRoom}` };
+  const bottom = () => placing(setNew(sheet, root, sheet.bottomPlace(root.parent), true, context), `${atTheBottom(root.parent)}${noRoom}`);
+  return freeFound() ? roomy.at(-1) : [...roomy, bottom()].reduce(fewer);
 }
 
 /**
  * The sheet with a kept thing given the `size` its words take now, from the middle of its top edge, and where it went
  * (null: where it stood): what stands below it comes down as much as it grew taller, its fence grows to hold it. A
- * thing that grew stays when it has room there, nothing under it and no arrow crossing it; else it is placed as a new
- * thing is. A thing that only shrank stays.
+ * thing that grew stays when it has room there, nothing under it, and no arrow passes over a thing anew; else it is
+ * placed as a new thing is, unless it has room where it stood and no new place has fewer arrows passing over things.
+ * A thing that only shrank stays.
  */
 function refit(sheet, thing, size, context) {
   const was = sheet.boxes.get(thing.name);
@@ -319,8 +328,11 @@ function refit(sheet, thing, size, context) {
   Object.assign(box, { x: was.x - (size.width - was.width) / 2, ...size });
   trial.growDown(thing.name, { ...box, height: was.height });
   const grew = size.width > was.width || size.height > was.height;
-  const stays = !grew || trial.hasRoom(thing.name, context.arrows, 0);
-  return stays ? { sheet: trial, where: null } : placeNew(sheet.without(thing.name), thing, context);
+  const before = sheet.crossings(context.arrows);
+  const stay = { sheet: trial, where: null, crossingsAnew: grew ? trial.countCrossingsAnew(before, context.arrows) : 0 };
+  const roomy = !grew || trial.hasRoom(thing.name, 0);
+  const elsewhere = roomy && stay.crossingsAnew === 0 ? stay : placeNew(sheet.without(thing.name), thing, context, before);
+  return roomy ? fewer(stay, elsewhere) : elsewhere;
 }
 
 /**
