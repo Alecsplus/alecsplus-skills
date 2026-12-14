@@ -29,31 +29,33 @@ const figureAt = (thing, box) => {
   return [box.x + dx, box.y + dy];
 };
 
-const named = ({ name, parent }) => ({ name, fence: parent });
+// What a thing tells the page of itself: its name, its fence in the text, and where its place is fixed (`placed`).
+const named = ({ name, parent }, placed) => ({ name, fence: parent, placed });
 
 // How each kind of thing is drawn on the page in its box, telling the page which thing of the text it is.
 const DRAWERS = {
-  fence: (page, thing, box) => page.fence(box.x, box.y, box.width, box.height, thing.text, { color: thing.style.fill ?? FENCE_COLOR, thing: named(thing) }),
-  card: (page, thing, box) => page.card(box.x, box.y, box.width, thing.text, {
-    color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, opacity: thing.style.opacity, thing: named(thing),
+  fence: (page, thing, box, placed) => page.fence(box.x, box.y, box.width, box.height, thing.text, { color: thing.style.fill ?? FENCE_COLOR, thing: named(thing, placed) }),
+  card: (page, thing, box, placed) => page.card(box.x, box.y, box.width, thing.text, {
+    color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, opacity: thing.style.opacity, thing: named(thing, placed),
   }),
-  slot: (page, thing, box) => page.slot(box.x, box.y, box.width, box.height, thing.text, { thing: named(thing) }),
-  text: (page, thing, box) => page.text(box.x, box.y, thing.text, {
-    size: thing.style.fontSize, color: thing.style.color, opacity: thing.style.opacity, thing: named(thing),
+  slot: (page, thing, box, placed) => page.slot(box.x, box.y, box.width, box.height, thing.text, { thing: named(thing, placed) }),
+  text: (page, thing, box, placed) => page.text(box.x, box.y, thing.text, {
+    size: thing.style.fontSize, color: thing.style.color, opacity: thing.style.opacity, thing: named(thing, placed),
   }),
-  person: (page, thing, box) => page.person(...figureAt(thing, box), thing.text, { color: thing.style.fill, thing: named(thing) }),
-  claude: (page, thing, box) => page.claude(...figureAt(thing, box), thing.text, { thing: named(thing) }),
+  person: (page, thing, box, placed) => page.person(...figureAt(thing, box), thing.text, { color: thing.style.fill, thing: named(thing, placed) }),
+  claude: (page, thing, box, placed) => page.claude(...figureAt(thing, box), thing.text, { thing: named(thing, placed) }),
 };
 
 /**
  * The page of a holo text read by `readHoloText`, drawn where `placeThings` puts each thing; `writtenIn` names the text
- * for refusals, `placedIn` where its things were placed when not by the text (a --move).
+ * for refusals; `placedIn` gives, by the name of a thing, where its place is fixed when that is not the text
+ * (a --move, a position of the SVG), or undefined when the text places it.
  */
-export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn, placedIn = writtenIn) {
-  const page = holo({ says, sources, writtenIn, placedIn });
+export function drawText({ says, sources, things, arrows }, { boxes, legends }, writtenIn, placedIn = () => undefined) {
+  const page = holo({ says, sources, writtenIn });
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
-    DRAWERS[thing.kind](page, thing, boxes.get(thing.name));
+    DRAWERS[thing.kind](page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
   for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ sample: 'card', color: fill ?? CARD_COLOR, text })));
   arrowEnds(arrows, things, boxes).forEach(([start, end], index) => {
@@ -93,8 +95,14 @@ const SAYS = {
   moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
   news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
 };
-// Where the things of a drawing are placed, so where one that stands wrong is fixed: the move, when one was asked, else the text.
-const placedIn = (writtenIn, move) => (move === undefined ? writtenIn : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`);
+// Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
+// there is no move, a thing kept from the SVG, by the move that would put it elsewhere; a thing the text places, nowhere.
+// With a move, what is not moved stands where a drawing that passed put it, and is not what the move spoils.
+function placedInBy(move, fromSvg) {
+  const moveGiven = move === undefined ? undefined : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`;
+  const keptPlace = (name) => (fromSvg ? `the position of ${name} (--move ${name} <x> <y>)` : undefined);
+  return (name) => (move === undefined ? keptPlace(name) : move.name === name ? moveGiven : undefined);
+}
 
 function draw({ textPath, png, excalidraw, move }) {
   const base = textPath.slice(0, -'.holo.md'.length);
@@ -103,7 +111,7 @@ function draw({ textPath, png, excalidraw, move }) {
   const text = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, text.problems);
   const { places, said } = placesFor(text, svgPath, move);
-  const drawing = drawText(text, places, writtenIn, placedIn(writtenIn, move)).drawingFor(svgPath);
+  const drawing = drawText(text, places, writtenIn, placedInBy(move, existsSync(svgPath))).drawingFor(svgPath);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);

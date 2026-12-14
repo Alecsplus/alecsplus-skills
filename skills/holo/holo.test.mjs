@@ -44,15 +44,15 @@ test('a refusal says to fix where the drawing is written: the script, or the tex
 });
 
 test('a refusal says where each problem is fixed: what is said where it is written, where things stand where they are placed, words in a card in both', () => {
-  const page = holo({ sources, writtenIn: 'the text topic.holo.md', placedIn: '--move B 100 20' });
-  page.card(0, 0, 120, 'one row in MySQL');
-  page.card(100, 20, 300, 'Mongo document');
+  const page = holo({ sources, writtenIn: 'the text topic.holo.md' });
+  page.card(0, 0, 120, 'one row in MySQL', { thing: { name: 'A', fence: null, placed: '--move A 0 0' } });
+  page.card(100, 20, 300, 'Mongo document', { thing: { name: 'B', fence: null, placed: '--move B 100 20' } });
   assertRefused(page, new RegExp([
     '; fix the text topic\\.holo\\.md, not the check:',
     '- no sentence: [^\\n]*',
-    'fix the text topic\\.holo\\.md or --move B 100 20, not the check:',
+    'fix the text topic\\.holo\\.md or --move A 0 0, not the check:',
     '- card "one row in MySQL": [^\\n]*',
-    'fix --move B 100 20, not the check:',
+    'fix --move A 0 0 or --move B 100 20, not the check:',
     '- cards "one row in MySQL" and "Mongo document" overlap$',
   ].join('\\n')));
 });

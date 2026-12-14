@@ -289,3 +289,59 @@ test('drawn again, a card that takes lines more brings down what is below it in 
   assert.deepEqual([again.news, again.moved], [[], []]);
 });
 
+
+// An SVG beside the text, as a drawing before would have left it, with `edit` moving things in it by hand.
+function drawnBeforeWith(directory, markdown, edit) {
+  const old = readHoloText(markdown);
+  const { boxes, legends } = placeThings(old);
+  const moved = new Map([...boxes].map(([name, box]) => [name, edit[name] === undefined ? box : { ...box, ...edit[name] }]));
+  writeFileSync(join(directory, 'store.svg'), `<svg><metadata>${positionsMarkup({ boxes: moved, legends }, old.things)}</metadata></svg>`);
+}
+
+test('a refusal that comes from positions read from the SVG says to fix those positions by name, with the --move to give, not the text', () => {
+  inDirectory((directory, write) => {
+    const block = ['A["MySQL row"]', 'B["Mongo document"]', 'A --> B'];
+    const markdown = textOf(...block);
+    const { boxes } = placeThings(readHoloText(markdown));
+    write('store', ...block);
+    drawnBeforeWith(directory, markdown, { B: { x: boxes.get('A').x, y: boxes.get('A').y } });
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the position of A \(--move A <x> <y>\) or the position of B \(--move B <x> <y>\), not the check:\n- cards "MySQL row" and "Mongo document" overlap/);
+  });
+});
+
+test('a card that the SVG puts outside its fence is refused by naming the text and the card position, both, since either puts it wrong', () => {
+  inDirectory((directory, write) => {
+    const block = ['subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'A --> B'];
+    const markdown = textOf(...block);
+    const { boxes } = placeThings(readHoloText(markdown));
+    write('store', ...block);
+    drawnBeforeWith(directory, markdown, { A: { x: boxes.get('B').x + 400, y: boxes.get('B').y } });
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the position of A \(--move A <x> <y>\), not the check:\n- "A" is in fence "F" in the text, and stands outside it\n$/);
+  });
+});
+
+test('a thing that the SVG keeps inside a fence the text no longer puts it in is refused by naming the text and the position, both', () => {
+  inDirectory((directory, write) => {
+    write('store', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'C["shop init"]', 'end', 'A --> C');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'C["shop init"]', 'A --> C');
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the position of C \(--move C <x> <y>\), not the check:\n- "C" stands inside fence "F", where the text does not put it\n$/);
+  });
+});
+
+test('a text refused for what it says is fixed in the text, with its line, also when the SVG beside it carries positions', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> C');
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md, not the check:\n- line 10: the arrow names "C", which no thing declares/);
+  });
+});
