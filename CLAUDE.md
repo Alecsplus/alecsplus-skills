@@ -7,7 +7,7 @@ Skills for Claude Code. The first skill is `the-way`; how the skills work is in 
 
 ## Checks
 
-No build. Two tests: `node --test skills/the-way/the-way-report/` for the script of `the-way-report`, and `node --test skills/holo/` for the holo helper. Before a release, run them and then, from the repo root (the first line loads `plugin.json`, the second `marketplace.json`):
+No build. Two tests: `node --test skills/the-way/the-way-report/` for the script of `the-way-report`, and `node --test skills/holo/` for holo (the page helper and `draw.mjs`). Before a release, run them and then, from the repo root (the first line loads `plugin.json`, the second `marketplace.json`):
 
 ```sh
 python3 -c 'import json; json.load(open(".claude-plugin/plugin.json"))'

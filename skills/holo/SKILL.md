@@ -1,20 +1,21 @@
 ---
 name: holo
-description: Draw a hand-drawn schema (Excalidraw style, dark theme) that explains a piece of code, a document, an architecture, the conversation or a sentence, so a human understands it at a glance. Use when the user runs it, asks for a schema, a diagram or a drawing of something, or says "holo".
+description: Draw a hand-drawn schema (Excalidraw style, dark theme) that explains a piece of code, a document, an architecture, the conversation or a sentence, so a human understands it at a glance; the drawing is written as a text (markdown with a Mermaid block) that Claude reads back later to find its way in the project. Use when the user runs it, asks for a schema, a diagram, a map or a drawing of something, wants an existing holo changed ("move this card", "add a step"), or says "holo".
 ---
 
 # Holo
 
-"Help me, Obi-Wan." A holo is a drawing that appears in the middle of the table and makes a thing understood at a glance. You build it with a short script on the helper module beside this file, which writes an `.excalidraw` file; `render.mjs` draws it with rough.js, in a hand-drawn line and Excalifont letters, and gives you a PNG to look at.
+"Help me, Obi-Wan." A holo is a drawing that appears in the middle of the table and makes a thing understood at a glance. It is two files of the same thing: a text, `<topic>.holo.md`, written for Claude, with one Mermaid block that says what is drawn; and the drawing, `<topic>.svg`, that `draw.mjs` makes from the text, for the person to look at. The person looks at the drawing and asks for changes; Claude changes the text and draws it again; when a job on the project comes, Claude reads only the text and knows where things are. Whoever changes a holo changes the text, never the drawing.
 
 ## Steps
 
 1. **Read the principles** in `THE-WAY.md`, next to this file. They decide every choice below; cite them by name when they do.
-2. **Find the reader's question**, read from the request itself; ask only if the request does not say it. Say it in one sentence, as what the reader must do after looking, for someone who meets the thing for the first time (FORM_FOLLOWS_GOAL, PADAWAN). Then pick one real thing and write one sentence, with its name, of what happens to it from one end of the drawing to the other ("the Patatine are one row in MySQL, two documents on Mongo, two prices in the store's init"), and beside it where the source says so: a file and line, a command's output (SAID_FIRST). That sentence and its sources are what this step produces, and they are the script's header. The path of that one thing is drawn first, the rest grows around it (ONE_CASE); what the sentence does not say is not drawn, and never the pieces of the system in place of the thing that goes through them, unless the question is about the pieces. If no sentence comes, or no source, ask the user that one thing, once. The words for the cards are the project's own: look for them where it already says them, in its code, its documents, how people call things, and invent none (THEIR_WORDS). Then the form is the one from the table below that answers the question. Two questions are two holos, one file each (ONE_HOLO).
-3. **Choose where it lands**: next to what it explains, as `<topic>.excalidraw` (for `checkout.ts`, in the same folder, as `checkout.excalidraw` or `checkout-flow.excalidraw`). If it explains the conversation or nothing that lives in the repository, ask the place once, then never again in the session.
-4. **Write the script** (`<topic>.holo.mjs` beside the drawing) with the helper, opening with the sentence and its sources as in "The script", and run it. Place every element by hand: where a thing stands, what is aligned, what is left empty all mean something (EVERYTHING_MEANS). Words are the reader's, and few: the drawing must work with them covered (AT_A_GLANCE).
-5. **Check before you hand it over.** The helper measures and `save` refuses what a machine can see: a word wider than its card, cards overlapping, an arrow pointing at nothing, a card half in a fence. A refusal is fixed in the script, never worked around (MEASURED). Eyes do the rest: open the PNG with the Read tool; the covered-words test (hide every word in your mind: does the drawing still say its thing?); the table test (if the cards stand in rows and columns and the only other marks are arrows between them, it is a table: go back to step 2 and find the one case); and arrows, each carrying one verb in one direction ("reads and writes" is two arrows). Two passes are normal (NEVER_FINAL, READER_DECIDES).
-6. **Hand it over** with the sentence `save` printed, word for word, not a new one (SAID_FIRST), the paths of the `.excalidraw` and the `.svg`, and one question: "does it get looked at, or read?". The reader decides whether it works, not you: expect to redo it. The PNG was for looking: delete it unless the user wants it. The source stays beside the drawing so anyone changes it, in Excalidraw (open the file at excalidraw.com), by editing the script, or by asking you.
+2. **Find the reader's question**, read from the request itself; ask only if the request does not say it. Say it in one sentence, as what the reader must do after looking, for someone who meets the thing for the first time (FORM_FOLLOWS_GOAL, PADAWAN). Then pick one real thing and write one sentence, with its name, of what happens to it from one end of the drawing to the other ("the Patatine are one row in MySQL, two documents on Mongo, two prices in the store's init"), and beside it where the source says so: a file and line, a command's output (SAID_FIRST). That sentence and its sources are what this step produces: they are the head of the text. The path of that one thing is drawn first, the rest grows around it (ONE_CASE); what the sentence does not say is not drawn, and never the pieces of the system in place of the thing that goes through them, unless the question is about the pieces. If no sentence comes, or no source, ask the user that one thing, once. The words for the cards are the project's own: look for them where it already says them, in its code, its documents, how people call things, and invent none (THEIR_WORDS). Then the form is the one from the table below that answers the question. Two questions are two holos, one file each (ONE_HOLO).
+3. **Choose where it lands**: next to what it explains, as `<topic>.holo.md` (for `checkout.ts`, in the same folder, as `checkout.holo.md`; for a whole repository, in its root). If it explains the conversation or nothing that lives in the repository, ask the place once, then never again in the session.
+4. **Write the text** as in "The text" below: the sentence and its sources in the head, prose for Claude, one Mermaid block. The block says what is drawn and what is inside what; the prose says what the block cannot (why a thing is where it is, what to open in the code, what the reader does with it). Words are the reader's, and few: the drawing must work with them covered (AT_A_GLANCE).
+5. **Draw it**: `node ${CLAUDE_PLUGIN_ROOT}/skills/holo/draw.mjs <topic>.holo.md`. The first drawing is laid out by the helper; it tells, by name, every arrow that passes over a thing (`crosses:`). Then look at the PNG once with the Read tool and retouch with `--move` and `--bend` (see "Drawing") until it is looked at, not read: position first, then everything else, means something (EVERYTHING_MEANS). From then on every change is a change to the text and one command: the positions live inside the SVG and come back by name, a new thing lands beside what ties it, a thing whose words grew makes room, and the command says each one by name. A small correction never stops the command; what a hand puts (a `--move`, a `--bend`) that breaks a measure is refused with the name of what to fix.
+6. **Check before you hand it over.** The helper measures and refuses what a machine can see: a word wider than its card, cards overlapping, a card half in a fence, an arrow pointing at nothing, a thing the text puts in a fence that stands outside it, an arrow passing over a thing after a hand moved something. A refusal is fixed in the text or in the move, never worked around (MEASURED). Eyes do the rest: the covered-words test (hide every word in your mind: does the drawing still say its thing?); the table test (if the cards stand in rows and columns and the only other marks are arrows between them, it is a table: go back to step 2 and find the one case); and arrows, each carrying one verb in one direction ("reads and writes" is two arrows). Two passes are normal (NEVER_FINAL, READER_DECIDES).
+7. **Hand it over** with the sentence `draw.mjs` printed, word for word, not a new one (SAID_FIRST), the paths of the `.holo.md` and the `.svg`, and one question: "does it get looked at, or read?". The reader decides whether it works, not you: expect to redo it. The PNG was for looking: delete it unless the user wants it. The text stays beside the drawing so anyone changes it, by editing the text or by asking you; the Mermaid block pasted on mermaid.live shows the same things, plainer.
 
 ## Forms
 
@@ -27,7 +28,7 @@ First the reader's question, then the form: the form answers the question.
 | When, what comes first? | Timeline | One row per moment, left to right. |
 | How is it done, what happens step by step? | Flow with its forks | Steps in order, a fork where a choice is made, each branch labelled with the condition. |
 | How are they connected? | Network: boxes and arrows | Few boxes, arrows each carrying a verb, boundaries. |
-| What is the difference? | Variants side by side | The same scene repeated, the same pieces in the same place in every variant, so only what differs differs. Before and after is two variants: a thick faint divider, the side left behind dimmed (opacity 55). A grid of cards with words in them is a table: HTML makes tables, a holo does not. |
+| What is the difference? | Variants side by side | The same scene repeated, the same pieces in the same place in every variant, so only what differs differs. Before and after is two variants: the side left behind dimmed (`classDef dim opacity:0.45`). A grid of cards with words in them is a table: HTML makes tables, a holo does not. |
 | At what height am I looking? | Levels of zoom | One holo per level, the same thing from the whole picture down to the detail; a request for "everything" is this: one file per level. |
 | Why does it happen? | Cause and effect | What provokes what, the mechanism in between, arrows carrying the verb. |
 
@@ -35,48 +36,64 @@ First the reader's question, then the form: the form answers the question.
 
 Offer them as a vocabulary; a reader learns them once.
 
-- **Dashed box** = appears by itself when needed (a standby, one more machine in the peak).
-- **Person figure** = someone who has to be there, with when beside it ("at night: nobody").
-- **Fence** = who hosts or keeps alive: low-opacity fill plus border, label top left. Outside every fence = nobody's.
-- **Small corner word** on a card = when, or how often (`every time`, `written once`, `16 Sep`).
-- **Dotted arrow** = becomes, reads; **solid arrow** = moves, sends. Arrows white, 2 px, rare: inside a column the rows already order things.
+- **Card** = a thing, named with the project's words; a final `<small>…</small>` in its label is its small corner word: when, or how often (`every time`, `written once`, `16 Sep`).
+- **Dashed box** (`:::slot`) = appears by itself when needed (a standby, one more machine in the peak).
+- **Person figure** (`:::persona`) = a human who has to be there, with when beside it ("at night: nobody"). Never a human for a program.
+- **Claude's logo** (`:::claude`) = Claude, where it reads, writes or decides; an arrow lands on it as on a person.
+- **Fence** (`subgraph`) = who hosts or keeps alive: low-opacity fill plus border, label top left. Outside every fence = nobody's.
+- **Free text** (`:::text`) = a note or a title, not a thing: no arrow lands on it.
+- **Legend entry** (`:::legend`) = a sample of a colour with its sentence, drawn at the top, before the drawing; never inside a fence.
+- **Arrow** = goes from where the thing starts to where it arrives; whoever reads or looks stands at the tip. **Dotted** (`-.->`) = becomes, reads; **solid** (`-->`) = moves, sends. Arrows carry one verb as their label, are rare (inside a column the rows already order things), and can take a bend (`--bend`) to go round a card.
 
 ## Colour
 
-Colour says one thing per drawing, and only one: who (two parties: neutral colours, say blue and ochre), or a judgement (good, bad, risk: green and red), or a state. Never two: if colour says who, red cannot also say danger. Pick the meaning from the form, and when it is not obvious from the drawing itself, say it in a legend at the top, before the drawing: one sample per colour, dash or figure, with the sentence of what it means. When colour is only the identity of a row, no legend.
+Colour says one thing per drawing, and only one: who (two parties: neutral colours, say blue and ochre), or a judgement (good, bad, risk: green and red), or a state. Never two: if colour says who, red cannot also say danger. Pick the meaning from the form, and when it is not obvious from the drawing itself, say it in a legend at the top (`:::legend` entries). When colour is only the identity of a row, no legend.
 
-Starting values on `#121212`: cards `#5e2a4b` plum, `#0f3f1b` green, `#5a4512` olive, `#2b3340` slate, `#5a1f1f` wine; fences `#1f4e8c` blue and `#8a5a0a` ochre; white `#ffffff` for words in cards, a lighter tint of the card's colour for corner words, `#9a9a9a` for notes. Cards have `strokeColor` equal to `backgroundColor`, no visible border, `roughness` 0: a wobbly edge on a filled card leaves double lines. Text at 18 or more, cards cut to their text, the canvas ends where the content ends.
+Starting values on `#121212`: cards `#2b3340` slate (the default), `#5e2a4b` plum, `#0f3f1b` green, `#5a4512` olive, `#5a1f1f` wine; fences `#1f4e8c` blue (the default) and `#8a5a0a` ochre; words white. Colours are given in the block's own words: `classDef mine fill:#5e2a4b` and `thing:::mine`, or `style repo fill:#8a5a0a` on a fence; `opacity:0.45` dims what is left behind.
 
-## The script
+## The text
 
-```js
-import { holo } from '${CLAUDE_PLUGIN_ROOT}/skills/holo/holo.mjs';
+`<topic>.holo.md` is markdown. Its head carries the sentence and its sources, in these words; the prose around the block is for Claude and is not drawn; the one ```mermaid block is a top-to-bottom flowchart, and only the part of Mermaid a holo draws is read: every other line of the block is refused with its line number, so nothing is drawn by half.
 
-const page = holo({
-  says: 'by day one person reads through the entry and balancer the provider keeps alive; in a peak one more appears by itself',
-  sources: ['infra/balancer.tf:12', 'infra/autoscaling.tf:8 (max_size = 2)'],
-  background: '#121212',
-});
-page.legend(20, 20, [
-  { sample: 'fence', color: '#1f4e8c', text: 'blue fence: the provider keeps it alive' },
-  { sample: 'dashed', text: 'appears by itself in a peak or a failure' },
-]);
-page.fence(20, 120, 420, 360, 'the provider keeps alive', { color: '#1f4e8c' });
-page.card(50, 170, 360, 'entry and balancer', { color: '#1f4e8c' });
-page.slot(50, 240, 360, 50, 'one more, by itself');
-page.person(520, 290, 'one person, by day');
-page.arrow([440, 300], [520, 300], { dotted: true, label: 'reads' });
-page.save('topic.excalidraw', { render: true });       // writes topic.excalidraw, topic.svg, topic.png
+```markdown
+# the balancer
+
+Says: by day one person reads through the entry and balancer the provider keeps alive; in a peak one more appears by itself
+Sources:
+- infra/balancer.tf:12
+- infra/autoscaling.tf:8 (max_size = 2)
+
+The provider keeps the entry alive (the blue fence); the one more machine is a standby, so it is a dashed box. Whoever
+changes the balancer opens `infra/balancer.tf`.
+
+```mermaid
+flowchart TB
+  k1["blue fence: the provider keeps it alive"]:::legend
+  subgraph provider["the provider keeps alive"]
+    entry["entry and balancer<small>always on</small>"]
+    more["one more, by itself"]:::slot
+  end
+  person["one person, by day"]:::persona
+  entry -.->|reads| person
+  classDef legend fill:#1f4e8c
+```
 ```
 
-`save` refuses, listing every problem, if there is no sentence or no source or if the drawing breaks what the helper measures, and when it saves it prints `says:` and each `source:`. `page.measure(text, size)` gives the width and height a text will take (0.55 × size per character, 1.25 × size per line), to size what holds it. `page.card` returns its height, so the next element can sit under it. `page.text`, `page.line` and `page.fence` take `opacity` for what is left behind or dimmed.
+What the block can say, one statement per line: `name["words"]`, optionally `:::slot`, `:::persona`, `:::claude`, `:::text` or `:::legend` (`<br>` breaks a line); `subgraph name["label"] … end` for a fence, with only things inside; `a --> b` or `a -.-> b`, with `|label|`, between two declared names; `classDef`, `class`, `style`, `linkStyle` for colours, opacity and text size; `%%` comments. A name declared twice, an arrow to a name the text does not have, an arrow to a legend entry, a legend entry in a fence, a class without its `classDef` are refused with their line.
 
-## Render by hand
+## Drawing
 
 ```bash
-node ${CLAUDE_PLUGIN_ROOT}/skills/holo/render.mjs path/to/topic.excalidraw
+node ${CLAUDE_PLUGIN_ROOT}/skills/holo/draw.mjs <topic>.holo.md [--no-png] [--excalidraw] \
+  [--move <name> <x> <y> [<width> [<height>]]] [--bend <from> <to> [<label>] [<x>,<y> ...]]
 ```
 
-It writes `topic.svg` (self-contained, fonts embedded; it shows in any Markdown with `![](topic.svg)`) and `topic.png` if it finds Chrome or Chromium in the PATH or in `HOLO_BROWSER`. Without a browser it says so and writes only the SVG: then look at the SVG as text and check positions by the numbers. Nothing is installed and nothing goes over the network: rough.js and the fonts are in `vendor/`.
+It writes `<topic>.svg` beside the text, carrying inside it the name and box of every thing, and `<topic>.png` for Claude to look at when it finds Chrome or Chromium in the PATH or in `HOLO_BROWSER` (`--no-png` skips it); `--excalidraw` also writes `<topic>.excalidraw`, with the same boxes, to open at excalidraw.com. It prints `says:` and each `source:`, then one line per thing it decided for you: `new: <name>, in a provisional place beside <what ties it>` (or `at the bottom`), `wider:`/`taller: <name>, <px> so its words fit`, `moved: <name>, …` when a grown thing had to stand elsewhere, and `crosses: arrow <from> → <to> over <thing>` for every arrow that passes over a thing it does not join.
 
-The `.excalidraw` file is plain Excalidraw JSON (`rectangle`, `ellipse`, `diamond`, `line`, `arrow`, `text`, `freedraw`; `fontFamily` 5 is Excalifont; `points` relative to `x, y`; `roundness {"type": 3}` rounds a rectangle), so a file drawn in Excalidraw renders the same way, and one written by the script opens in Excalidraw; it also carries a `holo` field with the sentence and its sources, which Excalidraw keeps.
+- **The first drawing** has no SVG beside the text: the helper lays it out (a column of what the arrows chain, the rest at its sides, people on the left). It can take a while and is never refused for an arrow over a thing: look, then retouch.
+- **Drawing again** reads every position back from the SVG by name: what the text still has stays where it stood (also when its words changed: the card widens, what stands under it slides down), what the text dropped disappears, what is new lands beside what ties it, inside its fence, and the fence grows. A small correction (a card, a line, a word, an arrow, a label) is one command, well under a second, and never stops: a crossing it creates is said, not refused.
+- **`--move <name> <x> <y> [<width> [<height>]]`** puts one thing where you say and draws again; the rest does not move. A fence takes what it holds along. The width given to a card stays (columns aligned by hand keep their widths); a fence or a dashed box takes width and height. One `--move` per command: to rearrange a scene, move the fence first, then what it holds.
+- **`--bend <from> <to> [<label>] <x>,<y> ...`** makes that arrow pass through the points, to go round a card; the label tells which arrow when two go between the same things; with no points the arrow is straight again. Bends stay in later drawings and follow their ends.
+- **Refused**, with every problem listed and nothing written: a text holo does not read; a drawing that fails a measure (a word wider than its card, cards overlapping, a card half in a fence, an arrow pointing at nothing, a thing outside the fence the text puts it in, an arrow over a thing after a `--move` or a `--bend`); an SVG beside the text that `draw.mjs` did not write (one of `render.mjs`, or of someone else): it is not overwritten, move it away first. The refusal names where to fix it: the text with its line, or the `--move`/`--bend` to change.
+
+The earlier road, a script `<topic>.holo.mjs` on `holo.mjs` that writes an `.excalidraw` file which `node ${CLAUDE_PLUGIN_ROOT}/skills/holo/render.mjs <file>` draws, still works and is still used by older holos; new holos are texts.
