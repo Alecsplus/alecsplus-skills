@@ -345,3 +345,89 @@ test('a text refused for what it says is fixed in the text, with its line, also 
     assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md, not the check:\n- line 10: the arrow names "C", which no thing declares/);
   });
 });
+
+// The arrow elements of the `.excalidraw` drawn beside the text, as the points they pass, in absolute pixels.
+const pathsDrawn = (directory) => JSON.parse(readFileSync(join(directory, 'store.excalidraw'), 'utf8')).elements.filter(({ type }) => type === 'arrow')
+  .map(({ x, y, points }) => points.map(([dx, dy]) => [x + dx, y + dy]));
+const arrowLines = (directory) => readFileSync(join(directory, 'store.svg'), 'utf8').split('\n').filter((line) => line.startsWith('{"kind":"arrow"'));
+
+test('an arrow bent by --bend keeps its bends when the text is drawn again, and --bend with no points makes it straight again', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
+    const straight = readFileSync(join(directory, 'store.svg'), 'utf8');
+    assert.equal(pathsDrawn(directory)[0].length, 2);
+    const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '500,150', '--no-png', '--excalidraw');
+    assert.equal(bent.status, 0, bent.output);
+    assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","bends":[[500,20],[500,150]]}']);
+    assert.deepEqual(pathsDrawn(directory)[0].slice(1, 3), [[500, 20], [500, 150]]);
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw');
+    assert.equal(again.status, 0, again.output);
+    assert.deepEqual(arrowLines(directory).length, 1);
+    assert.deepEqual(pathsDrawn(directory)[0].slice(1, 3), [[500, 20], [500, 150]]);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '--no-png').status, 0);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), straight);
+  });
+});
+
+test('when a thing an arrow with bends joins is moved, the arrow follows its end and keeps its bends', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '500,150', '--no-png').status, 0);
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'B', '20', '400', '--no-png', '--excalidraw');
+    assert.equal(moved.status, 0, moved.output);
+    const [path] = pathsDrawn(directory);
+    const { y, height } = placesIn(join(directory, 'store.svg')).boxes.get('B');
+    assert.deepEqual(path.slice(1, 3), [[500, 20], [500, 150]]);
+    assert.equal(path.length, 4);
+    assert.ok(Math.abs(path[3][1] - (y + height / 2)) <= height / 2 + 1, `the end lands on B: ${path[3]}`);
+  });
+});
+
+test('--bend and --move can be given together, in either order, and --bend names the arrow by its things and its label', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const both = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', 'becomes', '500,20', '--move', 'B', '20', '400', '--no-png');
+    assert.equal(both.status, 0, both.output);
+    assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","label":"becomes","bends":[[500,20]]}']);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--move', 'B', '20', '420', '--bend', 'A', 'B', '600,30', '--no-png').status, 0);
+    assert.deepEqual(arrowLines(directory).map((line) => JSON.parse(line).bends), [[[500, 20]], [[600, 30]]]);
+  });
+});
+
+test('--bend with an arrow the text does not have is refused by its things, and nothing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const before = readFileSync(join(directory, 'store.svg'), 'utf8');
+    const refused = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'Z', '500,20', '--no-png');
+    assert.deepEqual([refused.status, refused.output], [1, 'draw.mjs did not bend anything: the text has no arrow from "A" to "Z"\n']);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), before);
+    const unlabelled = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', 'reads', '500,20', '--no-png');
+    assert.equal(unlabelled.output, 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" labelled "reads", only the one with no label\n');
+    const incomplete = run(directory, drawPath, 'store.holo.md', '--bend', 'A', '--no-png');
+    assert.match(incomplete.output, /^draw\.mjs: usage: node draw\.mjs/);
+  });
+});
+
+test('the label of an arrow with bends stands above its longest stretch, or beside it when that stretch goes down the column', () => {
+  const text = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B'));
+  const places = placeThings(text);
+  const [a, b] = ['A', 'B'].map((name) => places.boxes.get(name));
+  const [aMiddle, bMiddle] = [a, b].map(({ y, height }) => y + height / 2);
+  const drawnWith = (bends) => drawText({ ...text, arrows: [{ ...text.arrows[0], bends }] }, places, 'the text topic.holo.md').drawingFor('topic.excalidraw').elements;
+  const farRight = Math.max(a.x + a.width, b.x + b.width) + 400;
+  const across = drawnWith([[farRight, aMiddle], [farRight, bMiddle]]);
+  const { points: first } = across.find(({ type }) => type === 'arrow');
+  assert.equal(first.length, 4);
+  const [acrossLabel] = across.filter(({ text: content }) => content === 'becomes');
+  const stretchAcross = Math.abs(first[1][0] - first[0][0]);
+  assert.ok(stretchAcross > Math.abs(first[2][1] - first[1][1]), 'the first stretch is the longest');
+  assert.ok(acrossLabel.y + acrossLabel.height <= aMiddle && Math.abs(acrossLabel.x + acrossLabel.width / 2 - (a.x + a.width + stretchAcross / 2)) <= 1, 'above the middle of the first stretch');
+  const nearRight = Math.max(a.x + a.width, b.x + b.width) + 40;
+  const down = drawnWith([[nearRight, aMiddle], [nearRight, bMiddle]]);
+  const downLabel = textNamed(down, 'becomes');
+  assert.ok(downLabel.x > nearRight && downLabel.y > aMiddle && downLabel.y + downLabel.height < bMiddle, 'beside the stretch down the column, between its ends');
+});
