@@ -611,6 +611,22 @@ test('a bend that does not clear a crossing the drawing has without it is said, 
   });
 });
 
+test('an arrow the text adds whose arc passes over a card its straight line misses is said to cross it', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    // A and C 1000 px apart on one row: the arrow between them bows 36 px above the line through their middles, and B
+    // stands between them with its bottom 15 px above that line.
+    for (const [name, x, y] of [['A', 0, 300], ['C', 1000, 300], ['B', 500, 258]]) {
+      assert.equal(run(directory, drawPath, 'store.holo.md', '--move', name, `${x}`, `${y}`, '--no-png').status, 0);
+    }
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> C');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^crosses: arrow A → C over B$/m);
+  });
+});
+
 test('a first drawing whose arrow passes over a thing is written and says so; drawn again unchanged it is the same and says it again', () => {
   inDirectory((directory, write) => {
     write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C', 'C --> A');
@@ -661,7 +677,7 @@ test('an arrow the text adds between things that were there, passing over cards,
     const again = run(directory, drawPath, 'evolvo.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     const said = [...again.output.matchAll(/^crosses: arrow padrone → journal over (\S+)$/gm)].map(([, over]) => over);
-    assert.deepEqual(said.sort(), ['motore', 'personaggio', 'porta']);
+    assert.deepEqual(said.sort(), ['personaggio', 'porta']);
   });
 });
 
