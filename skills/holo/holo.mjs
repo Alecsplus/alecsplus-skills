@@ -203,7 +203,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return element;
   }
 
-  function person(x, y, caption, { color = '#e6e6e6', thing } = {}) {
+  /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
+  function drawPerson(x, y, caption, color = '#e6e6e6') {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -212,8 +213,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    const [figure] = personParts(caption);
     if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color });
+  }
+
+  function person(x, y, caption, { color, thing } = {}) {
+    drawPerson(x, y, caption, color);
+    const [figure] = personParts(caption);
     marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y }, thing });
   }
 
@@ -261,7 +266,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
         add('rectangle', x, cursor, 60, 26, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
       }
       if (sample === 'dashed') add('rectangle', x, cursor, 60, 26, { strokeColor: color ?? DASHED_GRAY, strokeStyle: 'dashed', roughness: 1, roundness: { type: 3 } });
-      if (sample === 'person') person(x + 22, cursor, '', { color });
+      if (sample === 'person') drawPerson(x + 22, cursor, '', color);
       unmarkedText(x + 76, cursor + (rowHeight - measure(label, 16).height) / 2, label, { size: 16 });
       cursor += rowHeight + 12;
     }
