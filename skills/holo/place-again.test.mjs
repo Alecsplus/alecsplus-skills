@@ -71,6 +71,17 @@ test('a new card an arrow brings down the column goes below what ties it, and wh
   assert.deepEqual([places.boxes.get('K'), places.boxes.get('S')], [before.boxes.get('K'), before.boxes.get('S')]);
 });
 
+test('a new card taller than the column it brings down pushes each thing below once: one pushed past the old bottom of the next does not push it back', () => {
+  const old = textOf('K["shop init"]', 'C["MySQL row"]', 'D["Mongo document"]', 'K --> C', 'C --> D');
+  const before = placeThings(old);
+  const { places, news } = placeAgain(textOf('K["shop init"]', 'N["two<br>prices<br>for<br>every<br>till"]', 'C["MySQL row"]', 'D["Mongo document"]',
+    'K --> N', 'N --> C', 'C --> D'), drawnBefore(old));
+  const [added, row, documents] = ['N', 'C', 'D'].map((name) => places.boxes.get(name));
+  assert.deepEqual(news, [{ name: 'N', where: 'beside K' }]);
+  assert.ok(row.y > bottom(before.boxes.get('D')), 'N brings C past the old bottom of D');
+  assert.deepEqual([row.y, documents.y - row.y], [bottom(added) + COLUMN_GAP, before.boxes.get('D').y - before.boxes.get('C').y]);
+});
+
 test('a new card in a fence goes inside it, and the fence grows to hold it, pushing down what stands below', () => {
   const old = textOf('subgraph F["seen while working"]', 'X["does not work"]', 'end', 'Z["the report"]', 'F --> Z');
   const before = placeThings(old);

@@ -121,38 +121,56 @@ class Sheet {
     });
   }
 
+  /** The boxes as they stand now, with `key` back in its box `before`: where things stood before `key` pushed them. */
+  standingBefore(key, before) {
+    const start = this.copy().boxes;
+    start.set(key, before);
+    return start;
+  }
+
   /** `key` grew or moved from the box `before`: what stands beyond it moves away to keep the gap it had, and its fence grows. */
   makeRoom(key, before) {
-    AWAY.forEach((away) => this.pushAway(key, before, away));
-    this.growAround(key);
+    this.spread(key, this.standingBefore(key, before));
   }
 
   /** `key` grew taller from the box `before`: what stood below it in its column comes down as much, and its fence grows. */
   growDown(key, before) {
-    this.pushAway(key, before, { ...DOWN, most: Infinity });
-    this.growAround(key);
+    const start = this.standingBefore(key, before);
+    this.pushAway(key, start, { ...DOWN, most: Infinity });
+    this.growAround(key, start);
   }
 
-  /** What stood beyond `key` one way, in its path, moves that way to keep the gap it had from `before` (at most `most`). */
-  pushAway(key, before, { lead, trail, facing, most, step }) {
+  /** `key` moved or grew in a push that began with the boxes `start`: what stood beyond it moves away, and its fence grows. */
+  spread(key, start) {
+    AWAY.forEach((away) => this.pushAway(key, start, away));
+    this.growAround(key, start);
+  }
+
+  /**
+   * What stood beyond `key` one way, in its path, when the push began (the boxes `start`) moves that way to keep the gap
+   * it had then (at most `most`). What the push itself brought beyond `key` was not beyond it, so is not pushed back.
+   */
+  pushAway(key, start, { lead, trail, facing, most, step }) {
     const box = this.boxes.get(key);
-    const line = lead(before);
+    const line = lead(start.get(key));
     const beyond = this.blocksIn(this.containerOf(key))
-      .filter((other) => other !== key && trail(this.boxes.get(other)) >= line && facing(this.boxes.get(other), box))
-      .sort((one, other) => trail(this.boxes.get(one)) - trail(this.boxes.get(other)))
-      .map((other) => ({ other, gap: Math.min(most, trail(this.boxes.get(other)) - line) }));
+      .filter((other) => other !== key && trail(start.get(other)) >= line && facing(this.boxes.get(other), box))
+      .sort((one, other) => trail(start.get(one)) - trail(start.get(other)))
+      .map((other) => ({ other, gap: Math.min(most, trail(start.get(other)) - line) }));
     for (const { other, gap } of beyond) {
-      const was = { ...this.boxes.get(other) };
-      const by = lead(box) + gap - trail(was);
+      const by = lead(box) + gap - trail(this.boxes.get(other));
       if (by > 0) {
         this.shift(other, ...step(by));
-        this.makeRoom(other, was);
+        this.spread(other, start);
       }
     }
   }
 
-  /** The fence `key` is in grows, never shrinks, to hold what it holds with its margin, and makes room in turn. */
-  growAround(key) {
+  /**
+   * The fence `key` is in grows, never shrinks, to hold what it holds with its margin, and makes room in turn, from
+   * where things stood when the push began (`start`, by default now).
+   */
+  growAround(key, start = this.copy().boxes) {
     const fence = this.containerOf(key);
     if (fence !== null) {
       const box = this.boxes.get(fence);
@@ -161,7 +179,7 @@ class Sheet {
       const left = Math.min(was.x, held.x - FENCE_MARGIN);
       const right = Math.max(was.x + was.width, held.x + held.width + FENCE_MARGIN);
       Object.assign(box, { x: left, width: right - left, height: Math.max(bottomOf(was), bottomOf(held) + FENCE_MARGIN) - was.y });
-      if (box.x !== was.x || box.width !== was.width || box.height !== was.height) this.makeRoom(fence, was);
+      if (box.x !== was.x || box.width !== was.width || box.height !== was.height) this.spread(fence, start);
     }
   }
 
