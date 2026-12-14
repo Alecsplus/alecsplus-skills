@@ -2,16 +2,19 @@
 // puts every thing back where it stood, found by its name, also after Claude moved it by hand.
 // They sit in the SVG's <metadata>, which a browser does not draw, one thing per line, in JSON:
 //   <holo-places version="1">
-//   {"name":"A","kind":"card","x":20,"y":20,"width":185}
-//   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}      (a fence and a slot also keep their height)
+//   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
+//   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
 //   </holo-places>
+// The height is what the next drawing measures a thing grown in its words against. A drawing written before it was
+// kept has it only for a fence and a slot: the others are read without it, and their words give it.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 import { Refusal } from './refusals.mjs';
 
 const VERSION = '1';
 const PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;
+// The kinds whose height is not in their words: a drawing without it does not read.
 const SIZED = new Set(['fence', 'slot']);
 const BOXED = new Set(['card', 'slot', 'fence', 'person', 'claude', 'text']);
 
@@ -26,7 +29,7 @@ export function positionsMarkup({ boxes, legends }, things) {
   const entries = [
     ...things.filter(({ kind }) => kind !== 'legend').map(({ name, kind }) => {
       const { x, y, width, height } = boxes.get(name);
-      return { name, kind, x, y, width, ...(SIZED.has(kind) ? { height } : {}) };
+      return { name, kind, x, y, width, height };
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
   ];
@@ -38,10 +41,11 @@ const isName = (value) => typeof value === 'string' && value !== '';
 function entryProblem(entry) {
   const legend = entry?.kind === 'legend';
   const named = legend ? Array.isArray(entry.names) && entry.names.every(isName) : BOXED.has(entry?.kind) && isName(entry.name);
-  const placed = [entry?.x, entry?.y, entry?.width, ...(SIZED.has(entry?.kind) ? [entry.height] : [])].every(Number.isFinite);
+  const sized = SIZED.has(entry?.kind) || entry?.height !== undefined;
+  const placed = [entry?.x, entry?.y, entry?.width, ...(sized ? [entry.height] : [])].every(Number.isFinite);
   return [
     [named, legend ? 'a legend needs "names", its entries' : 'it needs a "name" and a "kind" holo draws'],
-    [placed, `it needs "x", "y" and "width" as numbers${SIZED.has(entry?.kind) ? ', and "height"' : ''}`],
+    [placed, `it needs "x", "y" and "width" as numbers${sized ? ', and "height"' : ''}`],
   ].find(([good]) => !good)?.[1];
 }
 

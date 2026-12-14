@@ -8,13 +8,13 @@ import { Refusal } from './refusals.mjs';
 const textOf = (...block) => readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
 const svgWith = (metadata) => `<svg xmlns="http://www.w3.org/2000/svg"><metadata>${metadata}</metadata><rect/></svg>`;
 
-test('every thing of the text is written with its name, kind and box, a fence and a slot with their height, a legend with its entries', () => {
+test('every thing of the text is written with its name, kind and box, height included, a legend with its entries', () => {
   const text = textOf('subgraph F["kitchen"]', 'A["MySQL row"]', 'S["to do"]:::slot', 'end', 'you["the cashier"]:::persona', 'k["plum: the store"]:::legend', 'A --> you');
   const places = placeThings(text);
   const read = readPositions(svgWith(positionsMarkup(places, text.things)), 'topic.svg');
-  const box = (name, sized) => { const { x, y, width, height } = places.boxes.get(name); return { x, y, width, ...(sized ? { height } : {}) }; };
+  const box = (name) => { const { x, y, width, height } = places.boxes.get(name); return { x, y, width, height }; };
   assert.deepEqual(read.boxes, new Map([
-    ['F', { kind: 'fence', ...box('F', true) }], ['A', { kind: 'card', ...box('A') }], ['S', { kind: 'slot', ...box('S', true) }],
+    ['F', { kind: 'fence', ...box('F') }], ['A', { kind: 'card', ...box('A') }], ['S', { kind: 'slot', ...box('S') }],
     ['you', { kind: 'person', ...box('you') }],
   ]));
   assert.deepEqual(read.legends, places.legends.map(({ x, y }) => ({ names: ['k'], x, y })));
@@ -26,4 +26,11 @@ test('an SVG without positions, of another version, or with a line that does not
   refused(svgWith('<holo-places version="2">\n</holo-places>'), /- its positions are of version "2", draw\.mjs reads version 1/);
   refused(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n{"name":"B","kind":"card","x":1\n{"name":"F","kind":"fence","x":1,"y":2,"width":3}\n</holo-places>'),
     /- line 2 of the positions: it is not JSON .*\n- line 3 of the positions: it needs "x", "y" and "width" as numbers, and "height"\nmove it away/);
+  refused(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3,"height":"tall"}\n</holo-places>'),
+    /- line 1 of the positions: it needs "x", "y" and "width" as numbers, and "height"\nmove it away/);
+});
+
+test('a drawing written before the height of every thing was kept reads: a card without it is read with no height', () => {
+  const read = readPositions(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n</holo-places>'), 'topic.svg');
+  assert.deepEqual(read.boxes, new Map([['A', { kind: 'card', x: 1, y: 2, width: 3 }]]));
 });

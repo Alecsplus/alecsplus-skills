@@ -22,13 +22,14 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
   || one.y + one.height <= other.y || other.y + other.height <= one.y;
 
-test('a card with narrower words stays where it was with its width, and a thing gone from the text is gone from the drawing', () => {
+test('a card with narrower words stays where it was with its width, what is below comes down as much as it grew taller, and a thing gone from the text is gone from the drawing', () => {
   const before = placeThings(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { places, news, widened } = placeAgain(textOf('A["MySQL<br>row"]', 'B["Mongo document"]', 'A --> B'),
     drawnBefore(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C')));
   const { x, y, width } = before.boxes.get('A');
   assert.deepEqual(places.boxes.get('A'), { x, y, width, height: cardHeight('MySQL\nrow') });
-  assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
+  const grew = cardHeight('MySQL\nrow') - before.boxes.get('A').height;
+  assert.deepEqual(places.boxes.get('B'), { ...before.boxes.get('B'), y: before.boxes.get('B').y + grew });
   assert.equal(places.boxes.has('C'), false);
   assert.deepEqual([news, widened], [[], []]);
 });
@@ -43,6 +44,16 @@ test('a card whose words no longer fit grows from its centre as much as they nee
   assert.deepEqual([card.x + card.width / 2, card.y, card.width], [was.x + was.width / 2, was.y, cardWidth(words)]);
   assert.ok(holds(places.boxes.get('F'), card), JSON.stringify({ fence: places.boxes.get('F'), card }));
   assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
+});
+
+test('drawn again from a drawing that kept no height for its cards, each is measured on the height its words give: a card grown over the next moves as from a drawing that kept them', () => {
+  const old = textOf(...crowded);
+  const kept = positionsMarkup(placeThings(old), old.things);
+  const heightless = kept.replace(/,"height":[\d.]+(?=\}\n)/g, '');
+  const grown = textOf(...crowded.map((line) => (line.startsWith('K[') ? 'K["shop init for every till in the shop"]' : line)));
+  const [fromKept, fromHeightless] = [kept, heightless].map((positions) => placeAgain(grown, readPositions(`<svg><metadata>${positions}</metadata></svg>`, 'topic.svg')));
+  assert.notEqual(fromKept.widened[0].where, null, 'K grew over R where it stood');
+  assert.deepEqual(fromHeightless, fromKept);
 });
 
 test('a card grown over another where it stood tries the places beside what ties it, as a new card does, and what is below comes down', () => {
@@ -68,6 +79,17 @@ test('a new card an arrow brings down the column goes below what ties it, and wh
   assert.equal(added.y, bottom(shop) + COLUMN_GAP);
   assert.deepEqual([row.y, documents.y - row.y], [bottom(added) + COLUMN_GAP, before.boxes.get('D').y - before.boxes.get('C').y]);
   assert.deepEqual([places.boxes.get('K'), places.boxes.get('S')], [before.boxes.get('K'), before.boxes.get('S')]);
+});
+
+test('a new card taller than the column it brings down pushes each thing below once: one pushed past the old bottom of the next does not push it back', () => {
+  const old = textOf('K["shop init"]', 'C["MySQL row"]', 'D["Mongo document"]', 'K --> C', 'C --> D');
+  const before = placeThings(old);
+  const { places, news } = placeAgain(textOf('K["shop init"]', 'N["two<br>prices<br>for<br>every<br>till"]', 'C["MySQL row"]', 'D["Mongo document"]',
+    'K --> N', 'N --> C', 'C --> D'), drawnBefore(old));
+  const [added, row, documents] = ['N', 'C', 'D'].map((name) => places.boxes.get(name));
+  assert.deepEqual(news, [{ name: 'N', where: 'beside K' }]);
+  assert.ok(row.y > bottom(before.boxes.get('D')), 'N brings C past the old bottom of D');
+  assert.deepEqual([row.y, documents.y - row.y], [bottom(added) + COLUMN_GAP, before.boxes.get('D').y - before.boxes.get('C').y]);
 });
 
 test('a new card in a fence goes inside it, and the fence grows to hold it, pushing down what stands below', () => {
@@ -96,6 +118,15 @@ test('a new card at the bottom of a fence that grows sideways pushes what stands
   assert.deepEqual(news, [{ name: 'N', where: 'at the bottom of F' }]);
   assert.ok(holds(fence, added), JSON.stringify({ fence, added }));
   assert.deepEqual([kept, beside.y, beside.x - rightOf(fence)], [{ x: 44, y: 64, width: 200, height: cardHeight('MySQL row') }, 40, 80]);
+});
+
+test('a card that takes lines more over an arrow passing below it is placed as a new thing is, and said taller, not new', () => {
+  const old = textOf('X["shop init"]', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z');
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const before = drawnBefore(old, { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
+  const { news, widened, taller } = placeAgain(textOf('X["shop init<br>for<br>every<br>till"]', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'), before);
+  assert.deepEqual([news, widened, taller], [[], [], [{ name: 'X', height: cardHeight('shop init\nfor\nevery\ntill'), where: 'at the bottom' }]]);
 });
 
 test('a card grown where an arrow crosses it goes to the bottom of its fence, and what stands beside the fence moves aside', () => {

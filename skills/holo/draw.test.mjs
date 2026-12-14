@@ -174,7 +174,7 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^store\.svg\nnew: N, in a provisional place beside B\nsays: /);
     const { boxes } = placesIn(join(directory, 'store.svg'));
-    assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { kind: 'card', x: 400, y: -20, width: 340 }, false, true]);
+    assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { ...first.boxes.get('B'), x: 400, y: -20, width: 340 }, false, true]);
     const unknown = run(directory, drawPath, 'store.holo.md', '--move', 'Z', '0', '0');
     assert.deepEqual([unknown.status, unknown.output], [1, 'draw.mjs did not move anything: the text has no thing named "Z"\n']);
   });
@@ -197,6 +197,29 @@ test('a text with no sentence, drawn with a move, is refused by naming the text 
     const refused = run(directory, drawPath, 'store.holo.md', '--move', 'runner', '413', '492', '--no-png');
     assert.equal(refused.status, 1);
     assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md, not the check:\n- no sentence/);
+  });
+});
+
+test('drawn again, a card that takes lines more with no room where it stood is said taller by name; moved by hand, it stands where the move puts it and nothing is said of it', () => {
+  inDirectory((directory, write) => {
+    const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
+    write('store', ...lines('shop init'));
+    const old = readHoloText(textOf(...lines('shop init')));
+    const first = placeThings(old);
+    const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+    const before = { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] };
+    const drawnBefore = `<svg><metadata>${positionsMarkup(before, old.things)}</metadata></svg>`;
+    writeFileSync(join(directory, 'store.svg'), drawnBefore);
+    write('store', ...lines('shop init<br>for<br>every<br>till'));
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\ntaller: X, [\d.]+ px so its words fit, in a provisional place at the bottom\nsays: /);
+    writeFileSync(join(directory, 'store.svg'), drawnBefore);
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'X', '600', '160', '--no-png');
+    assert.equal(moved.status, 0, moved.output);
+    assert.match(moved.output, /^store\.svg\nsays: /);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('X');
+    assert.deepEqual([x, y], [600, 160]);
   });
 });
 
@@ -234,3 +257,33 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
   });
 });
+
+// A thing that changes size when its words change is made room for as a card grown wider is (place-again.mjs, refit).
+const drawnAgain = (before, after) => {
+  const first = placeThings(readHoloText(textOf(...before)));
+  const carried = readPositions(`<svg><metadata>${positionsMarkup(first, readHoloText(textOf(...before)).things)}</metadata></svg>`, 'topic.svg');
+  const text = readHoloText(textOf(...after));
+  assert.deepEqual(text.problems, []);
+  const again = placeAgain(text, carried);
+  const page = drawText(text, again.places, 'the text topic.holo.md');
+  assert.ok(page.drawingFor('topic.excalidraw').elements.length > 0, 'the drawing passes every measure');
+  return { first, again };
+};
+
+test('drawn again, a person whose caption grows over what stands beside it is placed as a new thing and the command says it by name', () => {
+  const block = (caption) => ['A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', `you["${caption}"]:::persona`, 'A --> B', 'B --> C', 'you --> B'];
+  const { again } = drawnAgain(block('cashier'), block('the cashier of the night shift, who closes the shop late'));
+  assert.deepEqual(again.widened.map(({ name, where }) => ({ name, where })), [{ name: 'you', where: 'beside B' }]);
+});
+
+test('drawn again, a card that takes lines more brings down what is below it in its column by as much as it grew, and its fence grows', () => {
+  const block = (words) => ['subgraph F["the store keeps"]', `A["${words}"]`, 'B["Mongo document"]', 'C["shop init"]', 'end', 'A -->|is copied every night into| B', 'B --> C'];
+  const { first, again } = drawnAgain(block('MySQL row'), block('MySQL row<br>one<br>two<br>three<br>four'));
+  const [before, now] = [first, again.places].map(({ boxes }) => [boxes.get('A'), boxes.get('B'), boxes.get('C'), boxes.get('F')]);
+  const grew = now[0].height - before[0].height;
+  assert.ok(grew > 0, 'A is taller');
+  assert.deepEqual(now.slice(0, 3).map(({ y }) => y), [before[0].y, before[1].y + grew, before[2].y + grew]);
+  assert.equal(now[3].y + now[3].height, before[3].y + before[3].height + grew);
+  assert.deepEqual(again.news, []);
+});
+
