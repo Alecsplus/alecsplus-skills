@@ -5,8 +5,9 @@
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
 const BOW_SHARE = 0.05;
 const BOW_AT_MOST = 36;
-// Points of the drawn line along each stretch of its curve: enough that straight lines between them stray under a pixel.
-// Even, so the middle of a stretch is one of them.
+// Points of the drawn line along each stretch of its curve. The straight lines between them stray from the curve, measured,
+// by under a tenth of a pixel with no bends, and with bends by under a quarter of one percent of the longest stretch:
+// under a pixel up to 400 px, 2.3 px at 1000 px. Even, so the middle of a stretch is one of them.
 const STEPS = 16;
 
 // How far from the drawn line its label stands: above or below a stretch that goes across, beside one that goes down the page.
@@ -64,10 +65,12 @@ export function drawnLine(path) {
 /**
  * The two places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of
  * `width` × `height`, the one it takes when nothing is in the way first; by the longest stretch of the arrow.
- * One that goes down the page more than across has it 14 px beside its straight middle, on the right, else on the left.
- * One that goes across has it, with bends, 8 px above the middle of it as the page draws it, else below; with no bends,
- * 8 px from the middle of the straight line between its ends, on the side the arc does not bow to, else on the other.
- * With no bends the arc stays on one side of that line, bowing most at its middle: on that side the label stands as far
+ * With bends the label stands by the middle of that stretch as the page draws it, which strays from the straight line
+ * between its two points by as much as the curve through the bends swings out: 14 px beside it, on the right, else on
+ * the left, when the stretch goes down the page more than across; 8 px above it, else below, when it goes across.
+ * With no bends it stands by the middle of the straight line between the ends: 14 px beside it, on the right, else on the
+ * left, when the arrow goes down the page, 8 px from it, on the side the arc does not bow to, else on the other, when it
+ * goes across. The arc stays on one side of that line, bowing most at its middle: on that side the label stands as far
  * again, past the arc, so the drawn line never passes over it, whatever its length.
  */
 export function labelBoxes(path, { width, height }) {
@@ -75,7 +78,7 @@ export function labelBoxes(path, { width, height }) {
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-  const [x, y] = bends && !steep ? drawnLine(path)[index * STEPS + STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  const [x, y] = bends ? drawnLine(path)[index * STEPS + STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);
   const away = steep ? [[1, 0], [-1, 0]] : bends ? [[0, -1], [0, 1]] : [left.map((step) => -step), left];

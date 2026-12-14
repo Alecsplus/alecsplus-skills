@@ -43,11 +43,15 @@ test('the label of an arrow across with no bends stands 8 px from the middle of 
   assert.deepEqual(labelBoxes([[900, 0], [0, 0]], size), [{ x: 420, y: -8 - 20, ...size }, { x: 420, y: 36 + 8, ...size }]);
 });
 
-test('the label of an arrow down the page stands 14 px beside the middle of its longest stretch, right then left, past the arc on the side it bows to', () => {
+test('the label of an arrow down the page with no bends stands 14 px beside the middle of the straight line between its ends, right then left, past the arc on the side it bows to', () => {
   assert.deepEqual(labelBoxes([[0, 0], [0, 900]], size), [{ x: 36 + 14, y: 450 - 10, ...size }, { x: -14 - 60, y: 450 - 10, ...size }]);
   assert.deepEqual(labelBoxes([[0, 900], [0, 0]], size), [{ x: 14, y: 450 - 10, ...size }, { x: -36 - 14 - 60, y: 450 - 10, ...size }]);
-  const bent = [[200, 30], [300, 30], [300, 330], [200, 330]];
-  assert.deepEqual(labelBoxes(bent, size), [{ x: 314, y: 180 - 10, ...size }, { x: 300 - 14 - 60, y: 180 - 10, ...size }]);
+});
+
+test('the label of an arrow with bends whose longest stretch goes down the page stands 14 px beside the middle of it as drawn, right then left', () => {
+  const path = [[200, 30], [300, 30], [300, 330], [200, 330]];
+  const [x, y] = drawnLine(path)[1 * 16 + 8];
+  assert.deepEqual(labelBoxes(path, size), [{ x: x + 14, y: y - 10, ...size }, { x: x - 14 - 60, y: y - 10, ...size }]);
 });
 
 test('the label of an arrow with bends whose longest stretch goes across stands 8 px above the middle of it as drawn, else below', () => {
