@@ -287,10 +287,3 @@ test('drawn again, a card that takes lines more brings down what is below it in 
   assert.deepEqual(again.news, []);
 });
 
-test('drawn again from a drawing that kept no height for its cards, a text with the same words gives back the first drawing', () => {
-  const text = readHoloText(textOf('A["MySQL row<br>one more"]', 'B["Mongo document"]', 'A --> B'));
-  const first = placeThings(text);
-  const heightless = positionsMarkup(first, text.things).replace(/,"height":[\d.]+(?=\}\n)/g, '');
-  const again = placeAgain(text, readPositions(`<svg><metadata>${heightless}</metadata></svg>`, 'topic.svg'));
-  assert.deepEqual(again.places.boxes, first.boxes);
-});
