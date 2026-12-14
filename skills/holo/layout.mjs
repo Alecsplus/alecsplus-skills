@@ -9,6 +9,7 @@
 // Every thing is placed in a column or in a lane beside it, below the one before, so none overlaps another and none
 // crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go, but for an arrow that
 // passes over a thing it does not join, which draw.mjs says by name for Claude to retouch with --move or --bend.
+import { fencesAround } from './fences.mjs';
 import {
   ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
 } from './holo.mjs';
@@ -148,11 +149,13 @@ function unitOf(items, arrows, context) {
     context.childrenOf.get(thing.name).forEach((child) => visit(child, whole));
   };
   items.forEach((item) => visit(item, undefined));
-  const fencesAround = (name) => {
+  const fenceInUnit = (name) => {
     const parent = context.byName.get(name).parent;
-    return inUnit.has(parent) ? [...fencesAround(parent), parent] : [];
+    return inUnit.has(parent) ? parent : null;
   };
-  return { items, arrows, context, standsFor, fencesAround };
+  // Outermost first, as the steps of the layout read them.
+  const fencesInUnitAround = (name) => fencesAround(name, fenceInUnit).reverse();
+  return { items, arrows, context, standsFor, fencesAround: fencesInUnitAround };
 }
 
 /** The column: the chain of the arrows, stopped where it would go back into a fence it has left (a fence is one rectangle). */

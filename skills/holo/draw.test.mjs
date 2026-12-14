@@ -375,11 +375,11 @@ const pathsDrawn = (directory) => JSON.parse(readFileSync(join(directory, 'store
   .map(({ x, y, points }) => points.map(([dx, dy]) => [x + dx, y + dy]));
 const arrowLines = (directory) => readFileSync(join(directory, 'store.svg'), 'utf8').split('\n').filter((line) => line.startsWith('{"kind":"arrow"'));
 
-test('an arrow bent by --bend keeps its bends when the text is drawn again, and --bend with no points makes it straight again', () => {
+test('an arrow bent by --bend keeps its bends when the text is drawn again, and --bend with no points takes its bends away', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
-    const straight = readFileSync(join(directory, 'store.svg'), 'utf8');
+    const withNoBends = readFileSync(join(directory, 'store.svg'), 'utf8');
     assert.equal(pathsDrawn(directory)[0].length, 3, 'its two ends and the point its light arc passes');
     const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '500,150', '--no-png', '--excalidraw');
     assert.equal(bent.status, 0, bent.output);
@@ -390,7 +390,7 @@ test('an arrow bent by --bend keeps its bends when the text is drawn again, and 
     assert.deepEqual(arrowLines(directory).length, 1);
     assert.deepEqual(pathsDrawn(directory)[0].slice(1, 3), [[500, 20], [500, 150]]);
     assert.equal(run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '--no-png').status, 0);
-    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), straight);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), withNoBends);
   });
 });
 
