@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { drawnLine } from './drawn-line.mjs';
+import { fencesAround } from './fences.mjs';
 import { crosses, crossingsAmong, strokesOf } from './strokes.mjs';
 
 const box = { x: 100, y: 100, width: 100, height: 50 };
@@ -43,4 +45,43 @@ test('what an arrow passes over is judged on the arc the page draws, not on the 
   const long = { from: 'A', to: 'B', path: [[0, 100], [800, 100]] };
   const over = crossingsAmong(things, [long]).map(({ over: { name } }) => name);
   assert.deepEqual(over, ['K']);
+});
+
+// `crossingsAmong` as it was before it set aside the things apart from the line's rectangle: every stroke of every arrow
+// is measured against every thing.
+function crossingsAmongEachStroke(things, arrows) {
+  const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
+  const obstacles = things.filter(({ kind }) => ['card', 'slot', 'person', 'claude', 'text'].includes(kind));
+  return arrows.flatMap((arrow) => {
+    const joined = (name) => [name, ...fencesAround(name, (held) => fenceOf.get(held))].some((holder) => holder === arrow.from || holder === arrow.to);
+    const strokes = strokesOf(drawnLine(arrow.path));
+    return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
+      .map((over) => ({ arrow, over }));
+  });
+}
+
+// A small whole-number generator, so that a failing text can be played again from its seed.
+const randomFrom = (seed) => {
+  let state = seed;
+  return (below) => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state % below;
+  };
+};
+
+test('setting aside what lies apart from the line gives the same crossings as measuring every stroke against every thing, on 200 random texts', () => {
+  const kinds = ['card', 'slot', 'person', 'claude', 'text', 'fence'];
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const next = randomFrom(seed);
+    // Sizes and places on a coarse step, so that boxes often touch the line's rectangle and each other.
+    const things = Array.from({ length: 2 + next(14) }, (_, index) => ({
+      name: `T${index}`, kind: kinds[next(kinds.length)], fence: index > 3 && next(3) === 0 ? `T${next(index)}` : null,
+      box: { x: next(40) * 20, y: next(30) * 20, width: 20 + next(6) * 20, height: 20 + next(4) * 20 },
+    }));
+    const arrows = Array.from({ length: 1 + next(8) }, () => ({
+      from: `T${next(things.length)}`, to: `T${next(things.length)}`,
+      path: Array.from({ length: 2 + next(3) }, () => [next(40) * 20, next(30) * 20]),
+    }));
+    assert.deepEqual(crossingsAmong(things, arrows), crossingsAmongEachStroke(things, arrows), `seed ${seed}`);
+  }
 });

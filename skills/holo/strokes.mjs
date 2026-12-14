@@ -18,6 +18,18 @@ export function crosses(box, [from, to]) {
   return Math.max(0, ...spans.map(([enter]) => enter)) < Math.min(1, ...spans.map(([, leave]) => leave));
 }
 
+/** The smallest rectangle that holds all `points`, `{ left, top, right, bottom }`. */
+const rectangleAround = (points) => ({
+  left: Math.min(...points.map(([x]) => x)),
+  right: Math.max(...points.map(([x]) => x)),
+  top: Math.min(...points.map(([, y]) => y)),
+  bottom: Math.max(...points.map(([, y]) => y)),
+});
+
+/** Whether `box` lies wholly outside `rectangle`, touching its border at most: no line inside the rectangle crosses it. */
+const isApart = (box, rectangle) => box.x + box.width <= rectangle.left || box.x >= rectangle.right
+  || box.y + box.height <= rectangle.top || box.y >= rectangle.bottom;
+
 // The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
 // so it is none.
 const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
@@ -36,8 +48,10 @@ export function crossingsAmong(things, arrows) {
   const obstacles = things.filter(({ kind }) => OBSTACLE_KINDS.has(kind));
   return arrows.flatMap((arrow) => {
     const joined = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
-    const strokes = strokesOf(drawnLine(arrow.path));
-    return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
+    const line = drawnLine(arrow.path);
+    const rectangle = rectangleAround(line);
+    const strokes = strokesOf(line);
+    return obstacles.filter(({ name, box }) => !joined(name) && !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke)))
       .map((over) => ({ arrow, over }));
   });
 }
