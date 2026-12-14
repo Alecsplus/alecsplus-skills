@@ -225,3 +225,15 @@ test('a card grown over the arrows as they are drawn, side by side a label apart
   const { stayed, moved } = placeAgain(textOf(`X["${lines(4)}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', ...arrows), before);
   assert.deepEqual([stayed, moved], [[], [{ name: 'X', where: 'at the bottom' }]]);
 });
+
+test('a card grown where an arrow with bends passes is placed as a new thing is, as the arrow is drawn through its bends; the same arrow straight leaves it where it stood', () => {
+  const block = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
+  const old = textOf(...block('shop init'));
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const before = drawnBefore(old, { boxes: new Map([at('X', 200, -300), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
+  const grown = textOf(...block('shop init<br>for<br>every<br>till'));
+  assert.deepEqual([placeAgain(grown, before).moved, placeAgain(grown, before).stayed.map(({ name }) => name)], [[], ['X']]);
+  const bent = { ...grown, arrows: grown.arrows.map((arrow) => ({ ...arrow, bends: [[290, -280]] })) };
+  assert.deepEqual([placeAgain(bent, before).moved, placeAgain(bent, before).stayed], [[{ name: 'X', where: 'at the bottom' }], []]);
+});
