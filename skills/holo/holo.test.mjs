@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { drawnLine } from './drawn-line.mjs';
+import { strokesOf, crosses } from './strokes.mjs';
 import { holo, cardHeight, cardWidth, personParts, claudeParts, legendSize } from './holo.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
@@ -304,8 +306,20 @@ test('an arrow with bends is one element through all its points, with its label 
   assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
   assert.deepEqual(arrow.roundness, { type: 2 });
   const label = elements.find(({ text }) => text === 'becomes');
-  assert.equal(label.x + label.width / 2, 300);
-  assert.equal(label.y + label.height + 8, 180);
+  const [middleX, middleY] = drawnLine([[200, 30], [300, 30], [300, 330], [200, 330]])[16 + 8];
+  assert.equal(label.x + label.width / 2, middleX);
+  assert.equal(label.y + label.height + 8, middleY);
+});
+
+test('the line the page draws for an arrow never passes over its label, whichever way the arrow goes', () => {
+  for (const [from, to] of [[[0, 0], [900, 0]], [[0, 0], [300, 0]], [[900, 0], [0, 0]], [[0, 0], [0, 900]], [[0, 900], [0, 0]], [[0, 0], [600, 400]]]) {
+    const page = holo({ says, sources });
+    [from, to].forEach(([x, y], index) => page.card(x - 50, y - 10, 100, `end ${index}`));
+    page.arrow(from, to, { label: 'tu: «sposta questa carta»' });
+    const label = page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === 'tu: «sposta questa carta»');
+    const over = strokesOf(drawnLine([from, to])).filter((stroke) => crosses(label, stroke));
+    assert.deepEqual(over, [], `from ${from} to ${to}`);
+  }
 });
 
 test('an arrow with no bends is drawn as a light arc, the curved arrow of Excalidraw: it passes beside the middle of the straight line, by a little on a short one, more on a long one (Alessandro, 14 dic 2026)', () => {

@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
-import { handDrawnPoints } from './drawn-line.mjs';
+import { handDrawnPoints, labelBox, longestStretchIndex } from './drawn-line.mjs';
 import { strokesOf } from './strokes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
@@ -32,8 +32,7 @@ const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
 /** The stretch of a path of points, `[start, end]`, that is the longest; the first of those equally long. */
 export function longestStretch(path) {
-  const length = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
-  return strokesOf(path).reduce((longest, stretch) => (length(stretch) > length(longest) ? stretch : longest));
+  return strokesOf(path)[longestStretchIndex(path)];
 }
 
 /** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
@@ -222,7 +221,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /**
-   * An arrow from `from` to `to`, through the points of `bends` in order; its label above the middle of its longest stretch.
+   * An arrow from `from` to `to`, through the points of `bends` in order; its label beside the middle of its longest stretch as drawn
+   * (drawn-line.mjs), on the side the arc does not bow to.
    * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
@@ -236,9 +236,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: { type: 2 }, startArrowhead: null, endArrowhead: 'arrow',
     });
     if (label) {
-      const { height } = measure(label, ARROW_LABEL_SIZE);
-      const [start, end] = longestStretch(path);
-      unmarkedText((start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - 8 - height, label, { size: ARROW_LABEL_SIZE, color, align: 'center' });
+      const { x, y } = labelBox(path, measure(label, ARROW_LABEL_SIZE));
+      unmarkedText(x, y, label, { size: ARROW_LABEL_SIZE, color });
     }
     marks.push({ kind: 'arrow', name: label, from, to, bends, joins });
   }
