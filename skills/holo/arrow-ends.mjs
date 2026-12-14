@@ -44,9 +44,10 @@ function endOn(parts, shift, target) {
  */
 export function arrowEnds(arrows, things, boxes) {
   const partsByName = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
-  return arrows.map((arrow) => {
+  const pairs = arrows.map(pairOf);
+  return arrows.map((arrow, index) => {
     const bends = bendsOf(arrow);
-    const together = arrows.filter((other) => pairOf(other) === pairOf(arrow) && bendsOf(other).length === 0);
+    const together = arrows.filter((other, otherIndex) => pairs[otherIndex] === pairs[index] && bendsOf(other).length === 0);
     const [firstCentre, secondCentre] = [arrow.from, arrow.to].sort().map((name) => centre(bounds(partsByName.get(name))));
     const length = distance(firstCentre, secondCentre) || 1;
     const across = [-(secondCentre[1] - firstCentre[1]) / length, (secondCentre[0] - firstCentre[0]) / length];
