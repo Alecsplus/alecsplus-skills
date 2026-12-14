@@ -2,7 +2,9 @@
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
 // a line or an arrow { kind, name, from, to }.
-// A mark drawn from a holo text also has { thing: { name, fence } }: its name in the text and the fence the text puts it in.
+// A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
+// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing).
+// A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
 const ARROW_REACH = 12;
 
@@ -32,31 +34,31 @@ function missingSentence({ says, sources }) {
   return [
     [filled(says), 'no sentence: says takes the one sentence the drawing says, written before the first line'],
     [hasSources, 'no sources: sources take where the project says the sentence (a file and line, a command and its output), one each'],
-  ].filter(([present]) => !present).map(([, problem]) => problem);
+  ].filter(([present]) => !present).map(([, problem]) => ({ problem, marks: [] }));
 }
 
 function wordsWiderThanCards({ marks }) {
   return ofKind(marks, 'card').flatMap((card) => card.words.filter(({ width, room }) => Math.round(width) > room)
-    .map(({ text, width, room }) => `card "${card.name}": "${text}" is ${Math.round(width)} px wide, the card leaves ${room} px`));
+    .map(({ text, width, room }) => ({ problem: `card "${card.name}": "${text}" is ${Math.round(width)} px wide, the card leaves ${room} px`, marks: [card] })));
 }
 
 function overlappingCards({ marks }) {
   const cards = ofKind(marks, 'card');
   return cards.flatMap((card, index) => cards.slice(index + 1).filter((other) => overlaps(card.box, other.box))
-    .map((other) => `cards "${card.name}" and "${other.name}" overlap`));
+    .map((other) => ({ problem: `cards "${card.name}" and "${other.name}" overlap`, marks: [card, other] })));
 }
 
 function cardsCrossingFences({ marks }) {
   return ofKind(marks, 'card').flatMap((card) => ofKind(marks, 'fence')
     .filter((fence) => overlaps(card.box, fence.box) && !contains(fence.box, card.box))
-    .map((fence) => `card "${card.name}" crosses the border of fence "${fence.name}"`));
+    .map((fence) => ({ problem: `card "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
 }
 
 function arrowsPointingAtNothing({ marks }) {
   const lands = (arrow, point) => marks.some((mark) => mark !== arrow && LANDINGS[mark.kind](mark, point));
   return ofKind(marks, 'arrow').flatMap((arrow) => [['start', arrow.from], ['end', arrow.to]]
     .filter(([, point]) => !lands(arrow, point))
-    .map(([end, point]) => `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`));
+    .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [] })));
 }
 
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
@@ -69,16 +71,17 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
     const said = fences.get(mark.thing.fence);
     const holders = around(mark.thing.fence);
     return [
-      ...(said !== undefined && !contains(said.box, mark.box) ? [`"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`] : []),
+      ...(said !== undefined && !contains(said.box, mark.box) ? [{ problem: `"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`, marks: [mark] }] : []),
       ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && contains(fence.box, mark.box))
-        .map((fence) => `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`),
+        .map((fence) => ({ problem: `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`, marks: [mark] })),
     ];
   });
 }
 
 // Each check with what can cause its problems, so a refusal names where to fix them: what the drawing says
-// (its sentence, its words, the fence the text puts a thing in) or where its things stand; words in a card are both,
-// as wide as their text says and as wide as the card is placed, and so is a thing in a fence.
+// (its sentence, its words, the fence the text puts a thing in) or where its things stand, which each thing
+// says itself (`placed`); words in a card are both, as wide as their text says and as wide as the card is placed,
+// and so is a thing in a fence.
 const CHECKS = [
   [missingSentence, ['said']],
   [wordsWiderThanCards, ['said', 'placed']],
@@ -111,10 +114,15 @@ export function assertNoProblems(path, writtenIn, problems) {
 
 /**
  * Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure;
- * what it says is fixed in `writtenIn`, where its things stand in `placedIn` ("--move B 100 20"), both in either.
+ * what it says is fixed in `writtenIn`, where a thing stands in the `placed` of its mark ("--move B 100 20"),
+ * both in either; a thing with no `placed` stands where `writtenIn` puts it.
  */
-export function assertDrawable(path, drawing, writtenIn, placedIn = writtenIn) {
-  const where = { said: writtenIn, placed: placedIn };
+export function assertDrawable(path, drawing, writtenIn) {
+  const placedIn = (marks) => {
+    const places = marks.map(({ thing }) => thing?.placed).filter((place) => place !== undefined);
+    return places.length > 0 ? places : [writtenIn];
+  };
+  const where = { said: () => [writtenIn], placed: placedIn };
   assertFixed(path, CHECKS.flatMap(([check, causes]) => check(drawing)
-    .map((problem) => ({ problem, fixedIn: [...new Set(causes.map((cause) => where[cause]))].join(' or ') }))));
+    .map(({ problem, marks }) => ({ problem, fixedIn: [...new Set(causes.flatMap((cause) => where[cause](marks)))].join(' or ') }))));
 }
