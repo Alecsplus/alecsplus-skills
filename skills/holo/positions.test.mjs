@@ -59,3 +59,17 @@ test('a line of an arrow without its things, or with bends that are not points, 
   refused('{"kind":"arrow","from":"A","to":"B","bends":[[1,"high"]]}', /- line 1 of the positions: it needs "bends", its points, each as \[x, y\] numbers\nmove it away/);
   refused('{"kind":"arrow","from":"A","to":"B","bends":[]}', /- line 1 of the positions: it needs "bends"/);
 });
+
+test('what the arrows pass over is written by the things an arrow joins and the thing it passes over, and read back as written', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
+  const crossings = [{ from: 'A', to: 'B', over: 'C' }];
+  const markup = positionsMarkup(placeThings(text), text.things, text.arrows, crossings);
+  assert.equal(markup.split('\n').filter((line) => line.includes('"kind":"crossing"')).join('\n'), '{"kind":"crossing","from":"A","to":"B","over":"C"}');
+  assert.deepEqual(readPositions(svgWith(markup), 'topic.svg').crossings, crossings);
+  assert.deepEqual(readPositions(svgWith(positionsMarkup(placeThings(text), text.things)), 'topic.svg').crossings, []);
+});
+
+test('a line of a crossing without its three names is refused, naming the line', () => {
+  assert.throws(() => readPositions(svgWith('<holo-places version="1">\n{"kind":"crossing","from":"A","to":"B"}\n</holo-places>'), 'topic.svg'),
+    (error) => error instanceof Refusal && /- line 1 of the positions: a crossing needs "from" and "to", the things the arrow joins, and "over", the thing it passes over\nmove it away/.test(error.message));
+});
