@@ -542,6 +542,62 @@ test('a card moved by hand onto the way of an arrow the text added is refused: t
   });
 });
 
+test('two --move in one launch are applied in order and judged once, on the drawing with both: a first that overlaps two cards and a second that separates them passes', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('A');
+    const both = run(directory, drawPath, 'store.holo.md', '--move', 'B', `${x}`, `${y}`, '--move', 'A', `${x + 600}`, `${y}`, '--no-png');
+    assert.equal(both.status, 0, both.output);
+    const { boxes } = placesIn(join(directory, 'store.svg'));
+    assert.deepEqual([boxes.get('A').x, boxes.get('B').x], [x + 600, x]);
+    const later = run(directory, drawPath, 'store.holo.md', '--move', 'A', '0', '0', '--move', 'A', `${x + 600}`, `${y + 300}`, '--no-png');
+    assert.equal(later.status, 0, later.output);
+    assert.deepEqual([placesIn(join(directory, 'store.svg')).boxes.get('A').x, placesIn(join(directory, 'store.svg')).boxes.get('A').y], [x + 600, y + 300]);
+  });
+});
+
+test('a refusal names, for each thing, the --move that put it where it stands, not the first of the line', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'A -->|becomes| B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const before = readFileSync(join(directory, 'store.svg'), 'utf8');
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'D', '900', '900', '--move', 'C', '70', '80', '82', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or --move C 70 80 82, not the check:\n- arrow from "A" to "B" labelled "becomes" passes over card "C"/);
+    assert.doesNotMatch(refused.output, /--move D/);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), before);
+  });
+});
+
+test('two --bend in one launch are applied in order, and a refusal names the --bend of each arrow', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'E["Index"]', 'A --> B', 'C --> D');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { boxes } = placesIn(join(directory, 'store.svg'));
+    const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((name) => boxes.get(name));
+    const beside = (one, other) => `${Math.max(one.x + one.width, other.x + other.width) + 40},${(one.y + one.height + other.y) / 2}`;
+    const both = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '1,1', '--bend', 'C', 'D', beside(c, d), '--bend', 'A', 'B', beside(a, b), '--no-png', '--excalidraw');
+    assert.equal(both.status, 0, both.output);
+    assert.deepEqual(arrowLines(directory).map((line) => JSON.parse(line).bends), [[beside(a, b).split(',').map(Number)], [beside(c, d).split(',').map(Number)]]);
+    const through = (box) => `${box.x + box.width / 2},${box.y + box.height / 2}`;
+    const refused = run(directory, drawPath, 'store.holo.md', '--bend', 'C', 'D', through(e), '--bend', 'A', 'B', beside(a, b), '--no-png');
+    assert.equal(refused.status, 1);
+    assert.equal(refused.output, 'holo did not save store.svg; fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "E"\n');
+  });
+});
+
+test('the command says nothing of any thing moved by hand in this launch, not only of one', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'A["MySQL row of every night shift"]', 'B["Mongo document of every night shift"]', 'A --> B');
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'A', '20', '20', '--move', 'B', '20', '400', '--no-png');
+    assert.equal(moved.status, 0, moved.output);
+    assert.doesNotMatch(moved.output, /^(wider|taller|moved|new):/m);
+  });
+});
+
 test('a bend that does not clear a crossing the drawing has without it is said, not refused', () => {
   inDirectory((directory, write) => {
     const ring = ['A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C'];
@@ -620,7 +676,7 @@ test('--bend with an arrow the text does not have is refused by its things, and 
     const unlabelled = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', 'reads', '500,20', '--no-png');
     assert.equal(unlabelled.output, 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" labelled "reads", only the one with no label\n');
     const incomplete = run(directory, drawPath, 'store.holo.md', '--bend', 'A', '--no-png');
-    assert.match(incomplete.output, /^draw\.mjs: usage: node draw\.mjs/);
+    assert.match(incomplete.output, /^draw\.mjs: usage: node draw\.mjs.*--move .*\.\.\. .*--bend .*\.\.\. \(--move and --bend can be repeated\)/);
   });
 });
 

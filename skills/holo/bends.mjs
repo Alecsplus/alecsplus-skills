@@ -52,3 +52,17 @@ export function bendArrow(arrows, { from, to, label, points }) {
   const bent = { ...asked, bends: points };
   return { arrows: arrows.map((arrow) => (arrow === asked ? bent : arrow)), bentNow: [bent] };
 }
+
+/**
+ * `{ arrows, bentNow }`: the `arrows` bent by each of `bends` (as `bendArrow` takes one) in the order given, a later one of the
+ * same arrow winning over an earlier; `bentNow` is the arrows bent by any of them, as they are in `arrows` now.
+ */
+export function bendArrows(arrows, bends) {
+  const bentAt = new Set();
+  const bent = bends.reduce((current, bend) => {
+    const { arrows: next, bentNow: [one] } = bendArrow(current, bend);
+    bentAt.add(next.indexOf(one));
+    return next;
+  }, arrows);
+  return { arrows: bent, bentNow: [...bentAt].map((index) => bent[index]) };
+}

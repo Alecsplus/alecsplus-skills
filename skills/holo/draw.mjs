@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]
-// [--bend <from> <to> [<label>] [<x>,<y> ...]]` reads the text (holo-text.mjs) and places what it says: the first time as
+// Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
+// [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and places what it says: the first time as
 // layout.mjs lays it out, then where the drawing before put each thing, read back from its SVG (positions.mjs,
 // place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
-// pass through points (none: takes them away), and the bends stay in later drawings (bends.mjs). Then it draws its
+// pass through points (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in later drawings (bends.mjs). Then it draws its
 // arrows (arrow-ends.mjs) on a page of holo.mjs and
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
-// nothing of the thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
+// nothing of a thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
 // (`dropped bends:`), each arrow that passes over a thing it does not join, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
-// only when a hand brings it (the --move or the --bend given): what the same drawing made with no hand has too, whether
+// only when a hand brings it (a --move or a --bend given): what the same drawing made with no hand has too, whether
 // the text brings it (a thing, a line, a word, an arrow) or placing things again puts it, passes, said.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { arrowPaths } from './arrow-ends.mjs';
-import { bendArrow, nameOfArrow, withBends } from './bends.mjs';
+import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
@@ -88,30 +88,33 @@ const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sam
 
 /**
  * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
- * `bentNow` is the arrows of `text` that `--bend` bent in this drawing (none, or the one).
+ * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`).
  */
-function placesFor(text, before, move, bentNow) {
+function placesFor(text, before, moves, bentNow) {
   const { places: again, kept, ...said } = before === undefined
     ? { places: placeThings(text), kept: [], news: [], stayed: [], moved: [] }
     : placeAgain(text, before);
-  const places = move === undefined ? again : moveThing(again, text.things, move);
-  const byHand = placedBetween(again.boxes, places.boxes);
-  const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
+  const { places, byHand } = moves.reduce((placed, move) => {
+    const next = moveThing(placed.places, text.things, move);
+    return { places: next, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.boxes)]]] };
+  }, { places: again, byHand: [] });
+  const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ['hand', [...byHand]]),
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
     bend: placersOf(['layout', text.arrows], ['svg', text.arrows.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
-    handed: byHand.size > 0 || bentNow.length > 0,
+    handed: byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
   };
   return {
     places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
-    ...fixedIn(placers, move),
+    ...fixedIn(placers),
   };
 }
 
-// Who placed each one: every one is `layout`'s (laid out now: the text's) until a later `[who, ones]` says it was placed by another.
+// Who placed each one: every one is `layout`'s (laid out now: the text's) until a later `[who, ones]` says it was placed by another,
+// the last to say winning; a thing a hand placed has for who the `--move` that placed it.
 const placersOf = (...lists) => new Map(lists.flatMap(([who, ones]) => ones.map((one) => [one, who])));
 
 const moveGiven = ({ name, x, y, size }) => `--move ${[name, x, y, ...size].join(' ')}`;
@@ -121,12 +124,12 @@ const bendsOf = (arrow, arrows) => {
 };
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
-// --move, the --bend); `svg`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
+// --move that placed the thing, the --bend of the arrow); `svg`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
 // no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `layout`: nothing,
 // the text places it.
-function fixedIn({ thing, bend, handed }, move) {
-  const say = (says, who, ...args) => (who === 'svg' && handed ? undefined : says[who]?.(...args));
-  const thingSays = { hand: () => moveGiven(move), svg: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
+function fixedIn({ thing, bend, handed }) {
+  const say = (says, who, ...args) => (who === 'svg' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
+  const thingSays = { hand: (name) => moveGiven(thing.get(name)), svg: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
   const bendSays = { hand: bendsOf, svg: bendsOf };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),
@@ -153,7 +156,7 @@ const SAYS = {
  * things again puts each thing, the bends as the SVG before kept them. It is the measure of what the hands have broken.
  */
 function crossingsWithoutHands(text, before, writtenIn) {
-  const { places } = placesFor(text, before, undefined, []);
+  const { places } = placesFor(text, before, [], []);
   return drawText(text, places, writtenIn).crossings();
 }
 
@@ -171,30 +174,30 @@ function checkedDrawing(page, path, before, unhanded) {
 
 /**
  * What draw.mjs writes for the holo text `read` by `readHoloText` at `svgPath`, `writtenIn` naming it for refusals: placed the
- * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by `move`
- * and bent by `bend` as the command line gives them; checked, so a Refusal is thrown when it fails a measure.
+ * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by each of `moves`
+ * and bent by each of `bends` as the command line gives them, in order; checked, so a Refusal is thrown when it fails a measure.
  * `{ text, places, said, dropped, drawing, crossings }`: the text with the bends of its arrows, where each thing stands, what placing
  * them again has to say, the bends kept in `before` that no arrow of the text took, the drawing and what its arrows pass over.
  */
-export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
+export function drawingOf(read, before, { moves = [], bends = [] }, svgPath, writtenIn) {
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
-  const { arrows, bentNow } = bend === undefined ? { arrows: kept, bentNow: [] } : bendArrow(kept, bend);
+  const { arrows, bentNow } = bendArrows(kept, bends);
   const text = { ...read, arrows };
-  const { places, said, placedIn, bentIn } = placesFor(text, before, move, bentNow);
+  const { places, said, placedIn, bentIn } = placesFor(text, before, moves, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
-  const handed = move !== undefined || bend !== undefined;
+  const handed = moves.length > 0 || bends.length > 0;
   const unhanded = handed ? crossingsWithoutHands({ ...read, arrows: kept }, before, writtenIn) : page.crossings();
   return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, unhanded) };
 }
 
-function draw({ textPath, png, excalidraw, move, bend }) {
+function draw({ textPath, png, excalidraw, moves, bends }) {
   const base = textPath.slice(0, -'.holo.md'.length);
   const svgPath = `${base}.svg`;
   const writtenIn = `the text ${textPath}`;
   const read = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, read.problems);
   const before = existsSync(svgPath) ? readPositions(readFileSync(svgPath, 'utf8'), svgPath) : undefined;
-  const { text, places, said, dropped, drawing, crossings } = drawingOf(read, before, { move, bend }, svgPath, writtenIn);
+  const { text, places, said, dropped, drawing, crossings } = drawingOf(read, before, { moves, bends }, svgPath, writtenIn);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things, text.arrows, crossings) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
@@ -208,7 +211,7 @@ function draw({ textPath, png, excalidraw, move, bend }) {
   process.stdout.write(spokenSentence(text));
 }
 
-const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]] [--bend <from> <to> [<label>] [<x>,<y> ...]]';
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated)';
 const FLAGS = ['--no-png', '--excalidraw'];
 const POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
@@ -251,22 +254,19 @@ function sorted(args) {
   return { loose, flags, worded };
 }
 
-/** What the command line asks: the text, the outputs, the thing to move, the arrow to bend; or the problem that stops it. */
+/** What the command line asks: the text, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
 function commandOf(args) {
   const { loose, flags, worded } = sorted(args);
-  const asked = (flag) => {
-    const given = worded.filter((each) => each.flag === flag);
-    return given.length === 0 ? undefined : given.length === 1 ? WORDED[flag](given[0].words) : null;
-  };
-  const [move, bend] = ['--move', '--bend'].map(asked);
+  const asked = (flag) => worded.filter((each) => each.flag === flag).map(({ words }) => WORDED[flag](words));
+  const [moves, bends] = ['--move', '--bend'].map(asked);
   const [textPath] = loose;
-  const formed = move !== null && bend !== null && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
+  const formed = !moves.includes(null) && !bends.includes(null) && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
   return {
     textPath,
     png: !flags.includes('--no-png'),
     excalidraw: flags.includes('--excalidraw'),
-    move,
-    bend,
+    moves,
+    bends,
     problem: !formed ? USAGE : !existsSync(textPath) ? `file not found: ${textPath}` : undefined,
   };
 }
