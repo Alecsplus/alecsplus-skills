@@ -139,6 +139,32 @@ test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
   assertRefused(far, /its end \(313, 30\) lands on no element/);
 });
 
+test('Claude is the terracotta burst of twelve rays with its caption on the left, as the scripts drew it by hand', () => {
+  const byHand = holo({ says, sources });
+  for (let ray = 0; ray < 12; ray += 1) {
+    const angle = (ray / 12) * 2 * Math.PI, length = 26 - (ray % 2) * 6;
+    byHand.line([200 + 7 * Math.cos(angle), 300 + 7 * Math.sin(angle)], [200 + length * Math.cos(angle), 300 + length * Math.sin(angle)], { color: '#d97757', width: 5 });
+  }
+  byHand.text(200 - 26 - 8, 300 - 9, 'Claude', { size: 15, color: '#d97757', align: 'right' });
+  const page = holo({ says, sources });
+  page.claude(200, 300, 'Claude');
+  assert.deepEqual(page.drawingFor('topic.excalidraw').elements, byHand.drawingFor('topic.excalidraw').elements);
+});
+
+test('an arrow end 12 px from the burst of Claude lands on it, from any side; 13 px does not', () => {
+  const near = holo({ says, sources });
+  near.claude(200, 300, 'Claude');
+  near.card(400, 100, 100, 'tu');
+  near.arrow([450, 140], [238, 300]);
+  near.arrow([450, 140], [200, 262]);
+  assertSaved(near);
+  const far = holo({ says, sources });
+  far.claude(200, 300, 'Claude');
+  far.card(400, 100, 100, 'tu');
+  far.arrow([450, 140], [239, 300]);
+  assertRefused(far, /its end \(239, 300\) lands on no element/);
+});
+
 test('inside a fence an arrow lands on its border, not on its empty interior', () => {
   const border = holo({ says, sources });
   border.fence(0, 0, 800, 600, 'the store keeps');
