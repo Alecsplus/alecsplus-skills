@@ -84,7 +84,7 @@ function crossingMarks(marks) {
 }
 
 const crossingNamed = ({ arrow: { joins: { from, to } }, thing }) => ({ from, to, over: thing.thing.name });
-const sameCrossing = (one) => (other) => ['from', 'to', 'over'].every((key) => one[key] === other[key]);
+export const sameCrossing = (one) => (other) => ['from', 'to', 'over'].every((key) => one[key] === other[key]);
 
 /**
  * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
