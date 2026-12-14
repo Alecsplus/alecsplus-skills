@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { holo, cardHeight } from './holo.mjs';
+import { holo, cardHeight, cardWidth, personParts, claudeParts, legendSize } from './holo.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
 const says = 'the Patatine are one row in MySQL';
@@ -86,6 +86,34 @@ test('the height of a card is known before drawing it, with its corner word and 
   for (const [content, options] of cases) {
     assert.equal(cardHeight(content, options), holo({ says, sources }).card(0, 0, 300, content, options));
   }
+});
+
+test('the width of a card is the narrowest that holds its text and its corner word', () => {
+  for (const [content, options] of [['abcdefghij', { size: 20 }], ['MySQL row', { color: '#5e2a4b', corner: 'x'.repeat(30) }]]) {
+    const fits = holo({ says, sources });
+    fits.card(0, 0, cardWidth(content, options), content, options);
+    assertSaved(fits);
+    const tight = holo({ says, sources });
+    tight.card(0, 0, cardWidth(content, options) - 1, content, options);
+    assertRefused(tight, /the card leaves/);
+  }
+});
+
+test('the parts of a person and of Claude, and the size of a legend, are where and how big the page draws them', () => {
+  const page = holo({ says, sources });
+  page.person(100, 200, 'the cashier');
+  page.claude(400, 200, 'Claude');
+  const legendHeight = page.legend(600, 0, [{ sample: 'card', color: '#5e2a4b', text: 'plum: the store' }, { sample: 'person', text: 'someone' }]);
+  const drawn = (content) => page.drawingFor('topic.excalidraw').elements.find((element) => element.text === content);
+  const at = ([x, y], box) => ({ ...box, x: x + box.x, y: y + box.y });
+  const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+  const [figure, caption] = personParts('the cashier');
+  assert.deepEqual(at([100, 200], caption), boxOf(drawn('the cashier')));
+  assert.deepEqual(at([100, 200], figure), { x: 96, y: 200, width: 24, height: 46 });
+  const [burst, claudeCaption] = claudeParts('Claude');
+  assert.deepEqual(at([400, 200], claudeCaption), boxOf(drawn('Claude')));
+  assert.deepEqual(at([400, 200], burst), { x: 374, y: 174, width: 52, height: 52 });
+  assert.equal(legendSize([{ sample: 'card', text: 'plum: the store' }, { sample: 'person', text: 'someone' }]).height, legendHeight);
 });
 
 test('a corner word gets the room it is drawn in, up to 12 px from the right edge', () => {
