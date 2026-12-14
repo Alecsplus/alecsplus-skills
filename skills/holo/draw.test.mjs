@@ -457,7 +457,26 @@ test('a bend that makes an arrow pass over a thing is refused by the arrow and t
     const through = `${x + width / 2},${y + height / 2}`;
     const refused = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', through, '--no-png');
     assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the bends of the arrow \(--bend A B <x>,<y> \.\.\.\) or the position of C[^\n]*, not the check:\n- arrow from "A" to "B" passes over card "C"/);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the bends of the arrow \(--bend A B <x>,<y> \.\.\.\), not the check:\n- arrow from "A" to "B" passes over card "C"\n$/);
+  });
+});
+
+test('--move and --bend together, with two arrows that have bends, refuse each problem by the hand that caused it: the thing moved now, and only the arrow bent now', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'E["Index"]', 'F["Log"]', 'A --> B', 'C --> D');
+    const draw = (...args) => run(directory, drawPath, 'store.holo.md', '--no-png', ...args);
+    assert.equal(draw().status, 0);
+    const { boxes } = placesIn(join(directory, 'store.svg'));
+    const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((name) => boxes.get(name));
+    const beside = [Math.max(a.x + a.width, b.x + b.width) + 40, (a.y + a.height + b.y) / 2];
+    const through = (box) => `${box.x + box.width / 2},${box.y + box.height / 2}`;
+    assert.equal(draw('--bend', 'A', 'B', beside.join(',')).status, 0);
+    assert.equal(draw('--bend', 'C', 'D', `${c.x + c.width / 2},${(c.y + c.height + d.y) / 2}`).status, 0);
+    const [x, y] = [beside[0] - 30, beside[1] - 20];
+    const refused = draw('--bend', 'C', 'D', through(e), '--move', 'F', `${x}`, `${y}`);
+    assert.equal(refused.status, 1);
+    assert.equal(refused.output, `holo did not save store.svg; fix the text store.holo.md or --move F ${x} ${y}, not the check:\n- arrow from "A" to "B" passes over card "F"\n`
+      + 'fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "E"\n');
   });
 });
 

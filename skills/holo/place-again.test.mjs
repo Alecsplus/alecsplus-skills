@@ -48,6 +48,15 @@ test('a card whose words no longer fit grows from its centre as much as they nee
 });
 
 
+test('what stands where the drawing before put it is said kept: a card that grew in place is, one placed again or new is not', () => {
+  const old = textOf(...crowded);
+  const words = 'shop init for every till in the shop';
+  const grown = textOf(...crowded.map((line) => (line.startsWith('K[') ? `K["${words}"]` : line)), 'N["two prices"]');
+  assert.deepEqual(placeAgain(grown, drawnBefore(old)).kept, ['T', 'B', 'R']);
+  const narrower = textOf(...crowded.map((line) => (line.startsWith('B[') ? 'B["MySQL<br>row"]' : line)));
+  assert.deepEqual(placeAgain(narrower, drawnBefore(old)).kept, ['T', 'K', 'B', 'R']);
+});
+
 test('a card grown over another where it stood tries the places beside what ties it, as a new card does, and what is below comes down', () => {
   const old = textOf(...crowded);
   const before = placeThings(old);
