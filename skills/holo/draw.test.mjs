@@ -180,6 +180,17 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
   });
 });
 
+test('a move that puts a thing over another is refused by naming the move to fix, not the text', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('A');
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'B', `${x}`, `${y}`, '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, new RegExp(`^holo did not save store\\.svg; fix --move B ${x} ${y}, not the check:\\n- cards "MySQL row" and "Mongo document" overlap`));
+  });
+});
+
 test('drawn again, a card whose words no longer fit is drawn wider, and the command says it by name', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');

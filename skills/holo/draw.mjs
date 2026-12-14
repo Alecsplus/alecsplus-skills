@@ -75,6 +75,8 @@ function placesFor(text, svgPath, move) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
+// Where a drawing that fails a measure is fixed: the move, when one was asked, else the text.
+const fixedIn = (writtenIn, move) => (move === undefined ? writtenIn : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`);
 
 function draw({ textPath, png, excalidraw, move }) {
   const base = textPath.slice(0, -'.holo.md'.length);
@@ -83,7 +85,7 @@ function draw({ textPath, png, excalidraw, move }) {
   const text = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, text.problems);
   const { places, news, widened } = placesFor(text, svgPath, move);
-  const drawing = drawText(text, places, writtenIn).drawingFor(svgPath);
+  const drawing = drawText(text, places, fixedIn(writtenIn, move)).drawingFor(svgPath);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
