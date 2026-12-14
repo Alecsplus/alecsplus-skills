@@ -10,7 +10,7 @@
 //   </holo-places>
 // The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
 // and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
-// is straight. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new.
+// has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 

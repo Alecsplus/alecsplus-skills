@@ -38,7 +38,7 @@ export function withBends(arrows, kept) {
 /**
  * `{ arrows, bentNow }`: the `arrows` with the one from `from` to `to` made to pass through `points` (`[[x, y], ...]`),
  * and `bentNow`, the arrows it bent (the one, as it is in `arrows` now), so who looks does not have to find it. With no
- * points the arrow is straight again. `label` tells which when two arrows go between the same things (none: the one
+ * points the arrow loses its bends. `label` tells which when two arrows go between the same things (none: the one
  * with no label); the only one between them needs none. Throws a Refusal naming the arrow the text does not have,
  * and what it has between the same things.
  */

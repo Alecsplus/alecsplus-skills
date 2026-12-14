@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Renders a drawing to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG.
 // Imported, it gives renderSvg and writePng; launched as `node render.mjs <file.excalidraw> [--no-png]`, it writes them beside the file.
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
+import { isLaunchedAsCommand } from './command.mjs';
 
 const MARGIN = 20;
 const ARROWHEAD_LENGTH = 15;
@@ -266,8 +267,4 @@ function renderFromCommandLine([inputPath, ...flags]) {
   if (!flags.includes('--no-png')) writePng(result, `${basePath}.png`);
 }
 
-// Node 18 has no import.meta.main: this file is the command when Node was launched on it, also through a symlink.
-const launchedPath = process.argv[1];
-const launchedAsCommand = launchedPath !== undefined && existsSync(launchedPath)
-  && realpathSync(launchedPath) === fileURLToPath(import.meta.url);
-if (launchedAsCommand) renderFromCommandLine(process.argv.slice(2));
+if (isLaunchedAsCommand(import.meta.url)) renderFromCommandLine(process.argv.slice(2));

@@ -17,6 +17,7 @@
 // An arrow passes over a thing as the drawing is refused for it (crossingsAmong, strokes.mjs).
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { arrowPaths } from './arrow-ends.mjs';
+import { fencesAround } from './fences.mjs';
 import { crossingsAmong } from './strokes.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
@@ -88,8 +89,7 @@ class Sheet {
   }
 
   fencesAround(key) {
-    const fence = this.containerOf(key);
-    return fence === null ? [] : [fence, ...this.fencesAround(fence)];
+    return fencesAround(key, (name) => this.containerOf(name));
   }
 
   blocksIn(container) {
@@ -257,8 +257,8 @@ const atTheBottom = (container) => (container === null ? 'at the bottom' : `at t
 /** Who holds whom in the text: what a fence holds, at any depth, and how deep a thing is. */
 function treeOf(things) {
   const parentOf = new Map(things.map(({ name, parent }) => [name, parent]));
-  const fencesAround = (name) => (parentOf.get(name) === null ? [] : [parentOf.get(name), ...fencesAround(parentOf.get(name))]);
-  return { under: (name) => things.filter((thing) => fencesAround(thing.name).includes(name)), depth: (name) => fencesAround(name).length };
+  const around = (name) => fencesAround(name, (asked) => parentOf.get(asked));
+  return { under: (name) => things.filter((thing) => around(thing.name).includes(name)), depth: (name) => around(name).length };
 }
 
 /**

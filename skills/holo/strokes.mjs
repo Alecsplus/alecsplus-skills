@@ -1,3 +1,5 @@
+import { fencesAround } from './fences.mjs';
+
 // What an arrow occupies on the page, and what it passes over: one count for the arrow as it is drawn (arrow-ends.mjs),
 // and one judgment of what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs) and
 // the drawing refused (refusals.mjs).
@@ -28,10 +30,10 @@ const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
-  const fencesAround = (name) => ((fenceOf.get(name) ?? null) === null ? [] : [fenceOf.get(name), ...fencesAround(fenceOf.get(name))]);
+  const fenceNamed = (name) => fenceOf.get(name);
   const obstacles = things.filter(({ kind }) => OBSTACLE_KINDS.has(kind));
   return arrows.flatMap((arrow) => {
-    const joined = (name) => [name, ...fencesAround(name)].some((holder) => holder === arrow.from || holder === arrow.to);
+    const joined = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
     const strokes = strokesOf(arrow.path);
     return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
       .map((over) => ({ arrow, over }));

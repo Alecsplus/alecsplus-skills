@@ -9,6 +9,7 @@
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
+import { fencesAround } from './fences.mjs';
 import { crossingsAmong } from './strokes.mjs';
 
 const ARROW_REACH = 12;
@@ -68,12 +69,6 @@ function arrowsPointingAtNothing({ marks }) {
 
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
 
-// The names of the fences a thing is in, the innermost first, as the text puts it there.
-function fencesAround(marks) {
-  const fences = new Map(ofKind(marks.filter(({ thing }) => thing !== undefined), 'fence').map((fence) => [fence.thing.name, fence]));
-  const around = (name) => (fences.has(name) ? [name, ...around(fences.get(name).thing.fence)] : []);
-  return around;
-}
 
 // Each arrow of a text that passes over a thing it does not join, as `crossingsAmong` (strokes.mjs) judges it, with the
 // marks of the arrow, of the thing and of the two things it joins. What a script drew names nothing, so is judged by no one.
@@ -109,10 +104,10 @@ function arrowsOverThings({ marks, seen }) {
 function thingsWhereTheTextDoesNotPutThem({ marks }) {
   const ofText = marks.filter(({ thing }) => thing !== undefined);
   const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
-  const around = fencesAround(marks);
+  const fenceOf = new Map(ofText.map(({ thing }) => [thing.name, thing.fence]));
   return ofText.flatMap((mark) => {
     const said = fences.get(mark.thing.fence);
-    const holders = around(mark.thing.fence);
+    const holders = fencesAround(mark.thing.name, (name) => fenceOf.get(name));
     return [
       ...(said !== undefined && !contains(said.box, mark.box) ? [{ problem: `"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`, marks: [mark] }] : []),
       ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && contains(fence.box, mark.box))

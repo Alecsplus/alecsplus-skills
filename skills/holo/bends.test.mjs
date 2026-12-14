@@ -42,7 +42,7 @@ test('a kept bend that no arrow takes is given back as dropped: its arrow went, 
   assert.deepEqual(withBends(arrows, []).dropped, []);
 });
 
-test('an arrow is bent by the things it joins, with its label when it has one; no points makes it straight again', () => {
+test('an arrow is bent by the things it joins, with its label when it has one; no points takes its bends away', () => {
   const bent = bendArrow(arrows, { from: 'A', to: 'B', label: 'becomes', points: [[10, 20], [30, 40]] });
   assert.deepEqual(bent.arrows.map(({ bends }) => bends), [[[10, 20], [30, 40]], undefined, undefined]);
   assert.deepEqual(bendArrow(bent.arrows, { from: 'A', to: 'B', label: 'becomes', points: [] }).arrows.map(({ bends }) => bends), [[], undefined, undefined]);

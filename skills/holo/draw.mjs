@@ -3,7 +3,7 @@
 // [--bend <from> <to> [<label>] [<x>,<y> ...]]` reads the text (holo-text.mjs) and places what it says: the first time as
 // layout.mjs lays it out, then where the drawing before put each thing, read back from its SVG (positions.mjs,
 // place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
-// pass through points (none: straight again), and the bends stay in later drawings (bends.mjs). Then it draws its
+// pass through points (none: takes them away), and the bends stay in later drawings (bends.mjs). Then it draws its
 // arrows (arrow-ends.mjs) on a page of holo.mjs and
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
@@ -15,12 +15,12 @@
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
 // only where a hand puts it now (the --move or the --bend given); what the text brings, a thing, a line, a word or an
 // arrow, and where placing things again puts it, passes, said.
-import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { arrowPaths } from './arrow-ends.mjs';
 import { bendArrow, nameOfArrow, withBends } from './bends.mjs';
+import { isLaunchedAsCommand } from './command.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
@@ -283,11 +283,7 @@ function reportRefusal(error) {
   }
 }
 
-// Node 18 has no import.meta.main: this file is the command when Node was launched on it, also through a symlink.
-const launchedPath = process.argv[1];
-const launchedAsCommand = launchedPath !== undefined && existsSync(launchedPath)
-  && realpathSync(launchedPath) === fileURLToPath(import.meta.url);
-if (launchedAsCommand) {
+if (isLaunchedAsCommand(import.meta.url)) {
   try {
     drawFromCommandLine(process.argv.slice(2));
   } catch (error) {
