@@ -11,6 +11,7 @@ const PADDING = 16;
 const CORNER_INSET = 12;
 const CORNER_SIZE = 13;
 const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
+const BURST = { rays: 12, outer: 26, inner: 7, shortBy: 6, color: '#d97757' };
 const DASHED_GRAY = '#9a9a9a';
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
@@ -126,6 +127,17 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     marks.push({ kind: 'person', name: caption, box: { x: x + armsFrom, y, width: armsTo - armsFrom, height: feet } });
   }
 
+  /** The Claude mark: its terracotta burst centred on (x, y), the caption to its left. One mark for the checks, as `person`. */
+  function claude(x, y, caption) {
+    const { rays, outer, inner, shortBy, color } = BURST;
+    for (let ray = 0; ray < rays; ray += 1) {
+      const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
+      unmarkedLine([x + inner * Math.cos(angle), y + inner * Math.sin(angle)], [x + length * Math.cos(angle), y + length * Math.sin(angle)], { color, width: 5 });
+    }
+    text(x - outer - 8, y - 9, caption, { size: 15, color, align: 'right' });
+    marks.push({ kind: 'claude', name: caption, box: { x: x - outer, y: y - outer, width: 2 * outer, height: 2 * outer } });
+  }
+
   function arrow(from, to, { dotted = false, color = '#f2f2f2', width = 2, label } = {}) {
     add('arrow', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
       points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width,
@@ -171,5 +183,5 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, arrow, line, legend, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, line, legend, drawingFor, save };
 }

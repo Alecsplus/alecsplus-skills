@@ -1,5 +1,5 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
-// A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons and texts,
+// A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
 // a line or an arrow { kind, name, from, to }.
 
@@ -21,7 +21,7 @@ const reachesArea = ({ box }, point) => holds(grown(box, ARROW_REACH), point);
 const reachesBorder = ({ box }, point) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point);
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
-  card: reachesArea, slot: reachesArea, person: reachesArea, text: reachesArea,
+  card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
   fence: reachesBorder, line: reachesEnd, arrow: reachesEnd,
 };
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
