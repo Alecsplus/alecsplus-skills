@@ -83,7 +83,7 @@ function placesFor(text, svgPath, move) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
-const fitted = (grown, size) => ({ name, where, ...sizes }) => `${grown}: ${name}, ${sizes[size]} px so its words fit${where === null ? '' : `, ${provisional(where)}`}`;
+const fitted = (grown, size) => (thing) => `${grown}: ${thing.name}, ${thing[size]} px so its words fit${thing.where === null ? '' : `, ${provisional(thing.where)}`}`;
 // What the command says of each thing placed again, by the list `placeAgain` gives it in, in this order.
 const SAYS = { widened: fitted('wider', 'width'), taller: fitted('taller', 'height'), news: ({ name, where }) => `new: ${name}, ${provisional(where)}` };
 // Where the things of a drawing are placed, so where one that stands wrong is fixed: the move, when one was asked, else the text.
