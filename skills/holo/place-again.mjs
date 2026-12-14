@@ -343,7 +343,8 @@ function refit(sheet, thing, size, context) {
  * `stayed` the things the drawing before had whose words changed their size and that stand where they stood,
  * `{ name, was, size }`, the `{ width, height }` they had and the one they have;
  * `moved` the things the drawing before had whose words changed their size and that were placed as new things are,
- * `{ name, where }`.
+ * `{ name, where }`;
+ * and `kept` the names of the things that stand where the drawing before put them (those of `stayed` among them).
  */
 export function placeAgain(text, before) {
   const { things, arrows } = text;
@@ -352,7 +353,8 @@ export function placeAgain(text, before) {
   const context = { layout: placeThings(text), tree, arrows };
   const kept = new Sheet(byName);
   const sizeNow = (thing) => SIZE_NOW[thing.kind]?.(thing, before.boxes.get(thing.name));
-  things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind).forEach((thing) => {
+  const standing = things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind);
+  standing.forEach((thing) => {
     const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
   });
@@ -384,7 +386,8 @@ export function placeAgain(text, before) {
   }, fitted);
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
   things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) }));
-  return { places: sheet.places(things), news, stayed, moved };
+  const placedNow = new Set(moved.map(({ name }) => name));
+  return { places: sheet.places(things), news, stayed, moved, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
 }
 
 // The size a thing moved by hand can be given, by kind: a card's height and the size of the rest come from their words.

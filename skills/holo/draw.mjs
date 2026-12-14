@@ -81,39 +81,59 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
   return page;
 }
 
-// Where the bends of an arrow are fixed, as who bent it says, which is `--bend` with the arrow named as it names it; none for an arrow
-// that has no bends. With a move, the bends of drawings before stand where a drawing that passed put them; the arrow bent now is no
-// such, and any arrow is taken for it when a bend is given.
-function bentInBy(move, bend) {
-  return (arrow, arrows) => {
-    const { from, to, label } = nameOfArrow(arrow, arrows);
-    return arrow.bends.length > 0 && (move === undefined || bend !== undefined)
-      ? `the bends of the arrow (--bend ${[from, to, label, '<x>,<y> ...'].filter((word) => word !== undefined).join(' ')})` : undefined;
-  };
-}
-
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
 // The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
 const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
 
 /**
  * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
- * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
+ * `bentNow` is the arrows of `text` that `--bend` bent in this drawing (none, or the one).
+ * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
+ * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`).
  * `byNoHand` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from no hand of this drawing:
- * none of the three moved by `move`, the arrow not the one bent by `bend`.
+ * none of the three put by a hand, the arrow not the one bent now.
  */
-function placesFor(text, before, move, bend) {
-  const { places: again, ...said } = before === undefined
-    ? { places: placeThings(text), news: [], stayed: [], moved: [] }
+function placesFor(text, before, move, bentNow) {
+  const { places: again, kept, ...said } = before === undefined
+    ? { places: placeThings(text), kept: [], news: [], stayed: [], moved: [] }
     : placeAgain(text, before);
   const places = move === undefined ? again : moveThing(again, text.things, move);
-  const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
   const byHand = placedBetween(again.boxes, places.boxes);
-  const bent = ({ from, to }) => bend !== undefined && bend.from === from && bend.to === to;
+  const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
+  const placers = {
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ['hand', [...byHand]]),
+    bend: placersOf(['layout', text.arrows], ['svg', text.arrows.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
+    handed: byHand.size > 0 || bentNow.length > 0,
+  };
   return {
     places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
-    byNoHand: ({ from, to, over }) => !bent({ from, to }) && [from, to, over].every((name) => !byHand.has(name)),
+    ...fixedIn(placers, move),
+    byNoHand: ({ from, to, over }) => [from, to, over].every((name) => placers.thing.get(name) !== 'hand')
+      && !bentNow.some((arrow) => arrow.from === from && arrow.to === to),
+  };
+}
+
+// Who placed each one: every one is `layout`'s (laid out now: the text's) until a later `[who, ones]` says it was placed by another.
+const placersOf = (...lists) => new Map(lists.flatMap(([who, ones]) => ones.map((one) => [one, who])));
+
+const moveGiven = ({ name, x, y, size }) => `--move ${[name, x, y, ...size].join(' ')}`;
+const bendsOf = (arrow, arrows) => {
+  const { from, to, label } = nameOfArrow(arrow, arrows);
+  return `the bends of the arrow (--bend ${[from, to, label, '<x>,<y> ...'].filter((word) => word !== undefined).join(' ')})`;
+};
+
+// What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
+// --move, the --bend); `svg`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
+// no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `layout`: nothing,
+// the text places it.
+function fixedIn({ thing, bend, handed }, move) {
+  const say = (says, who, ...args) => (who === 'svg' && handed ? undefined : says[who]?.(...args));
+  const thingSays = { hand: () => moveGiven(move), svg: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
+  const bendSays = { hand: bendsOf, svg: bendsOf };
+  return {
+    placedIn: (name) => say(thingSays, thing.get(name), name),
+    bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
   };
 }
 
@@ -141,14 +161,6 @@ function checkedDrawing(page, path, before, byNoHand) {
   const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(byNoHand)];
   return { drawing: page.drawingFor(path, seen), crossings };
 }
-// Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
-// there is no move, a thing kept from the SVG, by the move that would put it elsewhere; a thing the text places, nowhere.
-// With a move, what is not moved stands where a drawing that passed put it, and is not what the move spoils.
-function placedInBy(move, fromSvg) {
-  const moveGiven = move === undefined ? undefined : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`;
-  const keptPlace = (name) => (fromSvg ? `the position of ${name} (--move ${name} <x> <y>)` : undefined);
-  return (name) => (move === undefined ? keptPlace(name) : move.name === name ? moveGiven : undefined);
-}
 
 /**
  * What draw.mjs writes for the holo text `read` by `readHoloText` at `svgPath`, `writtenIn` naming it for refusals: placed the
@@ -159,9 +171,11 @@ function placedInBy(move, fromSvg) {
  */
 export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
   const kept = withBends(read.arrows, before?.arrows ?? []);
-  const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
-  const { places, said, byNoHand } = placesFor(text, before, move, bend);
-  const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
+  const arrows = bend === undefined ? kept : bendArrow(kept, bend);
+  const text = { ...read, arrows };
+  const bentNow = arrows.filter((arrow, index) => arrow !== kept[index]);
+  const { places, said, placedIn, bentIn, byNoHand } = placesFor(text, before, move, bentNow);
+  const page = drawText(text, places, writtenIn, placedIn, bentIn);
   return { text, places, said, ...checkedDrawing(page, svgPath, before, byNoHand) };
 }
 
