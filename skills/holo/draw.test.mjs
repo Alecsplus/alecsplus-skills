@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkedDrawing, drawText } from './draw.mjs';
+import { drawText, drawingOf } from './draw.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
@@ -16,11 +16,9 @@ const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.s
 const textOf = (...block) => `${head}\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`;
 
 function drawn(markdown) {
-  const text = readHoloText(markdown);
-  assert.deepEqual(text.problems, []);
-  const places = placeThings(text);
-  const page = drawText(text, places, 'the text topic.holo.md');
-  const { drawing, crossings } = checkedDrawing(page, 'topic.excalidraw', undefined);
+  const read = readHoloText(markdown);
+  assert.deepEqual(read.problems, []);
+  const { text, places, crossings, drawing } = drawingOf(read, undefined, {}, 'topic.excalidraw', 'the text topic.holo.md');
   return { text, places, crossings, elements: drawing.elements };
 }
 
