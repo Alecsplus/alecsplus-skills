@@ -213,3 +213,15 @@ test('moving a name the text does not have, or giving a size to a thing whose wo
   assert.throws(() => moveThing(before, text.things, { name: 'you', x: 0, y: 0, size: [90] }), (error) => error instanceof Refusal && /"you" is a person: it takes x and y/.test(error.message));
   assert.throws(() => moveThing(before, text.things, { name: 'A', x: 0, y: 0, size: [300, 90] }), (error) => error instanceof Refusal && /"A" is a card: it takes x, y and width/.test(error.message));
 });
+
+test('a card grown over the arrows as they are drawn, side by side a label apart, is placed as a new thing is, though the line between the centres is clear', () => {
+  const lines = (count) => ['shop init', ...Array(count - 1).fill('and')].join('<br>');
+  const arrows = ['Y --> |reads| Z', 'Z --> Y'];
+  const old = textOf('X["shop init"]', 'Y["MySQL row"]', 'Z["Mongo document"]', ...arrows);
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const grownHeight = cardHeight(lines(4).replaceAll('<br>', '\n'));
+  const before = drawnBefore(old, { boxes: new Map([at('X', 200, 120 - grownHeight), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
+  const { stayed, moved } = placeAgain(textOf(`X["${lines(4)}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', ...arrows), before);
+  assert.deepEqual([stayed, moved], [[], [{ name: 'X', where: 'at the bottom' }]]);
+});

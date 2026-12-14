@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrowEnds } from './arrow-ends.mjs';
+import { arrowEnds, arrowStrokes } from './arrow-ends.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const arrow = (from, to, label) => ({ from, to, dotted: false, label });
@@ -26,4 +26,10 @@ test('an arrow from a fence to a thing it holds leaves from the border of the fe
   const things = [{ name: 'F', kind: 'fence', text: 'the store', parent: null, style: {} }, card('A')];
   const [[start, end]] = arrowEnds([arrow('F', 'A')], things, new Map([['F', { x: -50, y: -80, width: 300, height: 400 }], ['A', boxes.get('A')]]));
   assert.deepEqual([start, end], [[100, -80], [100, 0]]);
+});
+
+test('the strokes of an arrow are the lines it is drawn as: today one, from its start to its end', () => {
+  const things = ['A', 'B', 'C'].map(card);
+  const arrows = [arrow('A', 'B'), arrow('B', 'A'), arrow('A', 'C')];
+  assert.deepEqual(arrowStrokes(arrows, things, boxes), arrowEnds(arrows, things, boxes).map((ends) => [ends]));
 });

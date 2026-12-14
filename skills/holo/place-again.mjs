@@ -13,6 +13,7 @@
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
+import { arrowStrokes } from './arrow-ends.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
@@ -46,7 +47,6 @@ const AWAY = [
   { lead: ({ x }) => -x, trail: ({ x, width }) => -(x + width), facing: alongside, most: SIDE_GAP, step: (by) => [-by, 0] },
 ];
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
-const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 
 /** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
 function crosses(box, [from, to]) {
@@ -192,21 +192,28 @@ class Sheet {
     const box = this.boxes.get(key);
     const fence = this.containerOf(key);
     const around = this.fencesAround(key);
-    const own = new Set([key, ...this.under(key)]);
     const belowLabel = fence === null || box.y >= this.boxes.get(fence).y + headerOf(this.byName.get(fence));
     const apart = this.blocksIn(fence).every((other) => other === key || !overlaps(grown(box, gap), this.boxes.get(other)));
     const fencesApart = around.every((outer) => this.blocksIn(this.containerOf(outer))
       .every((other) => other === outer || !overlaps(this.boxes.get(outer), this.boxes.get(other))));
-    const arrowsClear = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to) && !around.includes(from) && !around.includes(to))
-      .every(({ from, to }) => {
-        const segment = [centreOf(this.boxes.get(from)), centreOf(this.boxes.get(to))];
-        const ends = new Set([from, to, ...this.under(from), ...this.under(to)]);
-        const obstacles = [...this.boxes.keys()].filter((other) => !own.has(other) && !ends.has(other) && !this.isFence(other));
-        return own.has(from) === own.has(to)
-          ? own.has(from) || !crosses(box, segment)
-          : obstacles.every((other) => !crosses(this.boxes.get(other), segment));
-      });
-    return belowLabel && apart && fencesApart && arrowsClear;
+    return belowLabel && apart && fencesApart && this.arrowsClear(key, arrows);
+  }
+
+  /** Whether no arrow of `key` passes through another thing and no other arrow through `key`, the arrows as they are drawn. */
+  arrowsClear(key, arrows) {
+    const box = this.boxes.get(key);
+    const around = this.fencesAround(key);
+    const own = new Set([key, ...this.under(key)]);
+    const drawn = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to) && !around.includes(from) && !around.includes(to));
+    const placed = [...this.byName.values()].filter(({ name }) => this.boxes.has(name));
+    const strokes = arrowStrokes(drawn, placed, this.boxes);
+    return drawn.every(({ from, to }, index) => {
+      const ends = new Set([from, to, ...this.under(from), ...this.under(to)]);
+      const obstacles = [...this.boxes.keys()].filter((other) => !own.has(other) && !ends.has(other) && !this.isFence(other));
+      return own.has(from) === own.has(to)
+        ? own.has(from) || strokes[index].every((stroke) => !crosses(box, stroke))
+        : obstacles.every((other) => strokes[index].every((stroke) => !crosses(this.boxes.get(other), stroke)));
+    });
   }
 
   /** Where something new goes when nothing beside what ties it has room: below everything in `container`, at its left. */

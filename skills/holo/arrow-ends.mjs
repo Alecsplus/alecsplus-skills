@@ -53,3 +53,11 @@ export function arrowEnds(arrows, things, boxes) {
     return [start, end].map((point) => point.map(Math.round));
   });
 }
+
+/**
+ * The lines each arrow is drawn as, `[[from, to], ...]` for each of `arrows`, in the same order: what the arrow
+ * occupies on the page, for whoever asks if a place is free of it. Today an arrow is one line, from its start to its end.
+ */
+export function arrowStrokes(arrows, things, boxes) {
+  return arrowEnds(arrows, things, boxes).map((ends) => [ends]);
+}
