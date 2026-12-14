@@ -29,8 +29,8 @@ const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow fro
 function missingSentence({ says, sources }) {
   const hasSources = Array.isArray(sources) && sources.length > 0 && sources.every(filled);
   return [
-    [filled(says), 'no sentence: holo({ says }) takes the one sentence the drawing says, written before the first line'],
-    [hasSources, 'no sources: holo({ sources }) takes where the project says the sentence (a file and line, a command and its output), one string each'],
+    [filled(says), 'no sentence: says takes the one sentence the drawing says, written before the first line'],
+    [hasSources, 'no sources: sources take where the project says the sentence (a file and line, a command and its output), one each'],
   ].filter(([present]) => !present).map(([, problem]) => problem);
 }
 
@@ -60,10 +60,20 @@ function arrowsPointingAtNothing({ marks }) {
 
 const CHECKS = [missingSentence, wordsWiderThanCards, overlappingCards, cardsCrossingFences, arrowsPointingAtNothing];
 
-/** Throws, listing every problem at once, when the drawing about to be saved at `path` lacks its sentence or fails a measure. */
-export function assertDrawable(path, drawing) {
-  const problems = CHECKS.flatMap((check) => check(drawing));
+/** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
+export class Refusal extends Error {}
+
+/**
+ * Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
+ * `writtenIn` is where whoever wrote the drawing fixes them ("the script", "the text topic.holo.md").
+ */
+export function assertNoProblems(path, writtenIn, problems) {
   if (problems.length > 0) {
-    throw new Error(`holo did not save ${path}; fix the script, not the check:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
+    throw new Refusal(`holo did not save ${path}; fix ${writtenIn}, not the check:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
   }
+}
+
+/** Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure. */
+export function assertDrawable(path, drawing, writtenIn) {
+  assertNoProblems(path, writtenIn, CHECKS.flatMap((check) => check(drawing)));
 }

@@ -38,6 +38,11 @@ test('without the sentence and its sources nothing is saved, and the refusal say
   assertRefused(holo(), /no sentence[\s\S]*no sources/);
 });
 
+test('a refusal says to fix where the drawing is written: the script, or the text it is drawn from', () => {
+  assertRefused(holo({ says }), /holo did not save .*; fix the script, not the check/);
+  assertRefused(holo({ says, writtenIn: 'the text topic.holo.md' }), /fix the text topic\.holo\.md, not the check:\n- no sources/);
+});
+
 test('a sentence with no sources, or with a source of spaces, is refused for its sources only', () => {
   const onlySources = (error) => /no sources/.test(error.message) && !/no sentence/.test(error.message);
   assertRefused(holo({ says, sources: [] }), onlySources);

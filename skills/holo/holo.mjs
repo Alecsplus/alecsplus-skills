@@ -15,6 +15,9 @@ const BURST = { rays: 12, outer: 26, inner: 7, shortBy: 6, color: '#d97757' };
 const DASHED_GRAY = '#9a9a9a';
 const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
+const FENCE_LABEL_SIZE = 16;
+/** The colour of an arrow, and of its label, when the drawing does not choose one. */
+export const ARROW_COLOR = '#f2f2f2';
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
 function lightTint(color) {
@@ -49,6 +52,14 @@ export function slotSize(content) {
   return { width: Math.ceil(width) + 2 * PADDING, height: Math.ceil(height) + 2 * PADDING };
 }
 
+const fenceLabelAt = (x, y) => [x + 14, y + 10];
+
+/** Where `page.fence` writes its label, as a box relative to the fence's top left corner. */
+export function fenceLabelBox(label) {
+  const [x, y] = fenceLabelAt(0, 0);
+  return { x, y, ...measure(label, FENCE_LABEL_SIZE) };
+}
+
 const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
 
@@ -78,7 +89,8 @@ export function legendSize(items) {
   return { width, height };
 }
 
-export function holo({ says, sources, background = '#121212' } = {}) {
+/** A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from. */
+export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
   const elements = [];
   const marks = [];
   let counter = 0;
@@ -132,7 +144,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
   function fence(x, y, width, height, label, { color, opacity = 18 } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
-    unmarkedText(x + 14, y + 10, label, { size: 16 });
+    unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
     marks.push({ kind: 'fence', name: label, box: { x, y, width, height } });
   }
 
@@ -184,7 +196,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
     marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y } });
   }
 
-  function arrow(from, to, { dotted = false, color = '#f2f2f2', width = 2, label } = {}) {
+  function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label } = {}) {
     add('arrow', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
       points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width,
       strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: null, startArrowhead: null, endArrowhead: 'arrow',
@@ -215,7 +227,7 @@ export function holo({ says, sources, background = '#121212' } = {}) {
 
   /** The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing. */
   function drawingFor(path) {
-    assertDrawable(path, { says, sources, marks });
+    assertDrawable(path, { says, sources, marks }, writtenIn);
     return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
       appState: { viewBackgroundColor: background }, elements,
