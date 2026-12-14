@@ -88,8 +88,9 @@ class Sheet {
     return trial;
   }
 
+  // A legend belongs to the drawing, never to a fence (holo-text.mjs refuses one inside a fence).
   containerOf(key) {
-    return this.legends.has(key) ? this.legends.get(key)[0].parent : this.byName.get(key).parent;
+    return this.legends.has(key) ? null : this.byName.get(key).parent;
   }
 
   fencesAround(key) {
@@ -227,14 +228,14 @@ class Sheet {
     });
   }
 
-  /** A new legend entry joins the legend of its fence, which grows; with none, it starts one at the bottom. Says where. */
+  /** A new legend entry joins the legend of the drawing, which grows; with none, it starts one at the bottom. Says where. */
   addLegendEntry(entry) {
-    const key = [...this.legends.keys()].find((legend) => this.containerOf(legend) === entry.parent);
-    const was = key === undefined ? this.bottomPlace(entry.parent) : this.boxes.get(key);
+    const key = this.legends.keys().next().value;
+    const was = key === undefined ? this.bottomPlace(null) : this.boxes.get(key);
     const items = key === undefined ? [entry] : [...this.legends.get(key), entry];
     this.setLegend(items, was.x, was.y);
     this.makeRoom(legendKey(items), key === undefined ? arrivedAt(this.boxes.get(legendKey(items))) : was);
-    return key === undefined ? atTheBottom(entry.parent) : 'in the legend';
+    return key === undefined ? atTheBottom(null) : 'in the legend';
   }
 
   /** The places of the things of the text, in its order, and the legends: what `drawText` draws. */
@@ -272,13 +273,10 @@ function setNew(sheet, root, at, pushesDown, { layout, tree }) {
   const trial = sheet.copy();
   const from = layout.boxes.get(root.name);
   const [dx, dy] = [at.x - from.x, at.y - from.y];
-  const inside = tree.under(root.name);
-  [root, ...inside.filter(({ kind }) => kind !== 'legend')].forEach(({ name }) => {
+  [root, ...tree.under(root.name)].forEach(({ name }) => {
     const box = layout.boxes.get(name);
     trial.boxes.set(name, { ...box, x: box.x + dx, y: box.y + dy });
   });
-  const holders = new Set([root.name, ...inside.map(({ name }) => name)]);
-  layout.legends.filter(({ items }) => holders.has(items[0].parent)).forEach(({ x, y, items }) => trial.setLegend(items, x + dx, y + dy));
   if (pushesDown) trial.makeRoom(root.name, arrivedAt(trial.boxes.get(root.name)));
   else trial.growAround(root.name);
   return trial;
