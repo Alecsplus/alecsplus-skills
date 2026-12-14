@@ -284,9 +284,29 @@ test('an arrow with bends is one element through all its points, with its label 
   const { elements } = page.drawingFor('topic.excalidraw');
   const arrow = elements.find(({ type }) => type === 'arrow');
   assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
+  assert.deepEqual(arrow.roundness, { type: 2 });
   const label = elements.find(({ text }) => text === 'becomes');
   assert.equal(label.x + label.width / 2, 300);
   assert.equal(label.y + label.height + 8, 180);
+});
+
+test('an arrow with no bends is drawn as a light arc, the curved arrow of Excalidraw: it passes beside the middle of the straight line, by a little', () => {
+  const arcOf = (from, to) => {
+    const page = holo({ says, sources });
+    [from, to].forEach(([x, y], index) => page.card(x - 50, y - 10, 100, `end ${index}`));
+    page.arrow(from, to);
+    const arrow = page.drawingFor('topic.excalidraw').elements.find(({ type }) => type === 'arrow');
+    const [start, middle, end] = arrow.points.map(([x, y]) => [arrow.x + x, arrow.y + y]);
+    const aside = Math.hypot(middle[0] - (from[0] + to[0]) / 2, middle[1] - (from[1] + to[1]) / 2);
+    const square = (middle[0] - (from[0] + to[0]) / 2) * (to[0] - from[0]) + (middle[1] - (from[1] + to[1]) / 2) * (to[1] - from[1]);
+    return { roundness: arrow.roundness, ends: [start, end], count: arrow.points.length, aside, square, box: [arrow.width, arrow.height] };
+  };
+  const short = arcOf([0, 0], [100, 0]);
+  assert.deepEqual([short.roundness, short.ends, short.count, short.square], [{ type: 2 }, [[0, 0], [100, 0]], 3, 0]);
+  assert.ok(short.aside > 0 && short.aside <= 5, `aside ${short.aside}`);
+  assert.deepEqual(short.box, [100, short.aside]);
+  const long = arcOf([0, 0], [0, 900]);
+  assert.ok(long.aside > short.aside && long.aside <= 12, `aside ${long.aside}`);
 });
 
 test('Claude is the terracotta burst of twelve rays with its caption on the left, as the scripts drew it by hand', () => {

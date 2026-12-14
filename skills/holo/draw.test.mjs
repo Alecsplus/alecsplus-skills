@@ -23,7 +23,7 @@ function drawn(markdown) {
 }
 
 const arrowsOf = (elements) => elements.filter(({ type }) => type === 'arrow')
-  .map(({ x, y, points: [, [dx, dy]] }) => ({ start: [x, y], end: [x + dx, y + dy] }));
+  .map(({ x, y, points }) => ({ start: [x, y], end: [x + points.at(-1)[0], y + points.at(-1)[1]] }));
 const textNamed = (elements, content) => elements.find(({ type, text }) => type === 'text' && text === content);
 
 test('the label of an arrow down the column stands beside it; the label of an arrow across stands above it', () => {
@@ -380,7 +380,7 @@ test('an arrow bent by --bend keeps its bends when the text is drawn again, and 
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png', '--excalidraw').status, 0);
     const straight = readFileSync(join(directory, 'store.svg'), 'utf8');
-    assert.equal(pathsDrawn(directory)[0].length, 2);
+    assert.equal(pathsDrawn(directory)[0].length, 3, 'its two ends and the point its light arc passes');
     const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '500,20', '500,150', '--no-png', '--excalidraw');
     assert.equal(bent.status, 0, bent.output);
     assert.deepEqual(arrowLines(directory), ['{"kind":"arrow","from":"A","to":"B","bends":[[500,20],[500,150]]}']);
