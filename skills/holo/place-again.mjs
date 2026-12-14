@@ -195,13 +195,12 @@ class Sheet {
   }
 }
 
+// The size of a thing kept from the drawing before, by kind: the one stored, or the one its words take now.
+const storedSize = (thing, { width, height }) => ({ width, height });
+const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const KEPT_SIZE = {
-  card: (thing, stored) => ({ width: stored.width, height: cardHeight(thing.text, { corner: thing.corner }) }),
-  slot: (thing, { width, height }) => ({ width, height }),
-  fence: (thing, { width, height }) => ({ width, height }),
-  person: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
-  claude: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
-  text: (thing) => ({ width: footprint(thing).width, height: footprint(thing).height }),
+  card: (thing, { width }) => ({ width, height: cardHeight(thing.text, { corner: thing.corner }) }),
+  slot: storedSize, fence: storedSize, person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords,
 };
 
 const atTheBottom = (container) => (container === null ? 'at the bottom' : `at the bottom of ${container}`);
