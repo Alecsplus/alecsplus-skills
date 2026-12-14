@@ -7,8 +7,11 @@ import { join } from 'node:path';
 import { drawText } from './draw.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
+import { placeAgain } from './place-again.mjs';
+import { positionsMarkup, readPositions } from './positions.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
+const renderPath = new URL('./render.mjs', import.meta.url).pathname;
 const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.sql:42\n';
 const textOf = (...block) => `${head}\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`;
 
@@ -102,28 +105,132 @@ test('the drawing of a valid text passes every measure at the first go, and each
   }
 });
 
-test('draw.mjs draws a text beside it and prints its sentence; a text it cannot read is refused with the line, and nothing is written', () => {
+// The first drawing leaves out a legend entry inside a fence the column goes through (layout.mjs): drawn again, that
+// entry is new, and the drawing makes room for it; every other text comes back as it was.
+test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
+  let whole = 0;
+  for (let seed = 1; seed <= 1000; seed += 1) {
+    const text = readHoloText(generatedText(seed));
+    const first = placeThings(text);
+    const carried = readPositions(`<svg><metadata>${positionsMarkup(first, text.things)}</metadata></svg>`, 'topic.svg');
+    const again = placeAgain(text, carried);
+    const inLegends = new Set(first.legends.flatMap(({ items }) => items.map(({ name }) => name)));
+    const leftOut = text.things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).map(({ name }) => name);
+    assert.deepEqual(again.news.map(({ name }) => name), leftOut, `seed ${seed}`);
+    if (leftOut.length === 0) {
+      assert.deepEqual(again.places, first, `seed ${seed}`);
+      whole += 1;
+    }
+  }
+  assert.ok(whole > 900, `${whole} texts came back whole`);
+});
+
+// Runs draw.mjs, or another script beside it, in `directory` with no browser on the PATH: what it printed, and how it ended.
+function run(directory, script, ...args) {
+  try {
+    return { output: execFileSync(process.execPath, [script, ...args], { cwd: directory, encoding: 'utf8', env: { PATH: '' }, stdio: 'pipe' }), status: 0 };
+  } catch (error) {
+    return { output: error.stderr, status: error.status };
+  }
+}
+
+function inDirectory(use) {
   const directory = mkdtempSync(join(tmpdir(), 'holo-draw-'));
   try {
-    const run = (name, markdown) => {
-      writeFileSync(join(directory, `${name}.holo.md`), markdown);
-      try {
-        return { output: execFileSync(process.execPath, [drawPath, join(directory, `${name}.holo.md`)], { encoding: 'utf8', env: { PATH: '' }, stdio: 'pipe' }), status: 0 };
-      } catch (error) {
-        return { output: error.stderr, status: error.status };
-      }
-    };
-    const drawnText = run('store', textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B'));
-    assert.equal(drawnText.status, 0, drawnText.output);
-    assert.match(drawnText.output, /says: the Patatine are one row in MySQL\nsource: db\/schema\.sql:42\n$/);
-    const drawing = JSON.parse(readFileSync(join(directory, 'store.excalidraw'), 'utf8'));
-    assert.deepEqual(drawing.elements.filter(({ type }) => type === 'text').map(({ text }) => text), ['MySQL row', 'Mongo document', 'becomes']);
-    const refused = run('broken', textOf('A["MySQL row"]', 'A --> C'));
-    assert.equal(refused.status, 1);
-    assert.match(refused.output, /holo did not save .*broken\.excalidraw; fix the text .*broken\.holo\.md, not the check:\n- line 9: the arrow names "C", which no thing declares/);
-    assert.equal(existsSync(join(directory, 'broken.excalidraw')), false);
-    assert.equal(existsSync(join(directory, 'broken.svg')), false);
+    use(directory, (name, ...block) => writeFileSync(join(directory, `${name}.holo.md`), textOf(...block)));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+const placesIn = (svgPath) => readPositions(readFileSync(svgPath, 'utf8'), svgPath);
+
+test('draw.mjs draws a text as an SVG beside it and prints its sentence; a text it cannot read is refused with the line, and nothing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B');
+    const drawnText = run(directory, drawPath, 'store.holo.md');
+    assert.equal(drawnText.status, 0, drawnText.output);
+    assert.match(drawnText.output, /^store\.svg\nPNG not written: no Chrome .*\nsays: the Patatine are one row in MySQL\nsource: db\/schema\.sql:42\n$/);
+    assert.ok(readFileSync(join(directory, 'store.svg'), 'utf8').includes('>MySQL row</text>'));
+    assert.deepEqual([...placesIn(join(directory, 'store.svg')).boxes.keys()], ['A', 'B']);
+    assert.equal(existsSync(join(directory, 'store.excalidraw')), false);
+    write('broken', 'A["MySQL row"]', 'A --> C');
+    const refused = run(directory, drawPath, 'broken.holo.md');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /holo did not save broken\.svg; fix the text broken\.holo\.md, not the check:\n- line 9: the arrow names "C", which no thing declares/);
+    assert.equal(existsSync(join(directory, 'broken.svg')), false);
+  });
+});
+
+test('drawn again, a text keeps what was moved by hand, loses what it lost, and says where the new card went', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'B', '400', '-20', '340', '--no-png');
+    assert.equal(moved.status, 0, moved.output);
+    const first = placesIn(join(directory, 'store.svg'));
+    write('store', 'A["MySQL key"]', 'B["Mongo document"]', 'N["two prices"]', 'A --> B', 'B -.-> N');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\nnew: N, in a provisional place beside B\nsays: /);
+    const { boxes } = placesIn(join(directory, 'store.svg'));
+    assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { kind: 'card', x: 400, y: -20, width: 340 }, false, true]);
+    const unknown = run(directory, drawPath, 'store.holo.md', '--move', 'Z', '0', '0');
+    assert.deepEqual([unknown.status, unknown.output], [1, 'draw.mjs did not move anything: the text has no thing named "Z"\n']);
+  });
+});
+
+test('a move that puts a thing over another is refused by naming the move to fix, not the text', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('A');
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'B', `${x}`, `${y}`, '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, new RegExp(`^holo did not save store\\.svg; fix --move B ${x} ${y}, not the check:\\n- cards "MySQL row" and "Mongo document" overlap`));
+  });
+});
+
+test('a text with no sentence, drawn with a move, is refused by naming the text to fix, not the move', () => {
+  inDirectory((directory) => {
+    writeFileSync(join(directory, 'store.holo.md'), textOf('runner["runner"]', 'B["Mongo document"]', 'runner --> B').replace(/^Says: .*\n\n/, ''));
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'runner', '413', '492', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md, not the check:\n- no sentence/);
+  });
+});
+
+test('drawn again, a card whose words no longer fit is drawn wider, and the command says it by name', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'A["MySQL row of every night shift"]', 'B["Mongo document"]', 'A --> B');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\nwider: A, 329 px so its words fit\nsays: /);
+  });
+});
+
+test('with --excalidraw the drawing is also written for Excalidraw, with the same boxes: render.mjs draws the same SVG from it', () => {
+  inDirectory((directory, write) => {
+    write('store', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'you["the cashier"]:::persona', 'you -->|reads| A');
+    const drawn = run(directory, drawPath, 'store.holo.md', '--excalidraw', '--no-png');
+    assert.equal(drawn.status, 0, drawn.output);
+    assert.match(drawn.output, /^store\.svg\nstore\.excalidraw\nsays: /);
+    writeFileSync(join(directory, 'copy.excalidraw'), readFileSync(join(directory, 'store.excalidraw')));
+    assert.equal(run(directory, renderPath, 'copy.excalidraw', '--no-png').status, 0);
+    const withoutPositions = readFileSync(join(directory, 'store.svg'), 'utf8').replace(/<metadata>[\s\S]*<\/metadata>/, '');
+    assert.equal(withoutPositions, readFileSync(join(directory, 'copy.svg'), 'utf8'));
+  });
+});
+
+test('an SVG beside the text that carries no positions is not drawn over, and the command says why', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]');
+    writeFileSync(join(directory, 'store.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
+    const refused = run(directory, drawPath, 'store.holo.md');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not draw over store\.svg, so nothing placed by hand is lost:\n- it carries no positions/);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
+  });
 });

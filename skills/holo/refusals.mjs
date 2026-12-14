@@ -2,6 +2,7 @@
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
 // a line or an arrow { kind, name, from, to }.
+// A mark drawn from a holo text also has { thing: { name, fence } }: its name in the text and the fence the text puts it in.
 
 const ARROW_REACH = 12;
 
@@ -58,22 +59,62 @@ function arrowsPointingAtNothing({ marks }) {
     .map(([end, point]) => `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`));
 }
 
-const CHECKS = [missingSentence, wordsWiderThanCards, overlappingCards, cardsCrossingFences, arrowsPointingAtNothing];
+// The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
+// and the reader only looks at the drawing. Marks drawn by a script, which say no thing, are left alone.
+function thingsWhereTheTextDoesNotPutThem({ marks }) {
+  const ofText = marks.filter(({ thing }) => thing !== undefined);
+  const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
+  const around = (name) => (fences.has(name) ? [name, ...around(fences.get(name).thing.fence)] : []);
+  return ofText.flatMap((mark) => {
+    const said = fences.get(mark.thing.fence);
+    const holders = around(mark.thing.fence);
+    return [
+      ...(said !== undefined && !contains(said.box, mark.box) ? [`"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`] : []),
+      ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && contains(fence.box, mark.box))
+        .map((fence) => `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`),
+    ];
+  });
+}
+
+// Each check with what can cause its problems, so a refusal names where to fix them: what the drawing says
+// (its sentence, its words, the fence the text puts a thing in) or where its things stand; words in a card are both,
+// as wide as their text says and as wide as the card is placed, and so is a thing in a fence.
+const CHECKS = [
+  [missingSentence, ['said']],
+  [wordsWiderThanCards, ['said', 'placed']],
+  [overlappingCards, ['placed']],
+  [cardsCrossingFences, ['placed']],
+  [arrowsPointingAtNothing, ['placed']],
+  [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
+];
 
 /** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
 export class Refusal extends Error {}
+
+// Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
+// each problem `{ problem, fixedIn }` is listed under where it is fixed, in the order those places first come.
+function assertFixed(path, fixes) {
+  if (fixes.length > 0) {
+    const places = [...new Set(fixes.map(({ fixedIn }) => fixedIn))];
+    const listed = places.map((place) => `fix ${place}, not the check:\n${fixes.filter(({ fixedIn }) => fixedIn === place).map(({ problem }) => `- ${problem}`).join('\n')}`);
+    throw new Refusal(`holo did not save ${path}; ${listed.join('\n')}`);
+  }
+}
 
 /**
  * Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
  * `writtenIn` is where whoever wrote the drawing fixes them ("the script", "the text topic.holo.md").
  */
 export function assertNoProblems(path, writtenIn, problems) {
-  if (problems.length > 0) {
-    throw new Refusal(`holo did not save ${path}; fix ${writtenIn}, not the check:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
-  }
+  assertFixed(path, problems.map((problem) => ({ problem, fixedIn: writtenIn })));
 }
 
-/** Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure. */
-export function assertDrawable(path, drawing, writtenIn) {
-  assertNoProblems(path, writtenIn, CHECKS.flatMap((check) => check(drawing)));
+/**
+ * Throws a Refusal when the drawing about to be saved at `path` lacks its sentence or fails a measure;
+ * what it says is fixed in `writtenIn`, where its things stand in `placedIn` ("--move B 100 20"), both in either.
+ */
+export function assertDrawable(path, drawing, writtenIn, placedIn = writtenIn) {
+  const where = { said: writtenIn, placed: placedIn };
+  assertFixed(path, CHECKS.flatMap(([check, causes]) => check(drawing)
+    .map((problem) => ({ problem, fixedIn: [...new Set(causes.map((cause) => where[cause]))].join(' or ') }))));
 }

@@ -43,6 +43,20 @@ test('a refusal says to fix where the drawing is written: the script, or the tex
   assertRefused(holo({ says, writtenIn: 'the text topic.holo.md' }), /fix the text topic\.holo\.md, not the check:\n- no sources/);
 });
 
+test('a refusal says where each problem is fixed: what is said where it is written, where things stand where they are placed, words in a card in both', () => {
+  const page = holo({ sources, writtenIn: 'the text topic.holo.md', placedIn: '--move B 100 20' });
+  page.card(0, 0, 120, 'one row in MySQL');
+  page.card(100, 20, 300, 'Mongo document');
+  assertRefused(page, new RegExp([
+    '; fix the text topic\\.holo\\.md, not the check:',
+    '- no sentence: [^\\n]*',
+    'fix the text topic\\.holo\\.md or --move B 100 20, not the check:',
+    '- card "one row in MySQL": [^\\n]*',
+    'fix --move B 100 20, not the check:',
+    '- cards "one row in MySQL" and "Mongo document" overlap$',
+  ].join('\\n')));
+});
+
 test('a sentence with no sources, or with a source of spaces, is refused for its sources only', () => {
   const onlySources = (error) => /no sources/.test(error.message) && !/no sentence/.test(error.message);
   assertRefused(holo({ says, sources: [] }), onlySources);
@@ -152,6 +166,29 @@ test('a card on the inner or on the outer edge of a fence is saved', () => {
   page.card(200, 50, 200, 'inside');
   page.card(400, 50, 200, 'outside');
   assertSaved(page);
+});
+
+test('a thing of a text outside the fence the text puts it in, or inside one the text does not, is refused with both names', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 300, 'the store keeps', { thing: { name: 'store', fence: null } });
+  page.fence(20, 40, 360, 240, 'the kitchen', { thing: { name: 'kitchen', fence: 'store' } });
+  page.fence(500, 0, 400, 300, 'the hall', { thing: { name: 'hall', fence: null } });
+  page.card(40, 80, 200, 'MySQL row', { thing: { name: 'row', fence: 'kitchen' } });
+  page.slot(520, 40, 200, 80, 'to do', { thing: { name: 'todo', fence: 'store' } });
+  page.person(560, 200, 'the cashier', { thing: { name: 'cashier', fence: null } });
+  page.claude(200, 450, 'Claude', { thing: { name: 'claude', fence: null } });
+  page.text(40, 230, 'two prices', { thing: { name: 'prices', fence: null } });
+  assertRefused(page, (error) => {
+    const problems = error.message.split('\n').slice(1);
+    assert.deepEqual(problems, [
+      '- "todo" is in fence "store" in the text, and stands outside it',
+      '- "todo" stands inside fence "hall", where the text does not put it',
+      '- "cashier" stands inside fence "hall", where the text does not put it',
+      '- "prices" stands inside fence "store", where the text does not put it',
+      '- "prices" stands inside fence "kitchen", where the text does not put it',
+    ]);
+    return true;
+  });
 });
 
 test('an arrow whose end lands on no element is refused, naming the arrow and the end', () => {

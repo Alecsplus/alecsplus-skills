@@ -12,11 +12,12 @@ import {
   ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
 } from './holo.mjs';
 
-const ORIGIN = 20;
-const COLUMN_GAP = 60;      // between two things of the column: the arrow between them
-const LANE_GAP = 24;        // between two things one above the other beside the column
-const SIDE_GAP = 80;        // between the column and what stands beside it, if no label asks for more
-const FENCE_MARGIN = 24;    // between the border of a fence and what it holds
+/** The room the first drawing leaves, which a drawing made again keeps for what it adds. */
+export const ORIGIN = 20;
+export const COLUMN_GAP = 60;      // between two things of the column: the arrow between them
+export const LANE_GAP = 24;        // between two things one above the other beside the column
+export const SIDE_GAP = 80;        // between the column and what stands beside it, if no label asks for more
+export const FENCE_MARGIN = 24;    // between the border of a fence and what it holds
 const BELOW_LABEL = 14;     // between the label of a fence and what it holds
 const LABEL_CLEARANCE = 20; // between the label of a fence and the column that comes down through it
 const SCENE_GAP = 40;
@@ -61,8 +62,10 @@ export function partsAt(thing, box) {
   return thing.kind in FIGURE_PARTS ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
 }
 
-const headerOf = (fence) => { const label = fenceLabelBox(fence.text); return label.y + label.height + BELOW_LABEL; };
-const labelRoom = (fence) => { const label = fenceLabelBox(fence.text); return label.x + label.width + 14; };
+/** How far below the top of a fence what it holds starts, below its label. */
+export const headerOf = (fence) => { const label = fenceLabelBox(fence.text); return label.y + label.height + BELOW_LABEL; };
+/** The narrowest a fence can be and still hold its label. */
+export const labelRoom = (fence) => { const label = fenceLabelBox(fence.text); return label.x + label.width + 14; };
 
 /** The page in which a layout works: the things by name, the children of each fence (null: the top), the arrows, the order. */
 function contextOf(things, arrows) {
@@ -96,8 +99,13 @@ function fenceBlock(fence, inside) {
   };
 }
 
+/** The width and height of the legend of these legend entries of a holo text, each shown as a card of its colour. */
+export const legendFootprint = (items) => legendSize(items.map(({ text }) => ({ sample: 'card', text })));
+/** The gap between a thing and what stands beside it, wide enough for the labels of the arrows that join them. */
+export const sideGap = (arrows) => Math.max(SIDE_GAP, ...arrows.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).width + 40));
+
 function legendBlock(items) {
-  const { width, height } = legendSize(items.map(({ text }) => ({ sample: 'card', text })));
+  const { width, height } = legendFootprint(items);
   return { width, height, placeAt: (x, y, out) => out.legends.push({ x, y, items }) };
 }
 
@@ -206,12 +214,11 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
   };
   return sides.map((side) => {
     const toPerson = side.crossing.some(({ other, outward }) => outward && context.byName.get(other).kind === 'person');
-    const labels = side.crossing.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).width + 40);
     return {
       ...side,
       anchor: withinContainer(side, anchors.get(side) ?? declaredBefore(side)),
       side: side.thing.kind === 'person' || toPerson ? 'left' : 'right',
-      gap: Math.max(SIDE_GAP, ...labels),
+      gap: sideGap(side.crossing),
     };
   });
 }
@@ -363,9 +370,11 @@ function scenesBlock(scenes, context) {
         const all = { boxes: new Map(), legends: [] };
         frame.placeAt(x, y, all);
         const own = namesUnder(scene, context);
-        own.forEach((name) => out.boxes.set(name, all.boxes.get(name === scene.name ? name : keyOf.get(name))));
+        own.filter((name) => context.byName.get(name).kind !== 'legend')
+          .forEach((name) => out.boxes.set(name, all.boxes.get(name === scene.name ? name : keyOf.get(name))));
         const ownKeys = new Map(own.map((name) => [keyOf.get(name), context.byName.get(name)]));
-        all.legends.forEach((legend) => out.legends.push({ ...legend, items: legend.items.filter(({ name }) => ownKeys.has(name)).map(({ name }) => ownKeys.get(name)) }));
+        all.legends.map((legend) => ({ ...legend, items: legend.items.filter(({ name }) => ownKeys.has(name)).map(({ name }) => ownKeys.get(name)) }))
+          .filter(({ items }) => items.length > 0).forEach((legend) => out.legends.push(legend));
       },
     };
   });
