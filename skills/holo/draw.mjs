@@ -12,7 +12,8 @@
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
-// only where a hand put it (--move, --bend, a position of the SVG it kept); what it placed itself passes, said.
+// only where a hand puts it now (the --move or the --bend given); what the text brings, a thing, a line, a word or an
+// arrow, and where placing things again puts it, passes, said.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ARROW_COLOR, ARROW_LABEL_SIZE, holo, longestStretch, measure, spokenSentence } from './holo.mjs';
@@ -98,8 +99,8 @@ const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sam
 /**
  * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
- * `placedAgain` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from where placing them again put
- * one of the three, and from no hand: none of them moved by `move`, the arrow not the one bent by `bend`.
+ * `byNoHand` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from no hand of this drawing:
+ * none of the three moved by `move`, the arrow not the one bent by `bend`.
  */
 function placesFor(text, before, move, bend) {
   const { places: again, ...said } = before === undefined
@@ -107,14 +108,12 @@ function placesFor(text, before, move, bend) {
     : placeAgain(text, before);
   const places = move === undefined ? again : moveThing(again, text.things, move);
   const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
-  const anew = placedBetween(before?.boxes ?? new Map(), again.boxes);
   const byHand = placedBetween(again.boxes, places.boxes);
   const bent = ({ from, to }) => bend !== undefined && bend.from === from && bend.to === to;
   return {
     places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
-    placedAgain: ({ from, to, over }) => !bent({ from, to }) && [from, to, over].every((name) => !byHand.has(name))
-      && [from, to, over].some((name) => anew.has(name)),
+    byNoHand: ({ from, to, over }) => !bent({ from, to }) && [from, to, over].every((name) => !byHand.has(name)),
   };
 }
 
@@ -134,12 +133,12 @@ const SAYS = {
 /**
  * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
  * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
- * keeps what that one passed over, says what passes over anew where placing things again put them (`placedAgain`, as
- * `placesFor` gives it), and refuses the rest, which a hand put there.
+ * keeps what that one passed over, says what passes over anew where no hand of this drawing put it (`byNoHand`, as
+ * `placesFor` gives it), and refuses the rest, which a hand put there now.
  */
-function checkedDrawing(page, path, before, placedAgain) {
+function checkedDrawing(page, path, before, byNoHand) {
   const crossings = page.crossings();
-  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(placedAgain)];
+  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(byNoHand)];
   return { drawing: page.drawingFor(path, seen), crossings };
 }
 // Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
@@ -161,9 +160,9 @@ function placedInBy(move, fromSvg) {
 export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
   const kept = withBends(read.arrows, before?.arrows ?? []);
   const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
-  const { places, said, placedAgain } = placesFor(text, before, move, bend);
+  const { places, said, byNoHand } = placesFor(text, before, move, bend);
   const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
-  return { text, places, said, ...checkedDrawing(page, svgPath, before, placedAgain) };
+  return { text, places, said, ...checkedDrawing(page, svgPath, before, byNoHand) };
 }
 
 function draw({ textPath, png, excalidraw, move, bend }) {

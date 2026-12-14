@@ -123,12 +123,20 @@ function grownText(markdown) {
   return more;
 }
 
-test('a text drawn again with a card more and a line more in a card is never refused: what its arrows pass over anew is said', () => {
+// The text with one arrow more, from its first card to its last, two things it had already.
+function rewiredText(markdown) {
+  const cards = [...markdown.matchAll(/^(\w+)\["/gm)].map(([, card]) => card).filter((card) => card !== 'key');
+  return cards.length < 2 ? markdown : markdown.replace(/\n```\n$/, `\n${cards[0]} -->|one arrow more| ${cards.at(-1)}\n\`\`\`\n`);
+}
+
+test('a text drawn again with a card more and a line more in a card, or with an arrow more between things it had, is never refused: what its arrows pass over anew is said', () => {
   for (let seed = 1; seed <= 1000; seed += 1) {
     const markdown = generatedText(seed);
     const first = drawn(markdown);
     const carried = readPositions(`<svg><metadata>${positionsMarkup(first.places, first.text.things, first.text.arrows, first.crossings)}</metadata></svg>`, 'topic.svg');
-    assert.doesNotThrow(() => drawingOf(readHoloText(grownText(markdown)), carried, {}, 'topic.svg', 'the text topic.holo.md'), `seed ${seed}`);
+    for (const changed of [grownText, rewiredText]) {
+      assert.doesNotThrow(() => drawingOf(readHoloText(changed(markdown)), carried, {}, 'topic.svg', 'the text topic.holo.md'), `seed ${seed}, ${changed.name}`);
+    }
   }
 });
 
@@ -453,15 +461,15 @@ test('a bend that makes an arrow pass over a thing is refused by the arrow and t
   });
 });
 
-test('an arrow passing over a thing whose position the drawing kept is fixed in that position or in the text', () => {
+test('an arrow the text adds over a thing a hand moved in a drawing before is said, not refused: only the hand of this drawing is', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
     assert.equal(run(directory, drawPath, 'store.holo.md', '--move', 'C', '44', '250', '--no-png').status, 0);
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'A --> C');
-    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
-    assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or the position of B \(--move B <x> <y>\)[^\n]*, not the check:\n- arrow from "A" to "C" passes over card "B"/);
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^crosses: arrow A → C over B$/m);
   });
 });
 
@@ -494,6 +502,28 @@ test('a card added in a fence with an arrow to it is drawn again and said, with 
     assert.match(again.output, /^new: watchman, in a provisional place /m);
     const said = [...again.output.matchAll(/^crosses: arrow (\S+) → (\S+) over (\S+)$/gm)].map(([, from, to, over]) => ({ from, to, over }));
     assert.deepEqual(said, placesIn(join(directory, 'evolvo.svg')).crossings);
+  });
+});
+
+test('an arrow the text adds between things that were there, passing over cards, is drawn again and said, never refused', () => {
+  inDirectory((directory, write) => {
+    const evolvo = (...added) => write('evolvo',
+      'padrone["padrone di casa"]:::persona',
+      'subgraph repo["repo evolvo: il motore"]', 'ingest["ingest<br>telegram, terminale, carteggio"]', 'porta["porta d\'ingresso<br>ingresso-dell-evento"]',
+      'motore["engine<br>index.ts, coda"]', 'runner["runner<br>sveglia il job"]', 'imbuto["imbuto<br>5 controlli"]',
+      'exec["executors<br>chat.send, registro.add"]', 'mani["mani<br>operaio nel recinto"]', 'end',
+      'subgraph casa["casa: cartella di dati"]', 'carte["carta, chiavi, nucleo"]', 'personaggio["personaggio<br>quaderno, scheda"]', 'journal["journal e registro"]', 'end',
+      'pompiere["pompiere<br>fuori dal motore"]',
+      'padrone -->|scrive| ingest', 'ingest -->|consegna l\'evento| porta', 'porta -->|accoda| motore', 'motore -->|sveglia| runner',
+      'runner -->|legge| personaggio', 'runner -->|propone azioni| imbuto', 'imbuto -->|chiede il sì| padrone', 'imbuto -->|lascia passare| exec',
+      'exec -->|scrive| journal', 'exec -->|manda| mani', 'motore -.->|legge| carte', 'pompiere -.->|rianima| motore', 'classDef persona fill:#fde7c8', ...added);
+    evolvo();
+    assert.equal(run(directory, drawPath, 'evolvo.holo.md', '--no-png').status, 0);
+    evolvo('padrone -->|legge| journal');
+    const again = run(directory, drawPath, 'evolvo.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    const said = [...again.output.matchAll(/^crosses: arrow padrone → journal over (\S+)$/gm)].map(([, over]) => over);
+    assert.deepEqual(said.sort(), ['motore', 'personaggio', 'porta']);
   });
 });
 
