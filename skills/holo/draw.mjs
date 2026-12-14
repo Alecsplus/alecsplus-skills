@@ -4,7 +4,7 @@
 // drawing before put each thing, read back from its SVG (positions.mjs, place-again.mjs), with what is new beside what
 // ties it; `--move` moves one thing by its name. Then it draws its arrows (arrow-ends.mjs) on a page of holo.mjs and
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
-// and `<name>.excalidraw` with `--excalidraw`; it says by name each new thing and each card made wider for its words,
+// and `<name>.excalidraw` with `--excalidraw`; it says by name each new thing and each thing made wider for its words,
 // and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written.

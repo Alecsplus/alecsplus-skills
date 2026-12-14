@@ -2,8 +2,8 @@
 // (positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows from its centre as much as they need, as do a person, Claude and a text; when
-//   its words take a line more, what is below it in its column comes down and its fence grows; with no room there, it
-//   is placed as a new thing is;
+//   its words take more lines, what is below it in its column comes down as much as it grew taller, and its fence grows;
+//   with no room there, it is placed as a new thing is;
 // - a thing gone from the text is gone;
 // - a new fence around things already drawn wraps them where they stand;
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
@@ -35,13 +35,13 @@ const bottomOf = ({ y, height }) => y + height;
 const across = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width;
 const alongside = (one, other) => one.y < other.y + other.height && other.y < one.y + one.height;
 const overlaps = (one, other) => across(one, other) && alongside(one, other);
-const within = (box, outer) => box.x >= outer.x && box.y >= outer.y && box.x + box.width <= outer.x + outer.width && bottomOf(box) <= bottomOf(outer);
 // A new thing comes down the column into its box: it pushes away what is below as if grown from a line a gap above.
 const arrivedAt = (box) => ({ ...box, y: box.y - COLUMN_GAP, height: 0 });
 // The ways a thing that grew or moved pushes away what stands beyond it in its container, measured along that way:
 // `lead` is the edge of a box facing that way, `trail` the one facing back; `facing` tells what stands in its path.
+const DOWN = { lead: bottomOf, trail: ({ y }) => y, facing: across, most: COLUMN_GAP, step: (by) => [0, by] };
 const AWAY = [
-  { lead: bottomOf, trail: ({ y }) => y, facing: across, most: COLUMN_GAP, step: (by) => [0, by] },
+  DOWN,
   { lead: ({ x, width }) => x + width, trail: ({ x }) => x, facing: alongside, most: SIDE_GAP, step: (by) => [by, 0] },
   { lead: ({ x }) => -x, trail: ({ x, width }) => -(x + width), facing: alongside, most: SIDE_GAP, step: (by) => [-by, 0] },
 ];
@@ -127,6 +127,12 @@ class Sheet {
     this.growAround(key);
   }
 
+  /** `key` grew taller from the box `before`: what stood below it in its column comes down as much, and its fence grows. */
+  growDown(key, before) {
+    this.pushAway(key, before, { ...DOWN, most: Infinity });
+    this.growAround(key);
+  }
+
   /** What stood beyond `key` one way, in its path, moves that way to keep the gap it had from `before` (at most `most`). */
   pushAway(key, before, { lead, trail, facing, most, step }) {
     const box = this.boxes.get(key);
@@ -157,14 +163,6 @@ class Sheet {
       Object.assign(box, { x: left, width: right - left, height: Math.max(bottomOf(was), bottomOf(held) + FENCE_MARGIN) - was.y });
       if (box.x !== was.x || box.width !== was.width || box.height !== was.height) this.makeRoom(fence, was);
     }
-  }
-
-  /** Whether `key` lies over what stands beside it in its container, or over the border of its fence. */
-  isOutOfPlace(key) {
-    const box = this.boxes.get(key);
-    const fence = this.containerOf(key);
-    const held = fence === null || within(box, this.boxes.get(fence));
-    return !held || this.blocksIn(fence).some((other) => other !== key && overlaps(box, this.boxes.get(other)));
   }
 
   /**
@@ -231,10 +229,11 @@ class Sheet {
 }
 
 // The size the words of a kept thing take now, by kind: a card keeps the width it had unless they need more. A slot and
-// a fence are not in the table: they keep the size they had.
+// a fence are not in the table: they keep the size they had. `was` is the box of the drawing before, whose height a
+// drawing written before it was kept does not carry.
 const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const SIZE_NOW = {
-  card: (thing, { width }) => ({ width: Math.max(width, cardWidth(thing.text, { corner: thing.corner })), height: cardHeight(thing.text, { corner: thing.corner }) }),
+  card: (thing, was) => ({ width: Math.max(was.width, cardWidth(thing.text, { corner: thing.corner })), height: cardHeight(thing.text, { corner: thing.corner }) }),
   person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords,
 };
 
@@ -295,29 +294,27 @@ function placeNew(sheet, root, context) {
 }
 
 /**
- * The sheet with a kept thing, whose height is already the one its words take, given `width` from its centre, and
- * where it went (null: where it stood). A thing of the same width that lies over nothing is left as it is. Else it
- * stays when it has room there, its fence grown to hold it and, when it grew wider, no arrow crossing it; when its
- * width did not grow, its height may be new (the drawing before does not say): what stands below it comes down, as for
- * a new thing. With no room it is placed as a new thing.
+ * The sheet with a kept thing given the `size` its words take now, from the middle of its top edge, and where it went
+ * (null: where it stood): what stands below it comes down as much as it grew taller, its fence grows to hold it. A
+ * thing that grew stays when it has room there, nothing under it and no arrow crossing it; else it is placed as a new
+ * thing is. A thing that only shrank stays.
  */
-function refit(sheet, thing, width, context) {
+function refit(sheet, thing, size, context) {
   const was = sheet.boxes.get(thing.name);
-  const grew = width > was.width;
-  const sized = sheet.copy();
-  Object.assign(sized.boxes.get(thing.name), { x: was.x - (width - was.width) / 2, width });
-  const stays = () => { const trial = sized.copy(); trial.growAround(thing.name); return trial; };
-  const comesDown = () => { const trial = sized.copy(); trial.makeRoom(thing.name, arrivedAt(trial.boxes.get(thing.name))); return trial; };
-  const fits = (trial) => (grew ? trial.hasRoom(thing.name, context.arrows, 0) : !trial.isOutOfPlace(thing.name));
-  const asItWas = width === was.width && !sheet.isOutOfPlace(thing.name);
-  const trial = asItWas ? sheet : [stays, ...(grew ? [] : [comesDown])].map((make) => make()).find(fits);
-  return trial === undefined ? placeNew(sheet.without(thing.name), thing, context) : { sheet: trial, where: null };
+  const trial = sheet.copy();
+  const box = trial.boxes.get(thing.name);
+  Object.assign(box, { x: was.x - (size.width - was.width) / 2, ...size });
+  trial.growDown(thing.name, { ...box, height: was.height });
+  const grew = size.width > was.width || size.height > was.height;
+  const stays = !grew || trial.hasRoom(thing.name, context.arrows, 0);
+  return stays ? { sheet: trial, where: null } : placeNew(sheet.without(thing.name), thing, context);
 }
 
 /**
  * Where the things of a holo text read by `readHoloText` stand when it is drawn again from the positions `before`
  * (as `readPositions` gives them): `{ places, news, widened }`, with `places` as `placeThings` gives them, for
- * `drawText`; `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;
+ * `drawText`; `news` the things placed as new things are, `{ name, where }`, in the order they were placed: those the
+ * drawing before did not have, and those that grew taller with no room where they stood;
  * `widened` the things whose words no longer fit their width, `{ name, width, where }`, `where` null when they stayed.
  */
 export function placeAgain(text, before) {
@@ -326,10 +323,10 @@ export function placeAgain(text, before) {
   const tree = treeOf(things);
   const context = { layout: placeThings(text), tree, arrows };
   const kept = new Sheet(byName);
+  const sizeNow = (thing) => SIZE_NOW[thing.kind]?.(thing, before.boxes.get(thing.name));
   things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind).forEach((thing) => {
-    const stored = before.boxes.get(thing.name);
-    const { height } = SIZE_NOW[thing.kind]?.(thing, stored) ?? stored;
-    kept.boxes.set(thing.name, { x: stored.x, y: stored.y, width: stored.width, height });
+    const { x, y, width, height = sizeNow(thing).height } = before.boxes.get(thing.name);
+    kept.boxes.set(thing.name, { x, y, width, height });
   });
   before.legends.map(({ names, x, y }) => ({ x, y, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }))
     .filter(({ items }) => items.length > 0).forEach(({ x, y, items }) => kept.setLegend(items, x, y));
@@ -341,14 +338,15 @@ export function placeAgain(text, before) {
     news.push({ name: fence.name, where: 'around its things' });
   });
   const widened = [];
-  const fitted = things.filter(({ name, kind }) => kind in SIZE_NOW && kept.boxes.has(name)).reduce((current, thing) => {
-    const stored = before.boxes.get(thing.name);
-    const { width } = SIZE_NOW[thing.kind](thing, stored);
-    const { sheet: next, where } = refit(current, thing, width, context);
-    if (width > stored.width) widened.push({ name: thing.name, width, where });
-    else if (where !== null) news.push({ name: thing.name, where });
-    return next;
-  }, kept);
+  const fitted = things.filter(({ name, kind }) => kind in SIZE_NOW && kept.boxes.has(name))
+    .map((thing) => ({ thing, size: sizeNow(thing), was: kept.boxes.get(thing.name) }))
+    .filter(({ size, was }) => size.width !== was.width || size.height !== was.height)
+    .reduce((current, { thing, size, was }) => {
+      const { sheet: next, where } = refit(current, thing, size, context);
+      if (size.width > was.width) widened.push({ name: thing.name, width: size.width, where });
+      else if (where !== null) news.push({ name: thing.name, where });
+      return next;
+    }, kept);
   const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !fitted.boxes.has(name) && (parent === null || fitted.boxes.has(parent)));
   const sheet = roots.reduce((current, root) => {
     const { sheet: next, where } = placeNew(current, root, context);

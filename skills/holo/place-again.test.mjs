@@ -22,13 +22,14 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
   || one.y + one.height <= other.y || other.y + other.height <= one.y;
 
-test('a card with narrower words stays where it was with its width, and a thing gone from the text is gone from the drawing', () => {
+test('a card with narrower words stays where it was with its width, what is below comes down as much as it grew taller, and a thing gone from the text is gone from the drawing', () => {
   const before = placeThings(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { places, news, widened } = placeAgain(textOf('A["MySQL<br>row"]', 'B["Mongo document"]', 'A --> B'),
     drawnBefore(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C')));
   const { x, y, width } = before.boxes.get('A');
   assert.deepEqual(places.boxes.get('A'), { x, y, width, height: cardHeight('MySQL\nrow') });
-  assert.deepEqual(places.boxes.get('B'), before.boxes.get('B'));
+  const grew = cardHeight('MySQL\nrow') - before.boxes.get('A').height;
+  assert.deepEqual(places.boxes.get('B'), { ...before.boxes.get('B'), y: before.boxes.get('B').y + grew });
   assert.equal(places.boxes.has('C'), false);
   assert.deepEqual([news, widened], [[], []]);
 });

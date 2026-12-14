@@ -253,13 +253,21 @@ test('drawn again, a person whose caption grows over what stands beside it is pl
   assert.deepEqual(again.widened.map(({ name, where }) => ({ name, where })), [{ name: 'you', where: 'beside B' }]);
 });
 
-test('drawn again, a card that takes a line more brings down what is below it in its column, and its fence grows', () => {
-  const block = (words) => ['subgraph F["the store keeps"]', `A["${words}"]`, 'B["Mongo document"]', 'end', 'A --> B'];
+test('drawn again, a card that takes lines more brings down what is below it in its column by as much as it grew, and its fence grows', () => {
+  const block = (words) => ['subgraph F["the store keeps"]', `A["${words}"]`, 'B["Mongo document"]', 'C["shop init"]', 'end', 'A -->|is copied every night into| B', 'B --> C'];
   const { first, again } = drawnAgain(block('MySQL row'), block('MySQL row<br>one<br>two<br>three<br>four'));
-  const [before, now] = [first, again.places].map(({ boxes }) => [boxes.get('A'), boxes.get('B'), boxes.get('F')]);
-  assert.equal(now[0].y, before[0].y);
-  assert.ok(now[0].height > before[0].height, 'A is taller');
-  assert.ok(now[1].y >= now[0].y + now[0].height, 'B stands below A');
-  assert.ok(now[2].y + now[2].height > before[2].y + before[2].height, 'F grew');
+  const [before, now] = [first, again.places].map(({ boxes }) => [boxes.get('A'), boxes.get('B'), boxes.get('C'), boxes.get('F')]);
+  const grew = now[0].height - before[0].height;
+  assert.ok(grew > 0, 'A is taller');
+  assert.deepEqual(now.slice(0, 3).map(({ y }) => y), [before[0].y, before[1].y + grew, before[2].y + grew]);
+  assert.equal(now[3].y + now[3].height, before[3].y + before[3].height + grew);
   assert.deepEqual(again.news, []);
+});
+
+test('drawn again from a drawing that kept no height for its cards, a text with the same words gives back the first drawing', () => {
+  const text = readHoloText(textOf('A["MySQL row<br>one more"]', 'B["Mongo document"]', 'A --> B'));
+  const first = placeThings(text);
+  const heightless = positionsMarkup(first, text.things).replace(/,"height":[\d.]+(?=\}\n)/g, '');
+  const again = placeAgain(text, readPositions(`<svg><metadata>${heightless}</metadata></svg>`, 'topic.svg'));
+  assert.deepEqual(again.places.boxes, first.boxes);
 });
