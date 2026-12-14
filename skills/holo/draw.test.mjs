@@ -234,3 +234,32 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
   });
 });
+
+// A thing that changes size when its words change is made room for as a card grown wider is (place-again.mjs, refit).
+const drawnAgain = (before, after) => {
+  const first = placeThings(readHoloText(textOf(...before)));
+  const carried = readPositions(`<svg><metadata>${positionsMarkup(first, readHoloText(textOf(...before)).things)}</metadata></svg>`, 'topic.svg');
+  const text = readHoloText(textOf(...after));
+  assert.deepEqual(text.problems, []);
+  const again = placeAgain(text, carried);
+  const page = drawText(text, again.places, 'the text topic.holo.md');
+  assert.ok(page.drawingFor('topic.excalidraw').elements.length > 0, 'the drawing passes every measure');
+  return { first, again };
+};
+
+test('drawn again, a person whose caption grows over what stands beside it is placed as a new thing and the command says it by name', () => {
+  const block = (caption) => ['A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', `you["${caption}"]:::persona`, 'A --> B', 'B --> C', 'you --> B'];
+  const { again } = drawnAgain(block('cashier'), block('the cashier of the night shift, who closes the shop late'));
+  assert.deepEqual(again.widened.map(({ name, where }) => ({ name, where })), [{ name: 'you', where: 'beside B' }]);
+});
+
+test('drawn again, a card that takes a line more brings down what is below it in its column, and its fence grows', () => {
+  const block = (words) => ['subgraph F["the store keeps"]', `A["${words}"]`, 'B["Mongo document"]', 'end', 'A --> B'];
+  const { first, again } = drawnAgain(block('MySQL row'), block('MySQL row<br>one<br>two<br>three<br>four'));
+  const [before, now] = [first, again.places].map(({ boxes }) => [boxes.get('A'), boxes.get('B'), boxes.get('F')]);
+  assert.equal(now[0].y, before[0].y);
+  assert.ok(now[0].height > before[0].height, 'A is taller');
+  assert.ok(now[1].y >= now[0].y + now[0].height, 'B stands below A');
+  assert.ok(now[2].y + now[2].height > before[2].y + before[2].height, 'F grew');
+  assert.deepEqual(again.news, []);
+});
