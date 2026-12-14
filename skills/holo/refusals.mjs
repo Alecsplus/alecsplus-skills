@@ -2,6 +2,7 @@
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
 // a line or an arrow { kind, name, from, to }.
+// A mark drawn from a holo text also has { thing: { name, fence } }: its name in the text and the fence the text puts it in.
 
 const ARROW_REACH = 12;
 
@@ -58,7 +59,24 @@ function arrowsPointingAtNothing({ marks }) {
     .map(([end, point]) => `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`));
 }
 
-const CHECKS = [missingSentence, wordsWiderThanCards, overlappingCards, cardsCrossingFences, arrowsPointingAtNothing];
+// The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
+// and the reader only looks at the drawing. Marks drawn by a script, which say no thing, are left alone.
+function thingsWhereTheTextDoesNotPutThem({ marks }) {
+  const ofText = marks.filter(({ thing }) => thing !== undefined);
+  const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
+  const around = (name) => (fences.has(name) ? [name, ...around(fences.get(name).thing.fence)] : []);
+  return ofText.flatMap((mark) => {
+    const said = fences.get(mark.thing.fence);
+    const holders = around(mark.thing.fence);
+    return [
+      ...(said !== undefined && !contains(said.box, mark.box) ? [`"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`] : []),
+      ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && contains(fence.box, mark.box))
+        .map((fence) => `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`),
+    ];
+  });
+}
+
+const CHECKS = [missingSentence, wordsWiderThanCards, overlappingCards, cardsCrossingFences, arrowsPointingAtNothing, thingsWhereTheTextDoesNotPutThem];
 
 /** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
 export class Refusal extends Error {}

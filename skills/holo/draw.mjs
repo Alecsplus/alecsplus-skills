@@ -20,14 +20,20 @@ const figureAt = (thing, box) => {
   return [box.x + dx, box.y + dy];
 };
 
-// How each kind of thing is drawn on the page in its box.
+const named = ({ name, parent }) => ({ name, fence: parent });
+
+// How each kind of thing is drawn on the page in its box, telling the page which thing of the text it is.
 const DRAWERS = {
-  fence: (page, { text, style }, box) => page.fence(box.x, box.y, box.width, box.height, text, { color: style.fill ?? FENCE_COLOR }),
-  card: (page, { text, corner, style }, box) => page.card(box.x, box.y, box.width, text, { color: style.fill ?? CARD_COLOR, corner, opacity: style.opacity }),
-  slot: (page, { text }, box) => page.slot(box.x, box.y, box.width, box.height, text),
-  text: (page, { text, style }, box) => page.text(box.x, box.y, text, { size: style.fontSize, color: style.color, opacity: style.opacity }),
-  person: (page, thing, box) => page.person(...figureAt(thing, box), thing.text, { color: thing.style.fill }),
-  claude: (page, thing, box) => page.claude(...figureAt(thing, box), thing.text),
+  fence: (page, thing, box) => page.fence(box.x, box.y, box.width, box.height, thing.text, { color: thing.style.fill ?? FENCE_COLOR, thing: named(thing) }),
+  card: (page, thing, box) => page.card(box.x, box.y, box.width, thing.text, {
+    color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, opacity: thing.style.opacity, thing: named(thing),
+  }),
+  slot: (page, thing, box) => page.slot(box.x, box.y, box.width, box.height, thing.text, { thing: named(thing) }),
+  text: (page, thing, box) => page.text(box.x, box.y, thing.text, {
+    size: thing.style.fontSize, color: thing.style.color, opacity: thing.style.opacity, thing: named(thing),
+  }),
+  person: (page, thing, box) => page.person(...figureAt(thing, box), thing.text, { color: thing.style.fill, thing: named(thing) }),
+  claude: (page, thing, box) => page.claude(...figureAt(thing, box), thing.text, { thing: named(thing) }),
 };
 
 /** The page of a holo text read by `readHoloText`, drawn where `placeThings` puts each thing; `writtenIn` names the text for refusals. */

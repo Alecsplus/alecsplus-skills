@@ -95,7 +95,12 @@ export function spokenSentence({ says, sources }) {
   return [`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n');
 }
 
-/** A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from. */
+/**
+ * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from.
+ * A drawing made from a text gives each card, fence, slot, person, Claude mark and text the option
+ * `thing: { name, fence }`, the thing's name in the text and the fence the text puts it in (null: none), so the checks
+ * hold the drawing to what the text says.
+ */
 export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
   const elements = [];
   const marks = [];
@@ -122,13 +127,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
   }
 
-  function text(x, y, content, options) {
+  function text(x, y, content, options = {}) {
     const element = unmarkedText(x, y, content, options);
-    marks.push({ kind: 'text', name: content, box: boxOf(element) });
+    marks.push({ kind: 'text', name: content, box: boxOf(element), thing: options.thing });
     return element;
   }
 
-  function card(x, y, width, content, { color, corner, opacity = 100, size = 18 } = {}) {
+  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, thing } = {}) {
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
     const height = cardHeight(content, { corner, size });
@@ -138,7 +143,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedText(x + PADDING, y + PADDING, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     marks.push({
-      kind: 'card', name: content, box: { x, y, width, height },
+      kind: 'card', name: content, box: { x, y, width, height }, thing,
       words: [
         { text: content, width: words.width, room: width - 2 * PADDING },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -147,20 +152,20 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return height;
   }
 
-  function fence(x, y, width, height, label, { color, opacity = 18 } = {}) {
+  function fence(x, y, width, height, label, { color, opacity = 18, thing } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
-    marks.push({ kind: 'fence', name: label, box: { x, y, width, height } });
+    marks.push({ kind: 'fence', name: label, box: { x, y, width, height }, thing });
   }
 
-  function slot(x, y, width, height, content) {
+  function slot(x, y, width, height, content, { thing } = {}) {
     add('rectangle', x, y, width, height, {
       strokeColor: DASHED_GRAY, strokeStyle: 'dashed', fillStyle: 'hachure', roughness: 1, roundness: { type: 3 },
     });
     const { height: textHeight } = measure(content, SLOT_SIZE);
     unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: SLOT_SIZE, color: DASHED_GRAY, align: 'center' });
-    marks.push({ kind: 'slot', name: content, box: { x, y, width, height } });
+    marks.push({ kind: 'slot', name: content, box: { x, y, width, height }, thing });
   }
 
   function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100 } = {}) {
@@ -176,7 +181,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return element;
   }
 
-  function person(x, y, caption, { color = '#e6e6e6' } = {}) {
+  function person(x, y, caption, { color = '#e6e6e6', thing } = {}) {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -187,11 +192,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
     const [figure] = personParts(caption);
     if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color });
-    marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y } });
+    marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y }, thing });
   }
 
   /** The Claude mark: its terracotta burst centred on (x, y), the caption to its left. One mark for the checks, as `person`. */
-  function claude(x, y, caption) {
+  function claude(x, y, caption, { thing } = {}) {
     const { rays, outer, inner, shortBy, color } = BURST;
     for (let ray = 0; ray < rays; ray += 1) {
       const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
@@ -199,7 +204,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     }
     text(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' });
     const [burst] = claudeParts(caption);
-    marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y } });
+    marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
   }
 
   function arrow(from, to, { dotted = false, color = ARROW_COLOR, width = 2, label } = {}) {

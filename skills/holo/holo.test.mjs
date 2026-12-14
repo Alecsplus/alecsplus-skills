@@ -154,6 +154,29 @@ test('a card on the inner or on the outer edge of a fence is saved', () => {
   assertSaved(page);
 });
 
+test('a thing of a text outside the fence the text puts it in, or inside one the text does not, is refused with both names', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 300, 'the store keeps', { thing: { name: 'store', fence: null } });
+  page.fence(20, 40, 360, 240, 'the kitchen', { thing: { name: 'kitchen', fence: 'store' } });
+  page.fence(500, 0, 400, 300, 'the hall', { thing: { name: 'hall', fence: null } });
+  page.card(40, 80, 200, 'MySQL row', { thing: { name: 'row', fence: 'kitchen' } });
+  page.slot(520, 40, 200, 80, 'to do', { thing: { name: 'todo', fence: 'store' } });
+  page.person(560, 200, 'the cashier', { thing: { name: 'cashier', fence: null } });
+  page.claude(200, 450, 'Claude', { thing: { name: 'claude', fence: null } });
+  page.text(40, 230, 'two prices', { thing: { name: 'prices', fence: null } });
+  assertRefused(page, (error) => {
+    const problems = error.message.split('\n').slice(1);
+    assert.deepEqual(problems, [
+      '- "todo" is in fence "store" in the text, and stands outside it',
+      '- "todo" stands inside fence "hall", where the text does not put it',
+      '- "cashier" stands inside fence "hall", where the text does not put it',
+      '- "prices" stands inside fence "store", where the text does not put it',
+      '- "prices" stands inside fence "kitchen", where the text does not put it',
+    ]);
+    return true;
+  });
+});
+
 test('an arrow whose end lands on no element is refused, naming the arrow and the end', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 300, 'MySQL row');
