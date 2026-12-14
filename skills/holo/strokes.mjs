@@ -1,57 +1,79 @@
-import { drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
 
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
-// what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs) and the drawing refused
-// (refusals.mjs).
+// what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs), the drawing refused
+// (refusals.mjs) and the place of a label (holo.mjs). The label of an arrow is one of the things the page keeps clear.
 
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
 
 /** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
 export function crosses(box, [from, to]) {
-  const spans = [[box.x, box.width], [box.y, box.height]].map(([low, size], axis) => {
-    const step = to[axis] - from[axis];
-    const still = from[axis] > low && from[axis] < low + size ? [-Infinity, Infinity] : [Infinity, -Infinity];
-    return step === 0 ? still : [(low - from[axis]) / step, (low + size - from[axis]) / step].sort((one, other) => one - other);
-  });
-  return Math.max(0, ...spans.map(([enter]) => enter)) < Math.min(1, ...spans.map(([, leave]) => leave));
+  const [enterX, leaveX] = spanAlong(box.x, box.width, from[0], to[0]);
+  const [enterY, leaveY] = spanAlong(box.y, box.height, from[1], to[1]);
+  return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
+}
+
+/** Along one axis, the stretch of the way from `from` to `to`, as fractions of it, that lies between `low` and `low + size`. */
+function spanAlong(low, size, from, to) {
+  const step = to - from;
+  const still = from > low && from < low + size ? [-Infinity, Infinity] : [Infinity, -Infinity];
+  const [enter, leave] = [(low - from) / step, (low + size - from) / step];
+  return step === 0 ? still : [Math.min(enter, leave), Math.max(enter, leave)];
 }
 
 /** The smallest rectangle that holds all `points`, `{ left, top, right, bottom }`. */
-const rectangleAround = (points) => ({
-  left: Math.min(...points.map(([x]) => x)),
-  right: Math.max(...points.map(([x]) => x)),
-  top: Math.min(...points.map(([, y]) => y)),
-  bottom: Math.max(...points.map(([, y]) => y)),
-});
+const rectangleAround = (points) => points.reduce(({ left, right, top, bottom }, [x, y]) => ({
+  left: Math.min(left, x), right: Math.max(right, x), top: Math.min(top, y), bottom: Math.max(bottom, y),
+}), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
 
 /** Whether `box` lies wholly outside `rectangle`, touching its border at most: no line inside the rectangle crosses it. */
 const isApart = (box, rectangle) => box.x + box.width <= rectangle.left || box.x >= rectangle.right
   || box.y + box.height <= rectangle.top || box.y >= rectangle.bottom;
 
+const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
+  && one.y < other.y + other.height && other.y < one.y + one.height;
+
 // The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
 // so it is none.
 const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
 
+/** Whether the line drawn through the points `line` (`drawnLine`) passes over a box: a judgment of boxes, `(box) => boolean`. */
+export const passingOver = (line) => {
+  const rectangle = rectangleAround(line);
+  const strokes = strokesOf(line);
+  return (box) => !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke));
+};
+
 /**
- * Each arrow of a holo text that passes over a thing it does not join, `[{ arrow, over }]`, an item of `arrows` with an
- * item of `things`, arrow by arrow in their order: `arrows` are `{ from, to, path }`, the names of the two things an
- * arrow joins and the points it is drawn along, `[start, ...bends, end]`, judged on the line the page draws along them
- * (`drawnLine`); `things` are `{ name, kind, fence, box }`, with the name of the fence the text
- * puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things and what stands inside a
- * fence it joins, at any depth: it passes over none of them.
+ * Whether `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over or one of the boxes `labels`, or a
+ * line drawn on the page passes over it, `passing` being what each line passes over (`passingOver`).
+ */
+export const covers = (box, { things, labels, passing }) => [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)).map((thing) => thing.box), ...labels]
+  .some((other) => overlaps(box, other)) || passing.some((passesOver) => passesOver(box));
+
+/**
+ * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
+ * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join
+ * or over the label of another arrow, `{ kind: 'label', box, arrow }`; then the label of an arrow (`part` 'label') over the
+ * label of an arrow before it. `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
+ * the points of the line the page draws for it (`drawnLine`, drawn-line.mjs) and the box its label is drawn in (none:
+ * no label); `things` are `{ name, kind, fence, box }`, with the name of the
+ * fence the text puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things, what stands in
+ * a fence it joins, at any depth, and its own label: it passes over none of them.
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
   const fenceNamed = (name) => fenceOf.get(name);
-  const obstacles = things.filter(({ kind }) => OBSTACLE_KINDS.has(kind));
-  return arrows.flatMap((arrow) => {
-    const joined = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
-    const line = drawnLine(arrow.path);
-    const rectangle = rectangleAround(line);
-    const strokes = strokesOf(line);
-    return obstacles.filter(({ name, box }) => !joined(name) && !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke)))
-      .map((over) => ({ arrow, over }));
+  const labels = arrows.filter(({ labelBox }) => labelBox !== undefined).map((arrow) => ({ kind: 'label', box: arrow.labelBox, arrow }));
+  const obstacles = [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)), ...labels];
+  const lines = arrows.flatMap((arrow) => {
+    const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
+    const joined = (over) => (over.kind === 'label' ? over.arrow === arrow : joinsThing(over.name));
+    const passesOver = passingOver(arrow.line);
+    return obstacles.filter((over) => !joined(over) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
   });
+  const coveredLabels = labels.flatMap((label, index) => labels.slice(0, index).filter((before) => overlaps(label.box, before.box))
+    .map((over) => ({ arrow: label.arrow, part: 'label', over })));
+  return [...lines, ...coveredLabels];
 }

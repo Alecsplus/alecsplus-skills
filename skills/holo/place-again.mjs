@@ -18,6 +18,7 @@
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { arrowPaths } from './arrow-ends.mjs';
 import { fencesAround } from './fences.mjs';
+import { drawnLine } from './drawn-line.mjs';
 import { crossingsAmong } from './strokes.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
@@ -197,7 +198,7 @@ class Sheet {
     const paths = arrowPaths(drawn, placed, this.boxes);
     // The box the page draws a thing in (holo.mjs): for a person or Claude its figure, not its caption.
     const things = placed.map((thing) => ({ name: thing.name, kind: thing.kind, fence: thing.parent, box: partsAt(thing, this.boxes.get(thing.name))[0] }));
-    const crossings = crossingsAmong(things, drawn.map(({ from, to }, index) => ({ from, to, path: paths[index] })));
+    const crossings = crossingsAmong(things, drawn.map(({ from, to }, index) => ({ from, to, line: drawnLine(paths[index]) })));
     return new Set(crossings.map(({ arrow: { from, to }, over: { name } }) => `${from} ${to} ${name}`));
   }
 

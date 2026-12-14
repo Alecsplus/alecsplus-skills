@@ -1,11 +1,12 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text),
-// a line { kind, from, to }, an arrow { kind, name, from, to, bends } (the points it passes, in order, between `from` and `to`).
+// a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
+// between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing).
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
-// (the mark's own name is empty when the label stands beside the arrow) and, when its bends are not the text's, where they are fixed.
+// and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
@@ -70,32 +71,53 @@ function arrowsPointingAtNothing({ marks }) {
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
 
 
-// Each arrow of a text that passes over a thing it does not join, as `crossingsAmong` (strokes.mjs) judges it, with the
-// marks of the arrow, of the thing and of the two things it joins. What a script drew names nothing, so is judged by no one.
+// The label of an arrow of a text by the arrow it belongs to: the names of the two things it joins and its words.
+const labelOf = ({ from, to, mark }) => ({ from, to, label: mark.joins.label });
+
+// A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
+// over the thing named `over`, or over the label `overLabel`, which also says where that label stands (`box`).
+const crossingNamed = ({ arrow, part, over }) => ({
+  ...(part === 'label' ? labelOf(arrow) : { from: arrow.from, to: arrow.to }),
+  ...(over.kind === 'label' ? { overLabel: { ...labelOf(over.arrow), box: over.box } } : { over: over.name }),
+});
+
+// Each arrow of a text, or its label, that passes over what it does not join, as `crossingsAmong` (strokes.mjs) judges
+// it, by names (`crossingNamed`) and with the marks of the arrow, of the thing it passes over (none for a label) and of
+// the two things it joins. What a script drew names nothing, so is judged by no one.
 function crossingMarks(marks) {
   const markOf = (name) => marks.find(({ thing }) => thing?.name === name);
   const things = marks.filter(({ thing }) => thing !== undefined)
     .map((mark) => ({ name: mark.thing.name, kind: mark.kind, fence: mark.thing.fence, box: mark.box, mark }));
   const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined)
-    .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, path: [mark.from, ...mark.bends, mark.to], mark }));
-  return crossingsAmong(things, arrows).map(({ arrow: { from, to, mark }, over }) => ({
-    arrow: mark, thing: over.mark, joined: [markOf(from), markOf(to)].filter((joined) => joined !== undefined),
+    .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, line: mark.line, labelBox: mark.labelBox, mark }));
+  return crossingsAmong(things, arrows).map((crossing) => ({
+    named: crossingNamed(crossing), arrow: crossing.arrow.mark, thing: crossing.over.mark,
+    joined: [markOf(crossing.arrow.from), markOf(crossing.arrow.to)].filter((joined) => joined !== undefined),
   }));
 }
 
-const crossingNamed = ({ arrow: { joins: { from, to } }, thing }) => ({ from, to, over: thing.thing.name });
-export const sameCrossing = (one) => (other) => ['from', 'to', 'over'].every((key) => one[key] === other[key]);
+// Two crossings are the same when they name the same: where a label stands is not a name.
+const sameLabel = (one, other) => one === other || (one !== undefined && other !== undefined && ['from', 'to', 'label'].every((key) => one[key] === other[key]));
+export const sameCrossing = (one) => (other) => ['from', 'to', 'label', 'over'].every((key) => one[key] === other[key]) && sameLabel(one.overLabel, other.overLabel);
+
+/**
+ * Whether a crossing `crossingsOf` gives is the line of an arrow over a thing: the only one a drawing is refused for and
+ * the next drawing has to know of; one with a label is only said.
+ */
+export const isOverThing = ({ label, over }) => label === undefined && over !== undefined;
 
 /**
  * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
- * arrow joins and of the thing it passes over; two arrows between the same things passing over the same thing are one.
+ * arrow joins and of the thing it passes over; `[{ from, to, overLabel: { from, to, label, box } }]` when it passes over
+ * the label of another arrow, named by that arrow, and `[{ from, to, label, overLabel }]` when its label covers the label
+ * of an arrow drawn before it. Two arrows between the same things passing over the same thing are one.
  */
-export const crossingsOf = (marks) => crossingMarks(marks).map(crossingNamed)
+export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => named)
   .filter((crossing, index, crossings) => crossings.findIndex(sameCrossing(crossing)) === index);
 
-// A crossing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
+// A line over a thing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
 function arrowsOverThings({ marks, seen }) {
-  return crossingMarks(marks).filter((crossing) => !seen.some(sameCrossing(crossingNamed(crossing))))
+  return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossing(named)))
     .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${thing.kind} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
 }
 

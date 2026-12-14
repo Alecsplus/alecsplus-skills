@@ -69,6 +69,13 @@ test('what the arrows pass over is written by the things an arrow joins and the 
   assert.deepEqual(readPositions(svgWith(positionsMarkup(placeThings(text), text.things)), 'topic.svg').crossings, []);
 });
 
+test('what passes over a label, or a label over another, is not written: it is said each time, never refused', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|reads| B', 'C --> B');
+  const overLabel = { from: 'A', to: 'B', label: 'reads', box: { x: 0, y: 0, width: 30, height: 18 } };
+  const crossings = [{ from: 'C', to: 'B', overLabel }, { from: 'C', to: 'B', label: 'writes', overLabel }];
+  assert.doesNotMatch(positionsMarkup(placeThings(text), text.things, text.arrows, crossings), /"kind":"crossing"/);
+});
+
 test('a line of a crossing without its three names is refused, naming the line', () => {
   assert.throws(() => readPositions(svgWith('<holo-places version="1">\n{"kind":"crossing","from":"A","to":"B"}\n</holo-places>'), 'topic.svg'),
     (error) => error instanceof Refusal && /- line 1 of the positions: a crossing needs "from" and "to", the things the arrow joins, and "over", the thing it passes over\nmove it away/.test(error.message));
