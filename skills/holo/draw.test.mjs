@@ -191,7 +191,7 @@ test('a text with no sentence, drawn with a move, is refused by naming the text 
   });
 });
 
-test('drawn again, a card that takes lines more with no room where it stood is said taller by name; moved by hand, it stands where the move puts it and nothing is said of it', () => {
+test('drawn again, a card that takes lines more with no room where it stood is said moved by name; moved by hand, it stands where the move puts it and nothing is said of it', () => {
   inDirectory((directory, write) => {
     const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
     write('store', ...lines('shop init'));
@@ -204,7 +204,7 @@ test('drawn again, a card that takes lines more with no room where it stood is s
     write('store', ...lines('shop init<br>for<br>every<br>till'));
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^store\.svg\ntaller: X, [\d.]+ px so its words fit, in a provisional place at the bottom\nsays: /);
+    assert.match(again.output, /^store\.svg\nmoved: X, in a provisional place at the bottom\nsays: /);
     writeFileSync(join(directory, 'store.svg'), drawnBefore);
     const moved = run(directory, drawPath, 'store.holo.md', '--move', 'X', '600', '160', '--no-png');
     assert.equal(moved.status, 0, moved.output);
@@ -222,6 +222,17 @@ test('drawn again, a card whose words no longer fit is drawn wider, and the comm
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^store\.svg\nwider: A, 329 px so its words fit\nsays: /);
+  });
+});
+
+test('drawn again, a card that takes lines more and stays where it stood is drawn taller, and the command says it by name', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'A["MySQL row<br>one<br>two"]', 'B["Mongo document"]', 'A --> B');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\ntaller: A, [\d.]+ px so its words fit\nsays: /);
   });
 });
 
@@ -264,7 +275,7 @@ const drawnAgain = (before, after) => {
 test('drawn again, a person whose caption grows over what stands beside it is placed as a new thing and the command says it by name', () => {
   const block = (caption) => ['A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', `you["${caption}"]:::persona`, 'A --> B', 'B --> C', 'you --> B'];
   const { again } = drawnAgain(block('cashier'), block('the cashier of the night shift, who closes the shop late'));
-  assert.deepEqual(again.widened.map(({ name, where }) => ({ name, where })), [{ name: 'you', where: 'beside B' }]);
+  assert.deepEqual(again.moved, [{ name: 'you', where: 'beside B' }]);
 });
 
 test('drawn again, a card that takes lines more brings down what is below it in its column by as much as it grew, and its fence grows', () => {
@@ -275,6 +286,6 @@ test('drawn again, a card that takes lines more brings down what is below it in 
   assert.ok(grew > 0, 'A is taller');
   assert.deepEqual(now.slice(0, 3).map(({ y }) => y), [before[0].y, before[1].y + grew, before[2].y + grew]);
   assert.equal(now[3].y + now[3].height, before[3].y + before[3].height + grew);
-  assert.deepEqual(again.news, []);
+  assert.deepEqual([again.news, again.moved], [[], []]);
 });
 

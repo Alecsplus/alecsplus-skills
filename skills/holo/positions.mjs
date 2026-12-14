@@ -6,16 +6,13 @@
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
 //   </holo-places>
-// The height is what the next drawing measures a thing grown in its words against. A drawing written before it was
-// kept has it only for a fence and a slot: the others are read without it, and their words give it.
+// The height is what the next drawing measures a thing grown in its words against.
 // Only draw.mjs writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 import { Refusal } from './refusals.mjs';
 
 const VERSION = '1';
 const PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;
-// The kinds whose height is not in their words: a drawing without it does not read.
-const SIZED = new Set(['fence', 'slot']);
 const BOXED = new Set(['card', 'slot', 'fence', 'person', 'claude', 'text']);
 
 // JSON escapes `<` and `&` as \u003c and \u0026, which JSON.parse reads back: the line is then safe inside XML.
@@ -41,11 +38,10 @@ const isName = (value) => typeof value === 'string' && value !== '';
 function entryProblem(entry) {
   const legend = entry?.kind === 'legend';
   const named = legend ? Array.isArray(entry.names) && entry.names.every(isName) : BOXED.has(entry?.kind) && isName(entry.name);
-  const sized = SIZED.has(entry?.kind) || entry?.height !== undefined;
-  const placed = [entry?.x, entry?.y, entry?.width, ...(sized ? [entry.height] : [])].every(Number.isFinite);
+  const placed = [entry?.x, entry?.y, entry?.width, ...(legend ? [] : [entry?.height])].every(Number.isFinite);
   return [
     [named, legend ? 'a legend needs "names", its entries' : 'it needs a "name" and a "kind" holo draws'],
-    [placed, `it needs "x", "y" and "width" as numbers${sized ? ', and "height"' : ''}`],
+    [placed, `it needs ${legend ? '"x", "y" and "width"' : '"x", "y", "width" and "height"'} as numbers`],
   ].find(([good]) => !good)?.[1];
 }
 
@@ -70,7 +66,7 @@ function assertReadable(svgPath, problems) {
 
 /**
  * The positions written by `positionsMarkup` in the SVG `svg` (at `svgPath`, named in refusals):
- * `{ boxes, legends }`, with `boxes` a Map from name to `{ kind, x, y, width, height? }` and `legends` `[{ names, x, y }]`.
+ * `{ boxes, legends }`, with `boxes` a Map from name to `{ kind, x, y, width, height }` and `legends` `[{ names, x, y }]`.
  * Throws a Refusal when the SVG carries no positions (render.mjs or a hand drew it) or when they do not read:
  * then the drawing is not drawn over, since what was moved by hand would be lost.
  */

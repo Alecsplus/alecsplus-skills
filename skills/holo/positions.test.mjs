@@ -25,12 +25,12 @@ test('an SVG without positions, of another version, or with a line that does not
   refused('<svg><rect/></svg>', /holo did not draw over topic\.svg, .*\n- it carries no positions: draw\.mjs did not draw it/);
   refused(svgWith('<holo-places version="2">\n</holo-places>'), /- its positions are of version "2", draw\.mjs reads version 1/);
   refused(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n{"name":"B","kind":"card","x":1\n{"name":"F","kind":"fence","x":1,"y":2,"width":3}\n</holo-places>'),
-    /- line 2 of the positions: it is not JSON .*\n- line 3 of the positions: it needs "x", "y" and "width" as numbers, and "height"\nmove it away/);
+    /- line 2 of the positions: it is not JSON .*\n- line 3 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/);
   refused(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3,"height":"tall"}\n</holo-places>'),
-    /- line 1 of the positions: it needs "x", "y" and "width" as numbers, and "height"\nmove it away/);
+    /- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/);
 });
 
-test('a drawing written before the height of every thing was kept reads: a card without it is read with no height', () => {
-  const read = readPositions(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n</holo-places>'), 'topic.svg');
-  assert.deepEqual(read.boxes, new Map([['A', { kind: 'card', x: 1, y: 2, width: 3 }]]));
+test('a thing without its height is not a drawing of draw.mjs: the SVG is refused, naming the line', () => {
+  assert.throws(() => readPositions(svgWith('<holo-places version="1">\n{"name":"A","kind":"card","x":1,"y":2,"width":3}\n</holo-places>'), 'topic.svg'),
+    (error) => error instanceof Refusal && /- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/.test(error.message));
 });
