@@ -115,6 +115,23 @@ test('a text drawn again from the positions its SVG carries gives back the first
   }
 });
 
+// The text with one card more, tied by an arrow to its first card, which takes one line more.
+function grownText(markdown) {
+  const [, card, words] = /^(\w+)\["([^"]*)"\]$/m.exec(markdown) ?? [];
+  const more = card === undefined ? markdown : markdown.replace(`${card}["${words}"]`, `${card}["${words}<br>one line more"]`)
+    .replace(/\n```\n$/, `\nadded["one card more"]\n${card} --> added\n\`\`\`\n`);
+  return more;
+}
+
+test('a text drawn again with a card more and a line more in a card is never refused: what its arrows pass over anew is said', () => {
+  for (let seed = 1; seed <= 1000; seed += 1) {
+    const markdown = generatedText(seed);
+    const first = drawn(markdown);
+    const carried = readPositions(`<svg><metadata>${positionsMarkup(first.places, first.text.things, first.text.arrows, first.crossings)}</metadata></svg>`, 'topic.svg');
+    assert.doesNotThrow(() => drawingOf(readHoloText(grownText(markdown)), carried, {}, 'topic.svg', 'the text topic.holo.md'), `seed ${seed}`);
+  }
+});
+
 // Runs draw.mjs, or another script beside it, in `directory` with no browser on the PATH: what it printed, and how it ended.
 function run(directory, script, ...args) {
   try {
@@ -459,6 +476,24 @@ test('a first drawing whose arrow passes over a thing is written and says so; dr
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^crosses: arrow C → A over B$/m);
     assert.equal(readFileSync(join(directory, 'ring.svg'), 'utf8'), drawnFirst);
+  });
+});
+
+test('a card added in a fence with an arrow to it is drawn again and said, with what the arrows pass over, never refused', () => {
+  inDirectory((directory, write) => {
+    const engine = (...added) => write('evolvo',
+      'subgraph repo["the engine of evolvo"]', 'ingest["ingest<br>telegram, terminal, letters"]', 'engine["engine<br>index.ts, queue"]',
+      'funnel["funnel<br>5 checks"]', 'executors["executors<br>chat.send, register.add"]', 'hands["hands<br>worker in the fence"]', ...added.slice(0, 1), 'end',
+      'subgraph home["home: a data folder"]', 'keys["card, keys, core"]', 'character["character<br>notebook, sheet"]', 'journal["journal and register"]', 'end',
+      'funnel -->|lets through| executors', 'executors -->|writes| journal', 'executors -->|sends| hands', 'engine -.->|reads| keys', ...added.slice(1));
+    engine();
+    assert.equal(run(directory, drawPath, 'evolvo.holo.md', '--no-png').status, 0);
+    engine('watchman["watchman<br>looks at the queue"]', 'engine -->|warns| watchman');
+    const again = run(directory, drawPath, 'evolvo.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^new: watchman, in a provisional place /m);
+    const said = [...again.output.matchAll(/^crosses: arrow (\S+) → (\S+) over (\S+)$/gm)].map(([, from, to, over]) => ({ from, to, over }));
+    assert.deepEqual(said, placesIn(join(directory, 'evolvo.svg')).crossings);
   });
 });
 

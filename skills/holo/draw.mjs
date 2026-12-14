@@ -90,18 +90,30 @@ function bentInBy(move, bend) {
   };
 }
 
+const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
+// The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
+const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
+
 /**
  * Where each thing stands: as laid out the first time, else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
+ * `placedAgain` tells whether an arrow passing over a thing, `{ from, to, over }`, comes from where placing them again put
+ * one of the three, and from no hand: none of them moved by `move`, the arrow not the one bent by `bend`.
  */
-function placesFor(text, before, move) {
-  const { places, ...said } = before === undefined
+function placesFor(text, before, move, bend) {
+  const { places: again, ...said } = before === undefined
     ? { places: placeThings(text), news: [], stayed: [], moved: [] }
     : placeAgain(text, before);
+  const places = move === undefined ? again : moveThing(again, text.things, move);
   const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
+  const anew = placedBetween(before?.boxes ?? new Map(), again.boxes);
+  const byHand = placedBetween(again.boxes, places.boxes);
+  const bent = ({ from, to }) => bend !== undefined && bend.from === from && bend.to === to;
   return {
-    places: move === undefined ? places : moveThing(places, text.things, move),
+    places,
     said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
+    placedAgain: ({ from, to, over }) => !bent({ from, to }) && [from, to, over].every((name) => !byHand.has(name))
+      && [from, to, over].some((name) => anew.has(name)),
   };
 }
 
@@ -121,11 +133,13 @@ const SAYS = {
 /**
  * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
  * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
- * keeps what that one passed over, and refuses an arrow passing over a thing anew.
+ * keeps what that one passed over, says what passes over anew where placing things again put them (`placedAgain`, as
+ * `placesFor` gives it), and refuses the rest, which a hand put there.
  */
-function checkedDrawing(page, path, before) {
+function checkedDrawing(page, path, before, placedAgain) {
   const crossings = page.crossings();
-  return { drawing: page.drawingFor(path, before?.crossings ?? crossings), crossings };
+  const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter(placedAgain)];
+  return { drawing: page.drawingFor(path, seen), crossings };
 }
 // Where the place of each thing is fixed, as who placed it says: the thing moved by hand, by the move it was given; when
 // there is no move, a thing kept from the SVG, by the move that would put it elsewhere; a thing the text places, nowhere.
@@ -146,9 +160,9 @@ function placedInBy(move, fromSvg) {
 export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
   const kept = withBends(read.arrows, before?.arrows ?? []);
   const text = { ...read, arrows: bend === undefined ? kept : bendArrow(kept, bend) };
-  const { places, said } = placesFor(text, before, move);
+  const { places, said, placedAgain } = placesFor(text, before, move, bend);
   const page = drawText(text, places, writtenIn, placedInBy(move, before !== undefined), bentInBy(move, bend));
-  return { text, places, said, ...checkedDrawing(page, svgPath, before) };
+  return { text, places, said, ...checkedDrawing(page, svgPath, before, placedAgain) };
 }
 
 function draw({ textPath, png, excalidraw, move, bend }) {
