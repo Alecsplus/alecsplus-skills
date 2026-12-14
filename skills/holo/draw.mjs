@@ -4,8 +4,8 @@
 // drawing before put each thing, read back from its SVG (positions.mjs, place-again.mjs), with what is new beside what
 // ties it; `--move` moves one thing by its name. Then it draws its arrows (arrow-ends.mjs) on a page of holo.mjs and
 // writes beside the text `<name>.svg` carrying the positions, `<name>.png` for Claude to look at unless `--no-png`,
-// and `<name>.excalidraw` with `--excalidraw`; it says by name each new thing and each thing made wider for its words,
-// and the sentence and its sources.
+// and `<name>.excalidraw` with `--excalidraw`; it says by name each new thing, each thing made wider for its words and
+// each thing grown taller that had to stand elsewhere, but nothing of the thing moved, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written.
 import { existsSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,17 +67,25 @@ export function drawText({ says, sources, things, arrows }, { boxes, legends }, 
   return page;
 }
 
-/** Where each thing stands: as laid out the first time, else where the SVG of the drawing before puts it; then moved. */
+/**
+ * Where each thing stands: as laid out the first time, else where the SVG of the drawing before puts it; then moved.
+ * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved, whose place is given.
+ */
 function placesFor(text, svgPath, move) {
-  const { places, news, widened } = existsSync(svgPath)
+  const { places, ...said } = existsSync(svgPath)
     ? placeAgain(text, readPositions(readFileSync(svgPath, 'utf8'), svgPath))
-    : { places: placeThings(text), news: [], widened: [] };
-  return move === undefined
-    ? { places, news, widened }
-    : { places: moveThing(places, text.things, move), news, widened: widened.filter(({ name }) => name !== move.name) };
+    : { places: placeThings(text), news: [], widened: [], taller: [] };
+  const unmoved = (things) => things.filter(({ name }) => name !== move?.name);
+  return {
+    places: move === undefined ? places : moveThing(places, text.things, move),
+    said: Object.fromEntries(Object.entries(said).map(([list, things]) => [list, unmoved(things)])),
+  };
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
+const fitted = (grown, size) => ({ name, where, ...sizes }) => `${grown}: ${name}, ${sizes[size]} px so its words fit${where === null ? '' : `, ${provisional(where)}`}`;
+// What the command says of each thing placed again, by the list `placeAgain` gives it in, in this order.
+const SAYS = { widened: fitted('wider', 'width'), taller: fitted('taller', 'height'), news: ({ name, where }) => `new: ${name}, ${provisional(where)}` };
 // Where the things of a drawing are placed, so where one that stands wrong is fixed: the move, when one was asked, else the text.
 const placedIn = (writtenIn, move) => (move === undefined ? writtenIn : `--move ${[move.name, move.x, move.y, ...move.size].join(' ')}`);
 
@@ -87,7 +95,7 @@ function draw({ textPath, png, excalidraw, move }) {
   const writtenIn = `the text ${textPath}`;
   const text = readHoloText(readFileSync(textPath, 'utf8'));
   assertNoProblems(svgPath, writtenIn, text.problems);
-  const { places, news, widened } = placesFor(text, svgPath, move);
+  const { places, said } = placesFor(text, svgPath, move);
   const drawing = drawText(text, places, writtenIn, placedIn(writtenIn, move)).drawingFor(svgPath);
   const rendered = renderSvg(drawing, { metadata: positionsMarkup(places, text.things) });
   writeFileSync(svgPath, rendered.svg);
@@ -97,8 +105,7 @@ function draw({ textPath, png, excalidraw, move }) {
     writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
     console.log(`${base}.excalidraw`);
   }
-  widened.forEach(({ name, width, where }) => console.log(`wider: ${name}, ${width} px so its words fit${where === null ? '' : `, ${provisional(where)}`}`));
-  news.forEach(({ name, where }) => console.log(`new: ${name}, ${provisional(where)}`));
+  Object.entries(SAYS).forEach(([list, say]) => said[list].forEach((thing) => console.log(say(thing))));
   process.stdout.write(spokenSentence(text));
 }
 

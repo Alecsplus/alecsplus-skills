@@ -200,6 +200,29 @@ test('a text with no sentence, drawn with a move, is refused by naming the text 
   });
 });
 
+test('drawn again, a card that takes lines more with no room where it stood is said taller by name; moved by hand, it stands where the move puts it and nothing is said of it', () => {
+  inDirectory((directory, write) => {
+    const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
+    write('store', ...lines('shop init'));
+    const old = readHoloText(textOf(...lines('shop init')));
+    const first = placeThings(old);
+    const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+    const before = { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] };
+    const drawnBefore = `<svg><metadata>${positionsMarkup(before, old.things)}</metadata></svg>`;
+    writeFileSync(join(directory, 'store.svg'), drawnBefore);
+    write('store', ...lines('shop init<br>for<br>every<br>till'));
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\ntaller: X, [\d.]+ px so its words fit, in a provisional place at the bottom\nsays: /);
+    writeFileSync(join(directory, 'store.svg'), drawnBefore);
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'X', '600', '160', '--no-png');
+    assert.equal(moved.status, 0, moved.output);
+    assert.match(moved.output, /^store\.svg\nsays: /);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('X');
+    assert.deepEqual([x, y], [600, 160]);
+  });
+});
+
 test('drawn again, a card whose words no longer fit is drawn wider, and the command says it by name', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');

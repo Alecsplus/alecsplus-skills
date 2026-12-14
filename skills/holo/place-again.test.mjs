@@ -110,6 +110,15 @@ test('a new card at the bottom of a fence that grows sideways pushes what stands
   assert.deepEqual([kept, beside.y, beside.x - rightOf(fence)], [{ x: 44, y: 64, width: 200, height: cardHeight('MySQL row') }, 40, 80]);
 });
 
+test('a card that takes lines more over an arrow passing below it is placed as a new thing is, and said taller, not new', () => {
+  const old = textOf('X["shop init"]', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z');
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const before = drawnBefore(old, { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
+  const { news, widened, taller } = placeAgain(textOf('X["shop init<br>for<br>every<br>till"]', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'), before);
+  assert.deepEqual([news, widened, taller], [[], [], [{ name: 'X', height: cardHeight('shop init\nfor\nevery\ntill'), where: 'at the bottom' }]]);
+});
+
 test('a card grown where an arrow crosses it goes to the bottom of its fence, and what stands beside the fence moves aside', () => {
   const old = textOf('subgraph F["the store keeps"]', 'K["MySQL row"]', 'C["shop init"]', 'end', 'P["Mongo document"]', 'B["two prices"]', 'C --> P');
   const before = placedBefore(old, {

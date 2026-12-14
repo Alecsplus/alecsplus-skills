@@ -330,10 +330,11 @@ function refit(sheet, thing, size, context) {
 
 /**
  * Where the things of a holo text read by `readHoloText` stand when it is drawn again from the positions `before`
- * (as `readPositions` gives them): `{ places, news, widened }`, with `places` as `placeThings` gives them, for
- * `drawText`; `news` the things placed as new things are, `{ name, where }`, in the order they were placed: those the
- * drawing before did not have, and those that grew taller with no room where they stood;
- * `widened` the things whose words no longer fit their width, `{ name, width, where }`, `where` null when they stayed.
+ * (as `readPositions` gives them): `{ places, news, widened, taller }`, with `places` as `placeThings` gives them, for
+ * `drawText`; `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;
+ * `widened` the things whose words no longer fit their width, `{ name, width, where }`, `where` null when they stayed;
+ * `taller` the things that only grew taller in their words and had no room where they stood, `{ name, height, where }`.
+ * Both of these kept things were placed as new things are when `where` is not null.
  */
 export function placeAgain(text, before) {
   const { things, arrows } = text;
@@ -356,13 +357,14 @@ export function placeAgain(text, before) {
     news.push({ name: fence.name, where: 'around its things' });
   });
   const widened = [];
+  const taller = [];
   const fitted = things.filter(({ name, kind }) => kind in SIZE_NOW && kept.boxes.has(name))
     .map((thing) => ({ thing, size: sizeNow(thing), was: kept.boxes.get(thing.name) }))
     .filter(({ size, was }) => size.width !== was.width || size.height !== was.height)
     .reduce((current, { thing, size, was }) => {
       const { sheet: next, where } = refit(current, thing, size, context);
       if (size.width > was.width) widened.push({ name: thing.name, width: size.width, where });
-      else if (where !== null) news.push({ name: thing.name, where });
+      else if (where !== null) taller.push({ name: thing.name, height: size.height, where });
       return next;
     }, kept);
   const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !fitted.boxes.has(name) && (parent === null || fitted.boxes.has(parent)));
@@ -373,7 +375,7 @@ export function placeAgain(text, before) {
   }, fitted);
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
   things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) }));
-  return { places: sheet.places(things), news, widened };
+  return { places: sheet.places(things), news, widened, taller };
 }
 
 // The size a thing moved by hand can be given, by kind: a card's height and the size of the rest come from their words.
