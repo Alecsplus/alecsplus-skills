@@ -171,9 +171,8 @@ function checkedDrawing(page, path, before, byNoHand) {
  */
 export function drawingOf(read, before, { move, bend }, svgPath, writtenIn) {
   const kept = withBends(read.arrows, before?.arrows ?? []);
-  const arrows = bend === undefined ? kept : bendArrow(kept, bend);
+  const { arrows, bentNow } = bend === undefined ? { arrows: kept, bentNow: [] } : bendArrow(kept, bend);
   const text = { ...read, arrows };
-  const bentNow = arrows.filter((arrow, index) => arrow !== kept[index]);
   const { places, said, placedIn, bentIn, byNoHand } = placesFor(text, before, move, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
   return { text, places, said, ...checkedDrawing(page, svgPath, before, byNoHand) };
