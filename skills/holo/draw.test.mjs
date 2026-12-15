@@ -107,11 +107,12 @@ const CROSSED_AT_MOST = 68;
 // How many have a label over another, over a thing or across the border of a fence, or an arrow over a label, that
 // neither its other side nor a detour took away: 147 with labels only on their free side, before the first drawing
 // turned arrows around them; 107 before a label with no free place by the middle of its arrow went on along it; 71 when
-// a label over a thing or across the border of a fence was not said.
-const LABELS_CROSSED_AT_MOST = 135;
+// a label over a thing or across the border of a fence was not said; 134 before a label with no free place went under a
+// line rather than over a name, 138 after, at the cost of 10 fewer names covered.
+const LABELS_CROSSED_AT_MOST = 138;
 // How many have the name of a fence under the line of an arrow or under a label: 210 with a line over one and 51 with a
-// label over one before the page saw the names.
-const NAMES_CROSSED_AT_MOST = 103;
+// label over one before the page saw the names; 103 before a label with no free place went under a line rather than over one.
+const NAMES_CROSSED_AT_MOST = 93;
 
 test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence', () => {
   let crossed = 0;

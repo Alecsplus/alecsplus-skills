@@ -79,9 +79,12 @@ const writtenAmong = (things, labels) => [
   ...fencesAmong(things).filter(({ nameBox }) => nameBox !== undefined).map((fence) => ({ ...fence, kind: 'fence name', box: fence.nameBox })),
 ];
 
-// What the box of a label stands on, but the lines: what of `written` (as `writtenAmong` gives it) it overlaps, then
-// the `fences` across whose border it stands.
-const underLabel = (box, written, fences) => [...written.filter((other) => overlaps(box, other.box)), ...fences.filter((fence) => crossesBorder(box, fence.box))];
+// What of `written` (as `writtenAmong` gives it) the box of a label overlaps.
+const writtenUnder = (box, written) => written.filter((other) => overlaps(box, other.box));
+
+// What the box of a label stands on, but the lines: what it overlaps of `written`, then the `fences` across whose border
+// it stands.
+const underLabel = (box, written, fences) => [...writtenUnder(box, written), ...fences.filter((fence) => crossesBorder(box, fence.box))];
 
 /** Whether the line drawn through the points `line` (`drawnLine`) passes over a box: a judgment of boxes, `(box) => boolean`. */
 export const passingOver = (line) => {
@@ -98,6 +101,13 @@ export const passingOver = (line) => {
  */
 export const covers = (box, { things, labels, passing }) => underLabel(box, writtenAmong(things, labels.map((label) => ({ box: label }))), fencesAmong(things)).length > 0
   || passing.some((passesOver) => passesOver(box));
+
+/**
+ * Whether the box of a label `box` overlaps something written or drawn filled: one of `things` an arrow may not pass over,
+ * the name of a fence of `things` (`nameBox`) or one of the boxes `labels`. A line over it, or the border of a fence across
+ * it, is not: a label with a line over it is still read, and one over a word is not.
+ */
+export const coversWritten = (box, { things, labels }) => writtenUnder(box, writtenAmong(things, labels.map((label) => ({ box: label })))).length > 0;
 
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
-import { covers, crosses, crossingsAmong, distanceToClear, passingOver, strokesOf } from './strokes.mjs';
+import { covers, coversWritten, crosses, crossingsAmong, distanceToClear, passingOver, strokesOf } from './strokes.mjs';
 
 const box = { x: 100, y: 100, width: 100, height: 50 };
 
@@ -91,6 +91,17 @@ test('a box across the border of a fence is covered; one wholly inside it, or wh
   assert.equal(covers({ x: 100, y: -10, width: 60, height: 20 }, around), true);
   assert.equal(covers({ x: 100, y: 100, width: 60, height: 20 }, around), false);
   assert.equal(covers({ x: 300, y: 100, width: 60, height: 20 }, around), false);
+});
+
+test('a box is covered by what is written when it overlaps a thing, a label or the name of a fence; not by a line over it, nor by the border of a fence across it', () => {
+  const around = {
+    things: [{ kind: 'card', box }, { kind: 'fence', box: { x: 400, y: 0, width: 300, height: 200 }, nameBox: { x: 410, y: 10, width: 80, height: 20 } }],
+    labels: [{ x: 300, y: 300, width: 60, height: 20 }],
+  };
+  assert.equal(coversWritten({ x: 150, y: 140, width: 60, height: 20 }, around), true);
+  assert.equal(coversWritten({ x: 330, y: 310, width: 60, height: 20 }, around), true);
+  assert.equal(coversWritten({ x: 450, y: 20, width: 60, height: 20 }, around), true);
+  assert.equal(coversWritten({ x: 380, y: 100, width: 60, height: 20 }, around), false);
 });
 
 test('the label of an arrow across the border of a fence, or over a thing, one of the two its arrow joins too, is said; a label wholly inside a fence is not', () => {
