@@ -79,31 +79,29 @@ const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height
 // The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
 const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
 
+/** The first drawing of `text` before anything is moved: where layout.mjs lays each thing out. */
+const firstPlaces = (text) => ({ places: placeThings(text), kept: [], news: [], stayed: [], moved: [] });
+
 /**
- * The first drawing of `text`: where layout.mjs lays each thing out, and the arrows of the text, each one that passes over a
- * thing it does not join turned around it (detours.mjs), but for those any `--bend` bent (`bentNow`), which the hand places.
+ * The arrows of `text` of a first drawing, each one that passes over a thing it does not join turned around it (detours.mjs) where
+ * the things stand in `places`, but for those any `--bend` bent (`bentNow`), which the hand places.
  */
-function firstPlaces(text, bentNow) {
-  const places = placeThings(text);
-  const crossingsWith = (arrows) => drawText({ ...text, arrows }, places).crossings();
-  return { places, arrows: detoured(text.arrows, places.boxes, crossingsWith, bentNow), kept: [], news: [], stayed: [], moved: [] };
-}
+const detouredIn = (text, places, bentNow) => detoured(text.arrows, places.boxes, (arrows) => drawText({ ...text, arrows }, places).crossings(), bentNow);
 
 /**
  * Where each thing stands: as laid out the first time (`firstPlaces`), else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
  * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
- * `text` is the text as placed: a first drawing turns its arrows around what they pass over.
+ * `text` is the text as placed: a first drawing turns its arrows around what they pass over once the things stand where they stand moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`).
  */
 function placesFor(text, before, moves, bentNow) {
-  const { places: again, arrows, kept, ...said } = before === undefined
-    ? firstPlaces(text, bentNow)
-    : { ...placeAgain(text, before), arrows: text.arrows };
+  const { places: again, kept, ...said } = before === undefined ? firstPlaces(text) : placeAgain(text, before);
   const { places, byHand } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move);
     return { places: next, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.boxes)]]] };
   }, { places: again, byHand: [] });
+  const arrows = before === undefined ? detouredIn(text, places, bentNow) : text.arrows;
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
     thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
