@@ -158,8 +158,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function fence(x, y, width, height, label, { color, opacity = 18, thing } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
-    unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
-    marks.push({ kind: 'fence', name: label, box: { x, y, width, height }, thing });
+    const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
+    marks.push({ kind: 'fence', name: label, box: { x, y, width, height }, nameBox: boxOf(written), thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -217,14 +217,18 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
-   * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over and no label
-   * drawn before it, that stands across the border of no fence, and that no line on the page passes over, its own arrow's
-   * too, `passing` being what each of those lines passes over (`covers`, strokes.mjs); else the first, by the middle of the stretch.
+   * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over, no name of a
+   * fence and no label drawn before it, that stands across the border of no fence, and that no line on the page passes
+   * over, its own arrow's too, `passing` being what each of those lines passes over (`covers`, strokes.mjs); else the
+   * first that would be so but for the names of fences, since over a name a label hides a word and over the rest a thing
+   * or a line; else the first, by the middle of the stretch.
    */
   function labelPlace(path, content, passing) {
     const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
     const labels = marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
-    return places.find((place) => !covers(place, { things: marks, labels, passing })) ?? places[0];
+    const clearOf = (things) => (place) => !covers(place, { things, labels, passing });
+    const marksButNames = marks.map(({ nameBox, ...mark }) => mark);
+    return places.find(clearOf(marks)) ?? places.find(clearOf(marksButNames)) ?? places[0];
   }
 
   /**

@@ -45,3 +45,15 @@ test('an arrow whose line passes over its own label is not turned around it: the
   const page = (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => (bends.length === 0 ? [{ from: 'C', to: 'A', overLabel: own }] : []));
   assert.deepEqual(detoured(ring.map((arrow) => (arrow.from === 'C' ? { ...arrow, label: 'writes' } : arrow)), boxes, page)[2].bends, []);
 });
+
+test('an arrow takes the shortest detour around a thing also when it passes over the name of a fence: a name waits for the turns around labels', () => {
+  const name = { fence: 'F', box: { x: 110, y: 115, width: 80, height: 20 } };
+  const overName = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => ({ from: 'C', to: 'A', overFenceName: name }))];
+  assert.deepEqual(detoured(ring, boxes, overName)[2].bends, [[130, 125]]);
+});
+
+test('an arrow that passes over the name of a fence, and over no thing, is turned around it when the whole page finds the detour clean', () => {
+  const name = { fence: 'F', box: { x: 200, y: 60, width: 80, height: 20 } };
+  const overName = (arrows) => arrows.filter(({ from, to, bends }) => from === 'A' && to === 'B' && bends.length === 0).map(() => ({ from: 'A', to: 'B', overFenceName: name }));
+  assert.deepEqual(detoured(ring, boxes, overName)[0].bends, [[110, 70]]);
+});
