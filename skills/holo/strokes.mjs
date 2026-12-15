@@ -2,7 +2,8 @@ import { fencesAround } from './fences.mjs';
 
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
 // what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs), the drawing refused
-// (refusals.mjs) and the place of a label (holo.mjs). The label of an arrow is one of the things the page keeps clear.
+// (refusals.mjs) and the place of a label (holo.mjs, drawn-line.mjs). The label of an arrow is one of the things the page
+// keeps clear.
 
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
@@ -12,6 +13,28 @@ export function crosses(box, [from, to]) {
   const [enterX, leaveX] = spanAlong(box.x, box.width, from[0], to[0]);
   const [enterY, leaveY] = spanAlong(box.y, box.height, from[1], to[1]);
   return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
+}
+
+const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
+
+/**
+ * How far `box` moves along the unit step `way` until the line drawn through the points `line` passes over it no more:
+ * the farthest distance, negative when behind it, at which one of its straight lines still meets the inside of the box;
+ * -Infinity if none meets it whichever way it moves.
+ * A straight line meets a box where their shadows overlap on the two axes and on the way square to the line, all three.
+ */
+export function distanceToClear(line, box, way) {
+  const middle = [box.x + box.width / 2, box.y + box.height / 2];
+  const leaving = strokesOf(line).map(([from, to]) => {
+    const spans = [[1, 0], [0, 1], [from[1] - to[1], to[0] - from[0]]].map((axis) => {
+      const [low, high] = [dot(from, axis), dot(to, axis)].sort((one, other) => one - other);
+      const reach = (Math.abs(axis[0]) * box.width + Math.abs(axis[1]) * box.height) / 2;
+      return spanAlong(low - reach, high - low + 2 * reach, dot(middle, axis), dot(middle, axis) + dot(way, axis));
+    });
+    const [enter, leave] = [Math.max(...spans.map(([start]) => start)), Math.min(...spans.map(([, end]) => end))];
+    return enter < leave ? leave : -Infinity;
+  });
+  return Math.max(...leaving);
 }
 
 /** Along one axis, the stretch of the way from `from` to `to`, as fractions of it, that lies between `low` and `low + size`. */

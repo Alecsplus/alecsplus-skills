@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import rough from './vendor/rough.esm.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes, longestStretchIndex } from './drawn-line.mjs';
+import { passingOver } from './strokes.mjs';
 
 // The curve rough.js draws through the points of an arrow with roundness (render.mjs, and Excalidraw), with no tremble:
 // its points halfway along each of its stretches.
@@ -58,4 +59,28 @@ test('the label of an arrow with bends whose longest stretch goes across stands 
   const path = [[0, 30], [300, 30], [300, 130], [0, 130]];
   const [x, y] = drawnLine(path)[0 * 16 + 8];
   assert.deepEqual(labelBoxes(path, size), [{ x: x - 30, y: y - 8 - 20, ...size }, { x: x - 30, y: y + 8, ...size }]);
+});
+
+test('the drawn line of the stretch a label stands by passes over neither of its places, whichever way the stretch goes', () => {
+  const turned = ([x, y], degrees) => {
+    const angle = (degrees * Math.PI) / 180;
+    return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+  };
+  const plus = ([ax, ay], [bx, by], times = 1) => [ax + times * bx, ay + times * by];
+  for (let degrees = 0; degrees < 360; degrees += 5) {
+    for (const length of [80, 900]) {
+      const [start, leg] = [[500, 500], turned([0, length / 4], degrees)];
+      const end = plus(start, turned([length, 0], degrees));
+      const noBends = [start, end];
+      const bendingOneWay = [plus(start, leg), start, end, plus(end, leg)];
+      const bendingBothWays = [plus(start, leg), start, end, plus(end, leg, -1)];
+      for (const path of [noBends, bendingOneWay, bendingBothWays]) {
+        const index = longestStretchIndex(path);
+        const line = path.length > 2 ? drawnLine(path).slice(index * 16, (index + 1) * 16 + 1) : drawnLine(path);
+        for (const label of [size, { width: 200, height: 40 }]) {
+          labelBoxes(path, label).forEach((place) => assert.ok(!passingOver(line)(place), `${degrees}°, ${length} px, ${path.length - 2} bends: ${JSON.stringify(place)}`));
+        }
+      }
+    }
+  }
 });
