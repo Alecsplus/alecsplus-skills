@@ -172,9 +172,9 @@ function crossingsWithoutHands(read, before, writtenIn) {
  * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
  * keeps what that one passed over, says what passes over anew when the drawing with no hand of this launch has it too
  * (`unhanded`, as `crossingsWithoutHands` gives it), and refuses the rest, which a hand brings there now.
+ * `crossings` is what `page` passes over, measured once by the caller.
  */
-function checkedDrawing(page, path, before, unhanded) {
-  const crossings = page.crossings();
+function checkedDrawing(page, path, before, crossings, unhanded) {
   const seen = before === undefined ? crossings : [...before.crossings, ...crossings.filter((crossing) => unhanded.some(sameCrossing(crossing)))];
   return { drawing: page.drawingFor(path, seen), crossings };
 }
@@ -192,8 +192,10 @@ export function drawingOf(read, before, { moves = [], bends = [] }, svgPath, wri
   const { text, places, said, placedIn, bentIn } = placesFor({ ...read, arrows }, before, moves, bentNow);
   const page = drawText(text, places, writtenIn, placedIn, bentIn);
   const handed = moves.length > 0 || bends.length > 0;
-  const unhanded = handed ? crossingsWithoutHands({ ...read, arrows: kept }, before, writtenIn) : page.crossings();
-  return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, unhanded) };
+  const crossings = page.crossings();
+  // Only a drawing made again compares with the one with no hand: a first drawing says all it passes over.
+  const unhanded = before !== undefined && handed ? crossingsWithoutHands({ ...read, arrows: kept }, before, writtenIn) : crossings;
+  return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, crossings, unhanded) };
 }
 
 function draw({ textPath, png, excalidraw, moves, bends }) {
