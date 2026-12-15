@@ -11,6 +11,7 @@
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
+import assert from 'node:assert/strict';
 import { fencesAround } from './fences.mjs';
 import { contains, crossesBorder, crossingsAmong, overlaps } from './strokes.mjs';
 
@@ -75,24 +76,35 @@ const labelOf = ({ from, to, mark }) => ({ from, to, label: mark.joins.label });
 /** A label as the command says it, by its words and the arrow it belongs to: two arrows can have the same words. */
 export const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
 
-// What a crossing passes over, by its kind: how `crossingNamed` names it from what `crossingsAmong` (strokes.mjs) gives,
-// and how the command says it. A thing by its name; the border of a fence, which only a label stands across, by its
-// fence; a label by the arrow it belongs to and where it stands; the name of a fence by its fence and where it is written.
+// Two families of kinds: the kind `crossingsAmong` (strokes.mjs) gives what a crossing passes over, by what is drawn
+// (`card`, `fence`, `label`, ...), and the kind of the crossing named, the keys of `OVERS` (`thing`, `border`, ...).
+// What a crossing passes over, by its crossing kind: how `crossingNamed` names it from what `crossingsAmong` gives, and
+// how the command says it. A thing by its name; the border of a fence, which only a label stands across, by its fence;
+// a label by the arrow it belongs to and where it stands; the name of a fence by its fence and where it is written.
 const OVERS = {
   thing: { named: ({ name }) => ({ name }), said: ({ name }) => name },
   border: { named: ({ name }) => ({ fence: name }), said: ({ fence }) => `the border of ${fence}` },
   label: { named: ({ arrow, box }) => ({ ...labelOf(arrow), box }), said: labelSaid },
   'fence name': { named: ({ name, box }) => ({ fence: name, box }), said: ({ fence }) => `the name of ${fence}` },
 };
-// `crossingsAmong` gives the fence a label stands across the border of, and each thing by the kind it is drawn as.
-const overKind = ({ kind }) => (kind === 'fence' ? 'border' : (Object.hasOwn(OVERS, kind) ? kind : 'thing'));
+// The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
+// each thing drawn filled or written is a thing.
+const OVER_OF_DRAWN = {
+  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing',
+  fence: 'border', label: 'label', 'fence name': 'fence name',
+};
+// A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
+const overKind = ({ kind }) => {
+  assert(Object.hasOwn(OVER_OF_DRAWN, kind), `a crossing over "${kind}" has no crossing kind: add it to OVER_OF_DRAWN (refusals.mjs)`);
+  return OVER_OF_DRAWN[kind];
+};
 
 /** What a crossing `crossingsOf` gives passes over (`over`), as the command says it. */
 export const overSaid = (over) => OVERS[over.kind].said(over);
 
 // A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
 // over `over`, `{ kind, ... }` as `OVERS` names it by its kind.
-const crossingNamed = ({ arrow, part, over }) => {
+export const crossingNamed = ({ arrow, part, over }) => {
   const kind = overKind(over);
   return { ...(part === 'label' ? labelOf(arrow) : { from: arrow.from, to: arrow.to }), over: { kind, ...OVERS[kind].named(over) } };
 };
