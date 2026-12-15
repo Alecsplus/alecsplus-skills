@@ -54,7 +54,7 @@ function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = (
       .every((after) => !lineOf(arrow)(after) && before.some(sameCrossing(after)));
     const near = nearOf(arrow);
     const crossings = crossingsWith(near(current));
-    const over = [...crossings.filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: name }) => boxes.get(name)), ...under(arrow)];
+    const over = [...crossings.filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: { name } }) => boxes.get(name)), ...under(arrow)];
     const first = over.length === 0 ? undefined : detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over)).find(cleanOn(near, crossings));
     const found = first !== undefined && (wholeOf === undefined || cleanOn(wholeOf(arrow))(first)) ? first : undefined;
     return found === undefined ? current : trial(found);
@@ -71,13 +71,14 @@ function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = (
  */
 export function detoured(arrows, boxes, crossingsWith, fixed = []) {
   const free = (all) => all.filter((arrow) => !fixed.includes(arrow));
-  const crossingsButNames = (all) => crossingsWith(all).filter(({ overFenceName }) => overFenceName === undefined);
+  const crossingsButNames = (all) => crossingsWith(all).filter(({ over }) => over.kind !== 'fence name');
   const aroundThings = turnedAround(arrows, boxes, crossingsButNames, { turning: free(arrows), nearOf: (arrow) => pageAround(arrow) });
   const crossings = crossingsWith(aroundThings);
   const owns = (other) => ({ from, to, label }) => other.from === from && other.to === to && other.label === label;
   // Not its own label: that moves with the arrow, so turning the arrow around it does not free it.
-  const labelsUnder = (arrow) => crossings.filter(lineOf(arrow)).map(({ overLabel }) => overLabel).filter((label) => label !== undefined && !owns(arrow)(label));
-  const namesUnder = (arrow) => crossings.filter(lineOf(arrow)).map(({ overFenceName }) => overFenceName).filter((name) => name !== undefined);
+  const underOf = (arrow, kind) => crossings.filter(lineOf(arrow)).map(({ over }) => over).filter((over) => over.kind === kind);
+  const labelsUnder = (arrow) => underOf(arrow, 'label').filter((label) => !owns(arrow)(label));
+  const namesUnder = (arrow) => underOf(arrow, 'fence name');
   const writtenUnder = (arrow) => [...labelsUnder(arrow), ...namesUnder(arrow)].map(({ box }) => box);
   return turnedAround(aroundThings, boxes, crossingsWith, {
     turning: free(aroundThings).filter((arrow) => writtenUnder(arrow).length > 0),

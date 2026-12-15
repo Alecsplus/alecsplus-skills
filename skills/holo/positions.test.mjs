@@ -62,7 +62,7 @@ test('a line of an arrow without its things, or with bends that are not points, 
 
 test('what the arrows pass over is written by the things an arrow joins and the thing it passes over, and read back as written', () => {
   const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
-  const crossings = [{ from: 'A', to: 'B', over: 'C' }];
+  const crossings = [{ from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } }];
   const markup = positionsMarkup(placeThings(text), text.things, text.arrows, crossings);
   assert.equal(markup.split('\n').filter((line) => line.includes('"kind":"crossing"')).join('\n'), '{"kind":"crossing","from":"A","to":"B","over":"C"}');
   assert.deepEqual(readPositions(svgWith(markup), 'topic.svg').crossings, crossings);
@@ -71,8 +71,8 @@ test('what the arrows pass over is written by the things an arrow joins and the 
 
 test('what passes over a label, or a label over another, is not written: it is said each time, never refused', () => {
   const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|reads| B', 'C --> B');
-  const overLabel = { from: 'A', to: 'B', label: 'reads', box: { x: 0, y: 0, width: 30, height: 18 } };
-  const crossings = [{ from: 'C', to: 'B', overLabel }, { from: 'C', to: 'B', label: 'writes', overLabel }];
+  const over = { kind: 'label', from: 'A', to: 'B', label: 'reads', box: { x: 0, y: 0, width: 30, height: 18 } };
+  const crossings = [{ from: 'C', to: 'B', over }, { from: 'C', to: 'B', label: 'writes', over }];
   assert.doesNotMatch(positionsMarkup(placeThings(text), text.things, text.arrows, crossings), /"kind":"crossing"/);
 });
 

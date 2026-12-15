@@ -283,7 +283,7 @@ test('the page gives what its arrows pass over, once for two arrows between the 
   arrowBetweenAAndB(page, { label: 'becomes' });
   page.arrow([110, 54], [110, 300], { joins: { from: 'A', to: 'B', label: 'is copied to' } });
   page.card(40, 140, 140, 'in the way', { thing: named('C') });
-  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', over: 'C' }, { from: 'A', to: 'B', label: 'becomes', over: 'C' }]);
+  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } }, { from: 'A', to: 'B', label: 'becomes', over: { kind: 'thing', name: 'C' } }]);
   assert.ok(page.drawingFor('topic.excalidraw', page.crossings()).elements.length > 0);
 });
 
@@ -294,7 +294,7 @@ test('the label of an arrow across the border of a fence is given by the page, b
   arrowBetweenAAndB(page, { label: 'becomes' });
   const { x } = labelOn(page, 'becomes');
   page.fence(x + 10, 100, 400, 160, 'the store keeps', { thing: named('F') });
-  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', label: 'becomes', border: 'F' }]);
+  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', label: 'becomes', over: { kind: 'border', fence: 'F' } }]);
   assertSaved(page);
 });
 
@@ -306,7 +306,7 @@ test('an arrow of a text that passes over the name of a fence is given by the pa
   // Through a bend on its straight line, so that it is drawn straight, across the name of the fence.
   page.arrow([500, 120], [-100, 120], { bends: [[200, 120]], joins: { from: 'C', to: 'D' } });
   const { x, y, width, height } = labelOn(page, 'the store keeps');
-  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', overFenceName: { fence: 'F', box: { x, y, width, height } } }]);
+  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', over: { kind: 'fence name', fence: 'F', box: { x, y, width, height } } }]);
   assertSaved(page);
 });
 
@@ -318,7 +318,7 @@ test('an arrow of a text that passes over the label of another is given by the p
   // Through a bend on its straight line, so that it is drawn straight, across the label beside the arrow from A to B.
   page.arrow([400, 177], [-50, 177], { bends: [[175, 177]], joins: { from: 'C', to: 'D' } });
   const { x, y, width, height } = labelOn(page, 'becomes');
-  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', overLabel: { from: 'A', to: 'B', label: 'becomes', box: { x, y, width, height } } }]);
+  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', over: { kind: 'label', from: 'A', to: 'B', label: 'becomes', box: { x, y, width, height } } }]);
   assertSaved(page);
 });
 
@@ -400,7 +400,7 @@ test('the label of an arrow stands on its other side when the other stretch of i
 test('the page says a label that all of its places leave under the line of its own arrow', () => {
   const { page } = withArms('both');
   const [crossing] = page.crossings();
-  assert.deepEqual([crossing.from, crossing.to, crossing.overLabel.from, crossing.overLabel.to, crossing.overLabel.label], ['A', 'B', 'A', 'B', WORDS]);
+  assert.deepEqual([crossing.from, crossing.to, crossing.over.kind, crossing.over.from, crossing.over.to, crossing.over.label], ['A', 'B', 'label', 'A', 'B', WORDS]);
 });
 
 test('arrows drawn together keep their labels clear of the lines of each other, also of those drawn after them', () => {

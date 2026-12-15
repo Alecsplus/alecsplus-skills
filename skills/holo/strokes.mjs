@@ -54,7 +54,8 @@ const rectangleAround = (points) => points.reduce(({ left, right, top, bottom },
 const isApart = (box, rectangle) => box.x + box.width <= rectangle.left || box.x >= rectangle.right
   || box.y + box.height <= rectangle.top || box.y >= rectangle.bottom;
 
-const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
+/** Whether the boxes `one` and `other` share some of their inside: touching borders do not. */
+export const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
   && one.y < other.y + other.height && other.y < one.y + one.height;
 /** Whether the box `inner` stands wholly inside the box `outer`, its border included. */
 export const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
