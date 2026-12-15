@@ -316,12 +316,27 @@ test('the label of an arrow stands on its other side when its own covers a thing
   assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
 });
 
+test('the label of an arrow closed in by a card on each side of the middle of its stretch stands further along the stretch, clear of both and of the fifth of the stretch near each end', () => {
+  const page = holo({ says, sources });
+  const [from, to] = [[100, 54], [100, 700]];
+  page.card(0, 0, 200, 'one row');
+  page.card(0, 700, 200, 'one document');
+  page.card(-100, 340, 180, 'closed');
+  page.card(160, 340, 140, 'closed');
+  page.arrow(from, to, { label: 'becomes' });
+  const label = labelOn(page, 'becomes');
+  const [alongStretch, middle] = [(label.y + label.height / 2 - from[1]) / (to[1] - from[1]), 0.5];
+  assert.ok(alongStretch >= 0.2 && alongStretch <= 0.8 && alongStretch !== middle, JSON.stringify({ alongStretch, label }));
+  assert.ok(label.x + label.width <= 100 || label.x >= 100, JSON.stringify(label));
+  assert.deepEqual(page.crossings(), []);
+});
+
 // An arrow with a long label whose longest stretch is the first, 500 px down the page, its label beside the middle of it, 285 px
 // wide or so; `arms` are the other stretches of the same arrow that come back past it, one on the right of the stretch (a U)
-// or also one on its left.
+// or also one on its left, both as long as the stretch, so that no place along it is free.
 const WORDS = 'a long long long long label that stands beside the stretch';
 const withArms = (...sides) => {
-  const path = { right: [[100, -100], [100, 400], [250, 400], [250, 50]], both: [[-50, 200], [-50, -100], [100, -100], [100, 400], [250, 400], [250, 50]] };
+  const path = { right: [[100, -100], [100, 400], [250, 400], [250, 50]], both: [[-50, 350], [-50, -100], [100, -100], [100, 400], [250, 400], [250, -50]] };
   const [from, ...rest] = path[sides[0]];
   const page = holo({ says, sources });
   // The ends land on a card each.
@@ -336,7 +351,7 @@ test('the label of an arrow stands on its other side when the other stretch of i
   assert.equal(passingOver(line)(labelOn(page, WORDS)), false);
 });
 
-test('the page says a label that both of its places leave under the line of its own arrow', () => {
+test('the page says a label that all of its places leave under the line of its own arrow', () => {
   const { page } = withArms('both');
   const [crossing] = page.crossings();
   assert.deepEqual([crossing.from, crossing.to, crossing.overLabel.from, crossing.overLabel.to, crossing.overLabel.label], ['A', 'B', 'A', 'B', WORDS]);
