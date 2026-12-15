@@ -59,7 +59,7 @@ test('what an arrow passes over is judged on the arc the page draws, not on the 
   assert.deepEqual(over, ['K']);
 });
 
-test('the line of an arrow passes over the label of another arrow, never over its own; a label over the label of an arrow before it is said', () => {
+test('the line of an arrow passes over a label, its own too; a label over the label of an arrow before it is said', () => {
   const at = (x, y) => ({ x, y, width: 50, height: 50 });
   const things = [['A', at(0, 0)], ['B', at(350, 0)], ['C', at(175, -250)], ['D', at(175, 200)]]
     .map(([name, box]) => ({ name, kind: 'card', fence: null, box }));
@@ -69,7 +69,7 @@ test('the line of an arrow passes over the label of another arrow, never over it
   const named = ({ from, to }) => `${from}-${to}`;
   const said = crossingsAmong(things, [across, down])
     .map(({ arrow, part, over }) => `${named(arrow)} ${part} over ${over.kind === 'label' ? `label ${named(over.arrow)}` : over.name}`);
-  assert.deepEqual(said, ['A-B line over label C-D', 'C-D line over label A-B', 'C-D label over label A-B']);
+  assert.deepEqual(said, ['A-B line over label A-B', 'A-B line over label C-D', 'C-D line over label A-B', 'C-D line over label C-D', 'C-D label over label A-B']);
 });
 
 test('a box is covered by what an arrow may not pass over, the boxes of labels and the lines drawn; not by a fence, nor by what only touches it', () => {

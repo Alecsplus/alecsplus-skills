@@ -109,7 +109,7 @@ export const isOverThing = ({ label, over }) => label === undefined && over !== 
 /**
  * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
  * arrow joins and of the thing it passes over; `[{ from, to, overLabel: { from, to, label, box } }]` when it passes over
- * the label of another arrow, named by that arrow, and `[{ from, to, label, overLabel }]` when its label covers the label
+ * a label, its own arrow's too, named by the arrow it belongs to, and `[{ from, to, label, overLabel }]` when its label covers the label
  * of an arrow drawn before it. Two arrows between the same things passing over the same thing are one.
  */
 export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => named)

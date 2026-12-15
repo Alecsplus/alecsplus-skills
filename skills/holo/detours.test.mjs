@@ -39,3 +39,9 @@ test('an arrow that passes over the label of another on the whole page is turned
   assert.deepEqual(detoured(ring, boxes, page(() => false))[2].bends, [[110, 310]]);
   assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, []);
 });
+
+test('an arrow whose line passes over its own label is not turned around it: the label moves with the arrow', () => {
+  const own = { from: 'C', to: 'A', label: 'writes', box: { x: 200, y: 300, width: 60, height: 20 } };
+  const page = (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => (bends.length === 0 ? [{ from: 'C', to: 'A', overLabel: own }] : []));
+  assert.deepEqual(detoured(ring.map((arrow) => (arrow.from === 'C' ? { ...arrow, label: 'writes' } : arrow)), boxes, page)[2].bends, []);
+});

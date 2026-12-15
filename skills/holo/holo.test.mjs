@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawnLine } from './drawn-line.mjs';
-import { strokesOf, crosses } from './strokes.mjs';
+import { strokesOf, crosses, passingOver } from './strokes.mjs';
 import { holo, cardHeight, cardWidth, personParts, claudeParts, legendSize } from './holo.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
@@ -314,6 +314,32 @@ test('the label of an arrow stands on its other side when its own covers a thing
   overLabel.arrow([110, 54], [110, 300], { label: 'is copied to' });
   const [first, second] = ['becomes', 'is copied to'].map((content) => labelOn(overLabel, content));
   assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
+});
+
+// An arrow with a long label whose longest stretch is the first, 500 px down the page, its label beside the middle of it, 285 px
+// wide or so; `arms` are the other stretches of the same arrow that come back past it, one on the right of the stretch (a U)
+// or also one on its left.
+const WORDS = 'a long long long long label that stands beside the stretch';
+const withArms = (...sides) => {
+  const path = { right: [[100, -100], [100, 400], [250, 400], [250, 50]], both: [[-50, 200], [-50, -100], [100, -100], [100, 400], [250, 400], [250, 50]] };
+  const [from, ...rest] = path[sides[0]];
+  const page = holo({ says, sources });
+  // The ends land on a card each.
+  [from, rest.at(-1)].forEach(([x, y]) => page.card(x - 40, y - 20, 80, 'end'));
+  page.arrow(from, rest.pop(), { bends: rest, label: WORDS, joins: { from: 'A', to: 'B', label: WORDS } });
+  return { page, line: drawnLine(path[sides[0]]) };
+};
+
+test('the label of an arrow stands on its other side when the other stretch of its own line covers a place', () => {
+  const { page, line } = withArms('right');
+  assert.deepEqual(page.crossings(), []);
+  assert.equal(passingOver(line)(labelOn(page, WORDS)), false);
+});
+
+test('the page says a label that both of its places leave under the line of its own arrow', () => {
+  const { page } = withArms('both');
+  const [crossing] = page.crossings();
+  assert.deepEqual([crossing.from, crossing.to, crossing.overLabel.from, crossing.overLabel.to, crossing.overLabel.label], ['A', 'B', 'A', 'B', WORDS]);
 });
 
 test('arrows drawn together keep their labels clear of the lines of each other, also of those drawn after them', () => {

@@ -217,8 +217,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * Where the label `content` of the arrow along `path` stands: of the two places beside it (`labelBoxes`, drawn-line.mjs),
-   * the first that covers no thing an arrow may not pass over and no label drawn before it, and that the line of no other
-   * arrow passes over, `passing` being what each of those lines passes over (`passingOver`, strokes.mjs); else the first.
+   * the first that covers no thing an arrow may not pass over and no label drawn before it, and that no line on the page
+   * passes over, its own arrow's too, `passing` being what each of those lines passes over (`passingOver`, strokes.mjs);
+   * else the first.
    */
   function labelPlace(path, content, passing) {
     const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
@@ -228,13 +229,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * Arrows drawn together, in order, each `{ from, to, ...options }` as `arrow` takes it: the label of each keeps clear of
-   * the lines of the arrows on the page and of all of these, also of those drawn after it.
+   * the lines of the arrows on the page and of all of these, its own and those drawn after it.
    */
   function arrows(list) {
     const lines = list.map(({ from, to, bends = [] }) => drawnLine([from, ...bends, to]));
     const passing = [...marks.filter(({ kind }) => kind === 'arrow').map(({ line }) => line), ...lines].map(passingOver);
-    const drawnBefore = passing.length - lines.length;
-    list.forEach((one, index) => drawArrow(one, lines[index], passing.filter((_, at) => at !== drawnBefore + index)));
+    list.forEach((one, index) => drawArrow(one, lines[index], passing));
   }
 
   /**

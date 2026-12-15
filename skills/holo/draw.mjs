@@ -10,7 +10,7 @@
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
 // nothing of a thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
-// (`dropped bends:`), each arrow that passes over a thing it does not join or the label of another arrow, each label over
+// (`dropped bends:`), each arrow that passes over a thing it does not join or over a label, its own too, each label over
 // another, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
