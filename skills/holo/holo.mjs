@@ -216,10 +216,10 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /**
-   * Where the label `content` of the arrow along `path` stands: of the two places beside it (`labelBoxes`, drawn-line.mjs),
-   * the first that covers no thing an arrow may not pass over and no label drawn before it, and that no line on the page
-   * passes over, its own arrow's too, `passing` being what each of those lines passes over (`passingOver`, strokes.mjs);
-   * else the first.
+   * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
+   * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over and no label
+   * drawn before it, and that no line on the page passes over, its own arrow's too, `passing` being what each of those
+   * lines passes over (`passingOver`, strokes.mjs); else the first, by the middle of the stretch.
    */
   function labelPlace(path, content, passing) {
     const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import rough from './vendor/rough.esm.mjs';
-import { drawnLine, handDrawnPoints, labelBoxes, longestStretchIndex } from './drawn-line.mjs';
+import { drawnLine, drawnStretch, handDrawnPoints, labelBoxes, longestStretchIndex } from './drawn-line.mjs';
 import { passingOver } from './strokes.mjs';
 
 // The curve rough.js draws through the points of an arrow with roundness (render.mjs, and Excalidraw), with no tremble:
@@ -38,27 +38,29 @@ test('the longest stretch of a path is the first of those equally long', () => {
 });
 
 const size = { width: 60, height: 20 };
+// The two places by the middle of the stretch, which the places further along follow.
+const byTheMiddle = (path) => labelBoxes(path, size).slice(0, 2);
 
 test('the label of an arrow across with no bends stands 8 px from the middle of the straight line between its ends, on the side the arc does not bow to, else 8 px past the arc', () => {
-  assert.deepEqual(labelBoxes([[0, 0], [900, 0]], size), [{ x: 420, y: 8, ...size }, { x: 420, y: -36 - 8 - 20, ...size }]);
-  assert.deepEqual(labelBoxes([[900, 0], [0, 0]], size), [{ x: 420, y: -8 - 20, ...size }, { x: 420, y: 36 + 8, ...size }]);
+  assert.deepEqual(byTheMiddle([[0, 0], [900, 0]]), [{ x: 420, y: 8, ...size }, { x: 420, y: -36 - 8 - 20, ...size }]);
+  assert.deepEqual(byTheMiddle([[900, 0], [0, 0]]), [{ x: 420, y: -8 - 20, ...size }, { x: 420, y: 36 + 8, ...size }]);
 });
 
 test('the label of an arrow down the page with no bends stands 14 px beside the middle of the straight line between its ends, right then left, past the arc on the side it bows to', () => {
-  assert.deepEqual(labelBoxes([[0, 0], [0, 900]], size), [{ x: 36 + 14, y: 450 - 10, ...size }, { x: -14 - 60, y: 450 - 10, ...size }]);
-  assert.deepEqual(labelBoxes([[0, 900], [0, 0]], size), [{ x: 14, y: 450 - 10, ...size }, { x: -36 - 14 - 60, y: 450 - 10, ...size }]);
+  assert.deepEqual(byTheMiddle([[0, 0], [0, 900]]), [{ x: 36 + 14, y: 450 - 10, ...size }, { x: -14 - 60, y: 450 - 10, ...size }]);
+  assert.deepEqual(byTheMiddle([[0, 900], [0, 0]]), [{ x: 14, y: 450 - 10, ...size }, { x: -36 - 14 - 60, y: 450 - 10, ...size }]);
 });
 
 test('the label of an arrow with bends whose longest stretch goes down the page stands 14 px beside the middle of it as drawn, right then left', () => {
   const path = [[200, 30], [300, 30], [300, 330], [200, 330]];
   const [x, y] = drawnLine(path)[1 * 16 + 8];
-  assert.deepEqual(labelBoxes(path, size), [{ x: x + 14, y: y - 10, ...size }, { x: x - 14 - 60, y: y - 10, ...size }]);
+  assert.deepEqual(byTheMiddle(path), [{ x: x + 14, y: y - 10, ...size }, { x: x - 14 - 60, y: y - 10, ...size }]);
 });
 
 test('the label of an arrow with bends whose longest stretch goes across stands 8 px above the middle of it as drawn, else below', () => {
   const path = [[0, 30], [300, 30], [300, 130], [0, 130]];
   const [x, y] = drawnLine(path)[0 * 16 + 8];
-  assert.deepEqual(labelBoxes(path, size), [{ x: x - 30, y: y - 8 - 20, ...size }, { x: x - 30, y: y + 8, ...size }]);
+  assert.deepEqual(byTheMiddle(path), [{ x: x - 30, y: y - 8 - 20, ...size }, { x: x - 30, y: y + 8, ...size }]);
 });
 
 test('the drawn line of the stretch a label stands by passes over neither of its places, whichever way the stretch goes', () => {
@@ -76,11 +78,19 @@ test('the drawn line of the stretch a label stands by passes over neither of its
       const bendingBothWays = [plus(start, leg), start, end, plus(end, leg, -1)];
       for (const path of [noBends, bendingOneWay, bendingBothWays]) {
         const index = longestStretchIndex(path);
-        const line = path.length > 2 ? drawnLine(path).slice(index * 16, (index + 1) * 16 + 1) : drawnLine(path);
+        const line = drawnStretch(path, index);
         for (const label of [size, { width: 200, height: 40 }]) {
           labelBoxes(path, label).forEach((place) => assert.ok(!passingOver(line)(place), `${degrees}°, ${length} px, ${path.length - 2} bends: ${JSON.stringify(place)}`));
         }
       }
     }
   }
+});
+
+test('after the two places by the middle of the stretch a label has the places further along it, at 0.3, 0.7, 0.2 and 0.8 of the way, each on the two sides, never in the fifth near an end', () => {
+  const path = [[0, 0], [0, 900]];
+  const [first, second, ...further] = labelBoxes(path, size);
+  assert.deepEqual([first, second], [{ x: 36 + 14, y: 450 - 10, ...size }, { x: -14 - 60, y: 450 - 10, ...size }]);
+  assert.deepEqual(further.map(({ y }) => (y + size.height / 2) / 900), [0.3, 0.3, 0.7, 0.7, 0.2, 0.2, 0.8, 0.8]);
+  assert.deepEqual(further.map(({ x }) => x < 0), [false, true, false, true, false, true, false, true]);
 });

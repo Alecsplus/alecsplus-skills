@@ -105,8 +105,9 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 // 244 before the first drawing turned arrows around things.
 const CROSSED_AT_MOST = 68;
 // How many have a label over another, or an arrow over a label, that neither its other side nor a detour took away:
-// 147 with labels only on their free side, before the first drawing turned arrows around them.
-const LABELS_CROSSED_AT_MOST = 111;
+// 147 with labels only on their free side, before the first drawing turned arrows around them; 107 before a label with no
+// free place by the middle of its arrow went on along it.
+const LABELS_CROSSED_AT_MOST = 71;
 
 test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered', () => {
   let crossed = 0;
@@ -727,9 +728,10 @@ test('an arrow the text adds over the label of another arrow is drawn and said, 
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
     const { boxes } = placesIn(join(directory, 'store.svg'));
     // A and B on one row, C above the middle between them and D below it: the arrow from C to D passes over the label
-    // of the arrow from A to B, which stands below the middle of it.
-    const middle = (boxes.get('A').width + 600) / 2;
-    const moves = [['A', 0, 300], ['B', 600, 300], ['C', middle - boxes.get('C').width / 2, 0], ['D', middle - boxes.get('D').width / 2, 600]];
+    // of the arrow from A to B, which stands below the middle of it: the arrows are close enough that the places further
+    // along its stretch are covered too.
+    const middle = (boxes.get('A').width + 330) / 2;
+    const moves = [['A', 0, 300], ['B', 330, 300], ['C', middle - boxes.get('C').width / 2, 0], ['D', middle - boxes.get('D').width / 2, 600]];
     assert.equal(run(directory, drawPath, 'store.holo.md', ...moves.flatMap(([name, x, y]) => ['--move', name, `${x}`, `${y}`]), '--no-png').status, 0);
     write('store', ...cards, 'A -->|is read every night by| B', 'C --> D');
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');

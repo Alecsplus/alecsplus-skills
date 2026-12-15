@@ -16,6 +16,9 @@ const STEPS = 16;
 // down the page.
 const LABEL_GAP = 8;
 const LABEL_BESIDE = 14;
+// Where along its stretch, from its start, a label stands when the places by the middle are closed, nearest the middle
+// first; never in the fifth of the stretch near an end, where it would look the card's.
+const LABEL_SLIDES = [0.3, 0.7, 0.2, 0.8];
 
 const lengthOf = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
 
@@ -65,25 +68,34 @@ export function drawnLine(path) {
   })];
 }
 
+/** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
+export function drawnStretch(path, index) {
+  const line = drawnLine(path);
+  return path.length > 2 ? line.slice(index * STEPS, (index + 1) * STEPS + 1) : line;
+}
+
 /**
- * The two places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of
- * `width` × `height`, the one it takes when nothing is in the way first; by the longest stretch of the arrow, on its two
- * sides, square to the straight line between the two points of the stretch, whichever way it goes: 14 px from it, the
- * side toward the right of the page first, when it goes down the page more than across; 8 px when it goes across, the
- * upper side first with bends, else the side the arc does not bow to.
- * With bends the label stands by the middle of that stretch as the page draws it, which strays from the straight line
- * by as much as the curve through the bends swings out. With no bends it stands by the middle of the straight line
- * between the ends; the arc stays on one side of that line, bowing most at its middle: on that side the label stands as
- * far again, past the arc. Where the drawn line of the stretch (with no bends, the whole arc) still passes over a place,
- * as a curve that bends toward it does, the place goes on along its side until it stands as far past the line: the drawn
- * line never passes over it, whatever its length.
+ * The places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of `width` ×
+ * `height`, the one it takes when nothing is in the way first; all by the longest stretch of the arrow, on its two sides,
+ * square to the straight line between the two points of the stretch, whichever way it goes: 14 px from it, the side toward
+ * the right of the page first, when it goes down the page more than across; 8 px when it goes across, the upper side first
+ * with bends, else the side the arc does not bow to.
+ * The first two stand by the middle of the stretch. With bends that is the middle as the page draws it, which strays from
+ * the straight line by as much as the curve through the bends swings out. With no bends it is the middle of the straight
+ * line between the ends; the arc stays on one side of that line, bowing most at its middle: on that side the label stands
+ * as far again, past the arc. Where the drawn line of the stretch (with no bends, the whole arc) still passes over a
+ * place, as a curve that bends toward it does, the place goes on along its side until it stands as far past the line: the
+ * drawn line never passes over any of them, whatever its length.
+ * The others stand further along the same stretch, `LABEL_SLIDES` of the way from its start, the nearest to the middle
+ * first and each on the two sides: a label that both places by the middle leave covered goes on along its arrow, where it
+ * still says whose it is and does not look the card's.
  */
 export function labelBoxes(path, { width, height }) {
   const bends = path.length > 2;
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-  const line = bends ? drawnLine(path).slice(index * STEPS, (index + 1) * STEPS + 1) : drawnLine(path);
+  const line = drawnStretch(path, index);
   const [x, y] = bends ? line[STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);
@@ -91,10 +103,13 @@ export function labelBoxes(path, { width, height }) {
   const leftFirst = steep ? left[0] > 0 : bends && left[1] < 0;
   const gap = steep ? LABEL_BESIDE : LABEL_GAP;
   const passing = passingOver(line);
-  return (leftFirst ? [left, right] : [right, left]).map((away) => {
-    const placed = (distance) => ({ x: x + away[0] * distance - width / 2, y: y + away[1] * distance - height / 2, width, height });
+  const sides = leftFirst ? [left, right] : [right, left];
+  const besideAt = (share) => sides.map((away) => {
+    const [alongX, alongY] = [x + (end[0] - start[0]) * (share - 0.5), y + (end[1] - start[1]) * (share - 0.5)];
+    const placed = (distance) => ({ x: alongX + away[0] * distance - width / 2, y: alongY + away[1] * distance - height / 2, width, height });
     const distance = gap + Math.max(0, bowX * away[0] + bowY * away[1]) + Math.abs(away[0]) * width / 2 + Math.abs(away[1]) * height / 2;
     const beside = placed(distance);
     return passing(beside) ? placed(distance + distanceToClear(line, beside, away) + gap) : beside;
   });
+  return [0.5, ...LABEL_SLIDES].flatMap(besideAt);
 }
