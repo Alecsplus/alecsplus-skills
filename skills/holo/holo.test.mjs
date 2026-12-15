@@ -283,11 +283,20 @@ test('the page gives what its arrows pass over, once for two arrows between the 
   arrowBetweenAAndB(page, { label: 'becomes' });
   page.arrow([110, 54], [110, 300], { joins: { from: 'A', to: 'B', label: 'is copied to' } });
   page.card(40, 140, 140, 'in the way', { thing: named('C') });
-  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', over: 'C' }]);
+  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', over: 'C' }, { from: 'A', to: 'B', label: 'becomes', over: 'C' }]);
   assert.ok(page.drawingFor('topic.excalidraw', page.crossings()).elements.length > 0);
 });
 
 const labelOn = (page, content) => page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === content);
+
+test('the label of an arrow across the border of a fence is given by the page, by its words and its arrow, and is not refused', () => {
+  const page = holo({ says, sources });
+  arrowBetweenAAndB(page, { label: 'becomes' });
+  const { x } = labelOn(page, 'becomes');
+  page.fence(x + 10, 100, 400, 160, 'the store keeps', { thing: named('F') });
+  assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', label: 'becomes', border: 'F' }]);
+  assertSaved(page);
+});
 
 test('an arrow of a text that passes over the label of another is given by the page, by the arrow that label belongs to, and is not refused', () => {
   const page = holo({ says, sources });

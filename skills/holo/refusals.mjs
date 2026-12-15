@@ -11,15 +11,14 @@
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
 import { fencesAround } from './fences.mjs';
-import { crossingsAmong } from './strokes.mjs';
+import { contains, crossesBorder, crossingsAmong } from './strokes.mjs';
 
 const ARROW_REACH = 12;
 
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
 const overlaps = (first, second) => first.x < second.x + second.width && second.x < first.x + first.width
   && first.y < second.y + second.height && second.y < first.y + first.height;
-const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
-  && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 const holds = (box, [x, y]) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
@@ -57,7 +56,7 @@ function overlappingCards({ marks }) {
 
 function cardsCrossingFences({ marks }) {
   return ofKind(marks, 'card').flatMap((card) => ofKind(marks, 'fence')
-    .filter((fence) => overlaps(card.box, fence.box) && !contains(fence.box, card.box))
+    .filter((fence) => crossesBorder(card.box, fence.box))
     .map((fence) => ({ problem: `card "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
 }
 
@@ -74,11 +73,20 @@ const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"
 // The label of an arrow of a text by the arrow it belongs to: the names of the two things it joins and its words.
 const labelOf = ({ from, to, mark }) => ({ from, to, label: mark.joins.label });
 
+// What a crossing passes over, by kind, as `crossingNamed` names it: a label by the arrow it belongs to and where it stands,
+// a fence by the name of the fence whose border a label stands across, any other thing by its name.
+const OVER_NAMED = {
+  label: (over) => ({ overLabel: { ...labelOf(over.arrow), box: over.box } }),
+  fence: (over) => ({ border: over.name }),
+};
+const thingNamed = (over) => ({ over: over.name });
+
 // A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
-// over the thing named `over`, or over the label `overLabel`, which also says where that label stands (`box`).
+// over the thing named `over`, over the label `overLabel`, which also says where that label stands (`box`), or across
+// the border of the fence named `border`.
 const crossingNamed = ({ arrow, part, over }) => ({
   ...(part === 'label' ? labelOf(arrow) : { from: arrow.from, to: arrow.to }),
-  ...(over.kind === 'label' ? { overLabel: { ...labelOf(over.arrow), box: over.box } } : { over: over.name }),
+  ...(OVER_NAMED[over.kind] ?? thingNamed)(over),
 });
 
 // Each arrow of a text, or its label, that passes over what it does not join, as `crossingsAmong` (strokes.mjs) judges
@@ -98,7 +106,7 @@ function crossingMarks(marks) {
 
 // Two crossings are the same when they name the same: where a label stands is not a name.
 const sameLabel = (one, other) => one === other || (one !== undefined && other !== undefined && ['from', 'to', 'label'].every((key) => one[key] === other[key]));
-export const sameCrossing = (one) => (other) => ['from', 'to', 'label', 'over'].every((key) => one[key] === other[key]) && sameLabel(one.overLabel, other.overLabel);
+export const sameCrossing = (one) => (other) => ['from', 'to', 'label', 'over', 'border'].every((key) => one[key] === other[key]) && sameLabel(one.overLabel, other.overLabel);
 
 /**
  * Whether a crossing `crossingsOf` gives is the line of an arrow over a thing: the only one a drawing is refused for and
@@ -109,8 +117,9 @@ export const isOverThing = ({ label, over }) => label === undefined && over !== 
 /**
  * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
  * arrow joins and of the thing it passes over; `[{ from, to, overLabel: { from, to, label, box } }]` when it passes over
- * a label, its own arrow's too, named by the arrow it belongs to, and `[{ from, to, label, overLabel }]` when its label covers the label
- * of an arrow drawn before it. Two arrows between the same things passing over the same thing are one.
+ * a label, its own arrow's too, named by the arrow it belongs to; `[{ from, to, label, over }]` when its label stands over a
+ * thing, `[{ from, to, label, overLabel }]` over the label of an arrow drawn before it and `[{ from, to, label, border }]`
+ * across the border of a fence. Two arrows between the same things passing over the same thing are one.
  */
 export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => named)
   .filter((crossing, index, crossings) => crossings.findIndex(sameCrossing(crossing)) === index);

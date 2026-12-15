@@ -144,8 +144,11 @@ const provisional = (where) => `in a provisional place ${where}`;
 // A label by its words and the arrow it belongs to: two arrows can have the same words.
 const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
 
+// What an arrow or its label passes over: a thing by its name, the border of a fence, a label by its words and its arrow.
+const overSaid = ({ over, overLabel, border }) => over ?? (border === undefined ? labelSaid(overLabel) : `the border of ${border}`);
+
 /** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
-export const crossingSaid = ({ from, to, label, over, overLabel }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${over ?? labelSaid(overLabel)}`;
+export const crossingSaid = ({ from, to, label, ...over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
 // What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
 // then of each arrow passing over a thing or a label, and each label over another, by `crossingsOf` (refusals.mjs).
 const SAYS = {

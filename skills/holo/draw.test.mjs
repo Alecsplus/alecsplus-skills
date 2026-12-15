@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawText, drawingOf } from './draw.mjs';
+import { crossingSaid, drawText, drawingOf } from './draw.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
@@ -104,10 +104,11 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 // How many of the 1000 generated texts have, at the first drawing, an arrow passing over a thing no detour took it around:
 // 244 before the first drawing turned arrows around things.
 const CROSSED_AT_MOST = 68;
-// How many have a label over another, or an arrow over a label, that neither its other side nor a detour took away:
-// 147 with labels only on their free side, before the first drawing turned arrows around them; 107 before a label with no
-// free place by the middle of its arrow went on along it.
-const LABELS_CROSSED_AT_MOST = 71;
+// How many have a label over another, over a thing or across the border of a fence, or an arrow over a label, that
+// neither its other side nor a detour took away: 147 with labels only on their free side, before the first drawing
+// turned arrows around them; 107 before a label with no free place by the middle of its arrow went on along it; 71 when
+// a label over a thing or across the border of a fence was not said.
+const LABELS_CROSSED_AT_MOST = 135;
 
 test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered', () => {
   let crossed = 0;
@@ -719,6 +720,19 @@ test('the first drawing of evolvo has no label over another and no arrow over a 
   const labels = elements.filter(({ type, fontSize }) => type === 'text' && fontSize === 14);
   const overlapping = labels.flatMap((label, index) => labels.slice(index + 1).filter((other) => !apart(label, other)).map((other) => `${label.text} on ${other.text}`));
   assert.deepEqual(overlapping, []);
+});
+
+test('the command says a label over the border of a fence or over a thing by its words and its arrow', () => {
+  assert.equal(crossingSaid({ from: 'runner', to: 'personaggio', label: 'legge', border: 'repo' }), 'crosses: label "legge" of runner → personaggio over the border of repo');
+  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', over: 'C' }), 'crosses: label "becomes" of A → B over C');
+});
+
+test('the first drawing of evolvo has no label across the border of a fence', () => {
+  const { text, places: { boxes }, elements } = drawn(textOf(...EVOLVO));
+  const labels = elements.filter(({ type, fontSize }) => type === 'text' && fontSize === 14);
+  const across = text.things.filter(({ kind }) => kind === 'fence').flatMap(({ name }) => labels
+    .filter((label) => !apart(label, boxes.get(name)) && !holds(boxes.get(name), label)).map((label) => `${label.text} on ${name}`));
+  assert.deepEqual(across, []);
 });
 
 test('an arrow the text adds over the label of another arrow is drawn and said, by the words of that label and its arrow', () => {
