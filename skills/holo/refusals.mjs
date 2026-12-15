@@ -12,13 +12,11 @@
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
 
 import { fencesAround } from './fences.mjs';
-import { contains, crossesBorder, crossingsAmong } from './strokes.mjs';
+import { contains, crossesBorder, crossingsAmong, overlaps } from './strokes.mjs';
 
 const ARROW_REACH = 12;
 
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
-const overlaps = (first, second) => first.x < second.x + second.width && second.x < first.x + first.width
-  && first.y < second.y + second.height && second.y < first.y + first.height;
 
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 const holds = (box, [x, y]) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
