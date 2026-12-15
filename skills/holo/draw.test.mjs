@@ -786,3 +786,19 @@ test('the label of an arrow with bends stands above its longest stretch, or besi
   const downLabel = textNamed(down, 'becomes');
   assert.ok(downLabel.x > nearRight && downLabel.y > aMiddle && downLabel.y + downLabel.height < bMiddle, 'beside the stretch down the column, between its ends');
 });
+
+test('a first drawing with a --move turns no arrow around the place a thing was moved away from', () => {
+  const read = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|becomes| B', 'B -->|is copied to| C', 'C -->|invalidates the row| A'));
+  const { text, places, crossings } = drawingOf(read, undefined, { moves: [{ name: 'B', x: 600, y: 140, size: [] }] }, 'ring.svg', 'the text ring.holo.md');
+  const closing = text.arrows.find(({ from, to }) => from === 'C' && to === 'A');
+  assert.equal(places.boxes.get('B').x, 600);
+  assert.deepEqual(closing.bends, [], 'C to A goes straight up the column B left');
+  assert.deepEqual(crossings, []);
+});
+
+test('a first drawing with a --move turns around the thing moved onto the way of an arrow, since a detour frees it', () => {
+  const read = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|becomes| B'));
+  const { text, crossings } = drawingOf(read, undefined, { moves: [{ name: 'C', x: 64, y: 82, size: [] }] }, 'ring.svg', 'the text ring.holo.md');
+  assert.equal(text.arrows[0].bends.length, 1, 'A to B bends around C');
+  assert.deepEqual(crossings, []);
+});
