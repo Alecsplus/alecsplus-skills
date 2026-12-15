@@ -78,12 +78,12 @@ export const covers = (box, { things, labels, passing }) => [...things.filter(({
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
  * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join
- * or over the label of another arrow, `{ kind: 'label', box, arrow }`; then the label of an arrow (`part` 'label') over the
+ * or over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`; then the label of an arrow (`part` 'label') over the
  * label of an arrow before it. `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
  * the points of the line the page draws for it (`drawnLine`, drawn-line.mjs) and the box its label is drawn in (none:
  * no label); `things` are `{ name, kind, fence, box }`, with the name of the
  * fence the text puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things, what stands in
- * a fence it joins, at any depth, and its own label: it passes over none of them.
+ * a fence it joins, at any depth: it passes over none of them.
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
@@ -92,9 +92,8 @@ export function crossingsAmong(things, arrows) {
   const obstacles = [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)), ...labels];
   const lines = arrows.flatMap((arrow) => {
     const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
-    const joined = (over) => (over.kind === 'label' ? over.arrow === arrow : joinsThing(over.name));
     const passesOver = passingOver(arrow.line);
-    return obstacles.filter((over) => !joined(over) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
+    return obstacles.filter((over) => (over.kind === 'label' || !joinsThing(over.name)) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
   });
   const coveredLabels = labels.flatMap((label, index) => labels.slice(0, index).filter((before) => overlaps(label.box, before.box))
     .map((over) => ({ arrow: label.arrow, part: 'label', over })));

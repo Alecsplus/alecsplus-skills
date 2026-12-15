@@ -8,7 +8,7 @@
 // only ones whose lines move with it since they stand side by side (arrow-ends.mjs); then those that pass over the label
 // of another arrow go around it, judged on the page of those arrows and of the arrows whose labels it passes over, and
 // the detour so found is kept only when the whole page finds it clean too: a turned arrow takes its label with it, and
-// every label keeps clear of every line (holo.mjs). The whole page costs as many arrows as the drawing has, so it judges
+// every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it judges
 // one detour for each arrow at most; judging every detour on it leaves more arrows over things and takes twice the time.
 import { pairOf } from './arrow-ends.mjs';
 import { bounds } from './layout.mjs';
@@ -69,8 +69,9 @@ export function detoured(arrows, boxes, crossingsWith, fixed = []) {
   const free = (all) => all.filter((arrow) => !fixed.includes(arrow));
   const aroundThings = turnedAround(arrows, boxes, crossingsWith, { turning: free(arrows), nearOf: (arrow) => pageAround(arrow) });
   const overLabels = crossingsWith(aroundThings).filter(({ overLabel }) => overLabel !== undefined);
-  const labelsUnder = (arrow) => overLabels.filter(lineOf(arrow)).map(({ overLabel }) => overLabel);
   const owns = (other) => ({ from, to, label }) => other.from === from && other.to === to && other.label === label;
+  // Not its own label: that moves with the arrow, so turning the arrow around it does not free it.
+  const labelsUnder = (arrow) => overLabels.filter(lineOf(arrow)).map(({ overLabel }) => overLabel).filter((label) => !owns(arrow)(label));
   return turnedAround(aroundThings, boxes, crossingsWith, {
     turning: free(aroundThings).filter((arrow) => labelsUnder(arrow).length > 0),
     nearOf: (arrow) => pageAround(arrow, (other) => labelsUnder(arrow).some(owns(other))),
