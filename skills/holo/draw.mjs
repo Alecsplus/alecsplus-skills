@@ -143,6 +143,9 @@ function fixedIn({ thing, bend, handed }) {
 const provisional = (where) => `in a provisional place ${where}`;
 // A label by its words and the arrow it belongs to: two arrows can have the same words.
 const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
+
+/** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
+export const crossingSaid = ({ from, to, label, over, overLabel }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${over ?? labelSaid(overLabel)}`;
 // What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
 // then of each arrow passing over a thing or a label, and each label over another, by `crossingsOf` (refusals.mjs).
 const SAYS = {
@@ -153,7 +156,7 @@ const SAYS = {
   moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
   news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
   dropped: ({ from, to, label }) => [`dropped bends: arrow ${from} → ${to}${label === undefined ? '' : ` labelled "${label}"`}`],
-  crosses: ({ from, to, label, over, overLabel }) => [`crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${over ?? labelSaid(overLabel)}`],
+  crosses: (crossing) => [crossingSaid(crossing)],
 };
 
 /**
