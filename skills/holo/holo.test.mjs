@@ -348,18 +348,33 @@ test('the label of an arrow stands on its other side when its own would stand on
   assert.ok(moved.x + moved.width <= 100, JSON.stringify(moved));
 });
 
-test('the label of an arrow with no free place stands over the name of a fence rather than over a thing', () => {
+test('the label of an arrow with no free place stands across the border of a fence rather than over the name of one or a thing', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'one row');
   page.card(0, 300, 200, 'one document');
-  // Every place beside the arrow under a slot, but one on its left, which the name of a fence covers.
+  // Every place beside the arrow under a slot, but one on its left, which the name of a fence covers, and the places on its
+  // right, which the border of a fence crosses.
+  page.slot(-100, 60, 190, 100, 'above');
+  page.slot(-100, 210, 190, 85, 'below');
+  page.fence(20, 162, 70, 40, 'the store keeps');
+  page.fence(150, 100, 200, 160, 'the other store');
+  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  const moved = labelOn(page, 'becomes');
+  assert.ok(moved.x >= 100, JSON.stringify(moved));
+});
+
+test('the label of an arrow with no free place and none across only a line stands over the first place, by the middle of its stretch', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'one row');
+  page.card(0, 300, 200, 'one document');
+  // Every place beside the arrow under a thing or the name of a fence.
   page.slot(110, 60, 120, 235, 'right');
   page.slot(-100, 60, 190, 100, 'above');
   page.slot(-100, 210, 190, 85, 'below');
   page.fence(20, 162, 70, 40, 'the store keeps');
   page.arrow([100, 54], [100, 300], { label: 'becomes' });
   const moved = labelOn(page, 'becomes');
-  assert.ok(moved.x + moved.width <= 100 && moved.y > 160 && moved.y < 210, JSON.stringify(moved));
+  assert.ok(moved.x >= 100 && moved.y + moved.height / 2 === 177, JSON.stringify(moved));
 });
 
 test('the label of an arrow closed in by a card on each side of the middle of its stretch stands further along the stretch, clear of both and of the fifth of the stretch near each end', () => {

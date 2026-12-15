@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
-import { covers, passingOver } from './strokes.mjs';
+import { covers, coversWritten, passingOver } from './strokes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
@@ -220,15 +220,14 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over, no name of a
    * fence and no label drawn before it, that stands across the border of no fence, and that no line on the page passes
    * over, its own arrow's too, `passing` being what each of those lines passes over (`covers`, strokes.mjs); else the
-   * first that would be so but for the names of fences, since over a name a label hides a word and over the rest a thing
-   * or a line; else the first, by the middle of the stretch.
+   * first that only lines cover, the border of a fence or a line of an arrow, since a label with a line over it is still
+   * read and one over a word, a thing or another label is not (`coversWritten`); else the first, by the middle of the stretch.
    */
   function labelPlace(path, content, passing) {
     const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
     const labels = marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
-    const clearOf = (things) => (place) => !covers(place, { things, labels, passing });
-    const marksButNames = marks.map(({ nameBox, ...mark }) => mark);
-    return places.find(clearOf(marks)) ?? places.find(clearOf(marksButNames)) ?? places[0];
+    const around = { things: marks, labels, passing };
+    return places.find((place) => !covers(place, around)) ?? places.find((place) => !coversWritten(place, around)) ?? places[0];
   }
 
   /**
