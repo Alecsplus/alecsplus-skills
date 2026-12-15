@@ -1,6 +1,8 @@
 // Where an arrow drawn along a path passes on the page: one place for the page that draws it (holo.mjs) and for the
 // judgment of what it passes over (strokes.mjs), so that what is said crossed is what is seen crossed (MEASURED in THE-WAY.md).
 
+import { distanceToClear, passingOver } from './strokes.mjs';
+
 // An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 36 px at
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
 const BOW_SHARE = 0.05;
@@ -10,7 +12,8 @@ const BOW_AT_MOST = 36;
 // under a pixel up to 400 px, 2.3 px at 1000 px. Even, so the middle of a stretch is one of them.
 const STEPS = 16;
 
-// How far from the drawn line its label stands: above or below a stretch that goes across, beside one that goes down the page.
+// How far from the drawn line its label stands, square to the stretch it stands by: one that goes across, one that goes
+// down the page.
 const LABEL_GAP = 8;
 const LABEL_BESIDE = 14;
 
@@ -64,27 +67,34 @@ export function drawnLine(path) {
 
 /**
  * The two places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of
- * `width` × `height`, the one it takes when nothing is in the way first; by the longest stretch of the arrow.
+ * `width` × `height`, the one it takes when nothing is in the way first; by the longest stretch of the arrow, on its two
+ * sides, square to the straight line between the two points of the stretch, whichever way it goes: 14 px from it, the
+ * side toward the right of the page first, when it goes down the page more than across; 8 px when it goes across, the
+ * upper side first with bends, else the side the arc does not bow to.
  * With bends the label stands by the middle of that stretch as the page draws it, which strays from the straight line
- * between its two points by as much as the curve through the bends swings out: 14 px beside it, on the right, else on
- * the left, when the stretch goes down the page more than across; 8 px above it, else below, when it goes across.
- * With no bends it stands by the middle of the straight line between the ends: 14 px beside it, on the right, else on the
- * left, when the arrow goes down the page, 8 px from it, on the side the arc does not bow to, else on the other, when it
- * goes across. The arc stays on one side of that line, bowing most at its middle: on that side the label stands as far
- * again, past the arc, so the drawn line never passes over it, whatever its length.
+ * by as much as the curve through the bends swings out. With no bends it stands by the middle of the straight line
+ * between the ends; the arc stays on one side of that line, bowing most at its middle: on that side the label stands as
+ * far again, past the arc. Where the drawn line of the stretch (with no bends, the whole arc) still passes over a place,
+ * as a curve that bends toward it does, the place goes on along its side until it stands as far past the line: the drawn
+ * line never passes over it, whatever its length.
  */
 export function labelBoxes(path, { width, height }) {
   const bends = path.length > 2;
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-  const [x, y] = bends ? drawnLine(path)[index * STEPS + STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  const line = bends ? drawnLine(path).slice(index * STEPS, (index + 1) * STEPS + 1) : drawnLine(path);
+  const [x, y] = bends ? line[STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);
-  const away = steep ? [[1, 0], [-1, 0]] : bends ? [[0, -1], [0, 1]] : [left.map((step) => -step), left];
+  const right = left.map((step) => -step);
+  const leftFirst = steep ? left[0] > 0 : bends && left[1] < 0;
   const gap = steep ? LABEL_BESIDE : LABEL_GAP;
-  return away.map(([awayX, awayY]) => {
-    const distance = gap + Math.max(0, bowX * awayX + bowY * awayY) + Math.abs(awayX) * width / 2 + Math.abs(awayY) * height / 2;
-    return { x: x + awayX * distance - width / 2, y: y + awayY * distance - height / 2, width, height };
+  const passing = passingOver(line);
+  return (leftFirst ? [left, right] : [right, left]).map((away) => {
+    const placed = (distance) => ({ x: x + away[0] * distance - width / 2, y: y + away[1] * distance - height / 2, width, height });
+    const distance = gap + Math.max(0, bowX * away[0] + bowY * away[1]) + Math.abs(away[0]) * width / 2 + Math.abs(away[1]) * height / 2;
+    const beside = placed(distance);
+    return passing(beside) ? placed(distance + distanceToClear(line, beside, away) + gap) : beside;
   });
 }

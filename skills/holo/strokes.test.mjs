@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
-import { covers, crosses, crossingsAmong, passingOver, strokesOf } from './strokes.mjs';
+import { covers, crosses, crossingsAmong, distanceToClear, passingOver, strokesOf } from './strokes.mjs';
 
 const box = { x: 100, y: 100, width: 100, height: 50 };
 
@@ -17,6 +17,18 @@ test('a line crosses a box only through its inside: along the border, short of i
   assert.equal(crosses(box, [[0, 100], [300, 100]]), false);
   assert.equal(crosses(box, [[0, 125], [90, 125]]), false);
   assert.equal(crosses(box, [[210, 125], [300, 125]]), false);
+});
+
+test('a box moved along a way clears a line where the last of its straight lines leaves its inside, behind it when the line is behind; never, if none meets it', () => {
+  const box = { x: 0, y: 0, width: 20, height: 10 };
+  assert.equal(distanceToClear([[-50, 5], [50, 5]], box, [0, -1]), 5);
+  assert.equal(distanceToClear([[-50, 5], [50, 5]], box, [0, 1]), 5);
+  assert.equal(distanceToClear([[-50, 5], [10, 5], [10, -30]], box, [0, -1]), 40);
+  assert.equal(distanceToClear([[-50, 5], [0, 5], [0, -30]], box, [0, -1]), -Infinity);
+  assert.equal(distanceToClear([[25, 5], [40, 30]], box, [1, 0]), 28);
+  assert.ok(Math.abs(distanceToClear([[0, 20], [20, 0]], box, [Math.SQRT1_2, Math.SQRT1_2]) - 10 * Math.SQRT2) < 1e-9);
+  assert.equal(distanceToClear([[-50, -20], [50, -20]], box, [0, 1]), -20);
+  assert.equal(distanceToClear([[-50, 20], [50, 20]], box, [1, 0]), -Infinity);
 });
 
 test('an arrow passes over the things it does not join; a fence, the two things it joins and what stands in a fence it joins are not passed over', () => {
