@@ -10,7 +10,7 @@ import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
-import { isOverThing, sameCrossing } from './refusals.mjs';
+import { crossingNamed, isOverThing, sameCrossing } from './refusals.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
 const renderPath = new URL('./render.mjs', import.meta.url).pathname;
@@ -845,4 +845,11 @@ test('a first drawing with a --move turns around the thing moved onto the way of
   const { text, crossings } = drawingOf(read, undefined, { moves: [{ name: 'C', x: 64, y: 82, size: [] }] }, 'ring.svg', 'the text ring.holo.md');
   assert.equal(text.arrows[0].bends.length, 1, 'A to B bends around C');
   assert.deepEqual(crossings, []);
+});
+
+test('what an arrow passes over, of a kind strokes.mjs gives and refusals.mjs does not name, stops the program naming the kind instead of becoming a thing', () => {
+  const arrow = { from: 'A', to: 'B' };
+  assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'card', name: 'C' } }), { from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } });
+  assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'fence', name: 'F' } }).over, { kind: 'border', fence: 'F' });
+  assert.throws(() => crossingNamed({ arrow, part: 'line', over: { kind: 'banner', name: 'C' } }), /"banner"/);
 });
