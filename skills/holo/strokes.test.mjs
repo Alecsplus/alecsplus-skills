@@ -109,6 +109,20 @@ test('the label of an arrow across the border of a fence, or over a thing, one o
   assert.deepEqual(said, ['B-C over the border of F', 'A-C over A']);
 });
 
+test('the line of an arrow over the name of a fence is said, also when it joins the fence, and a label over it; a line over the fence far from its name is not', () => {
+  const things = [
+    { name: 'F', kind: 'fence', fence: null, box: { x: 0, y: 0, width: 300, height: 200 }, nameBox: { x: 14, y: 10, width: 80, height: 20 } },
+    { name: 'A', kind: 'card', fence: 'F', box: { x: 200, y: 60, width: 50, height: 50 } },
+    { name: 'B', kind: 'card', fence: null, box: { x: 400, y: 60, width: 50, height: 50 } },
+    { name: 'C', kind: 'card', fence: null, box: { x: -200, y: 60, width: 50, height: 50 } },
+  ];
+  const joiningF = { from: 'F', to: 'B', line: [[30, -100], [30, 300]] };
+  const farFromName = { from: 'C', to: 'B', line: [[-175, 180], [425, 180]], labelBox: { x: 60, y: 12, width: 30, height: 15 } };
+  const said = crossingsAmong(things, [joiningF, farFromName])
+    .map(({ arrow, part, over }) => `${arrow.from}-${arrow.to} ${part} over ${over.kind === 'fence name' ? `the name of ${over.name}` : over.name}`);
+  assert.deepEqual(said, ['F-B line over the name of F', 'C-B label over the name of F']);
+});
+
 // `crossingsAmong` as it was before it set aside the things apart from the line's rectangle: every stroke of every arrow
 // is measured against every thing.
 function crossingsAmongEachStroke(things, arrows) {

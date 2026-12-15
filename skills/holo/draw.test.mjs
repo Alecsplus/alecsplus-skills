@@ -109,14 +109,20 @@ const CROSSED_AT_MOST = 68;
 // turned arrows around them; 107 before a label with no free place by the middle of its arrow went on along it; 71 when
 // a label over a thing or across the border of a fence was not said.
 const LABELS_CROSSED_AT_MOST = 135;
+// How many have the name of a fence under the line of an arrow or under a label: 210 with a line over one and 51 with a
+// label over one before the page saw the names.
+const NAMES_CROSSED_AT_MOST = 103;
 
-test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered', () => {
+test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence', () => {
   let crossed = 0;
   let labelsCrossed = 0;
+  let namesCrossed = 0;
   for (let seed = 1; seed <= 1000; seed += 1) {
     const { text, places: { boxes }, crossings } = drawn(generatedText(seed));
+    const overName = ({ overFenceName }) => overFenceName !== undefined;
     crossed += crossings.some(isOverThing) ? 1 : 0;
-    labelsCrossed += crossings.some((crossing) => !isOverThing(crossing)) ? 1 : 0;
+    labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
+    namesCrossed += crossings.some(overName) ? 1 : 0;
     const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
     const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
     const placed = text.things.filter(({ kind }) => kind !== 'legend');
@@ -129,6 +135,7 @@ test('the drawing of a valid text passes every measure at the first go, what its
   }
   assert.ok(crossed <= CROSSED_AT_MOST, `${crossed} first drawings have an arrow passing over a thing`);
   assert.ok(labelsCrossed <= LABELS_CROSSED_AT_MOST, `${labelsCrossed} first drawings have a label covered`);
+  assert.ok(namesCrossed <= NAMES_CROSSED_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
 });
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
@@ -725,6 +732,12 @@ test('the first drawing of evolvo has no label over another and no arrow over a 
 test('the command says a label over the border of a fence or over a thing by its words and its arrow', () => {
   assert.equal(crossingSaid({ from: 'runner', to: 'personaggio', label: 'legge', border: 'repo' }), 'crosses: label "legge" of runner → personaggio over the border of repo');
   assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', over: 'C' }), 'crosses: label "becomes" of A → B over C');
+});
+
+test('the command says a line or a label over the name of a fence by the name of its fence', () => {
+  const overFenceName = { fence: 'reg', box: { x: 14, y: 10, width: 40, height: 20 } };
+  assert.equal(crossingSaid({ from: 'sistema', to: 'sist', overFenceName }), 'crosses: arrow sistema → sist over the name of reg');
+  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', overFenceName }), 'crosses: label "becomes" of A → B over the name of reg');
 });
 
 test('the first drawing of evolvo has no label across the border of a fence', () => {

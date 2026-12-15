@@ -298,6 +298,18 @@ test('the label of an arrow across the border of a fence is given by the page, b
   assertSaved(page);
 });
 
+test('an arrow of a text that passes over the name of a fence is given by the page, with where that name is written, and is not refused', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 100, 400, 160, 'the store keeps', { thing: named('F') });
+  page.card(500, 100, 100, 'cache', { thing: named('C') });
+  page.card(-200, 100, 100, 'log', { thing: named('D') });
+  // Through a bend on its straight line, so that it is drawn straight, across the name of the fence.
+  page.arrow([500, 120], [-100, 120], { bends: [[200, 120]], joins: { from: 'C', to: 'D' } });
+  const { x, y, width, height } = labelOn(page, 'the store keeps');
+  assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', overFenceName: { fence: 'F', box: { x, y, width, height } } }]);
+  assertSaved(page);
+});
+
 test('an arrow of a text that passes over the label of another is given by the page, by the arrow that label belongs to, and is not refused', () => {
   const page = holo({ says, sources });
   arrowBetweenAAndB(page, { label: 'becomes' });
@@ -323,6 +335,31 @@ test('the label of an arrow stands on its other side when its own covers a thing
   overLabel.arrow([110, 54], [110, 300], { label: 'is copied to' });
   const [first, second] = ['becomes', 'is copied to'].map((content) => labelOn(overLabel, content));
   assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
+});
+
+test('the label of an arrow stands on its other side when its own would stand on the name of a fence', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'one row');
+  page.card(0, 300, 200, 'one document');
+  // Its name written where the label of the arrow would stand on the right, the label wholly inside the fence.
+  page.fence(110, 160, 200, 120, 'the store keeps');
+  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  const moved = labelOn(page, 'becomes');
+  assert.ok(moved.x + moved.width <= 100, JSON.stringify(moved));
+});
+
+test('the label of an arrow with no free place stands over the name of a fence rather than over a thing', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'one row');
+  page.card(0, 300, 200, 'one document');
+  // Every place beside the arrow under a slot, but one on its left, which the name of a fence covers.
+  page.slot(110, 60, 120, 235, 'right');
+  page.slot(-100, 60, 190, 100, 'above');
+  page.slot(-100, 210, 190, 85, 'below');
+  page.fence(20, 162, 70, 40, 'the store keeps');
+  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  const moved = labelOn(page, 'becomes');
+  assert.ok(moved.x + moved.width <= 100 && moved.y > 160 && moved.y < 210, JSON.stringify(moved));
 });
 
 test('the label of an arrow closed in by a card on each side of the middle of its stretch stands further along the stretch, clear of both and of the fifth of the stretch near each end', () => {

@@ -144,8 +144,18 @@ const provisional = (where) => `in a provisional place ${where}`;
 // A label by its words and the arrow it belongs to: two arrows can have the same words.
 const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
 
-// What an arrow or its label passes over: a thing by its name, the border of a fence, a label by its words and its arrow.
-const overSaid = ({ over, overLabel, border }) => over ?? (border === undefined ? labelSaid(overLabel) : `the border of ${border}`);
+// What an arrow or its label passes over, by the one key of a crossing that names it: a thing by its name, the border of
+// a fence, a label by its words and its arrow, the name of a fence by its fence.
+const OVER_SAID = {
+  over: (name) => name,
+  border: (fence) => `the border of ${fence}`,
+  overLabel: labelSaid,
+  overFenceName: ({ fence }) => `the name of ${fence}`,
+};
+const overSaid = (over) => {
+  const [[key, named]] = Object.entries(over);
+  return OVER_SAID[key](named);
+};
 
 /** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
 export const crossingSaid = ({ from, to, label, ...over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;

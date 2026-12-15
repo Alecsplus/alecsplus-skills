@@ -3,7 +3,7 @@ import { fencesAround } from './fences.mjs';
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
 // what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs), the drawing refused
 // (refusals.mjs) and the place of a label (holo.mjs, drawn-line.mjs). The label of an arrow is one of the things the page
-// keeps clear, and it keeps clear of them too, of the border of a fence and of every line.
+// keeps clear, and it keeps clear of them too, of the name of a fence, of the border of a fence and of every line.
 
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
@@ -67,9 +67,16 @@ export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(f
 // so it is none: a label keeps clear of its border only.
 const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
 
-// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `OBSTACLE_KINDS`, then `labels`.
-const writtenAmong = (things, labels) => [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)), ...labels];
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
+
+// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `OBSTACLE_KINDS`, then
+// `labels`, then the name of each fence of `things` that gives the box it is written in (`nameBox`), as
+// `{ kind: 'fence name', name, box }` with the name of its fence.
+const writtenAmong = (things, labels) => [
+  ...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)),
+  ...labels,
+  ...fencesAmong(things).filter(({ nameBox }) => nameBox !== undefined).map((fence) => ({ ...fence, kind: 'fence name', box: fence.nameBox })),
+];
 
 // What the box of a label stands on, but the lines: what of `written` (as `writtenAmong` gives it) it overlaps, then
 // the `fences` across whose border it stands.
@@ -83,8 +90,9 @@ export const passingOver = (line) => {
 };
 
 /**
- * Whether the box of a label `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over or one of the
- * boxes `labels`, stands across the border of a fence of `things`, or a line drawn on the page passes over it, `passing`
+ * Whether the box of a label `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over, the name of a
+ * fence of `things` (`nameBox`) or one of the boxes `labels`, stands across the border of a fence of `things`, or a line
+ * drawn on the page passes over it, `passing`
  * being what each line passes over (`passingOver`).
  */
 export const covers = (box, { things, labels, passing }) => underLabel(box, writtenAmong(things, labels.map((label) => ({ box: label }))), fencesAmong(things)).length > 0
@@ -92,15 +100,17 @@ export const covers = (box, { things, labels, passing }) => underLabel(box, writ
 
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
- * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join
- * or over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`; then, label by label, the label of an arrow
- * (`part` 'label') over an item of `things` an arrow may not pass over, one of the two its arrow joins too, over the label
- * of an arrow before it, and over the border of a fence of `things`, the fence given as `over`.
+ * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join,
+ * over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`, or over the name of a fence, any fence,
+ * `{ kind: 'fence name', name, box }`; then, label by label, the label of an arrow (`part` 'label') over an item of
+ * `things` an arrow may not pass over, one of the two its arrow joins too, over the label of an arrow before it, over the
+ * name of a fence, and over the border of a fence of `things`, the fence given as `over`.
  * `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
  * the points of the line the page draws for it (`drawnLine`, drawn-line.mjs) and the box its label is drawn in (none:
  * no label); `things` are `{ name, kind, fence, box }`, with the name of the
- * fence the text puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things, what stands in
- * a fence it joins, at any depth: it passes over none of them.
+ * fence the text puts a thing in (null: none) and the box it is drawn in, a fence also `nameBox`, the box its name is
+ * written in (none: its name is not judged). An arrow joins its two things, what stands in a fence it joins, at any
+ * depth: it passes over none of them; the name of a fence is read by everyone, so no arrow is excused from it.
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
@@ -110,7 +120,8 @@ export function crossingsAmong(things, arrows) {
   const lines = arrows.flatMap((arrow) => {
     const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
     const passesOver = passingOver(arrow.line);
-    return obstacles.filter((over) => (over.kind === 'label' || !joinsThing(over.name)) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
+    const excused = (over) => OBSTACLE_KINDS.has(over.kind) && joinsThing(over.name);
+    return obstacles.filter((over) => !excused(over) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
   });
   const fences = fencesAmong(things);
   const coveredLabels = labels.flatMap((label, index) => underLabel(label.box, writtenAmong(things, labels.slice(0, index)), fences)
