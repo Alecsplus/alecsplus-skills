@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
 // [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and places what it says: the first time as
-// layout.mjs lays it out, each arrow that passes over a thing, or then over the label of another, turned around it when a
-// detour clears it (detours.mjs), its bends kept as those of --bend; then where the drawing before put each thing, read back from its SVG (positions.mjs,
+// layout.mjs lays it out, each arrow that passes over a thing, or then over the label of another or the name of a fence,
+// turned around it when a detour clears it (detours.mjs), its bends kept as those of --bend; then where the drawing before put each thing, read back from its SVG (positions.mjs,
 // place-again.mjs), with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow
 // pass through points (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in later drawings (bends.mjs). Then it draws its
 // arrows (arrow-ends.mjs) on a page of holo.mjs and
@@ -10,8 +10,9 @@
 // and `<name>.excalidraw` with `--excalidraw`; it says by name each thing made wider or taller for its words and
 // standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
 // nothing of a thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
-// (`dropped bends:`), each arrow that passes over a thing it does not join or over a label, its own too, each label over
-// another, and the sentence and its sources.
+// (`dropped bends:`), each arrow that passes over a thing it does not join, over a label, its own too, or over the name of
+// a fence, any arrow, also one that joins the fence or goes into it, each label over another label, over a thing, across
+// the border of a fence or over the name of a fence, and the sentence and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written. An arrow passing over a thing is a measure a first
 // drawing does not fail, since Claude looks at it whole and retouches it: a drawing made again fails it only anew, and
@@ -160,7 +161,8 @@ const overSaid = (over) => {
 /** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
 export const crossingSaid = ({ from, to, label, ...over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
 // What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
-// then of each arrow passing over a thing or a label, and each label over another, by `crossingsOf` (refusals.mjs).
+// then of each arrow passing over a thing, a label or the name of a fence, and each label over a label, a thing, the
+// border of a fence or the name of a fence, by `crossingsOf` (refusals.mjs).
 const SAYS = {
   stayed: ({ name, was, size }) => [
     ...(size.width > was.width ? [`wider: ${name}, ${size.width} px so its words fit`] : []),
