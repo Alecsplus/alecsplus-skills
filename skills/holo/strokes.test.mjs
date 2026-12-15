@@ -85,6 +85,30 @@ test('a box is covered by what an arrow may not pass over, the boxes of labels a
   assert.equal(covers({ x: 200, y: 100, width: 60, height: 20 }, around), false);
 });
 
+test('a box across the border of a fence is covered; one wholly inside it, or wholly outside touching it, is not', () => {
+  const around = { things: [{ kind: 'fence', box: { x: 0, y: 0, width: 300, height: 200 } }], labels: [], passing: [] };
+  assert.equal(covers({ x: 280, y: 100, width: 60, height: 20 }, around), true);
+  assert.equal(covers({ x: 100, y: -10, width: 60, height: 20 }, around), true);
+  assert.equal(covers({ x: 100, y: 100, width: 60, height: 20 }, around), false);
+  assert.equal(covers({ x: 300, y: 100, width: 60, height: 20 }, around), false);
+});
+
+test('the label of an arrow across the border of a fence, or over a thing, one of the two its arrow joins too, is said; a label wholly inside a fence is not', () => {
+  const at = (x, y) => ({ x, y, width: 50, height: 50 });
+  const things = [
+    { name: 'F', kind: 'fence', fence: null, box: { x: 0, y: 0, width: 300, height: 200 } },
+    { name: 'A', kind: 'card', fence: 'F', box: at(20, 20) },
+    { name: 'B', kind: 'card', fence: 'F', box: at(220, 20) },
+    { name: 'C', kind: 'card', fence: null, box: at(400, 20) },
+  ];
+  const inside = { from: 'A', to: 'B', line: [[45, 45], [245, 45]], labelBox: { x: 100, y: 100, width: 60, height: 20 } };
+  const acrossBorder = { from: 'B', to: 'C', line: [[245, 45], [425, 45]], labelBox: { x: 280, y: 100, width: 60, height: 20 } };
+  const overItsEnd = { from: 'A', to: 'C', line: [[45, 70], [45, 250], [425, 250], [425, 70]], labelBox: { x: 30, y: 60, width: 60, height: 20 } };
+  const said = crossingsAmong(things, [inside, acrossBorder, overItsEnd]).filter(({ part }) => part === 'label')
+    .map(({ arrow, over }) => `${arrow.from}-${arrow.to} over ${over.kind === 'fence' ? `the border of ${over.name}` : over.name}`);
+  assert.deepEqual(said, ['B-C over the border of F', 'A-C over A']);
+});
+
 // `crossingsAmong` as it was before it set aside the things apart from the line's rectangle: every stroke of every arrow
 // is measured against every thing.
 function crossingsAmongEachStroke(things, arrows) {

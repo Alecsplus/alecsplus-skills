@@ -3,7 +3,7 @@ import { fencesAround } from './fences.mjs';
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
 // what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs), the drawing refused
 // (refusals.mjs) and the place of a label (holo.mjs, drawn-line.mjs). The label of an arrow is one of the things the page
-// keeps clear.
+// keeps clear, and it keeps clear of them too, of the border of a fence and of every line.
 
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
@@ -56,10 +56,24 @@ const isApart = (box, rectangle) => box.x + box.width <= rectangle.left || box.x
 
 const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
   && one.y < other.y + other.height && other.y < one.y + one.height;
+/** Whether the box `inner` stands wholly inside the box `outer`, its border included. */
+export const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
+  && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+
+/** Whether `box` stands across the border of the box `fence`: on part of it and not wholly inside it. */
+export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(fence, box);
 
 // The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
-// so it is none.
+// so it is none: a label keeps clear of its border only.
 const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text']);
+
+// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `OBSTACLE_KINDS`, then `labels`.
+const writtenAmong = (things, labels) => [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)), ...labels];
+const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
+
+// What the box of a label stands on, but the lines: what of `written` (as `writtenAmong` gives it) it overlaps, then
+// the `fences` across whose border it stands.
+const underLabel = (box, written, fences) => [...written.filter((other) => overlaps(box, other.box)), ...fences.filter((fence) => crossesBorder(box, fence.box))];
 
 /** Whether the line drawn through the points `line` (`drawnLine`) passes over a box: a judgment of boxes, `(box) => boolean`. */
 export const passingOver = (line) => {
@@ -69,17 +83,20 @@ export const passingOver = (line) => {
 };
 
 /**
- * Whether `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over or one of the boxes `labels`, or a
- * line drawn on the page passes over it, `passing` being what each line passes over (`passingOver`).
+ * Whether the box of a label `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over or one of the
+ * boxes `labels`, stands across the border of a fence of `things`, or a line drawn on the page passes over it, `passing`
+ * being what each line passes over (`passingOver`).
  */
-export const covers = (box, { things, labels, passing }) => [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)).map((thing) => thing.box), ...labels]
-  .some((other) => overlaps(box, other)) || passing.some((passesOver) => passesOver(box));
+export const covers = (box, { things, labels, passing }) => underLabel(box, writtenAmong(things, labels.map((label) => ({ box: label }))), fencesAmong(things)).length > 0
+  || passing.some((passesOver) => passesOver(box));
 
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
  * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join
- * or over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`; then the label of an arrow (`part` 'label') over the
- * label of an arrow before it. `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
+ * or over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`; then, label by label, the label of an arrow
+ * (`part` 'label') over an item of `things` an arrow may not pass over, one of the two its arrow joins too, over the label
+ * of an arrow before it, and over the border of a fence of `things`, the fence given as `over`.
+ * `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
  * the points of the line the page draws for it (`drawnLine`, drawn-line.mjs) and the box its label is drawn in (none:
  * no label); `things` are `{ name, kind, fence, box }`, with the name of the
  * fence the text puts a thing in (null: none) and the box it is drawn in. An arrow joins its two things, what stands in
@@ -89,13 +106,14 @@ export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
   const fenceNamed = (name) => fenceOf.get(name);
   const labels = arrows.filter(({ labelBox }) => labelBox !== undefined).map((arrow) => ({ kind: 'label', box: arrow.labelBox, arrow }));
-  const obstacles = [...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)), ...labels];
+  const obstacles = writtenAmong(things, labels);
   const lines = arrows.flatMap((arrow) => {
     const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
     const passesOver = passingOver(arrow.line);
     return obstacles.filter((over) => (over.kind === 'label' || !joinsThing(over.name)) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
   });
-  const coveredLabels = labels.flatMap((label, index) => labels.slice(0, index).filter((before) => overlaps(label.box, before.box))
+  const fences = fencesAmong(things);
+  const coveredLabels = labels.flatMap((label, index) => underLabel(label.box, writtenAmong(things, labels.slice(0, index)), fences)
     .map((over) => ({ arrow: label.arrow, part: 'label', over })));
   return [...lines, ...coveredLabels];
 }
