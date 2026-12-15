@@ -5,7 +5,7 @@ import { detoured } from './detours.mjs';
 // A column of three cards, A on B on C, 100 px wide, and the ring that goes back up it from C to A, over B.
 const boxes = new Map([['A', { x: 0, y: 0, width: 100, height: 50 }], ['B', { x: 0, y: 100, width: 100, height: 50 }], ['C', { x: 0, y: 200, width: 100, height: 50 }]]);
 const ring = [{ from: 'A', to: 'B', bends: [] }, { from: 'B', to: 'C', bends: [] }, { from: 'C', to: 'A', bends: [] }];
-const overB = { from: 'C', to: 'A', over: 'B' };
+const overB = { from: 'C', to: 'A', over: { kind: 'thing', name: 'B' } };
 // What the arrow from C to A passes over: B, when it goes straight or a bend stands in the column, or `alsoOver` its bends.
 const judged = (alsoOver = () => false) => (arrows) => arrows
   .filter(({ from, to }) => from === 'C' && to === 'A')
@@ -23,37 +23,37 @@ test('an arrow takes the shortest detour that passes over nothing, through a ben
 });
 
 test('a detour that brings another arrow over a thing is not taken', () => {
-  const another = { from: 'B', to: 'C', over: 'A' };
+  const another = { from: 'B', to: 'C', over: { kind: 'thing', name: 'A' } };
   const bringing = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => another)];
   assert.deepEqual(detoured(ring, boxes, bringing)[2].bends, [[-30, 125]]);
 });
 
 test('an arrow that passes over the label of another on the whole page is turned around it, when the whole page finds the detour clean', () => {
-  const label = { from: 'A', to: 'B', label: 'reads', box: { x: 200, y: 300, width: 60, height: 20 } };
+  const label = { kind: 'label', from: 'A', to: 'B', label: 'reads', box: { x: 200, y: 300, width: 60, height: 20 } };
   // On the left of that label, the label of the arrow from C to A would stand where the arrow from A to B passes.
-  const own = { from: 'C', to: 'A', label: 'writes', box: { x: 0, y: 0, width: 60, height: 20 } };
+  const own = { kind: 'label', from: 'C', to: 'A', label: 'writes', box: { x: 0, y: 0, width: 60, height: 20 } };
   const page = (overOwn) => (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => [
-    ...(bends.length === 0 ? [{ from: 'C', to: 'A', overLabel: label }] : []),
-    ...(arrows.length === ring.length && overOwn(bends) ? [{ from: 'A', to: 'B', overLabel: own }] : []),
+    ...(bends.length === 0 ? [{ from: 'C', to: 'A', over: label }] : []),
+    ...(arrows.length === ring.length && overOwn(bends) ? [{ from: 'A', to: 'B', over: own }] : []),
   ]);
   assert.deepEqual(detoured(ring, boxes, page(() => false))[2].bends, [[110, 310]]);
   assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, []);
 });
 
 test('an arrow whose line passes over its own label is not turned around it: the label moves with the arrow', () => {
-  const own = { from: 'C', to: 'A', label: 'writes', box: { x: 200, y: 300, width: 60, height: 20 } };
-  const page = (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => (bends.length === 0 ? [{ from: 'C', to: 'A', overLabel: own }] : []));
+  const own = { kind: 'label', from: 'C', to: 'A', label: 'writes', box: { x: 200, y: 300, width: 60, height: 20 } };
+  const page = (arrows) => arrows.filter(({ from }) => from === 'C').flatMap(({ bends }) => (bends.length === 0 ? [{ from: 'C', to: 'A', over: own }] : []));
   assert.deepEqual(detoured(ring.map((arrow) => (arrow.from === 'C' ? { ...arrow, label: 'writes' } : arrow)), boxes, page)[2].bends, []);
 });
 
 test('an arrow takes the shortest detour around a thing also when it passes over the name of a fence: a name waits for the turns around labels', () => {
-  const name = { fence: 'F', box: { x: 110, y: 115, width: 80, height: 20 } };
-  const overName = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => ({ from: 'C', to: 'A', overFenceName: name }))];
+  const name = { kind: 'fence name', fence: 'F', box: { x: 110, y: 115, width: 80, height: 20 } };
+  const overName = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => ({ from: 'C', to: 'A', over: name }))];
   assert.deepEqual(detoured(ring, boxes, overName)[2].bends, [[130, 125]]);
 });
 
 test('an arrow that passes over the name of a fence, and over no thing, is turned around it when the whole page finds the detour clean', () => {
-  const name = { fence: 'F', box: { x: 200, y: 60, width: 80, height: 20 } };
-  const overName = (arrows) => arrows.filter(({ from, to, bends }) => from === 'A' && to === 'B' && bends.length === 0).map(() => ({ from: 'A', to: 'B', overFenceName: name }));
+  const name = { kind: 'fence name', fence: 'F', box: { x: 200, y: 60, width: 80, height: 20 } };
+  const overName = (arrows) => arrows.filter(({ from, to, bends }) => from === 'A' && to === 'B' && bends.length === 0).map(() => ({ from: 'A', to: 'B', over: name }));
   assert.deepEqual(detoured(ring, boxes, overName)[0].bends, [[110, 70]]);
 });

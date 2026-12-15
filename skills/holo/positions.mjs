@@ -38,7 +38,7 @@ export function positionsMarkup({ boxes, legends }, things, arrows = [], crossin
     }),
     ...legends.map(({ x, y, items }) => ({ kind: 'legend', names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
     ...arrows.filter(({ bends = [] }) => bends.length > 0).map(({ from, to, label, bends }) => ({ kind: 'arrow', from, to, label, bends })),
-    ...crossings.filter(isOverThing).map(({ from, to, over }) => ({ kind: 'crossing', from, to, over })),
+    ...crossings.filter(isOverThing).map(({ from, to, over }) => ({ kind: 'crossing', from, to, over: over.name })),
   ];
   return `<holo-places version="${VERSION}">\n${entries.map((entry) => `${xmlSafe(entry)}\n`).join('')}</holo-places>`;
 }
@@ -95,7 +95,8 @@ function assertReadable(svgPath, problems) {
 /**
  * The positions written by `positionsMarkup` in the SVG `svg` (at `svgPath`, named in refusals):
  * `{ boxes, legends, arrows }`, with `boxes` a Map from name to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y }]`
- * `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`, and `crossings` what the arrows passed over, `[{ from, to, over }]`.
+ * `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`, and `crossings` the things the arrows passed over,
+ * as `crossingsOf` (refusals.mjs) gives them, `[{ from, to, over: { kind: 'thing', name } }]`.
  * Throws a Refusal when the SVG carries no positions (render.mjs or a hand drew it) or when they do not read:
  * then the drawing is not drawn over, since what was moved by hand would be lost.
  */
@@ -113,6 +114,6 @@ export function readPositions(svg, svgPath) {
     boxes: new Map(entries.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [name, box])),
     legends: entries.filter(({ kind }) => kind === 'legend').map(({ names, x, y }) => ({ names, x, y })),
     arrows: entries.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from, to, label, bends })),
-    crossings: entries.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from, to, over })),
+    crossings: entries.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from, to, over: { kind: 'thing', name: over } })),
   };
 }

@@ -27,7 +27,7 @@ import { detoured } from './detours.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
-import { Refusal, assertNoProblems, sameCrossing } from './refusals.mjs';
+import { Refusal, assertNoProblems, labelSaid, overSaid, sameCrossing } from './refusals.mjs';
 import { renderSvg, writePng } from './render.mjs';
 
 const CARD_COLOR = '#2b3340';
@@ -141,24 +141,9 @@ function fixedIn({ thing, bend, handed }) {
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
-// A label by its words and the arrow it belongs to: two arrows can have the same words.
-const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
-
-// What an arrow or its label passes over, by the one key of a crossing that names it: a thing by its name, the border of
-// a fence, a label by its words and its arrow, the name of a fence by its fence.
-const OVER_SAID = {
-  over: (name) => name,
-  border: (fence) => `the border of ${fence}`,
-  overLabel: labelSaid,
-  overFenceName: ({ fence }) => `the name of ${fence}`,
-};
-const overSaid = (over) => {
-  const [[key, named]] = Object.entries(over);
-  return OVER_SAID[key](named);
-};
 
 /** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
-export const crossingSaid = ({ from, to, label, ...over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
+export const crossingSaid = ({ from, to, label, over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
 // What the command says of each thing placed again, as lines, by the list `placeAgain` gives it in, in this order;
 // then of each arrow passing over a thing or a label, and each label over another, by `crossingsOf` (refusals.mjs).
 const SAYS = {

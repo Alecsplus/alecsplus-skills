@@ -10,7 +10,7 @@ import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
-import { isOverThing } from './refusals.mjs';
+import { isOverThing, sameCrossing } from './refusals.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
 const renderPath = new URL('./render.mjs', import.meta.url).pathname;
@@ -119,7 +119,7 @@ test('the drawing of a valid text passes every measure at the first go, what its
   let namesCrossed = 0;
   for (let seed = 1; seed <= 1000; seed += 1) {
     const { text, places: { boxes }, crossings } = drawn(generatedText(seed));
-    const overName = ({ overFenceName }) => overFenceName !== undefined;
+    const overName = ({ over }) => over.kind === 'fence name';
     crossed += crossings.some(isOverThing) ? 1 : 0;
     labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
     namesCrossed += crossings.some(overName) ? 1 : 0;
@@ -703,7 +703,7 @@ test('a card added in a fence with an arrow to it is drawn again and said, with 
     const again = run(directory, drawPath, 'evolvo.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^new: watchman, in a provisional place /m);
-    const said = [...again.output.matchAll(/^crosses: arrow (\S+) → (\S+) over (\S+)$/gm)].map(([, from, to, over]) => ({ from, to, over }));
+    const said = [...again.output.matchAll(/^crosses: arrow (\S+) → (\S+) over (\S+)$/gm)].map(([, from, to, name]) => ({ from, to, over: { kind: 'thing', name } }));
     assert.deepEqual(said, placesIn(join(directory, 'evolvo.svg')).crossings);
   });
 });
@@ -730,14 +730,28 @@ test('the first drawing of evolvo has no label over another and no arrow over a 
 });
 
 test('the command says a label over the border of a fence or over a thing by its words and its arrow', () => {
-  assert.equal(crossingSaid({ from: 'runner', to: 'personaggio', label: 'legge', border: 'repo' }), 'crosses: label "legge" of runner → personaggio over the border of repo');
-  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', over: 'C' }), 'crosses: label "becomes" of A → B over C');
+  assert.equal(crossingSaid({ from: 'runner', to: 'personaggio', label: 'legge', over: { kind: 'border', fence: 'repo' } }), 'crosses: label "legge" of runner → personaggio over the border of repo');
+  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', over: { kind: 'thing', name: 'C' } }), 'crosses: label "becomes" of A → B over C');
 });
 
 test('the command says a line or a label over the name of a fence by the name of its fence', () => {
-  const overFenceName = { fence: 'reg', box: { x: 14, y: 10, width: 40, height: 20 } };
-  assert.equal(crossingSaid({ from: 'sistema', to: 'sist', overFenceName }), 'crosses: arrow sistema → sist over the name of reg');
-  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', overFenceName }), 'crosses: label "becomes" of A → B over the name of reg');
+  const over = { kind: 'fence name', fence: 'reg', box: { x: 14, y: 10, width: 40, height: 20 } };
+  assert.equal(crossingSaid({ from: 'sistema', to: 'sist', over }), 'crosses: arrow sistema → sist over the name of reg');
+  assert.equal(crossingSaid({ from: 'A', to: 'B', label: 'becomes', over }), 'crosses: label "becomes" of A → B over the name of reg');
+});
+
+test('a crossing over each kind of what it can pass over is said by its line, and is the same as itself wherever a label or a name stands, as no other', () => {
+  const box = { x: 14, y: 10, width: 40, height: 20 };
+  const overs = [
+    [{ kind: 'thing', name: 'C' }, 'C'],
+    [{ kind: 'border', fence: 'F' }, 'the border of F'],
+    [{ kind: 'label', from: 'C', to: 'D', label: 'reads', box }, 'label "reads" of C → D'],
+    [{ kind: 'fence name', fence: 'F', box }, 'the name of F'],
+  ];
+  const crossings = overs.map(([over]) => ({ from: 'A', to: 'B', label: 'becomes', over }));
+  assert.deepEqual(crossings.map((crossing) => crossingSaid(crossing)), overs.map(([, said]) => `crosses: label "becomes" of A → B over ${said}`));
+  const elsewhere = crossings.map((crossing) => ({ ...crossing, over: { ...crossing.over, ...(crossing.over.box && { box: { ...box, x: 200 } }) } }));
+  assert.deepEqual(crossings.map((crossing) => elsewhere.findIndex(sameCrossing(crossing))), [0, 1, 2, 3]);
 });
 
 test('the first drawing of evolvo has no label across the border of a fence', () => {
