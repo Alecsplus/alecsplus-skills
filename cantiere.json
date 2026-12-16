@@ -1,0 +1,13 @@
+{
+  "test_commands": {
+    "one": [
+      "skills/holo/*.test.mjs: node --test {file}",
+      "skills/the-way/the-way-report/*.test.mjs: node --test {file}"
+    ],
+    "all": "node --test skills/the-way/the-way-report/ && node --test skills/holo/ && python3 -c 'import json; json.load(open(\".claude-plugin/plugin.json\"))' && python3 -c 'import json; json.load(open(\".claude-plugin/marketplace.json\"))'"
+  },
+  "product_code": {
+    "include": ["skills/**/*.mjs"],
+    "exclude": ["skills/**/*.test.mjs", "skills/holo/vendor/**"]
+  }
+}
