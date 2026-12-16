@@ -8,7 +8,7 @@ const lineOf = (block, written) => head.length + 5 + block.indexOf(written);
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
 
 test('the head gives the sentence and its sources; the prose around the block is not drawn', () => {
-  const { says, sources, things, arrows, problems } = readHoloText(textWith('A["MySQL row"]', 'B["Mongo document"]', 'A --> B'));
+  const { says, sources, blocks: [{ diagram: { things, arrows } }], problems } = readHoloText(textWith('A["MySQL row"]', 'B["Mongo document"]', 'A --> B'));
   assert.equal(says, 'the Patatine are one row in MySQL');
   assert.deepEqual(sources, ['db/schema.sql:42', 'shop/init.ts:7']);
   assert.deepEqual(things.map(({ name }) => name), ['A', 'B']);
@@ -24,7 +24,7 @@ test('a text without a head reads with no sentence and no sources, for the refus
 });
 
 test('every kind of thing is read with its words, its corner word and its style in Mermaid form', () => {
-  const { things, problems } = readHoloText(textWith(
+  const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
     'subgraph store["the store keeps"]',
     '  subgraph shelf[shelf]',
     '    row["one row<br>in MySQL<br><small>every time</small>"]:::old',
@@ -55,13 +55,13 @@ test('every kind of thing is read with its words, its corner word and its style 
 });
 
 test('a class statement gives a class to several things, and a style line wins over a class', () => {
-  const { things, problems } = readHoloText(textWith('one["1"]', 'two["2"]', 'class one,two number', 'classDef number fill:#2b3340,font-size:30px', 'style two fill:#5a1f1f'));
+  const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith('one["1"]', 'two["2"]', 'class one,two number', 'classDef number fill:#2b3340,font-size:30px', 'style two fill:#5a1f1f'));
   assert.deepEqual(problems, []);
   assert.deepEqual(things.map(({ style }) => style), [{ fill: '#2b3340', fontSize: 30 }, { fill: '#5a1f1f', fontSize: 30 }]);
 });
 
 test('arrows are read by name, solid or dotted, with a quoted or a plain label, and linkStyle colours them by order', () => {
-  const { arrows, problems } = readHoloText(textWith(
+  const { blocks: [{ diagram: { arrows } }], problems } = readHoloText(textWith(
     'A["MySQL row"]', 'B["Mongo document"]', 'A -->|"becomes<br>two"| B', 'B -.->|reads| A', 'A-->B', 'linkStyle 1,2 stroke:#c33',
   ));
   assert.deepEqual(problems, []);
@@ -97,8 +97,11 @@ test('an arrow written inside a subgraph is a problem, as any line but things an
   assert.deepEqual(problemsOf(...block), ['  A --> B', '  style A fill:#5e2a4b'].map((written) => `line ${lineOf(block, written)}: a subgraph holds only things; write this line after the end of every subgraph`));
 });
 
-test('the block is one flowchart from top to bottom, and the text has exactly one block', () => {
+test('the block is one flowchart from top to bottom', () => {
   assert.match(readHoloText('```mermaid\nflowchart LR\nA["x"]\n```\n').problems[0], /^line 2: the block starts with "flowchart TB"/);
+});
+
+test('the text has exactly one block', () => {
   assert.deepEqual(readHoloText('Says: x\n').problems, ['no ```mermaid block: the drawing is written in one']);
   const two = '```mermaid\nflowchart TB\nA["x"]\n```\n\n```mermaid\nflowchart TB\nB["y"]\n```\n';
   assert.deepEqual(readHoloText(two).problems, ['line 6: a second mermaid block: one text draws one holo, a second idea is a second text (ONE_HOLO)']);

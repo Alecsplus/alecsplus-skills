@@ -416,7 +416,8 @@ function unitBlock(items, context) {
 }
 
 /**
- * Where every thing of a holo text stands, read by `readHoloText`: `{ boxes, legends }`, with `boxes` a box
+ * Where every thing of a flowchart block stands, `{ things, arrows }` as `readFlowchart` gives them:
+ * `{ boxes, legends }`, with `boxes` a box
  * `{ x, y, width, height }` by name for every thing but legend entries, and `legends` the legends `{ x, y, items }`.
  */
 export function placeThings({ things, arrows }) {

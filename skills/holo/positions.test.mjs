@@ -5,7 +5,7 @@ import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { Refusal } from './refusals.mjs';
 
-const textOf = (...block) => readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
+const textOf = (...block) => readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`).blocks[0].diagram;
 const svgWith = (metadata) => `<svg xmlns="http://www.w3.org/2000/svg"><metadata>${metadata}</metadata><rect/></svg>`;
 
 test('every thing of the text is written with its name, kind and box, height included, a legend with its entries', () => {

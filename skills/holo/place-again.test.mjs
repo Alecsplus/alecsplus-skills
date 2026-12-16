@@ -10,9 +10,9 @@ import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
 const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
 const textOf = (...block) => {
-  const text = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
-  assert.deepEqual(text.problems, []);
-  return text;
+  const read = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
+  assert.deepEqual(read.problems, []);
+  return read.blocks[0].diagram;
 };
 // The positions a drawing of `text` carries, as draw.mjs reads them back from its SVG.
 const drawnBefore = (text, places = placeThings(text)) => readPositions(`<svg><metadata>${positionsMarkup(places, text.things)}</metadata></svg>`, 'topic.svg');

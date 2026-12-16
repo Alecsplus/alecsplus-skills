@@ -4,7 +4,7 @@ import { cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 
-const place = (...block) => placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n'))).boxes;
+const place = (...block) => placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n')).blocks[0].diagram).boxes;
 const middle = ({ x, width }) => x + width / 2;
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -115,7 +115,7 @@ test('scenes inside scenes keep each fence around its own things, also when an i
 
 test('the legend stands above the drawing, where the block declares it among the titles', () => {
   const block = ['title["the Patatine"]:::text', 'key["plum: the store"]:::legend', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B'];
-  const { boxes, legends } = placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n')));
+  const { boxes, legends } = placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n')).blocks[0].diagram);
   assert.equal(legends.length, 1);
   assert.deepEqual(legends[0].items.map(({ name }) => name), ['key']);
   assert.ok(boxes.get('title').y < legends[0].y && legends[0].y < boxes.get('A').y);

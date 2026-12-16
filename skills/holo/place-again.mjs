@@ -337,7 +337,7 @@ function refit(sheet, thing, size, context) {
 }
 
 /**
- * Where the things of a holo text read by `readHoloText` stand when it is drawn again from the positions `before`
+ * Where the things of a flowchart block (as `readFlowchart` gives them) stand when it is drawn again from the positions `before`
  * (as `readPositions` gives them): `{ places, news, stayed, moved }`, with `places` as `placeThings` gives them, for
  * `drawText`, and three lists of what changed, each thing in one:
  * `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;

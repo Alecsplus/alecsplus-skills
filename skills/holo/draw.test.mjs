@@ -141,7 +141,7 @@ test('the drawing of a valid text passes every measure at the first go, what its
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
   for (let seed = 1; seed <= 1000; seed += 1) {
-    const text = readHoloText(generatedText(seed));
+    const text = readHoloText(generatedText(seed)).blocks[0].diagram;
     const first = placeThings(text);
     const carried = readPositions(`<svg><metadata>${positionsMarkup(first, text.things)}</metadata></svg>`, 'topic.svg');
     const again = placeAgain(text, carried);
@@ -254,7 +254,7 @@ test('drawn again, a card that takes lines more with no room where it stood is s
   inDirectory((directory, write) => {
     const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
     write('store', ...lines('shop init'));
-    const old = readHoloText(textOf(...lines('shop init')));
+    const old = readHoloText(textOf(...lines('shop init'))).blocks[0].diagram;
     const first = placeThings(old);
     const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
     const before = { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] };
@@ -321,12 +321,13 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
 
 // A thing that changes size when its words change is made room for as a card grown wider is (place-again.mjs, refit).
 const drawnAgain = (before, after) => {
-  const first = placeThings(readHoloText(textOf(...before)));
-  const carried = readPositions(`<svg><metadata>${positionsMarkup(first, readHoloText(textOf(...before)).things)}</metadata></svg>`, 'topic.svg');
-  const text = readHoloText(textOf(...after));
-  assert.deepEqual(text.problems, []);
+  const first = placeThings(readHoloText(textOf(...before)).blocks[0].diagram);
+  const carried = readPositions(`<svg><metadata>${positionsMarkup(first, readHoloText(textOf(...before)).blocks[0].diagram.things)}</metadata></svg>`, 'topic.svg');
+  const read = readHoloText(textOf(...after));
+  const text = read.blocks[0].diagram;
+  assert.deepEqual(read.problems, []);
   const again = placeAgain(text, carried);
-  const page = drawText(text, again.places, 'the text topic.holo.md');
+  const page = drawText({ says: read.says, sources: read.sources, ...text }, again.places, 'the text topic.holo.md');
   assert.ok(page.drawingFor('topic.excalidraw').elements.length > 0, 'the drawing passes every measure');
   return { first, again };
 };
@@ -351,7 +352,7 @@ test('drawn again, a card that takes lines more brings down what is below it in 
 
 // An SVG beside the text, as a drawing before would have left it, with `edit` moving things in it by hand.
 function drawnBeforeWith(directory, markdown, edit) {
-  const old = readHoloText(markdown);
+  const old = readHoloText(markdown).blocks[0].diagram;
   const { boxes, legends } = placeThings(old);
   const moved = new Map([...boxes].map(([name, box]) => [name, edit[name] === undefined ? box : { ...box, ...edit[name] }]));
   writeFileSync(join(directory, 'store.svg'), `<svg><metadata>${positionsMarkup({ boxes: moved, legends }, old.things)}</metadata></svg>`);
@@ -361,7 +362,7 @@ test('a refusal that comes from positions read from the SVG says to fix those po
   inDirectory((directory, write) => {
     const block = ['A["MySQL row"]', 'B["Mongo document"]', 'A --> B'];
     const markdown = textOf(...block);
-    const { boxes } = placeThings(readHoloText(markdown));
+    const { boxes } = placeThings(readHoloText(markdown).blocks[0].diagram);
     write('store', ...block);
     drawnBeforeWith(directory, markdown, { B: { x: boxes.get('A').x, y: boxes.get('A').y } });
     const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
@@ -374,7 +375,7 @@ test('a card that the SVG puts outside its fence is refused by naming the text a
   inDirectory((directory, write) => {
     const block = ['subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'A --> B'];
     const markdown = textOf(...block);
-    const { boxes } = placeThings(readHoloText(markdown));
+    const { boxes } = placeThings(readHoloText(markdown).blocks[0].diagram);
     write('store', ...block);
     drawnBeforeWith(directory, markdown, { A: { x: boxes.get('B').x + 400, y: boxes.get('B').y } });
     const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
@@ -812,7 +813,8 @@ test('--bend with an arrow the text does not have is refused by its things, and 
 });
 
 test('the label of an arrow with bends stands above its longest stretch, or beside it when that stretch goes down the column', () => {
-  const text = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B'));
+  const { says, sources, blocks: [{ diagram }] } = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B'));
+  const text = { says, sources, ...diagram };
   const places = placeThings(text);
   const [a, b] = ['A', 'B'].map((name) => places.boxes.get(name));
   const [aMiddle, bMiddle] = [a, b].map(({ y, height }) => y + height / 2);
