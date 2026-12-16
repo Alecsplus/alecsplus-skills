@@ -37,10 +37,11 @@ function endOn(parts, shift, target) {
 
 
 /**
- * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things read by `readHoloText` placed in
- * `boxes` (by name). Arrows that join the same two things, in either direction, run side by side instead of one on
- * the other, a label apart if they carry one. An arrow with `bends` (`[[x, y], ...]`, in the order it passes them)
- * leaves toward its first bend and arrives from its last, and takes no place among those side by side.
+ * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things of a flowchart block (as
+ * `readFlowchart` gives them) placed in `boxes` (by name). Arrows that join the same two things, in either
+ * direction, run side by side instead of one on the other, a label apart if they carry one. An arrow with `bends`
+ * (`[[x, y], ...]`, in the order it passes them) leaves toward its first bend and arrives from its last, and takes no
+ * place among those side by side.
  */
 export function arrowEnds(arrows, things, boxes) {
   const partsByName = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));

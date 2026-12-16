@@ -57,7 +57,7 @@ const DRAWERS = {
 };
 
 /**
- * The page of a holo text read by `readHoloText` (its arrows with their `bends`, if any), drawn where `placeThings` puts each thing; `writtenIn` names the text
+ * The page of a holo text: the sentence and sources `readHoloText` reads and the things and arrows of its flowchart (the arrows with their `bends`, if any), drawn where `placeThings` puts each thing; `writtenIn` names the text
  * for refusals; `placedIn` gives, by the name of a thing, where its place is fixed when that is not the text
  * (a --move, a position of the SVG), or undefined when the text places it; `bentIn` gives the same for the bends of an arrow
  * of the text (a --bend), when it has any.
@@ -181,13 +181,14 @@ function checkedDrawing(page, path, before, crossings, unhanded) {
 }
 
 /**
- * What draw.mjs writes for the holo text `read` by `readHoloText` at `svgPath`, `writtenIn` naming it for refusals: placed the
+ * What draw.mjs writes for the holo text `page` read by `readHoloText` (its one block, a flowchart, is what is placed) at `svgPath`, `writtenIn` naming it for refusals: placed the
  * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by each of `moves`
  * and bent by each of `bends` as the command line gives them, in order; checked, so a Refusal is thrown when it fails a measure.
  * `{ text, places, said, dropped, drawing, crossings }`: the text with the bends of its arrows, where each thing stands, what placing
  * them again has to say, the bends kept in `before` that no arrow of the text took, the drawing and what its arrows pass over.
  */
-export function drawingOf(read, before, { moves = [], bends = [] }, svgPath, writtenIn) {
+export function drawingOf({ says, sources, blocks: [{ diagram }] }, before, { moves = [], bends = [] }, svgPath, writtenIn) {
+  const read = { says, sources, ...diagram };
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bendArrows(kept, bends);
   const { text, places, said, placedIn, bentIn } = placesFor({ ...read, arrows }, before, moves, bentNow);

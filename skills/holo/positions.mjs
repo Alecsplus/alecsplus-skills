@@ -25,8 +25,8 @@ const BOXED = new Set(['card', 'slot', 'fence', 'person', 'claude', 'text']);
 const xmlSafe = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/&/g, '\\u0026');
 
 /**
- * The positions of a drawing, as markup for the metadata of its SVG: the box of every thing of a holo text read by
- * `readHoloText`, placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
+ * The positions of a drawing, as markup for the metadata of its SVG: the box of every thing of a flowchart block (as
+ * `readFlowchart` gives them), placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
  * `arrows` (`{ from, to, label, bends }`) that have some, and the things they pass over, of `crossings` as `crossingsOf`
  * (refusals.mjs) gives them.
  */
