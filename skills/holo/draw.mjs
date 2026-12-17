@@ -4,13 +4,9 @@
 // its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions the drawing before
 // saved in the SVG beside the text, with each --move and --bend given, in order: what each does is the drawer's
 // (flowchart.mjs). Then it writes beside the text `<name>.svg` carrying the positions the drawer gives, `<name>.png` for
-// Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; it says, as the drawer gives them by
-// list (SAYS), by name each thing made wider or taller for its words and
-// standing where it stood, each thing whose words took more room and that had to stand elsewhere, each new thing, but
-// nothing of a thing moved by hand, each bend kept from the drawing before that no arrow of the text takes now
-// (`dropped bends:`), each arrow that passes over a thing it does not join, over a label, its own too, or over the name of
-// a fence, any arrow, also one that joins the fence or goes into it, each label over another label, over a thing, across
-// the border of a fence or over the name of a fence, and the sentence and its sources.
+// Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; it prints the lines the drawer says
+// (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
+// and its sources.
 // A text holo does not read, a drawing that fails a measure, or an SVG beside the text that does not carry readable
 // positions is refused with every problem listed; nothing is written.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,26 +14,8 @@ import { holo, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
 import { drawerFor } from './drawers.mjs';
-import { Refusal, assertNoProblems, labelSaid, overSaid } from './refusals.mjs';
+import { Refusal, assertNoProblems } from './refusals.mjs';
 import { renderSvg, writePng } from './render.mjs';
-
-const provisional = (where) => `in a provisional place ${where}`;
-
-/** The line the command says for what an arrow or its label passes over, as `crossingsOf` (refusals.mjs) gives it. */
-export const crossingSaid = ({ from, to, label, over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
-// What the command says of each thing placed again, as lines, by the list the drawer gives it in, in this order;
-// then of each arrow passing over a thing, a label or the name of a fence, and each label over a label, a thing, the
-// border of a fence or the name of a fence, by `crossingsOf` (refusals.mjs).
-const SAYS = {
-  stayed: ({ name, was, size }) => [
-    ...(size.width > was.width ? [`wider: ${name}, ${size.width} px so its words fit`] : []),
-    ...(size.height > was.height ? [`taller: ${name}, ${size.height} px so its words fit`] : []),
-  ],
-  moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
-  news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
-  dropped: ({ from, to, label }) => [`dropped bends: arrow ${from} → ${to}${label === undefined ? '' : ` labelled "${label}"`}`],
-  crosses: (crossing) => [crossingSaid(crossing)],
-};
 
 function draw({ textPath, png, excalidraw, moves, bends }) {
   const base = textPath.slice(0, -'.holo.md'.length);
@@ -57,7 +35,7 @@ function draw({ textPath, png, excalidraw, moves, bends }) {
     writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
     console.log(`${base}.excalidraw`);
   }
-  Object.entries(SAYS).forEach(([list, say]) => saying[list].flatMap(say).forEach((line) => console.log(line)));
+  saying.forEach((line) => console.log(line));
   process.stdout.write(spokenSentence(read));
 }
 

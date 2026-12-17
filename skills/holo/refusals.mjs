@@ -102,6 +102,9 @@ const overKind = ({ kind }) => {
 /** What a crossing `crossingsOf` gives passes over (`over`), as the command says it. */
 export const overSaid = (over) => OVERS[over.kind].said(over);
 
+/** The line the command says for what an arrow or its label passes over, as `crossingsOf` gives it. */
+export const crossingSaid = ({ from, to, label, over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
+
 // A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
 // over `over`, `{ kind, ... }` as `OVERS` names it by its kind.
 export const crossingNamed = ({ arrow, part, over }) => {

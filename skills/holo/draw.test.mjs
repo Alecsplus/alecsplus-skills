@@ -4,11 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crossingSaid } from './draw.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
-import { crossingNamed, sameCrossing } from './refusals.mjs';
+import { crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
 import { EVOLVO, textOf } from './texts-for-tests.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
