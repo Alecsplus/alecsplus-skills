@@ -249,7 +249,7 @@ class Sheet {
 const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const SIZE_NOW = {
   card: (thing, was) => ({ ...sizeOfWords(thing), width: Math.max(was.width, sizeOfWords(thing).width) }),
-  person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords,
+  person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords, start: sizeOfWords, end: sizeOfWords,
 };
 
 const atTheBottom = (container) => (container === null ? 'at the bottom' : `at the bottom of ${container}`);

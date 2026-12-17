@@ -117,7 +117,7 @@ export function spokenSentence({ says, sources }) {
 
 /**
  * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from.
- * A drawing made from a text gives each card, fence, slot, person, Claude mark and text the option
+ * A drawing made from a text gives each card, fence, slot, person, Claude mark, text, dot and bullseye the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed.
