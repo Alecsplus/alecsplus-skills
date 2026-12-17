@@ -14,12 +14,14 @@
 //                    lines say is the drawer's alone: `problems` says which line does not read and why,
 //                    `{ index, problem }` by its index in `lines`, and the command refuses them saying where it read
 //                    them; `positions` is what `place` takes as `before`.
-//   place(diagram, { before, down, at, anew, hands, handsElsewhere, newPage })
-//                    places what `read` gave, in the coordinates of the page: again from `before`, as far `down` as
-//                    the page asks the block to stand below where they put it, or, with no `before`, for the first
+//   place(diagram, { before, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
+//                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
+//                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
 //                    time with its top left corner `at`, its things said new when `anew` (a page drawn again that did
 //                    not have the block: whoever looked at it has not seen them); then by the hands of this launch that
-//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). `handsElsewhere` says
+//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). `movedBy`,
+//                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
+//                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
 //                    whether the launch gives a hand to another block of the page, which may spoil what the block
 //                    kept as a hand of its own does. It tries what it needs on pages of holo.mjs of its own, each a
 //                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box it takes on the page,
@@ -49,7 +51,7 @@ import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { detoured } from './detours.mjs';
 import { ORIGIN, bounds, footprint, legendFootprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
-import { positionLines, positionsDown, positionsOf, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
+import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { readFlowchart } from './flowchart-text.mjs';
 import { crossingSaid, sameCrossing } from './refusals.mjs';
 
@@ -104,6 +106,7 @@ const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sam
 
 // Where layout.mjs puts the top left corner of a first drawing; a block drawn alone on its page stands there.
 const ALONE = { x: ORIGIN, y: ORIGIN };
+const NOT_SHIFTED = { x: 0, y: 0 };
 
 /**
  * The first drawing of `text` before anything is moved: where layout.mjs lays each thing out, its top left corner `at`;
@@ -129,9 +132,10 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  * `text` is the text as placed: a first drawing turns its arrows around what they pass over once the things stand where they stand moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`);
- * `handsElsewhere`, whether a hand of this launch is given to another block of the page, which may spoil what this one kept.
+ * `handsElsewhere`, whether a hand of this launch is given to another block of the page, which may spoil what this one kept;
+ * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a hand of a thing moved after).
  */
-function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, handsElsewhere = false } = {}) {
+function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, handsElsewhere = false } = {}) {
   const { places: again, kept, ...said } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before);
   const { places, arrows: carried, byHand } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
@@ -139,10 +143,12 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
   }, { places: again, arrows: text.arrows, byHand: [] });
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
+  const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...byHand),
-    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
-    handed: handsElsewhere || byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byHand),
+    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ...wholeBlock(carried.filter(({ bends }) => bends.length > 0)), ['hand', bentNow]),
+    handed: handsElsewhere || movedBy !== undefined || byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
+    movedBy,
   };
   return {
     text: { ...text, arrows },
@@ -164,12 +170,12 @@ const bendsOf = (arrow, arrows) => {
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
 // --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
-// no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `layout`: nothing,
-// the text places it.
-function fixedIn({ thing, bend, handed }) {
+// no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `block`, the --move
+// of the whole block (`movedBy`), which put all it holds; `layout`: nothing, the text places it.
+function fixedIn({ thing, bend, handed, movedBy }) {
   const say = (says, who, ...args) => (who === 'saved' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
-  const thingSays = { hand: (name) => moveGiven(thing.get(name)), saved: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
-  const bendSays = { hand: bendsOf, saved: bendsOf };
+  const thingSays = { hand: (name) => moveGiven(thing.get(name)), saved: (name) => `the position of ${name} (--move ${name} <x> <y>)`, block: () => movedBy };
+  const bendSays = { hand: bendsOf, saved: bendsOf, block: () => movedBy };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),
     bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
@@ -206,18 +212,18 @@ function boxOf({ boxes, legends }, arrows) {
 /**
  * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of this file: the
  * first time with no `before`, its top left corner `at`, its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
- * gives them) as far `down` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
- * them, in order; `handsElsewhere` whether the launch gives a hand to another block of the page.
+ * gives them) as far `shift` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
+ * them, in order; `movedBy` how a refusal says the --move of the whole block; `handsElsewhere` whether the launch gives a hand to another block of the page.
  * `{ text, places, said, dropped, box, ... }`: the text with the bends of its arrows, where each thing stands, what placing
  * them again has to say, the bends kept in `before` that no arrow of the text took, the box it takes, and what
  * `drawFlowchart` needs to draw it.
  */
-function placeFlowchart(read, { before: saved, down = 0, at = ALONE, anew = false, hands: { moves = [], bends = [] } = {}, handsElsewhere = false, newPage }) {
-  const before = saved === undefined ? undefined : positionsDown(saved, down);
+function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, anew = false, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false, newPage }) {
+  const before = saved === undefined ? undefined : positionsShifted(saved, shift);
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bendArrows(kept, bends);
-  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, handsElsewhere });
-  const handed = handsElsewhere || moves.length > 0 || bends.length > 0;
+  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, handsElsewhere });
+  const handed = handsElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
   return { ...placed, dropped, box: boxOf(placed.places, placed.text.arrows), withoutHands: { ...read, arrows: kept }, before, handed, newPage };
 }
 

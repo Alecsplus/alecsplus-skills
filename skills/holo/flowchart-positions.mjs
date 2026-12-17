@@ -42,11 +42,11 @@ export const shiftedPlaces = ({ boxes, legends }, dx, dy) => ({
   legends: legends.map((legend) => shiftedBox(legend, dx, dy)),
 });
 
-/** The positions `positions` (as `readPositionLines` gives them) of a block that stands `by` lower on the page than they put it. */
-export const positionsDown = (positions, by) => ({
+/** The positions `positions` (as `readPositionLines` gives them) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */
+export const positionsShifted = (positions, by) => ({
   ...positions,
-  ...shiftedPlaces(positions, 0, by),
-  arrows: positions.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x, y + by]) })),
+  ...shiftedPlaces(positions, by.x, by.y),
+  arrows: positions.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by.x, y + by.y]) })),
 });
 
 /** The positions `positions` (as `positionsOf` and `readPositionLines` give them) as the lines to save, one object per thing. */

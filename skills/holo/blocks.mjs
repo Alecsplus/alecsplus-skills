@@ -8,9 +8,12 @@
 // the block stands on the page, `{ block, x, y, width, height }`. A block is the drawing before's by its title: it has
 // the lines of its title, and on a page of one block those with no block too, written when it had none. A title
 // changed is a block new.
-// A block drawn before stands where its things stood, and comes down as much as the blocks above it in the text grew
-// over it since the drawing before; a block the drawing before did not have stands below the lowest, each of its things
-// said new.
+// A block drawn before stands where its things stood, and moves away, down or to the side it stood on, as much as the
+// blocks before it in the text grew over it since the drawing before; a block the drawing before did not have stands
+// below the lowest, each of its things said new.
+// A `--move` that names a block by its title puts the block, its title with it, where it says and takes along all its
+// things, its legend and the bends of its arrows; the rest of the page stays. It is judged as a block placed by the text
+// is, from where the text alone would have put it, so a block put beside another stays beside it when it grows.
 
 import { drawerFor } from './drawers.mjs';
 import { blockTitleRoom } from './holo.mjs';
@@ -116,11 +119,28 @@ function wholeName(page, name, did) {
   return found[0];
 }
 
-/** The hands `{ moves, bends }` of draw.mjs given to the blocks they name, in order, each name whole on a page of more blocks. */
+/** Throws the Refusal of a `--move` that names a block, when `name` is also the name of a thing or a size is given: the block takes only where it stands. */
+function assertBlockMovable(page, { name, size }) {
+  const things = page.flatMap((block) => block.drawer.names(block.diagram).filter((each) => [name, block.named(name)].includes(each)).slice(0, 1));
+  const choices = things.map((whole) => `"${whole}"`).join(', ');
+  const problem = things.length > 0 ? `"${name}" is the title of a block and a name of a thing: name the thing as one of ${choices}, or give the block another title`
+    : size.length > 0 ? `"${name}" is a block: it takes x and y` : undefined;
+  if (problem !== undefined) throw new Refusal(`draw.mjs did not move anything: ${problem}`);
+}
+
+/**
+ * The hands `{ moves, bends, block }` of draw.mjs given to the blocks they name, in order, each name whole on a page of
+ * more blocks; `block` is the last `--move` that names the block by its title (`moves` have those that name its things).
+ */
 function handsOfBlocks(page, hands) {
-  const given = page.map(() => ({ moves: [], bends: [] }));
+  const given = page.map(() => ({ moves: [], bends: [], block: undefined }));
+  const titled = ({ name }) => page.findIndex(({ title }) => title === name);
+  hands.moves.filter((hand) => titled(hand) >= 0).forEach((hand) => {
+    assertBlockMovable(page, hand);
+    given[titled(hand)].block = hand;
+  });
   for (const [kind, { names, did }] of Object.entries(HANDS)) {
-    for (const hand of hands[kind]) {
+    for (const hand of hands[kind].filter((each) => kind !== 'moves' || titled(each) < 0)) {
       const wholes = page.length > 1 ? names.map((key) => wholeName(page, hand[key], did)) : names.map((key) => ({ whole: hand[key], index: 0 }));
       given[wholes[0].index][kind].push({ ...hand, ...Object.fromEntries(names.map((key, index) => [key, wholes[index].whole])) });
     }
@@ -131,25 +151,61 @@ function handsOfBlocks(page, hands) {
 /** The box a placed block takes on the page with the room of its title above it. */
 const roomOf = ({ box }, { titleRoom }) => ({ ...box, y: box.y - titleRoom, height: box.height + titleRoom });
 
-/** How far down the box `room` comes to clear every box of `above` it overlaps, with the gap between two blocks. */
-function downToClear(room, above) {
-  const by = Math.max(0, ...above.filter((other) => overlaps(other, room)).map((other) => other.y + other.height + BLOCK_GAP - room.y));
-  return by === 0 ? 0 : by + downToClear({ ...room, y: room.y + by }, above);
+// The ways a block moves away from a block before it in the text that grew over it, measured along that way: `lead` is the
+// edge of a box facing that way, `trail` the one facing back, `step` the move of `by` along it.
+const WAYS = {
+  down: { lead: ({ y, height }) => y + height, trail: ({ y }) => y, step: (by) => ({ x: 0, y: by }) },
+  right: { lead: ({ x, width }) => x + width, trail: ({ x }) => x, step: (by) => ({ x: by, y: 0 }) },
+  left: { lead: ({ x }) => -x, trail: ({ x, width }) => -(x + width), step: (by) => ({ x: -by, y: 0 }) },
+};
+const displaced = (box, { x, y }) => ({ ...box, x: box.x + x, y: box.y + y });
+const sum = (moves) => ({ x: moves.reduce((total, { x }) => total + x, 0), y: moves.reduce((total, { y }) => total + y, 0) });
+
+/** The way the box `room` stands from the box `other`, as drawn before: to the side of it when they share some height and no width, else below it. */
+function wayFrom(room, other) {
+  const alongside = room.y < other.y + other.height && other.y < room.y + room.height;
+  const across = room.x < other.x + other.width && other.x < room.x + room.width;
+  return alongside && !across ? (room.x >= other.x ? 'right' : 'left') : 'down';
+}
+
+/** How far the box `room` goes along `way` to clear every box of `others` it overlaps, with the gap between two blocks. */
+function clearedAlong(room, others, way) {
+  const { lead, trail, step } = WAYS[way];
+  const by = Math.max(0, ...others.filter((other) => overlaps(other, room)).map((other) => lead(other) + BLOCK_GAP - trail(room)));
+  return by === 0 ? 0 : by + clearedAlong(displaced(room, step(by)), others, way);
+}
+
+/**
+ * How far the box `room` moves, `{ x, y }`, to clear the boxes `now` of the blocks before it in the text as much more than the
+ * box `roomBefore` cleared the boxes `before` of the same blocks: each along the way `roomBefore` stood from its block.
+ */
+function pushedBy(room, roomBefore, now, before) {
+  const ways = before.map((other) => wayFrom(roomBefore, other));
+  const along = (way) => {
+    const among = (boxes) => boxes.filter((_, index) => ways[index] === way);
+    return WAYS[way].step(Math.max(0, clearedAlong(room, among(now), way) - clearedAlong(roomBefore, among(before), way)));
+  };
+  return sum(Object.keys(WAYS).map(along));
 }
 
 /**
  * Each block placed by its drawer, in the order of the text, from `before`, what the drawing before says of each block
- * (as `positionsBefore` gives it; undefined at a first drawing): those it had where it put them, each as much further down as it needs more now
- * than it needed then to clear those above it in the text, as the text alone places them: as much as they grew over it
- * (a hand does not push a block: what it brings over another, the measure of the page refuses; and what stood over
- * another in the drawing before, the measure passed); then those it did not have, each below the lowest.
+ * (as `positionsBefore` gives it; undefined at a first drawing): those it had where it put them, each as much further on
+ * its way (`pushedBy`) as it needs more now than it needed then to clear those before it in the text, as the text alone
+ * places them: as much as they grew over it (a hand does not push a block: what it brings over another, the measure of
+ * the page refuses; and what stood over another in the drawing before, the measure passed); then those it did not have,
+ * each below the lowest. A block a `--move` names stands with its top left corner, its title's room included, where the
+ * move says, whichever of these places it would have had.
  */
 function placedBlocks(page, before, hands, newPage) {
   const placed = page.map(() => undefined);
-  const given = hands.map(({ moves, bends }) => moves.length + bends.length > 0);
+  const given = hands.map(({ moves, bends, block }) => moves.length + bends.length > 0 || block !== undefined);
   const place = (index, options) => page[index].drawer.place(page[index].diagram, {
-    hands: hands[index], handsElsewhere: given.some((handed, other) => handed && other !== index), newPage, ...options,
+    hands: { moves: hands[index].moves, bends: hands[index].bends }, handsElsewhere: given.some((handed, other) => handed && other !== index), newPage, ...options,
   });
+  // The place of the block `index` that puts its top left corner, its title's room included, where its --move says, given the box `room` it takes now: how much further from where it stands.
+  const toward = (index, room) => ({ x: hands[index].block.x - room.x, y: hands[index].block.y - room.y });
+  const whole = (index) => (hands[index].block === undefined ? {} : { movedBy: moveSaid(hands[index].block) });
   const rooms = () => placed.flatMap((each, index) => (each === undefined ? [] : [roomOf(each, page[index])]));
   const roomsBefore = [];
   const roomsNow = [];
@@ -160,20 +216,31 @@ function placedBlocks(page, before, hands, newPage) {
       const room = roomOf(byText, block);
       // With no box saved, as on a page of one block with no title, the block is taken as grown by nothing.
       const roomBefore = saved.place === undefined ? room : roomOf({ box: saved.place }, block);
-      const down = Math.max(0, downToClear(room, roomsNow) - downToClear(roomBefore, roomsBefore));
+      const push = pushedBy(room, roomBefore, roomsNow, roomsBefore);
       roomsBefore.push(roomBefore);
-      roomsNow.push({ ...room, y: room.y + down });
-      placed[index] = given[index] || down > 0 ? place(index, { before: saved.positions, down }) : byText;
+      roomsNow.push(displaced(room, push));
+      const shift = hands[index].block === undefined ? push : toward(index, room);
+      placed[index] = given[index] || shift.x !== 0 || shift.y !== 0 ? place(index, { before: saved.positions, shift, ...whole(index) }) : byText;
     }
   });
   page.forEach((block, index) => {
     if (placed[index] === undefined) {
       const lowest = Math.max(...rooms().map(({ y, height }) => y + height + BLOCK_GAP), ORIGIN);
-      placed[index] = place(index, { at: { x: ORIGIN, y: lowest + block.titleRoom }, anew: before !== undefined });
+      const at = { x: ORIGIN, y: lowest + block.titleRoom };
+      const anew = before !== undefined;
+      if (hands[index].block === undefined) {
+        placed[index] = place(index, { at, anew });
+      } else {
+        const { x, y } = toward(index, roomOf(place(index, { at, anew, hands: NO_HANDS }), block));
+        placed[index] = place(index, { at: { x: at.x + x, y: at.y + y }, anew, ...whole(index) });
+      }
     }
   });
   return placed;
 }
+
+/** How a refusal says the `--move` of a block, to fix: the move as the command line gives it. */
+const moveSaid = ({ name, x, y }) => `--move ${name} ${x} ${y}`;
 
 /**
  * The page of the text `read` (as `readHoloText` gives it, with no problem), drawn on pages `newPage()` gives, for the
@@ -186,11 +253,12 @@ function placedBlocks(page, before, hands, newPage) {
 export function drawPage(read, { newPage, before, refuseBefore, hands, svgPath }) {
   const page = pageOf(read);
   const saved = before === undefined ? undefined : positionsBefore(page, before, refuseBefore);
-  const placed = placedBlocks(page, saved, handsOfBlocks(page, hands), newPage);
+  const given = handsOfBlocks(page, hands);
+  const placed = placedBlocks(page, saved, given, newPage);
   const sheet = newPage();
   const drawn = page.map((block, index) => {
     const { box: { x, y, width, height } } = placed[index];
-    if (block.titleRoom > 0) sheet.blockTitle(x, y, block.title);
+    if (block.titleRoom > 0) sheet.blockTitle(x, y, block.title, { placed: given[index].block && moveSaid(given[index].block) });
     const { positions, ...rest } = block.drawer.draw(placed[index], sheet);
     const lines = block.title === undefined ? positions : [{ x, y, width, height }, ...positions].map((line) => ({ block: block.title, ...line }));
     return { positions: lines, ...rest };
