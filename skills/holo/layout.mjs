@@ -1,15 +1,18 @@
 // Where each thing of a holo text stands when the text gives no positions: the first drawing, which Claude then retouches.
-// The rules are the ones the drawings made by hand from a text followed:
+// The rules are the ones the drawings made by hand from a text followed, along the direction of the block
+// (directions.mjs; top to bottom is the only one today, and the words below say it for that one):
 // - the chain the arrows make, from the first arrow the block writes, goes down a column in the middle;
 // - a thing tied to one of the column stands beside it, at its height: persons, and what goes to a person, on the left,
 //   the rest on the right; a thing tied to nothing stands beside the last one of the column declared before it;
 // - a fence wraps its things with a margin, nested too, and its label stays left of the column the arrows come down;
 // - two or more scenes, sibling fences no arrow crosses, stand side by side, the same things in the same place;
 // - a card is as wide as its words; the label of an arrow down the column stands beside it.
+// The steps work in the frame of the direction, along the column and across it, and turn it into the page at the end.
 // Every thing is placed in a column or in a lane beside it, below the one before, so none overlaps another and none
 // crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go. An arrow that passes
 // over a thing it does not join stays where it is laid out too: the first drawing turns it around that thing with a bend
 // (detours.mjs), and draw.mjs says by name the ones no detour clears, for Claude to retouch with --move or --bend.
+import { DOWN } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
 import {
   ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
@@ -24,19 +27,24 @@ export const FENCE_MARGIN = 24;    // between the border of a fence and what it 
 const BELOW_LABEL = 14;     // between the label of a fence and what it holds
 const LABEL_CLEARANCE = 20; // between the label of a fence and the column that comes down through it
 const SCENE_GAP = 40;
-const TOP = -1;             // the anchor of what stands above the column: titles, the legend, what nothing ties
+const HEAD = -1;            // the anchor of what stands before the column: titles, the legend, what nothing ties
 
 const boxAt = ([x, y], { width, height }) => ({ x, y, width, height });
+const frameBoxAt = ([along, across], { length, breadth }) => ({ along, across, length, breadth });
 const shifted = (box, dx, dy) => ({ ...box, x: box.x + dx, y: box.y + dy });
 
-/** The smallest box around these boxes; a box of nothing at (0, 0) for none. */
-export function bounds(boxes) {
-  const left = Math.min(...boxes.map(({ x }) => x));
-  const top = Math.min(...boxes.map(({ y }) => y));
-  const right = Math.max(...boxes.map(({ x, width }) => x + width));
-  const bottom = Math.max(...boxes.map(({ y, height }) => y + height));
-  return boxes.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : { x: left, y: top, width: right - left, height: bottom - top };
+const PAGE_AXES = [['x', 'width'], ['y', 'height']];
+const FRAME_AXES = [['along', 'length'], ['across', 'breadth']];
+/** The smallest box around these boxes, on two axes, each `[where a box starts, how far it reaches]`; a box of nothing at 0 for none. */
+function boundsOn(axes, boxes) {
+  const ends = axes.map(([start, size]) => [Math.min(...boxes.map((box) => box[start])), Math.max(...boxes.map((box) => box[start] + box[size]))]);
+  const [[first, firstEnd], [second, secondEnd]] = boxes.length === 0 ? [[0, 0], [0, 0]] : ends;
+  const [[firstStart, firstSize], [secondStart, secondSize]] = axes;
+  return { [firstStart]: first, [secondStart]: second, [firstSize]: firstEnd - first, [secondSize]: secondEnd - second };
 }
+/** The smallest box of the page around these boxes; a box of nothing at (0, 0) for none. */
+export const bounds = (boxes) => boundsOn(PAGE_AXES, boxes);
+const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
 
 const single = (width, height) => ({ width, height, parts: [{ x: 0, y: 0, width, height }], at: [0, 0] });
 function fromParts(parts) {
@@ -80,8 +88,8 @@ function contextOf(things, arrows) {
 const namesUnder = (thing, context) => [thing.name, ...context.childrenOf.get(thing.name).flatMap((child) => namesUnder(child, context))];
 
 // A block is something placed whole: a thing, a fence with what it holds, a legend, a unit. placeAt writes its boxes.
-function thingBlock(thing, context) {
-  return thing.kind === 'fence' ? fenceBlock(thing, unitBlock(context.childrenOf.get(thing.name), context)) : leafBlock(thing);
+function thingBlock(thing, context, direction) {
+  return thing.kind === 'fence' ? fenceBlock(thing, unitBlock(context.childrenOf.get(thing.name), context, direction)) : leafBlock(thing);
 }
 
 function leafBlock(thing) {
@@ -104,8 +112,12 @@ function fenceBlock(fence, inside) {
 
 /** The width and height of the legend of these legend entries of a holo text, each shown as a card of its colour. */
 export const legendFootprint = (items) => legendSize(items.map(({ text }) => ({ sample: 'card', text })));
-/** The gap between a thing and what stands beside it, wide enough for the labels of the arrows that join them. */
-export const sideGap = (arrows) => Math.max(SIDE_GAP, ...arrows.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).width + 40));
+/**
+ * The gap between a thing and what stands beside it, across a column going `direction` (a drawing made again,
+ * place-again.mjs, lays out top to bottom), wide enough for the labels of the arrows that join them.
+ */
+export const sideGap = (arrows, direction = DOWN) => Math.max(SIDE_GAP, ...arrows.filter(({ label }) => label)
+  .map(({ label }) => direction.frameSize(measure(label, ARROW_LABEL_SIZE)).breadth + 40));
 
 function legendBlock(items) {
   const { width, height } = legendFootprint(items);
@@ -117,6 +129,25 @@ function placedBlock(placed) {
   const { x: left, y: top, width, height } = bounds(placed.map(({ block, x, y }) => boxAt([x, y], block)));
   return { width, height, placeAt: (x, y, out) => placed.forEach((item) => item.block.placeAt(x + item.x - left, y + item.y - top, out)) };
 }
+
+/** A block laid out in the frame of `direction`, at `along` and `across`: its box in that frame. */
+const laidOut = (block, [along, across], direction) => ({ block, ...frameBoxAt([along, across], direction.frameSize(block)) });
+/** Blocks laid out in the frame of `direction`, each `{ block, along, across, length, breadth }`, as one block of the page. */
+const laidOutBlock = (laid, direction) => placedBlock(laid.map(({ block, ...box }) => ({ block, ...direction.pageBox(box) })));
+/** A block that only takes the place of the page `box` for the thing `name`: a fence the column goes through. */
+const boxBlock = (name, { width, height }) => ({ width, height, placeAt: (x, y, out) => out.boxes.set(name, { x, y, width, height }) });
+/** A block that writes nothing: room kept free of the page, for the label of an arrow. */
+const keptRoom = ({ width, height }) => ({ width, height, placeAt: () => {} });
+
+/**
+ * The room a fence the column goes through keeps around what it holds, in the frame of `direction`: its sides
+ * (`alongStart`, `alongEnd`, `acrossStart`, `acrossEnd`), its name on top and a margin on the others, and `least`, the
+ * length and breadth it cannot go below and still hold its name.
+ */
+const fenceRoom = (fence, direction) => ({
+  ...direction.frameSides({ top: headerOf(fence), right: FENCE_MARGIN, bottom: FENCE_MARGIN, left: FENCE_MARGIN }),
+  least: direction.frameSize({ width: labelRoom(fence), height: 0 }),
+});
 
 /** The first chain of the arrows: from the first that starts or ends on a thing that is not a person, the longest of the shortest roads. */
 function chainOf(links, context) {
@@ -139,8 +170,8 @@ function chainOf(links, context) {
   return chain;
 }
 
-/** What the steps of a column layout share: the unit's things, its arrows, and the thing each name stands for. */
-function unitOf(items, arrows, context) {
+/** What the steps of a column layout share: the unit's things, its arrows, the thing each name stands for, its direction. */
+function unitOf(items, arrows, context, direction) {
   const inUnit = new Set(items.flatMap((item) => namesUnder(item, context)));
   const named = new Set(arrows.flatMap(({ from, to }) => [from, to]));
   const standsFor = new Map();
@@ -156,11 +187,14 @@ function unitOf(items, arrows, context) {
   };
   // Outermost first, as the steps of the layout read them.
   const fencesInUnitAround = (name) => fencesAround(name, fenceInUnit).reverse();
-  return { items, arrows, context, standsFor, fencesAround: fencesInUnitAround };
+  return { items, arrows, context, standsFor, fencesAround: fencesInUnitAround, direction };
 }
 
-/** The column: the chain of the arrows, stopped where it would go back into a fence it has left (a fence is one rectangle). */
-function columnOf({ arrows, context, standsFor, fencesAround }) {
+/**
+ * The column: the chain of the arrows, stopped where it would go back into a fence it has left (a fence is one rectangle),
+ * with the block of each of its things and its size in the frame.
+ */
+function columnOf({ arrows, context, standsFor, fencesAround, direction }) {
   const links = arrows.map((arrow) => ({ ...arrow, from: standsFor.get(arrow.from), to: standsFor.get(arrow.to) })).filter(({ from, to }) => from !== to);
   const chain = chainOf(links, context);
   const left = new Set();
@@ -172,21 +206,24 @@ function columnOf({ arrows, context, standsFor, fencesAround }) {
     return around;
   }, []);
   const names = chain.slice(0, end);
+  const blocks = new Map(names.map((name) => [name, thingBlock(context.byName.get(name), context, direction)]));
   return {
     names,
     index: new Map(names.map((name, index) => [name, index])),
     fences: new Set(names.flatMap(fencesAround)),
-    blocks: new Map(names.map((name) => [name, thingBlock(context.byName.get(name), context)])),
+    blocks,
+    sizes: new Map([...blocks].map(([name, block]) => [name, direction.frameSize(block)])),
   };
 }
 
 /**
- * What stands beside the column, each with its container (null: the unit; else the column fence it is in), its anchor
- * (the index of the column thing it stands beside, or TOP), its side and its gap from the column.
+ * What stands beside the column, each with its block and its size in the frame, its container (null: the unit; else the
+ * column fence it is in), its anchor (the index of the column thing it stands beside, or HEAD), its side across the
+ * column (`acrossStart`, where persons stand, or `acrossEnd`) and its gap from the column.
  * The anchor: the highest column thing an arrow ties it to, else the anchor of a side thing it is tied to, else the
  * last column thing declared before it; within a column fence, one of that fence's.
  */
-function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
+function sidesOf({ items, arrows, context, standsFor, fencesAround, direction }, column) {
   const childrenIn = (container) => (container === null ? items : context.childrenOf.get(container));
   const sides = [null, ...column.fences].flatMap((container) => childrenIn(container)
     .filter(({ name }) => !column.index.has(name) && !column.fences.has(name))
@@ -194,7 +231,8 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
       const inside = new Set(namesUnder(thing, context));
       const crossing = arrows.filter(({ from, to }) => inside.has(from) !== inside.has(to))
         .map(({ from, to, label }) => ({ other: inside.has(from) ? to : from, outward: inside.has(from), label }));
-      return { thing, container, inside, crossing, block: thingBlock(thing, context) };
+      const block = thingBlock(thing, context, direction);
+      return { thing, container, inside, crossing, block, size: direction.frameSize(block) };
     }));
   const ownerOf = new Map(sides.flatMap((side) => [...side.inside].map((name) => [name, side])));
   const anchors = new Map(sides.map((side) => {
@@ -211,7 +249,7 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
   }
   const declaredBefore = (side) => {
     const before = column.names.filter((name) => context.order.get(name) < context.order.get(side.thing.name));
-    return before.length === 0 ? TOP : column.index.get(before.at(-1));
+    return before.length === 0 ? HEAD : column.index.get(before.at(-1));
   };
   const withinContainer = (side, anchor) => {
     const range = column.names.map((name, index) => [name, index]).filter(([name]) => fencesAround(name).includes(side.container)).map(([, index]) => index);
@@ -222,131 +260,134 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround }, column) {
     return {
       ...side,
       anchor: withinContainer(side, anchors.get(side) ?? declaredBefore(side)),
-      side: side.thing.kind === 'person' || toPerson ? 'left' : 'right',
-      gap: sideGap(side.crossing),
+      side: side.thing.kind === 'person' || toPerson ? 'acrossStart' : 'acrossEnd',
+      gap: sideGap(side.crossing, direction),
     };
   });
 }
 
+/** The size of the page the label of an arrow of the column takes beside it. */
+const labelSize = (label) => { const { width, height } = measure(label, ARROW_LABEL_SIZE); return { width: width + 30, height }; };
+
 /**
- * Top to bottom: the column, each column fence opening above its first thing and closing below its last and its
- * lanes; each side thing at the height of its anchor, below the one before it in its lane. Gives each placed thing
- * its y, each column fence its top and bottom, and the room the labels of the column's arrows take beside it.
+ * Along the column: each column fence opening before its first thing and closing after its last and its lanes; each
+ * side thing level with its anchor, after the one before it in its lane. Gives each placed thing where it stands along,
+ * each column fence its `start` and `end` along, and the boxes of the frame the labels of the column's arrows take beside it.
  */
-function stackDown({ arrows, context, standsFor, fencesAround }, column, sides) {
-  const ys = new Map();
+function stackAlong({ arrows, context, standsFor, fencesAround, direction }, column, sides) {
+  const alongs = new Map();
   const spans = new Map();
-  const laneBottom = new Map();
+  const laneEnd = new Map();
   const lane = (container, side) => `${container}\u0000${side}`;
   const labels = [];
-  const close = (fence, y) => {
+  const roomOf = (fence) => fenceRoom(context.byName.get(fence), direction);
+  const close = (fence, along) => {
     const span = spans.get(fence);
     const inside = [
-      ...column.names.filter((name) => fencesAround(name).includes(fence)).map((name) => ys.get(name) + column.blocks.get(name).height),
-      ...['left', 'right'].map((side) => laneBottom.get(lane(fence, side)) ?? -Infinity),
-      ...[...column.fences].filter((other) => fencesAround(other).includes(fence)).map((other) => spans.get(other).bottom),
+      ...column.names.filter((name) => fencesAround(name).includes(fence)).map((name) => alongs.get(name) + column.sizes.get(name).length),
+      ...['acrossStart', 'acrossEnd'].map((side) => laneEnd.get(lane(fence, side)) ?? -Infinity),
+      ...[...column.fences].filter((other) => fencesAround(other).includes(fence)).map((other) => spans.get(other).end),
     ];
-    span.bottom = Math.max(...inside) + FENCE_MARGIN;
-    return Math.max(y, span.bottom + COLUMN_GAP);
+    const room = roomOf(fence);
+    span.end = Math.max(Math.max(...inside) + room.alongEnd, span.start + room.least.length);
+    return Math.max(along, span.end + COLUMN_GAP);
   };
-  let y = 0;
+  let along = 0;
   const open = [];
   column.names.forEach((name, index) => {
     const around = fencesAround(name);
-    while (open.length > 0 && !around.includes(open.at(-1))) y = close(open.pop(), y);
+    while (open.length > 0 && !around.includes(open.at(-1))) along = close(open.pop(), along);
     const opening = around.filter((fence) => !open.includes(fence));
-    let top = opening.length > 0 ? y - COLUMN_GAP / 2 : y;
+    let start = opening.length > 0 ? along - COLUMN_GAP / 2 : along;
     for (const fence of opening) {
-      spans.set(fence, { top });
-      top += headerOf(context.byName.get(fence));
+      spans.set(fence, { start });
+      start += roomOf(fence).alongStart;
       open.push(fence);
     }
-    ys.set(name, top);
+    alongs.set(name, start);
     for (const side of sides.filter(({ container, anchor }) => anchor === index && (container === null || around.includes(container)))) {
-      const floor = side.container === null ? -Infinity : spans.get(side.container).top + headerOf(context.byName.get(side.container));
-      const sideY = Math.max(top, (laneBottom.get(lane(side.container, side.side)) ?? -Infinity) + LANE_GAP, floor);
-      ys.set(side.thing.name, sideY);
-      laneBottom.set(lane(side.container, side.side), sideY + side.block.height);
+      const floor = side.container === null ? -Infinity : spans.get(side.container).start + roomOf(side.container).alongStart;
+      const sideAlong = Math.max(start, (laneEnd.get(lane(side.container, side.side)) ?? -Infinity) + LANE_GAP, floor);
+      alongs.set(side.thing.name, sideAlong);
+      laneEnd.set(lane(side.container, side.side), sideAlong + side.size.length);
     }
     const next = column.names[index + 1];
-    const between = arrows.filter(({ from, to, label }) => label && [standsFor.get(from), standsFor.get(to)].sort().join() === [name, next].sort().join());
-    const labelHeight = Math.max(0, ...between.map(({ label }) => measure(label, ARROW_LABEL_SIZE).height));
-    const bottom = top + column.blocks.get(name).height;
-    y = bottom + Math.max(COLUMN_GAP, labelHeight + 2 * LANE_GAP);
-    between.forEach(({ label }) => labels.push({
-      ends: [name, next], ...boxAt([0, (bottom + y) / 2 - labelHeight / 2], { width: measure(label, ARROW_LABEL_SIZE).width + 30, height: labelHeight }),
-    }));
+    const between = arrows.filter(({ from, to, label }) => label && [standsFor.get(from), standsFor.get(to)].sort().join() === [name, next].sort().join())
+      .map(({ label }) => direction.frameSize(labelSize(label)));
+    const labelLength = Math.max(0, ...between.map(({ length }) => length));
+    const end = start + column.sizes.get(name).length;
+    along = end + Math.max(COLUMN_GAP, labelLength + 2 * LANE_GAP);
+    between.forEach(({ breadth }) => labels.push({ ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, 0], { length: labelLength, breadth }) }));
   });
-  while (open.length > 0) y = close(open.pop(), y);
-  return { ys, spans, labels };
+  while (open.length > 0) along = close(open.pop(), along);
+  return { alongs, spans, labels };
 }
 
 /**
- * Left and right: the column in the middle, each lane beside what it stands next to, column fences from the innermost
- * out, each wrapping what it holds, its label left of the column when the column comes down into it.
- * Gives each placed thing its x, and each column fence its box.
+ * Across the column: the column in the middle, each lane beside what it stands next to, column fences from the innermost
+ * out, each wrapping what it holds, its name clear of the column when the column passes over it.
+ * Gives each placed thing where it stands across, and each column fence its box of the frame.
  */
-function spreadAcross({ context, fencesAround }, column, sides, { ys, spans, labels }) {
-  const xs = new Map(column.names.map((name) => [name, -column.blocks.get(name).width / 2]));
+function spreadAcross({ context, fencesAround, direction }, column, sides, { alongs, spans, labels }) {
+  const acrosses = new Map(column.names.map((name) => [name, -column.sizes.get(name).breadth / 2]));
   const fenceBoxes = new Map();
-  const boxOf = (name, block) => boxAt([xs.get(name), ys.get(name)], block);
+  const boxOf = (name, size) => frameBoxAt([alongs.get(name), acrosses.get(name)], size);
   const depth = (fence) => fencesAround(fence).length;
   for (const container of [...[...column.fences].sort((one, other) => depth(other) - depth(one)), null]) {
     const direct = (name) => (fencesAround(name).at(-1) ?? null) === container;
     const held = [
-      ...column.names.filter(direct).map((name) => boxOf(name, column.blocks.get(name))),
+      ...column.names.filter(direct).map((name) => boxOf(name, column.sizes.get(name))),
       ...[...column.fences].filter(direct).map((fence) => fenceBoxes.get(fence)),
     ];
-    const lanes = sides.filter((side) => side.container === container && side.anchor !== TOP);
+    const lanes = sides.filter((side) => side.container === container && side.anchor !== HEAD);
     for (const side of lanes) {
-      const y = ys.get(side.thing.name);
-      const beside = [...held, ...labels].filter((box) => box.y < y + side.block.height + LANE_GAP / 2 && y - LANE_GAP / 2 < box.y + box.height);
-      xs.set(side.thing.name, side.side === 'right'
-        ? Math.max(0, ...beside.map((box) => box.x + box.width)) + side.gap
-        : Math.min(0, ...beside.map((box) => box.x)) - side.gap - side.block.width);
+      const along = alongs.get(side.thing.name);
+      const beside = [...held, ...labels].filter((box) => box.along < along + side.size.length + LANE_GAP / 2 && along - LANE_GAP / 2 < box.along + box.length);
+      acrosses.set(side.thing.name, side.side === 'acrossEnd'
+        ? Math.max(0, ...beside.map((box) => box.across + box.breadth)) + side.gap
+        : Math.min(0, ...beside.map((box) => box.across)) - side.gap - side.size.breadth);
     }
     if (container !== null) {
-      const fence = context.byName.get(container);
+      const room = fenceRoom(context.byName.get(container), direction);
       const ownLabels = labels.filter(({ ends }) => ends.every((name) => fencesAround(name).includes(container)));
-      const contents = bounds([...held, ...ownLabels, ...lanes.map((side) => boxOf(side.thing.name, side.block))]);
-      const comesDown = column.names.findIndex((name) => fencesAround(name).includes(container)) > 0;
-      const leftEdge = Math.min(contents.x - FENCE_MARGIN, comesDown ? -(labelRoom(fence) + LABEL_CLEARANCE) : Infinity);
-      const rightEdge = Math.max(contents.x + contents.width + FENCE_MARGIN, leftEdge + labelRoom(fence));
-      const { top, bottom } = spans.get(container);
-      fenceBoxes.set(container, { x: leftEdge, y: top, width: rightEdge - leftEdge, height: bottom - top });
+      const contents = frameBounds([...held, ...ownLabels, ...lanes.map((side) => boxOf(side.thing.name, side.size))]);
+      const comesIn = column.names.findIndex((name) => fencesAround(name).includes(container)) > 0;
+      const startEdge = Math.min(contents.across - room.acrossStart, direction.crossesName({ comesIn }) ? -(room.least.breadth + LABEL_CLEARANCE) : Infinity);
+      const endEdge = Math.max(contents.across + contents.breadth + room.acrossEnd, startEdge + room.least.breadth);
+      const { start, end } = spans.get(container);
+      fenceBoxes.set(container, frameBoxAt([start, startEdge], { length: end - start, breadth: endEdge - startEdge }));
     }
   }
-  return { xs, fenceBoxes };
+  return { acrosses, fenceBoxes };
 }
 
 /**
- * The column and what stands beside it, for the things of one unit (the top, or what a fence holds): the blocks
- * placed, and the blocks that stand above the column (titles, what nothing ties), with their order.
+ * The column and what stands beside it, for the things of one unit (the top, or what a fence holds), along `direction`:
+ * the blocks laid out in its frame, and the blocks that stand before the column (titles, what nothing ties), with their order.
  * A fence an arrow names is placed whole, as one thing; a fence the column goes through opens around it.
  */
-function columnLayout(items, arrows, context) {
-  const unit = unitOf(items, arrows, context);
+function columnLayout(items, arrows, context, direction) {
+  const unit = unitOf(items, arrows, context, direction);
   const column = columnOf(unit);
   const sides = sidesOf(unit, column);
-  const down = stackDown(unit, column, sides);
-  const { xs, fenceBoxes } = spreadAcross(unit, column, sides, down);
-  const at = (name) => ({ x: xs.get(name), y: down.ys.get(name) });
-  const fenceBlock = (name, { width, height }) => ({ width, height, placeAt: (x, y, out) => out.boxes.set(name, { x, y, width, height }) });
-  const placed = [
-    ...column.names.map((name) => ({ block: column.blocks.get(name), ...at(name) })),
-    ...sides.filter(({ anchor }) => anchor !== TOP).map(({ thing, block }) => ({ block, ...at(thing.name) })),
-    ...[...fenceBoxes].map(([name, box]) => ({ block: fenceBlock(name, box), x: box.x, y: box.y })),
-    ...down.labels.map(({ x, y, width, height }) => ({ block: { width, height, placeAt: () => {} }, x, y })), // room kept for the label
+  const stacked = stackAlong(unit, column, sides);
+  const { acrosses, fenceBoxes } = spreadAcross(unit, column, sides, stacked);
+  const at = (name) => [stacked.alongs.get(name), acrosses.get(name)];
+  const laid = [
+    ...column.names.map((name) => laidOut(column.blocks.get(name), at(name), direction)),
+    ...sides.filter(({ anchor }) => anchor !== HEAD).map(({ thing, block }) => laidOut(block, at(thing.name), direction)),
+    ...[...fenceBoxes].map(([name, box]) => ({ block: boxBlock(name, direction.pageBox(box)), ...box })),
+    ...stacked.labels.map(({ ends, ...box }) => ({ block: keptRoom(direction.pageBox(box)), ...box })),
   ];
-  const above = sides.filter(({ anchor }) => anchor === TOP).map(({ thing, block }) => ({ order: context.order.get(thing.name), block }));
-  return { placed, above };
+  const head = sides.filter(({ anchor }) => anchor === HEAD).map(({ thing, block }) => ({ order: context.order.get(thing.name), block }));
+  return { laid, head };
 }
 
 /**
  * Sibling fences no arrow crosses, as variants: one layout of all their things, keyed by what they are and where.
  * The keys start with the names of the scenes, so the keys of scenes inside scenes never meet the names around them.
  */
-function scenesBlock(scenes, context) {
+function scenesBlock(scenes, context, direction) {
   const keyOf = new Map();
   const merged = [];
   const sceneNames = scenes.map(({ name }) => name);
@@ -365,10 +406,13 @@ function scenesBlock(scenes, context) {
   const arrows = context.arrows.filter(({ from, to }) => keyOf.has(from) && keyOf.has(to))
     .map((arrow) => ({ ...arrow, from: keyOf.get(arrow.from), to: keyOf.get(arrow.to) }));
   const mergedContext = contextOf(merged, arrows);
-  const inside = unitBlock(mergedContext.childrenOf.get(null), mergedContext);
-  const widest = Math.max(inside.width + 2 * FENCE_MARGIN, ...scenes.map(labelRoom));
+  const inside = unitBlock(mergedContext.childrenOf.get(null), mergedContext, direction);
+  const broadest = Math.max(...scenes.map((scene) => direction.frameSize(fenceBlock(scene, inside)).breadth));
   const variants = scenes.map((scene) => {
-    const frame = fenceBlock(scene, { ...inside, width: widest - 2 * FENCE_MARGIN });
+    const room = fenceRoom(scene, direction);
+    const insideSize = { ...direction.frameSize(inside), breadth: broadest - (room.acrossStart + room.acrossEnd) };
+    const { width, height } = direction.pageBox(frameBoxAt([0, 0], insideSize));
+    const frame = fenceBlock(scene, { ...inside, width, height });
     return {
       ...frame,
       placeAt(x, y, out) {
@@ -383,11 +427,14 @@ function scenesBlock(scenes, context) {
       },
     };
   });
-  return placedBlock(variants.map((block, index) => ({ block, x: index * (widest + SCENE_GAP), y: 0 })));
+  return laidOutBlock(variants.map((block, index) => laidOut(block, [0, index * (broadest + SCENE_GAP)], direction)), direction);
 }
 
-/** The things of one unit, in one block: above, the titles and the legend; the column and what is beside it; below, the scenes. */
-function unitBlock(items, context) {
+/**
+ * The things of one unit, in one block, along `direction`: first the titles and the legend; then the column and what is
+ * beside it; last, the scenes.
+ */
+function unitBlock(items, context, direction) {
   const inUnit = new Set(items.flatMap((item) => namesUnder(item, context)));
   const arrows = context.arrows.filter(({ from, to }) => inUnit.has(from) && inUnit.has(to));
   const isolated = items.filter((item) => {
@@ -396,23 +443,23 @@ function unitBlock(items, context) {
   });
   const scenes = isolated.length >= 2 ? isolated : [];
   const legend = items.filter(({ kind }) => kind === 'legend');
-  const { placed, above } = columnLayout(items.filter((item) => !scenes.includes(item) && item.kind !== 'legend'), arrows, context);
-  const heading = [...above, ...(legend.length > 0 ? [{ order: context.order.get(legend[0].name), block: legendBlock(legend) }] : [])]
+  const { laid, head } = columnLayout(items.filter((item) => !scenes.includes(item) && item.kind !== 'legend'), arrows, context, direction);
+  const heading = [...head, ...(legend.length > 0 ? [{ order: context.order.get(legend[0].name), block: legendBlock(legend) }] : [])]
     .sort((one, other) => one.order - other.order);
-  const body = bounds(placed.map(({ block, x, y }) => boxAt([x, y], block)));
+  const body = frameBounds(laid);
   const stacked = [];
-  let y = 0;
+  let along = 0;
   for (const { block } of heading) {
-    stacked.push({ block, x: body.x, y });
-    y += block.height + LANE_GAP;
+    stacked.push(laidOut(block, [along, body.across], direction));
+    along += stacked.at(-1).length + LANE_GAP;
   }
-  const headingHeight = stacked.length === 0 ? 0 : stacked.at(-1).y + stacked.at(-1).block.height + COLUMN_GAP;
-  const below = body.y + body.height + (placed.length > 0 ? COLUMN_GAP : 0);
-  return placedBlock([
+  const headingLength = stacked.length === 0 ? 0 : stacked.at(-1).along + stacked.at(-1).length + COLUMN_GAP;
+  const after = body.along + body.length + (laid.length > 0 ? COLUMN_GAP : 0);
+  return laidOutBlock([
     ...stacked,
-    ...placed.map((item) => ({ ...item, y: item.y - body.y + headingHeight })),
-    ...(scenes.length > 0 ? [{ block: scenesBlock(scenes, context), x: body.x, y: below - body.y + headingHeight }] : []),
-  ]);
+    ...laid.map((item) => ({ ...item, along: item.along - body.along + headingLength })),
+    ...(scenes.length > 0 ? [laidOut(scenesBlock(scenes, context, direction), [after - body.along + headingLength, body.across], direction)] : []),
+  ], direction);
 }
 
 /**
@@ -423,6 +470,6 @@ function unitBlock(items, context) {
 export function placeThings({ things, arrows }) {
   const context = contextOf(things, arrows);
   const out = { boxes: new Map(), legends: [] };
-  unitBlock(context.childrenOf.get(null), context).placeAt(ORIGIN, ORIGIN, out);
+  unitBlock(context.childrenOf.get(null), context, DOWN).placeAt(ORIGIN, ORIGIN, out);
   return out;
 }
