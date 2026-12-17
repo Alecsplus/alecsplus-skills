@@ -58,14 +58,19 @@ function wordsWiderThanCards({ marks }) {
     .map(({ text, width, room }) => ({ problem: `card "${card.name}": "${text}" is ${Math.round(width)} px wide, the card leaves ${room} px`, marks: [card] })));
 }
 
-function overlappingCards({ marks }) {
-  const cards = ofKind(marks, 'card');
-  return cards.flatMap((card, index) => cards.slice(index + 1).filter((other) => overlaps(card.box, other.box))
-    .map((other) => ({ problem: `cards "${card.name}" and "${other.name}" overlap`, marks: [card, other] })));
+// What a hand places, each with a box of its own: no two may stand one over the other, whatever they are.
+const THING_KINDS = ['card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye'];
+const pairSaid = (mark, other) => (mark.kind === other.kind ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
+
+// A text no thing of a text owns is the caption of a person or of Claude (or a script's word): the figure it belongs to stands for it.
+function overlappingThings({ marks }) {
+  const things = ofKind(marks, ...THING_KINDS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
+  return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => overlaps(thing.box, other.box))
+    .map((other) => ({ problem: `${pairSaid(thing, other)} overlap`, marks: [thing, other] })));
 }
 
 // What is drawn filled or written, which a bar may not cover and no bar may be covered by.
-const SOLID_KINDS = ['bar', 'card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye', 'fence'];
+const SOLID_KINDS = ['bar', ...THING_KINDS, 'fence'];
 
 function overlappingBars({ marks }) {
   const solid = ofKind(marks, ...SOLID_KINDS);
@@ -232,7 +237,7 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
 const CHECKS = [
   [missingSentence, ['said']],
   [wordsWiderThanCards, ['said', 'placed']],
-  [overlappingCards, ['placed']],
+  [overlappingThings, ['placed']],
   [overlappingBars, ['placed']],
   [outsideTheirRoom, ['said']],
   [tracesOverWords, ['placed']],

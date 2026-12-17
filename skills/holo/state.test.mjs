@@ -83,6 +83,14 @@ test('a --move of the start, of the end and of a state puts each where said, a -
   assert.equal(circles(again.drawing)[0].x, 600);
 });
 
+test('a --move of the start over a state is refused as two cards that overlap are, by the --move that put it there; nothing is saved', () => {
+  const first = drawn(textOf(LIFE));
+  const ready = placeOf(first, 'ready');
+  const hands = { moves: [{ name: 'root_start', x: ready.x, y: ready.y, size: [] }], bends: [] };
+  assert.throws(() => drawn(textOf(LIFE), first.positions, hands), (error) => error.message.startsWith(`holo did not save t.svg; fix --move root_start ${ready.x} ${ready.y}, not the check:\n- `)
+    && /\n- (start "root_start" and card "ready"|card "ready" and start "root_start") overlap/.test(error.message), 'no refusal');
+});
+
 test('the command draws a page of a state diagram, says by name the start and the end it draws anew, a --move and a --bend stay in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
   const directory = mkdtempSync(join(tmpdir(), 'holo-state-'));
   try {

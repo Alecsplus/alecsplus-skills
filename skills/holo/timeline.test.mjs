@@ -165,7 +165,7 @@ test('a moment moved so the line passes over its words, or onto another moment, 
   const next = placeOf(first, '3 nov');
   assert.throws(() => drawn(text, first.positions, moving(['3 nov', next.x, next.y - 200])), new RegExp(`fix --move "3 nov" ${next.x} ${next.y - 200}, not the check:\\n- trace ".*" passes over text "19 ott"`));
   const onto = placeOf(first, '8 ott 2026');
-  assert.throws(() => drawn(text, first.positions, moving(['3 nov', onto.x, onto.y])), new RegExp(`fix --move "3 nov" ${onto.x} ${onto.y}, not the check:\n- cards ".*" and ".*" overlap`));
+  assert.throws(() => drawn(text, first.positions, moving(['3 nov', onto.x, onto.y])), new RegExp(`fix --move "3 nov" ${onto.x} ${onto.y}, not the check:\n- texts ".*" and ".*" overlap\n- cards ".*" and ".*" overlap`));
 });
 
 test('a timeline on a page of more blocks is named by its title, goes below the block before it, and a --move of its title carries it whole', () => {

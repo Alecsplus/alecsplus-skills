@@ -97,6 +97,17 @@ test('a move that puts a thing over another is refused by naming the move to fix
   });
 });
 
+test('a move that puts a person over a card is refused as it is for two cards: by naming the move to fix', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'you["the cashier"]:::persona', 'you --> A');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('A');
+    const refused = run(directory, drawPath, 'store.holo.md', '--move', 'you', `${x}`, `${y}`, '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, new RegExp(`^holo did not save store\\.svg; fix --move you ${x} ${y}, not the check:\\n- (person "the cashier" and card "MySQL row"|card "MySQL row" and person "the cashier") overlap`));
+  });
+});
+
 test('a text with no sentence, drawn with a move, is refused by naming the text to fix, not the move', () => {
   inDirectory((directory) => {
     writeFileSync(join(directory, 'store.holo.md'), textOf('runner["runner"]', 'B["Mongo document"]', 'runner --> B').replace(/^Says: .*\n\n/, ''));
