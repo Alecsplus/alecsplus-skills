@@ -16,11 +16,13 @@
 //                    lines say is the drawer's alone: `problems` says which line does not read and why,
 //                    `{ index, problem }` by its index in `lines`, and the command refuses them saying where it read
 //                    them; `positions` is what `place` takes as `before`.
-//   place(diagram, { before, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
+//   place(diagram, { before, stood, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
 //                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
 //                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
 //                    time with its top left corner `at`, its things said new when `anew` (a page drawn again that did
-//                    not have the block: whoever looked at it has not seen them); then by the hands of this launch that
+//                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
+//                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
+//                    width, height }`, none at a first drawing) as far `shift`; then by the hands of this launch that
 //                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). `movedBy`,
 //                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
 //                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
