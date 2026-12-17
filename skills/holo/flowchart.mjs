@@ -4,15 +4,19 @@
 //   read(written)    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
 //                    says and its problems, each `line N: …` (problem-at.mjs): `{ ...diagram, problems }`. The block is
 //                    drawn only when there is none.
-//   draw(diagram, { newPage, saved, hands, svgPath })
+//   draw(diagram, { newPage, before, refuseBefore, hands, svgPath })
 //                    draws what `read` gave on pages of holo.mjs of its own, each a blank one `newPage()` gives, in the
-//                    coordinates of its block: from the positions it saved in the drawing before (`saved`, the SVG it was
-//                    written in; undefined at the first drawing) and with the hands of this launch that name its things
-//                    (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). It checks the drawing
-//                    (MEASURED: `drawingFor` throws a Refusal) and gives `{ drawing, positions, saying }`: the drawing,
-//                    the positions to save for the next one, and what to say: `saying`, the lines of text, ready, in the
-//                    order draw.mjs prints them, one `console.log` each (`wider:`/`taller:`, `moved:`, `new:`,
-//                    `dropped bends:`, `crosses:` in a flowchart). `svgPath` names the drawing in refusals.
+//                    coordinates of its block: from the positions it saved in the drawing before (`before`, the lines it
+//                    gave then, one object each, read by the command; undefined at the first drawing) and with the hands
+//                    of this launch that name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs,
+//                    in order). What the lines say is the drawer's alone: it gives the problems of those that do not
+//                    read, each `line N of the positions: …`, to `refuseBefore`, which throws the Refusal naming where
+//                    the command read them. It checks the drawing (MEASURED: `drawingFor` throws a Refusal) and gives
+//                    `{ drawing, positions, saying }`: the drawing, the lines of the positions for the next one in the
+//                    form of `before`, which the command saves (none for a drawer with no positions), and what to say:
+//                    `saying`, the lines of text, ready, in the order draw.mjs prints them, one `console.log` each
+//                    (`wider:`/`taller:`, `moved:`, `new:`, `dropped bends:`, `crosses:` in a flowchart). `svgPath`
+//                    names the drawing in refusals.
 //
 // A flowchart is top-to-bottom: the part of Mermaid a holo draws of one. Every other line of the block is a problem with
 // its line number in the file, so nothing is drawn by half.
@@ -26,7 +30,7 @@
 //
 // How it is drawn: the first time as layout.mjs lays it out, each arrow that passes over a thing, or then over the label
 // of another or the name of a fence, turned around it when a detour clears it (detours.mjs), its bends kept as those of
-// --bend; then where the drawing before put each thing, read back from what it saved (positions.mjs, place-again.mjs),
+// --bend; then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
 // with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow pass through points
 // (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in
 // later drawings (bends.mjs). Then its arrows are drawn (arrow-ends.mjs). An arrow passing over a thing is a measure a
@@ -39,7 +43,7 @@ import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { detoured } from './detours.mjs';
 import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
-import { positionsMarkup, readPositions } from './positions.mjs';
+import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { at } from './problem-at.mjs';
 import { crossingSaid, sameCrossing } from './refusals.mjs';
 
@@ -261,7 +265,7 @@ const firstPlaces = (text) => ({ places: placeThings(text), kept: [], news: [], 
 const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, (arrows) => drawText({ ...text, arrows }, places, newPage).crossings(), bentNow);
 
 /**
- * Where each thing stands: as laid out the first time (`firstPlaces`), else where the drawing before (`before`, as `readPositions` gives it) puts it; then moved.
+ * Where each thing stands: as laid out the first time (`firstPlaces`), else where the drawing before (`before`, as `readPositionLines` gives it) puts it; then moved.
  * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
  * `text` is the text as placed: a first drawing turns its arrows around what they pass over once the things stand where they stand moved.
  * `said` is what placing them again has to say, as `placeAgain` gives it: nothing of the thing moved by name, whose place is given.
@@ -276,8 +280,8 @@ function placesFor(text, before, moves, bentNow, newPage) {
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
-    bend: placersOf(['layout', arrows], ['svg', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...byHand),
+    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
     handed: byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
   };
   return {
@@ -299,13 +303,13 @@ const bendsOf = (arrow, arrows) => {
 };
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
-// --move that placed the thing, the --bend of the arrow); `svg`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
+// --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
 // no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `layout`: nothing,
 // the text places it.
 function fixedIn({ thing, bend, handed }) {
-  const say = (says, who, ...args) => (who === 'svg' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
-  const thingSays = { hand: (name) => moveGiven(thing.get(name)), svg: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
-  const bendSays = { hand: bendsOf, svg: bendsOf };
+  const say = (says, who, ...args) => (who === 'saved' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
+  const thingSays = { hand: (name) => moveGiven(thing.get(name)), saved: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
+  const bendSays = { hand: bendsOf, saved: bendsOf };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),
     bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
@@ -314,7 +318,7 @@ function fixedIn({ thing, bend, handed }) {
 
 /**
  * What the arrows of `read` pass over in the drawing of it with no hand of this launch (no --move, no --bend): where placing
- * things again puts each thing, the bends as the SVG before kept them. It is the measure of what the hands have broken.
+ * things again puts each thing, the bends as the drawing before kept them. It is the measure of what the hands have broken.
  */
 function crossingsWithoutHands(read, before, newPage) {
   const { text, places } = placesFor(read, before, [], [], newPage);
@@ -323,7 +327,7 @@ function crossingsWithoutHands(read, before, newPage) {
 
 /**
  * The drawing of `page` for `path`, checked, and what its arrows pass over (`crossings`). Claude looks at a first drawing
- * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositions` gives it)
+ * (no `before`) whole, so all it passes over stands, said; a drawing made again from `before` (as `readPositionLines` gives it)
  * keeps what that one passed over, says what passes over anew when the drawing with no hand of this launch has it too
  * (`unhanded`, as `crossingsWithoutHands` gives it), and refuses the rest, which a hand brings there now.
  * `crossings` is what `page` passes over, measured once by the caller.
@@ -335,7 +339,7 @@ function checkedDrawing(page, path, before, crossings, unhanded) {
 
 /**
  * The drawing of the flowchart `read` (as `readFlowchart` gives it) for `svgPath`, on pages `newPage()` gives: placed the
- * first time with no `before`, else again from the positions `before` (as `readPositions` gives them), then moved by each
+ * first time with no `before`, else again from the positions `before` (as `readPositionLines` gives them), then moved by each
  * of `moves` and bent by each of `bends` as the command line gives them, in order; checked, so a Refusal is thrown when it
  * fails a measure. `{ text, places, said, dropped, drawing, crossings }`: the text with the bends of its arrows, where each
  * thing stands, what placing them again has to say, the bends kept in `before` that no arrow of the text took, the drawing
@@ -371,8 +375,12 @@ const SAYS = {
 const sayingOf = (lists) => Object.entries(SAYS).flatMap(([list, say]) => lists[list].flatMap(say));
 
 /** The drawer's `draw` of a flowchart block, by the contract at the top of this file. */
-export function drawFlowchart(diagram, { newPage, saved, hands, svgPath }) {
-  const before = saved === undefined ? undefined : readPositions(saved, svgPath);
-  const { text, places, said, dropped, drawing, crossings } = drawingOf(diagram, before, hands, svgPath, newPage);
-  return { drawing, positions: positionsMarkup(places, text.things, text.arrows, crossings), saying: sayingOf({ ...said, dropped, crosses: crossings }) };
+export function drawFlowchart(diagram, { newPage, before, refuseBefore, hands, svgPath }) {
+  const positions = before === undefined ? undefined : readPositionLines(before, refuseBefore);
+  const { text, places, said, dropped, drawing, crossings } = drawingOf(diagram, positions, hands, svgPath, newPage);
+  return {
+    drawing,
+    positions: positionLines(positionsOf(places, text.things, text.arrows, crossings)),
+    saying: sayingOf({ ...said, dropped, crosses: crossings }),
+  };
 }

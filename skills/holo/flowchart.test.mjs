@@ -6,9 +6,10 @@ import { holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
-import { positionsMarkup, readPositions } from './positions.mjs';
+import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { EVOLVO, textOf } from './texts-for-tests.mjs';
+import { readZone, withZone } from './zone.mjs';
 
 // The blank pages of a holo text read by `readHoloText`, as draw.mjs gives them to the drawer of its block.
 const newPageOf = ({ says, sources }, writtenIn = 'the text topic.holo.md') => () => holo({ says, sources, writtenIn });
@@ -135,11 +136,15 @@ test('the drawing of a valid text passes every measure at the first go, what its
   assert.ok(namesCrossed <= NAMES_CROSSED_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
 });
 
+// The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
+const savedAndReadBack = (positions) => readPositionLines(readZone(withZone('', '<svg/>', positionLines(positions)), 'topic.holo.md').zone.lines,
+  (problems) => assert.deepEqual(problems, []));
+
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
   for (let seed = 1; seed <= 1000; seed += 1) {
     const text = readHoloText(generatedText(seed)).blocks[0].diagram;
     const first = placeThings(text);
-    const carried = readPositions(`<svg><metadata>${positionsMarkup(first, text.things)}</metadata></svg>`, 'topic.svg');
+    const carried = savedAndReadBack(positionsOf(first, text.things));
     const again = placeAgain(text, carried);
     assert.deepEqual(again.news, [], `seed ${seed}`);
     assert.deepEqual(again.places, first, `seed ${seed}`);
@@ -164,7 +169,7 @@ test('a text drawn again with a card more and a line more in a card, or with an 
   for (let seed = 1; seed <= 1000; seed += 1) {
     const markdown = generatedText(seed);
     const first = drawn(markdown);
-    const carried = readPositions(`<svg><metadata>${positionsMarkup(first.places, first.text.things, first.text.arrows, first.crossings)}</metadata></svg>`, 'topic.svg');
+    const carried = savedAndReadBack(positionsOf(first.places, first.text.things, first.text.arrows, first.crossings));
     for (const changed of [grownText, rewiredText]) {
       const read = readHoloText(changed(markdown));
       assert.doesNotThrow(() => drawingOf(read.blocks[0].diagram, carried, {}, 'topic.svg', newPageOf(read)), `seed ${seed}, ${changed.name}`);
@@ -175,7 +180,7 @@ test('a text drawn again with a card more and a line more in a card, or with an 
 // A thing that changes size when its words change is made room for as a card grown wider is (place-again.mjs, refit).
 const drawnAgain = (before, after) => {
   const first = placeThings(readHoloText(textOf(...before)).blocks[0].diagram);
-  const carried = readPositions(`<svg><metadata>${positionsMarkup(first, readHoloText(textOf(...before)).blocks[0].diagram.things)}</metadata></svg>`, 'topic.svg');
+  const carried = savedAndReadBack(positionsOf(first, readHoloText(textOf(...before)).blocks[0].diagram.things));
   const read = readHoloText(textOf(...after));
   const text = read.blocks[0].diagram;
   assert.deepEqual(read.problems, []);
@@ -270,7 +275,7 @@ const bentWithin = (...lines) => {
   const read = readHoloText(textOf(...lines));
   const { text, places, crossings } = drawingOf(read.blocks[0].diagram, undefined, {}, 'topic.svg', newPageOf(read));
   const bent = text.arrows.map((arrow) => ({ ...arrow, bends: [[400, 60]] }));
-  const before = readPositions(`<svg><metadata>${positionsMarkup(places, text.things, bent, crossings)}</metadata></svg>`, 'topic.svg');
+  const before = savedAndReadBack(positionsOf(places, text.things, bent, crossings));
   return { read, before, boxes: places.boxes };
 };
 const movedBy = ({ read, before, boxes }, name, [dx, dy]) => {

@@ -141,3 +141,9 @@ test('a legend entry inside a fence is a problem naming the entry, the fence and
     `line ${lineOf(block, block[5])}: "B" is a legend entry inside the fence "store": a legend belongs to the drawing, not to a fence`,
   ]);
 });
+
+test('a text with its zone of holo at the bottom reads as the text without it: the zone is not drawn', () => {
+  const text = textWith('A["MySQL row"]', 'B["Mongo document"]', 'A -->|"x --> y"| B');
+  const zone = '\n<!-- holo: written by draw.mjs, do not edit\n{"drawn":"0","svg":"0"}\n{"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}\n-->\n';
+  assert.deepEqual(readHoloText(`${text}${zone}`), readHoloText(text));
+});

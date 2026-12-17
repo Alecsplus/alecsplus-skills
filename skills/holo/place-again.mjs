@@ -1,5 +1,5 @@
-// Where the things of a holo text stand when the text is drawn again, from the positions its drawing carried
-// (positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
+// Where the things of a holo text stand when the text is drawn again, from the positions its zone of holo carried
+// (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows from its centre as much as they need, as do a person, Claude and a text; when
 //   its words take more lines, what is below it in its column comes down as much as it grew taller, and its fence grows;
@@ -338,7 +338,7 @@ function refit(sheet, thing, size, context) {
 
 /**
  * Where the things of a flowchart block (as `readFlowchart` gives them) stand when it is drawn again from the positions `before`
- * (as `readPositions` gives them): `{ places, news, stayed, moved }`, with `places` as `placeThings` gives them, for
+ * (as `readPositionLines` gives them): `{ places, news, stayed, moved }`, with `places` as `placeThings` gives them, for
  * `drawText`, and three lists of what changed, each thing in one:
  * `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;
  * `stayed` the things the drawing before had whose words changed their size and that stand where they stood,
