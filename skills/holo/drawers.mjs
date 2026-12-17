@@ -3,9 +3,12 @@
 // here and a file of its own, not a branch in holo-text.mjs, blocks.mjs or draw.mjs.
 
 import { flowchartDrawer } from './flowchart.mjs';
+import { xychartDrawer } from './xychart.mjs';
 
 const DRAWERS = {
   flowchart: flowchartDrawer,
+  'xychart-beta': xychartDrawer,
+  xychart: xychartDrawer,
 };
 
 /** The types of block holo draws, as a reader says them. */

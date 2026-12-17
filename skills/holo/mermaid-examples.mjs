@@ -15,6 +15,21 @@ const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
 const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
 const shapeOf = (shape, label) => flowchart(`thing@{ shape: ${shape}, label: "${label}" }`);
 
+// The chart of the examples of an xychart, opened as `opening`: each construct is in the line that has it.
+const xychart = (opening, ...lines) => [opening, ...lines];
+const barsOf = (opening) => ({
+  'statement header': [xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'statement title': [xychart(opening, 'title "commits a month"', 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'statement x-axis': [xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'x-axis title': [xychart(opening, 'x-axis "month" [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'x-axis category in quotes': [xychart(opening, 'x-axis [a, "dec 2026"]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'statement y-axis': [xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'y-axis title': [xychart(opening, 'x-axis [a, b]', 'y-axis "commits" 0 --> 10', 'bar [1, 2]')],
+  'statement bar': [xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]')],
+  'statement line': [xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'line [1, 2]'), xychart(opening, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]', 'line [2, 3]')],
+  'number with decimals or a minus': [xychart(opening, 'x-axis [a, b]', 'y-axis -2.5 --> 10', 'bar [1.5, -1]')],
+});
+
 export const EXAMPLES = {
   block: {
     comment: [flowchart('%% a comment', 'card["a card"]')],
@@ -59,4 +74,6 @@ export const EXAMPLES = {
     'property opacity': [propertyOf('opacity:0.45')],
     'property font-size': [propertyOf('font-size:20px')],
   },
+  'xychart-beta': barsOf('xychart-beta'),
+  xychart: barsOf('xychart'),
 };

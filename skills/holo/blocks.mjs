@@ -201,7 +201,8 @@ function placedBlocks(page, before, hands, newPage) {
   const placed = page.map(() => undefined);
   const given = hands.map(({ moves, bends, block }) => moves.length + bends.length > 0 || block !== undefined);
   const place = (index, options) => page[index].drawer.place(page[index].diagram, {
-    hands: { moves: hands[index].moves, bends: hands[index].bends }, handsElsewhere: given.some((handed, other) => handed && other !== index), newPage, ...options,
+    hands: { moves: hands[index].moves, bends: hands[index].bends }, handsElsewhere: given.some((handed, other) => handed && other !== index), newPage,
+    stood: before?.[index]?.place, ...options,
   });
   // The place of the block `index` that puts its top left corner, its title's room included, where its --move says, given the box `room` it takes now: how much further from where it stands.
   const toward = (index, room) => ({ x: hands[index].block.x - room.x, y: hands[index].block.y - room.y });

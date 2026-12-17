@@ -2,6 +2,8 @@
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
 // { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, box },
+// a bar of a chart { kind, name, box, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
+// stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line } (the points it passes),
 // a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
@@ -33,7 +35,7 @@ const reachesBorder = ({ box }, point) => holds(grown(box, ARROW_REACH), point) 
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
   card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
-  fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false,
+  fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
 };
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
@@ -56,6 +58,27 @@ function overlappingCards({ marks }) {
     .map((other) => ({ problem: `cards "${card.name}" and "${other.name}" overlap`, marks: [card, other] })));
 }
 
+// What is drawn filled or written, which a bar may not cover and no bar may be covered by.
+const SOLID_KINDS = ['bar', 'card', 'slot', 'person', 'claude', 'text', 'fence'];
+
+function overlappingBars({ marks }) {
+  const solid = ofKind(marks, ...SOLID_KINDS);
+  return solid.flatMap((mark, index) => solid.slice(index + 1)
+    .filter((other) => (mark.kind === 'bar' || other.kind === 'bar') && overlaps(mark.box, other.box))
+    .map((other) => ({ problem: `${mark.kind} "${mark.name}" and ${other.kind} "${other.name}" overlap`, marks: [mark, other] })));
+}
+
+function outsideTheirRoom({ marks }) {
+  return marks.filter(({ box, room }) => room !== undefined && !contains(room, box))
+    .map((mark) => ({ problem: `${mark.kind} "${mark.name}" stands outside its room`, marks: [mark] }));
+}
+
+function tracesOverWords({ marks }) {
+  const words = ofKind(marks, 'text');
+  return ofKind(marks, 'trace').flatMap((trace) => words.filter(({ box }) => passingOver(trace.line)(box))
+    .map((word) => ({ problem: `trace "${trace.name}" passes over text "${word.name}"`, marks: [trace, word] })));
+}
+
 function cardsCrossingFences({ marks }) {
   return ofKind(marks, 'card').flatMap((card) => ofKind(marks, 'fence')
     .filter((fence) => crossesBorder(card.box, fence.box))
@@ -76,7 +99,7 @@ const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"
 // judged by no one.
 function coveredTitles({ marks }) {
   const titles = ofKind(marks, 'title');
-  const boxed = ofKind(marks, 'card', 'slot', 'person', 'claude', 'text', 'fence');
+  const boxed = ofKind(marks, ...SOLID_KINDS);
   const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined);
   const passesOver = (title) => (arrow) => passingOver(arrow.line)(title.box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, title.box));
   return titles.flatMap((title, index) => [
@@ -198,6 +221,9 @@ const CHECKS = [
   [missingSentence, ['said']],
   [wordsWiderThanCards, ['said', 'placed']],
   [overlappingCards, ['placed']],
+  [overlappingBars, ['placed']],
+  [outsideTheirRoom, ['said']],
+  [tracesOverWords, ['placed']],
   [cardsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
   [arrowsOverThings, ['said', 'placed']],

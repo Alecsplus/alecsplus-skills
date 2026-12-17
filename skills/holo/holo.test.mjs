@@ -644,3 +644,65 @@ test('a plain card is still the rounded rectangle it was', () => {
   page.card(0, 0, 200, 'MySQL row', { color: '#5e2a4b' });
   assert.deepEqual(page.drawingFor('topic.excalidraw').elements.map(({ type }) => type), ['rectangle', 'text']);
 });
+
+test('a bar is a filled rectangle in its colour; one of no height draws nothing and is still a bar of the page', () => {
+  const page = holo({ says, sources });
+  page.bar(100, 50, 70, 120, { color: '#2b3340', name: 'oct' });
+  page.bar(200, 170, 70, 0, { color: '#2b3340', name: 'nov' });
+  const rectangles = page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'rectangle');
+  assert.deepEqual(rectangles.map(({ x, y, width, height, backgroundColor }) => [x, y, width, height, backgroundColor]), [[100, 50, 70, 120, '#2b3340']]);
+  page.bar(150, 100, 70, 70, { color: '#2b3340', name: 'dec' });
+  assertRefused(page, /bar "oct" and bar "dec" overlap/);
+});
+
+test('a bar over a card, a word or the title of a block is refused, and one beside them is not', () => {
+  const beside = holo({ says, sources });
+  beside.bar(0, 0, 70, 100, { name: 'oct' });
+  beside.card(100, 0, 150, 'one row');
+  beside.text(0, 120, 'below');
+  assertSaved(beside);
+  const overCard = holo({ says, sources });
+  overCard.bar(0, 0, 70, 100, { name: 'oct' });
+  overCard.card(60, 0, 150, 'one row');
+  assertRefused(overCard, /bar "oct" and card "one row" overlap/);
+  const overWord = holo({ says, sources });
+  overWord.bar(0, 0, 70, 100, { name: 'oct' });
+  overWord.text(20, 40, '71');
+  assertRefused(overWord, /bar "oct" and text "71" overlap/);
+  const overTitle = holo({ says, sources });
+  overTitle.blockTitle(0, 100, 'the road');
+  overTitle.bar(0, 80, 70, 40, { name: 'oct' });
+  assertRefused(overTitle, /title "the road" and bar "oct" overlap/);
+});
+
+test('a word or a bar that stands outside its room is refused, one that fills it exactly is not', () => {
+  const room = { x: 100, y: 0, width: 70, height: 200 };
+  const fits = holo({ says, sources });
+  fits.bar(100, 100, 70, 100, { name: 'oct', room });
+  fits.text(100, 20, 'abcdefghijkl', { size: 10, room: { ...room, width: 66 } });
+  assertSaved(fits);
+  const wide = holo({ says, sources });
+  wide.text(100, 20, 'dec 2026 and more', { room });
+  assertRefused(wide, /text "dec 2026 and more" stands outside its room/);
+  const shifted = holo({ says, sources });
+  shifted.bar(101, 100, 70, 100, { name: 'oct', room });
+  assertRefused(shifted, /bar "oct" stands outside its room/);
+});
+
+test('a trace is one hand-drawn line through all its points, and a word it passes over is refused', () => {
+  const page = holo({ says, sources });
+  page.trace([[0, 100], [100, 40], [200, 80]], { color: '#f2f2f2', name: 'line' });
+  const [drawn] = page.drawingFor('topic.excalidraw').elements;
+  assert.deepEqual([drawn.type, drawn.roughness, drawn.strokeColor, drawn.points.map(([x, y]) => [drawn.x + x, drawn.y + y])], ['line', 1, '#f2f2f2', [[0, 100], [100, 40], [200, 80]]]);
+  assertSaved(page);
+  page.text(120, 40, '71');
+  assertRefused(page, /trace "line" passes over text "71"/);
+});
+
+test('an arrow landing on nothing is refused as before on a page that has bars and traces, which no arrow lands on', () => {
+  const page = holo({ says, sources });
+  page.bar(0, 0, 70, 100, { name: 'oct' });
+  page.trace([[0, 100], [100, 40]], { name: 'line' });
+  page.arrow([10, 50], [300, 300]);
+  assertRefused(page, /arrow from \(10, 50\) to \(300, 300\): its start \(10, 50\) lands on no element/);
+});
