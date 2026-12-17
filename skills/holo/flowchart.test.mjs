@@ -264,3 +264,26 @@ test('a first drawing turns an arrow from a thing on the left of the column to o
   assert.deepEqual(crossings, []);
   assert.ok(text.arrows.find(({ from, to }) => from === 'P' && to === 'R').bends.length > 0);
 });
+
+// A thing moved by hand takes what it holds along, the bends of the arrows between what it holds too (place-again.mjs, moveThing).
+const bentWithin = (...lines) => {
+  const read = readHoloText(textOf(...lines));
+  const { text, places, crossings } = drawingOf(read.blocks[0].diagram, undefined, {}, 'topic.svg', newPageOf(read));
+  const bent = text.arrows.map((arrow) => ({ ...arrow, bends: [[400, 60]] }));
+  const before = readPositions(`<svg><metadata>${positionsMarkup(places, text.things, bent, crossings)}</metadata></svg>`, 'topic.svg');
+  return { read, before, boxes: places.boxes };
+};
+const movedBy = ({ read, before, boxes }, name, [dx, dy]) => {
+  const { x, y } = boxes.get(name);
+  return drawingOf(read.blocks[0].diagram, before, { moves: [{ name, x: x + dx, y: y + dy, size: [] }] }, 'topic.svg', newPageOf(read)).text.arrows;
+};
+const bendsBetween = (arrows, from, to) => arrows.find((arrow) => arrow.from === from && arrow.to === to).bends;
+
+test('a fence moved by hand takes along the bends of the arrows with both ends in it, at any depth; an arrow with one end in it keeps its bends', () => {
+  const flat = bentWithin('subgraph F["the store keeps"]', 'A["MySQL row"]', 'B["Mongo document"]', 'end', 'C["Cache"]', 'A --> B', 'C --> A');
+  assert.deepEqual(bendsBetween(movedBy(flat, 'F', [280, 280]), 'A', 'B'), [[680, 340]]);
+  assert.deepEqual(bendsBetween(movedBy(flat, 'F', [280, 280]), 'C', 'A'), [[400, 60]]);
+  const nested = bentWithin('subgraph G["outer"]', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'B["Mongo document"]', 'end', 'end', 'A --> B');
+  assert.deepEqual(bendsBetween(movedBy(nested, 'G', [-30, 90]), 'A', 'B'), [[370, 150]]);
+  assert.deepEqual(bendsBetween(movedBy(nested, 'A', [0, 10]), 'A', 'B'), [[400, 60]]);
+});

@@ -206,10 +206,10 @@ test('a new fence around things already drawn wraps them where they stand', () =
 test('a thing moved by hand goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
   const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'F --> B');
   const before = placeThings(text);
-  const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] });
+  const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] }, text.arrows).places;
   assert.deepEqual(card.boxes.get('B'), { ...before.boxes.get('B'), x: 400, y: 10, width: 340 });
   assert.deepEqual([card.boxes.get('F'), card.boxes.get('A'), card.legends], [before.boxes.get('F'), before.boxes.get('A'), before.legends]);
-  const fence = moveThing(before, text.things, { name: 'F', x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, size: [500, 300] });
+  const fence = moveThing(before, text.things, { name: 'F', x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, size: [500, 300] }, text.arrows).places;
   assert.deepEqual(fence.boxes.get('F'), { x: before.boxes.get('F').x + 5, y: before.boxes.get('F').y + 7, width: 500, height: 300 });
   assert.deepEqual([fence.boxes.get('A').x, fence.boxes.get('A').y], [before.boxes.get('A').x + 5, before.boxes.get('A').y + 7]);
   assert.deepEqual([fence.boxes.get('B'), fence.legends], [before.boxes.get('B'), before.legends]);
@@ -218,9 +218,9 @@ test('a thing moved by hand goes where it is told, with the width given, and not
 test('moving a name the text does not have, or giving a size to a thing whose words make it, is refused with the name', () => {
   const text = textOf('A["MySQL row"]', 'you["the cashier"]:::persona', 'you --> A');
   const before = placeThings(text);
-  assert.throws(() => moveThing(before, text.things, { name: 'C', x: 0, y: 0, size: [] }), (error) => error instanceof Refusal && /the text has no thing named "C"/.test(error.message));
-  assert.throws(() => moveThing(before, text.things, { name: 'you', x: 0, y: 0, size: [90] }), (error) => error instanceof Refusal && /"you" is a person: it takes x and y/.test(error.message));
-  assert.throws(() => moveThing(before, text.things, { name: 'A', x: 0, y: 0, size: [300, 90] }), (error) => error instanceof Refusal && /"A" is a card: it takes x, y and width/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'C', x: 0, y: 0, size: [] }, text.arrows), (error) => error instanceof Refusal && /the text has no thing named "C"/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'you', x: 0, y: 0, size: [90] }, text.arrows), (error) => error instanceof Refusal && /"you" is a person: it takes x and y/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'A', x: 0, y: 0, size: [300, 90] }, text.arrows), (error) => error instanceof Refusal && /"A" is a card: it takes x, y and width/.test(error.message));
 });
 
 test('a card grown over the arrows as they are drawn, side by side a label apart, is placed as a new thing is, though the line between the centres is clear', () => {
