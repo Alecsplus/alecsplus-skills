@@ -10,7 +10,7 @@
 
 const flowchart = (...lines) => ['flowchart TB', ...lines];
 const withSubgraph = flowchart('subgraph shop["the shop"]', '  one["one"]', '  two["two"]', 'end');
-const arrowBetween = (arrow) => flowchart('card["a card"]', 'store["the store"]', `card ${arrow} store`);
+const arrowBetween = (link) => flowchart('card["a card"]', 'store["the store"]', `card ${link} store`);
 const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
 const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
 const shapeOf = (shape, label) => flowchart(`thing@{ shape: ${shape}, label: "${label}" }`);
@@ -30,9 +30,12 @@ export const EXAMPLES = {
       flowchart('card["a card<br>on two lines"]'),
       flowchart('card["a card<br><small>corner word</small>"]'),
     ],
-    'statement arrow': [
-      arrowBetween('-->'), arrowBetween('-.->'), arrowBetween('-->|reads|'), arrowBetween('-.->|"reads<br>twice"|'),
-    ],
+    'link -->': [arrowBetween('-->'), arrowBetween('-->|reads|')],
+    'link -.->': [arrowBetween('-.->'), arrowBetween('-.->|"reads<br>twice"|')],
+    'link ---': [arrowBetween('---'), arrowBetween('---|stand together|')],
+    'link <-->': [arrowBetween('<-->'), arrowBetween('<-->|agree|')],
+    'link --x': [arrowBetween('--x'), arrowBetween('--x|stops here|')],
+    'link ==>': [arrowBetween('==>'), arrowBetween('==>|the main road|')],
     'statement classDef': [propertyOf('fill:#5e2a4b')],
     'statement class': [propertyOf('fill:#5e2a4b')],
     'statement style': [flowchart('card["a card"]', 'style card fill:#1f4e8c')],

@@ -232,11 +232,48 @@ test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
 // A thing of a holo text, as the checks see it: its name in the text and the fence the text puts it in.
 const named = (name, fence = null, placed = undefined) => ({ name, fence, placed });
 // An arrow between two cards one above the other, 300 px apart, as the drawing of a text makes it: with the things it joins.
-function arrowBetweenAAndB(page, { label, bends, placed } = {}) {
+function arrowBetweenAAndB(page, { label, bends, placed, ...drawnAs } = {}) {
   page.card(0, 0, 200, 'one row', { thing: named('A') });
   page.card(0, 300, 200, 'one document', { thing: named('B') });
-  page.arrow([100, 54], [100, 300], { label, bends, joins: { from: 'A', to: 'B', label, placed } });
+  page.arrow([100, 54], [100, 300], { label, bends, joins: { from: 'A', to: 'B', label, placed }, ...drawnAs });
 }
+
+// The elements of the drawing of an arrow between two cards, one above the other, with the `options` the page takes for it.
+function elementsOfArrow(options = {}) {
+  const page = holo({ says, sources });
+  arrowBetweenAAndB(page, options);
+  let elements;
+  inTemporaryDirectory((path) => { elements = page.drawingFor(path).elements; });
+  return elements;
+}
+
+test('an arrow with no option is drawn as it always was: solid, 2 px, a head at its end and none at its start', () => {
+  const arrow = elementsOfArrow().find(({ type }) => type === 'arrow');
+  assert.deepEqual([arrow.strokeStyle, arrow.strokeWidth, arrow.startArrowhead, arrow.endArrowhead], ['solid', 2, null, 'arrow']);
+});
+
+test('an arrow takes its stroke (dotted, thick) and what stands at each end (nothing, a head) as the page is told', () => {
+  const drawnAs = (options) => {
+    const arrow = elementsOfArrow(options).find(({ type }) => type === 'arrow');
+    return [arrow.strokeStyle, arrow.strokeWidth, arrow.startArrowhead, arrow.endArrowhead];
+  };
+  assert.deepEqual(drawnAs({ stroke: 'dotted' }), ['dotted', 2, null, 'arrow']);
+  assert.deepEqual(drawnAs({ stroke: 'thick' }), ['solid', 4, null, 'arrow']);
+  assert.deepEqual(drawnAs({ start: null, end: null }), ['solid', 2, null, null]);
+  assert.deepEqual(drawnAs({ start: 'arrow', end: 'arrow' }), ['solid', 2, 'arrow', 'arrow']);
+});
+
+test('a cross at the end of an arrow is two short lines of the colour of the arrow, crossing where the arrow ends, and no head', () => {
+  const elements = elementsOfArrow({ end: 'cross', color: '#cc3333' });
+  const arrow = elements.find(({ type }) => type === 'arrow');
+  const strokes = elements.filter(({ type }) => type === 'line').map(({ x, y, points, strokeColor }) => (
+    { colour: strokeColor, from: [x, y], to: [x + points[1][0], y + points[1][1]] }));
+  const end = [arrow.x + arrow.points.at(-1)[0], arrow.y + arrow.points.at(-1)[1]];
+  assert.equal(arrow.endArrowhead, null);
+  assert.deepEqual(strokes.map(({ colour }) => colour), ['#cc3333', '#cc3333']);
+  assert.deepEqual(strokes.map(({ from, to }) => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), [end, end]);
+  assert.notDeepEqual(strokes[0].to.map((value, axis) => value - strokes[0].from[axis]), strokes[1].to.map((value, axis) => value - strokes[1].from[axis]));
+});
 
 test('an arrow that passes over a thing that is neither its start nor its end is refused, naming the arrow and the thing', () => {
   const things = {
