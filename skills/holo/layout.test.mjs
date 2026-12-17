@@ -4,8 +4,10 @@ import { cardHeight, cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { footprint, outlineAt, placeThings } from './layout.mjs';
 
-const place = (...block) => placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n')).blocks[0].diagram).boxes;
+const placedAlong = (header, ...block) => placeThings(readHoloText(['```mermaid', header, ...block, '```'].join('\n')).blocks[0].diagram);
+const place = (...block) => placedAlong('flowchart TB', ...block).boxes;
 const middle = ({ x, width }) => x + width / 2;
+const level = ({ y, height }) => y + height / 2;
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
@@ -130,4 +132,109 @@ test('a card with a shape takes the room its shape needs for its words, and an a
     assert.deepEqual(outlineAt(thing, { x: 10, y: 20, width: 100, height: 50 })[0].map(Math.round).length, 2, shape);
   }
   assert.equal(outlineAt(plain, { x: 10, y: 20, width: 100, height: 50 }), undefined);
+});
+
+// A column of three, a person tied to its first thing, a card to its last, with labels on the arrows of the column.
+const ROAD = [
+  'A["MySQL row"]', 'B["two Mongo documents"]', 'C["two prices"]', 'you["the cashier"]:::persona', 'note["shop init"]',
+  'A -->|becomes| B', 'B -->|is read by the night shift| C', 'you --> A', 'note -.-> C',
+];
+
+test('flowchart LR and RL lay the column out along the page, the first thing on the left or on the right; persons stand above it, the rest below', () => {
+  for (const [word, order] of [['LR', ['A', 'B', 'C']], ['RL', ['C', 'B', 'A']]]) {
+    const boxes = placedAlong(`flowchart ${word}`, ...ROAD).boxes;
+    const [first, second, third] = order.map((name) => boxes.get(name));
+    assert.deepEqual([level(second), level(third)], [level(first), level(first)], word);
+    assert.ok(first.x + first.width < second.x && second.x + second.width < third.x, word);
+    assert.ok(boxes.get('you').y + boxes.get('you').height < boxes.get('A').y, `${word}: the person above`);
+    assert.ok(boxes.get('note').y > boxes.get('C').y + boxes.get('C').height, `${word}: the rest below`);
+  }
+});
+
+test('flowchart BT lays the column out up the page; persons stand on its left, the rest on its right', () => {
+  const boxes = placedAlong('flowchart BT', ...ROAD).boxes;
+  const [a, b, c] = ['A', 'B', 'C'].map((name) => boxes.get(name));
+  assert.deepEqual([middle(b), middle(c)], [middle(a), middle(a)]);
+  assert.ok(c.y + c.height < b.y && b.y + b.height < a.y);
+  assert.ok(boxes.get('you').x + boxes.get('you').width < a.x);
+  assert.ok(boxes.get('note').x > c.x + c.width);
+});
+
+test('flowchart TB and TD lay out the same drawing', () => {
+  assert.deepEqual(placedAlong('flowchart TD', ...ROAD), placedAlong('flowchart TB', ...ROAD));
+});
+
+test('in every direction the label of an arrow of the column has its room beside it, where the drawing writes it, clear of what stands beside', () => {
+  const room = { LR: (one, two, note) => note.y - (one.y + one.height), RL: (one, two, note, you) => one.y - (you.y + you.height) };
+  for (const word of ['LR', 'RL']) {
+    const boxes = placedAlong(`flowchart ${word}`, ...ROAD).boxes;
+    const [b, c, note, you] = ['B', 'C', 'note', 'you'].map((name) => boxes.get(name));
+    assert.ok(Math.abs(c.x - b.x) - (word === 'LR' ? b.width : c.width) > 0.5 * 16 * 'is read by the night shift'.length, `${word}: the label fits between B and C`);
+    assert.ok(room[word](b, c, note, you) > 30, `${word}: room for the label beside the column`);
+  }
+});
+
+test('in every direction a fence keeps its name at its top left, above what it holds, and the column never passes over it', () => {
+  const block = ['A["MySQL row"]', 'subgraph store["what the store keeps for the night"]', '  B["Mongo document"]', 'end', 'C["the receipt"]', 'A --> B', 'B --> C'];
+  for (const word of ['TB', 'BT', 'LR', 'RL']) {
+    const boxes = placedAlong(`flowchart ${word}`, ...block).boxes;
+    const [store, b] = [boxes.get('store'), boxes.get('B')];
+    assert.ok(holds(store, b) && b.y - store.y > 40, `${word}: the name above what the fence holds`);
+    const columnUnderName = ['TB', 'BT'].includes(word) && store.x + 14 + 0.55 * 16 * 'what the store keeps for the night'.length >= middle(b);
+    assert.equal(columnUnderName, false, `${word}: the column clear of the name`);
+  }
+});
+
+test('a fence that says its direction is laid out whole in the column of the block, and what it holds along its own direction', () => {
+  const boxes = place(
+    'A["write"]', 'subgraph review["the review"]', '  direction LR', '  B["read it"]', '  subgraph two["a second look"]', '    C["read it again"]', '    D["say it"]', '  end', 'end', 'E["join"]',
+    'A --> review', 'review --> E', 'B --> C', 'C --> D',
+  );
+  const [a, review, b, two, c, d, e] = ['A', 'review', 'B', 'two', 'C', 'D', 'E'].map((name) => boxes.get(name));
+  assert.deepEqual([middle(review), middle(e)], [middle(a), middle(a)]);
+  assert.ok(a.y + a.height < review.y && review.y + review.height < e.y);
+  assert.ok(holds(review, b) && holds(review, two) && holds(two, c) && holds(two, d));
+  assert.ok(b.x + b.width < two.x, 'what the fence holds goes left to right');
+  assert.ok(c.x + c.width < d.x && level(c) === level(d), 'a fence inside it goes the same way, as it says none');
+});
+
+test('in every direction the titles and the legend stand above the drawing, in the order the block declares them', () => {
+  for (const word of ['BT', 'LR', 'RL']) {
+    const { boxes, legends } = placedAlong(`flowchart ${word}`, 'title["the Patatine"]:::text', 'key["plum: the store"]:::legend', ...ROAD);
+    const drawing = ['A', 'B', 'C', 'you', 'note'].map((name) => boxes.get(name));
+    assert.ok(boxes.get('title').y < legends[0].y, word);
+    assert.ok(drawing.every(({ y }) => y > legends[0].y + 30), word);
+  }
+});
+
+test('in every direction two scenes no arrow joins stand side by side across the column, the same things in the same place', () => {
+  const block = [
+    'subgraph one["1. by day"]', '  A1["MySQL row"]', '  B1["Mongo document"]', 'end',
+    'subgraph two["2. at night"]', '  A2["MySQL row"]', '  B2["Mongo document"]', '  N["the backup"]', 'end',
+    'A1 --> B1', 'A2 -.-> B2', 'A2 --> N',
+  ];
+  for (const word of ['BT', 'LR', 'RL']) {
+    const boxes = placedAlong(`flowchart ${word}`, ...block).boxes;
+    const [one, two] = [boxes.get('one'), boxes.get('two')];
+    assert.ok(['TB', 'BT'].includes(word) ? one.x + one.width < two.x : one.y + one.height < two.y, word);
+    for (const [first, second] of [['A1', 'A2'], ['B1', 'B2']]) {
+      const [a, b] = [boxes.get(first), boxes.get(second)];
+      assert.deepEqual([a.x - one.x, a.y - one.y], [b.x - two.x, b.y - two.y], `${word}: ${first}`);
+    }
+  }
+});
+
+test('scenes that say one direction lay out what they hold along it; two fences no arrow joins that say different ones are each laid out whole along its own', () => {
+  const scenes = (second) => place(
+    'subgraph one["1. by day"]', '  direction LR', '  A1["MySQL row"]', '  B1["Mongo document"]', 'end',
+    'subgraph two["2. at night"]', `  direction ${second}`, '  A2["MySQL row"]', '  B2["Mongo document"]', 'end',
+    'A1 --> B1', 'A2 --> B2',
+  );
+  const same = scenes('LR');
+  const [one, two] = [same.get('one'), same.get('two')];
+  assert.ok(one.x + one.width < two.x && one.y === two.y, 'side by side across a column going down');
+  for (const [a, b] of [['A1', 'B1'], ['A2', 'B2']]) assert.ok(same.get(a).x + same.get(a).width < same.get(b).x, `${a} left of ${b}`);
+  const different = scenes('BT');
+  assert.ok(different.get('A1').x + different.get('A1').width < different.get('B1').x, 'the first left to right');
+  assert.ok(different.get('B2').y + different.get('B2').height < different.get('A2').y, 'the second bottom to top');
 });

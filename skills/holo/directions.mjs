@@ -1,4 +1,4 @@
-// The direction a first drawing lays its column out along (layout.mjs), each one a value with the same five functions.
+// The direction a first drawing lays its column out along (layout.mjs), each one a value with the same six functions.
 // A layout works in a frame: `along` the column, from its first thing to its last, and `across` it, from one side to the
 // other; a box of the frame is `{ along, across, length, breadth }`, a box of the page `{ x, y, width, height }`.
 // A direction turns the one into the other. What is written on the page is not turned: a fence keeps its name at its
@@ -23,6 +23,12 @@ export const DOWN = {
    * right of an arrow going down the page (drawn-line.mjs).
    */
   labelAcross: () => 0,
+  /**
+   * Where along the column the label of an arrow that goes across it stands, from where the arrow crosses, for a label
+   * that reaches `reach` from it: the stretches `[from, to]` it takes. None for a column going down or up: the arrow goes
+   * across the page and its label lies along it, in the gap beside the column (sideGap in layout.mjs).
+   */
+  labelAlong: () => [],
 };
 
 /** Bottom to top, as `flowchart BT` draws: the column goes up the page, across it is left to right, and it leaves a fence through its name. */
@@ -41,6 +47,8 @@ export const RIGHT = {
   // A fence keeps its name above what it holds, so a column that goes sideways never passes over it.
   crossesName: () => false,
   labelAcross: () => 0,
+  // The arrow goes down or up the page, and the drawing puts its label on its right (drawn-line.mjs): along the column.
+  labelAlong: (reach) => [[0, reach]],
 };
 
 /** Right to left, as `flowchart RL` draws: the column goes back along the page, across it is top to bottom, and labels stand above it. */
@@ -49,6 +57,7 @@ export const LEFT = {
   pageBox: ({ along, across, length, breadth }) => ({ x: -(along + length), y: across, width: length, height: breadth }),
   frameSides: ({ top, right, bottom, left }) => ({ alongStart: right, alongEnd: left, acrossStart: top, acrossEnd: bottom }),
   labelAcross: (breadth) => -breadth,
+  labelAlong: (reach) => [[-reach, 0]],
 };
 
 /** The direction of each word Mermaid writes after `flowchart`, or after `direction` in a subgraph. */
