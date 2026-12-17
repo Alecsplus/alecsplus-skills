@@ -11,6 +11,10 @@ import { at } from './problem-at.mjs';
 
 const FENCE = '---';
 const TITLE = /^title:\s*(.*)$/;
+const COMMENT = /^%%/;
+
+/** What holo reads in every block, whatever its type, by the name of the construct, as the form of a line of it. */
+export const BLOCK_READS = { comment: COMMENT, 'frontmatter title': TITLE };
 
 /** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
 function headOf(lines, first) {
@@ -104,7 +108,7 @@ function diagramOf(written, opening, named) {
 /** What a block says, by the drawer of its type, from its lines as they are written, with no blank line and no comment. */
 function readBlock(lines, { opening, first, last }, count) {
   const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text: text.trim() }))
-    .filter(({ text }) => text !== '' && !text.startsWith('%%'));
+    .filter(({ text }) => text !== '' && !COMMENT.test(text));
   const { title, rest, problems: frontmatterProblems } = frontmatterOf(written);
   const { type, diagram, problems } = rest === undefined ? { problems: [] } : diagramOf(rest, opening + 1, namingOf(title, count));
   return { block: { title, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems] };

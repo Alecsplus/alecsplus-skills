@@ -1,0 +1,50 @@
+// One example of Mermaid for each construct that holo reads, in one place for every type of block (mermaid-proved.test.mjs
+// reads each and asks every construct a drawer says it reads to have its own). The examples are written as the Mermaid
+// docs write them (the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md, read from the source of Mermaid
+// 12.4.1), not pasted from a run on mermaid.live: a difference seen on a real holo is a ticket.
+//
+// A construct is named as its reader names it in `reads` (a drawer has it, holo-text.mjs has `BLOCK_READS`): the key of
+// each type is that name and its value the examples of the construct, each the lines of a whole block. A new construct
+// of a reader needs its examples here, or the proof is red with its name. The catalogue does not prove the `<small>`
+// corner word valid in Mermaid (a strong guess, not tried): its example is what holo reads, no more.
+
+const flowchart = (...lines) => ['flowchart TB', ...lines];
+const withSubgraph = flowchart('subgraph shop["the shop"]', '  one["one"]', '  two["two"]', 'end');
+const arrowBetween = (arrow) => flowchart('card["a card"]', 'store["the store"]', `card ${arrow} store`);
+const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
+const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
+
+export const EXAMPLES = {
+  block: {
+    comment: [flowchart('%% a comment', 'card["a card"]')],
+    'frontmatter title': [['---', 'title: the road', '---', ...flowchart('card["a card"]')]],
+  },
+  flowchart: {
+    'statement header': [['flowchart TB', 'card["a card"]'], ['flowchart TD', 'card["a card"]']],
+    'statement subgraph': [withSubgraph, flowchart('subgraph bare', '  three["three"]', 'end')],
+    'statement end': [withSubgraph],
+    'statement thing': [
+      flowchart('card["a card"]'),
+      flowchart('plain[plain words]'),
+      flowchart('card["a card<br>on two lines"]'),
+      flowchart('card["a card<br><small>corner word</small>"]'),
+    ],
+    'statement arrow': [
+      arrowBetween('-->'), arrowBetween('-.->'), arrowBetween('-->|reads|'), arrowBetween('-.->|"reads<br>twice"|'),
+    ],
+    'statement classDef': [propertyOf('fill:#5e2a4b')],
+    'statement class': [propertyOf('fill:#5e2a4b')],
+    'statement style': [flowchart('card["a card"]', 'style card fill:#1f4e8c')],
+    'statement linkStyle': [flowchart('card["a card"]', 'store["the store"]', 'card --> store', 'linkStyle 0 stroke:#cc3333')],
+    'mark :::slot': [kindOf('slot')],
+    'mark :::persona': [kindOf('persona')],
+    'mark :::claude': [kindOf('claude')],
+    'mark :::text': [kindOf('text')],
+    'mark :::legend': [kindOf('legend')],
+    'property fill': [propertyOf('fill:#5e2a4b')],
+    'property stroke': [propertyOf('stroke:#8a6d2f')],
+    'property color': [propertyOf('color:#ffffff')],
+    'property opacity': [propertyOf('opacity:0.45')],
+    'property font-size': [propertyOf('font-size:20px')],
+  },
+};
