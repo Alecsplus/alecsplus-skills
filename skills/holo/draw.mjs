@@ -4,7 +4,8 @@
 // block by the drawer of its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions
 // of the drawing before (launches.mjs: the zone of holo at the bottom of the text, or once the SVG of a holo drawn before
 // the zone), with each --move and --bend given, in order: what each does is the drawer's (flowchart.mjs); on a page of
-// more blocks each names a thing `<title>.<name>`, or by its name alone when one block alone has it. Then it writes in the text its zone
+// more blocks each names a thing `<title>.<name>`, or by its name alone when one block alone has it; a `--move` that names a
+// block by its title puts the whole block, with what it holds (blocks.mjs). Then it writes in the text its zone
 // (zone.mjs), with the lines of the positions the drawer gives, beside the text `<name>.svg`, only the drawing,
 // `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
 // left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there and no hand

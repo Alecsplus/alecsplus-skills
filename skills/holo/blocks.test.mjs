@@ -211,3 +211,67 @@ test('lines of the positions that do not read, in more blocks and not JSON, are 
     ...[1, 2, 3, 4].map((number) => `- line ${number} of the positions: it needs "x", "y", "width" and "height" as numbers`), 'fix the zone',
   ].join('\\n')).test(error.message));
 });
+
+// The line of where the block titled `title` stands, as the page saves it: its block and its box, no kind.
+const placeOf = (positions, title) => positions.find(({ block, kind }) => block === title && kind === undefined);
+const moveBlock = (name, x, y, size = []) => ({ moves: [{ name, x, y, size }], bends: [] });
+
+test('--move with the title of a block puts the block, its title with it, where said, and takes along its things, its legend and the bends of its arrows; the rest of the page stays and nothing is said of the move', () => {
+  const markdown = textOf(titled('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'W["one week"]'));
+  const { positions: first } = drawn(markdown);
+  const { positions: bent } = drawn(markdown, first, { moves: [], bends: [{ from: 'la strada.A', to: 'B', label: undefined, points: [[400, 90]] }] });
+  const before = placeOf(bent, 'la strada');
+  const { positions: moved, saying } = drawn(markdown, bent, moveBlock('la strada', 300, 500));
+  const [dx, dy] = [300 - before.x, 500 + blockTitleRoom('la strada') - before.y];
+  const carried = (line) => (line.bends !== undefined ? { ...line, bends: line.bends.map(([x, y]) => [x + dx, y + dy]) } : { ...line, x: line.x + dx, y: line.y + dy });
+  const ofBlock = (positions, title) => positions.filter(({ block }) => block === title);
+  assert.deepEqual(ofBlock(moved, 'la strada'), ofBlock(bent, 'la strada').map(carried));
+  assert.deepEqual(ofBlock(moved, 'quanto aspetti'), ofBlock(bent, 'quanto aspetti'));
+  assert.deepEqual(saying, []);
+  const again = drawn(markdown, moved);
+  assert.deepEqual([again.positions, again.saying], [moved, []]);
+});
+
+test('a block moved beside another stays beside it when it grows: the one after it in the text moves aside as much as it needs, and is not brought down', () => {
+  const twoBlocks = (...strada) => textOf(titled('la strada', 'A["ticket"]', ...strada), titled('quanto aspetti', 'W["one week"]'));
+  const { positions: first } = drawn(twoBlocks());
+  const strada = placeOf(first, 'la strada');
+  const { positions: beside } = drawn(twoBlocks(), first, moveBlock('quanto aspetti', strada.x + strada.width + 100, strada.y - blockTitleRoom('la strada')));
+  const wait = placeOf(beside, 'quanto aspetti');
+  assert.deepEqual([wait.x, wait.y], [strada.x + strada.width + 100, strada.y]);
+  const { positions: grown, saying } = drawn(twoBlocks('B["piece"]', 'C["review"]', 'A --> B', 'A --> C'), beside);
+  const [stradaNow, waitNow] = ['la strada', 'quanto aspetti'].map((title) => placeOf(grown, title));
+  assert.ok(stradaNow.width > strada.width, JSON.stringify(stradaNow));
+  assert.deepEqual([waitNow.x, waitNow.y], [stradaNow.x + stradaNow.width + 40, wait.y]);
+  assert.deepEqual(saying.filter((line) => !line.startsWith('new:')), []);
+});
+
+test('a block moved over another is refused as two cards that overlap, by the --move that put it there; nothing is saved', () => {
+  const markdown = textOf(titled('la strada', 'A["ticket"]'), titled('quanto aspetti', 'W["one week"]'));
+  const { positions } = drawn(markdown);
+  const { x, y } = placeOf(positions, 'la strada');
+  const over = y - blockTitleRoom('la strada');
+  assert.throws(() => drawn(markdown, positions, moveBlock('quanto aspetti', x, over)), (error) => error instanceof Refusal
+    && error.message.startsWith(`holo did not save t.svg; fix --move quanto aspetti ${x} ${over}, not the check:\n`)
+    && /\n- (cards "ticket" and "one week" overlap|title "la strada" and card "one week" overlap)/.test(error.message), 'no refusal');
+});
+
+test('a block not in the drawing before, or in none, is put where --move says too', () => {
+  const markdown = textOf(titled('la strada', 'A["ticket"]'), titled('quanto aspetti', 'W["one week"]'));
+  const room = blockTitleRoom('quanto aspetti');
+  const { positions: firstDrawing } = drawn(markdown, undefined, moveBlock('quanto aspetti', 600, 30));
+  assert.deepEqual([placeOf(firstDrawing, 'quanto aspetti').x, placeOf(firstDrawing, 'quanto aspetti').y], [600, 30 + room]);
+  const { positions: alone } = drawn(textOf(titled('la strada', 'A["ticket"]')));
+  const { positions: added, saying } = drawn(markdown, alone, moveBlock('quanto aspetti', 600, 30));
+  assert.deepEqual([placeOf(added, 'quanto aspetti').x, placeOf(added, 'quanto aspetti').y], [600, 30 + room]);
+  assert.deepEqual(saying.map((line) => line.split(',')[0]), ['new: quanto aspetti.W']);
+});
+
+test('a name that is the title of a block and a name of a thing is refused with the whole names of the things; a size is refused to a block', () => {
+  const markdown = textOf(titled('A', 'B["ticket"]'), titled('la strada', 'A["piece"]'));
+  const { positions } = drawn(markdown);
+  assert.throws(() => drawn(markdown, positions, moveBlock('A', 500, 500)), (error) => error instanceof Refusal
+    && error.message === 'draw.mjs did not move anything: "A" is the title of a block and a name of a thing: name the thing as one of "la strada.A", or give the block another title');
+  assert.throws(() => drawn(markdown, positions, moveBlock('la strada', 500, 500, [300])), (error) => error instanceof Refusal
+    && error.message === 'draw.mjs did not move anything: "la strada" is a block: it takes x and y');
+});

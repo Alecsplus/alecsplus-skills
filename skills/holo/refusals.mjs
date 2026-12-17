@@ -5,7 +5,7 @@
 // a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
-// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing).
+// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the title of a block has `placed` itself.
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
@@ -233,7 +233,7 @@ export function assertNoProblems(path, writtenIn, problems) {
  */
 export function assertDrawable(path, drawing, writtenIn) {
   const placedIn = (marks) => {
-    const places = marks.map(({ thing, joins }) => (thing ?? joins)?.placed).filter((place) => place !== undefined);
+    const places = marks.map((mark) => (mark.thing ?? mark.joins ?? mark).placed).filter((place) => place !== undefined);
     return places.length > 0 ? places : [writtenIn];
   };
   const where = { said: () => [writtenIn], placed: placedIn };
