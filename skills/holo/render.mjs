@@ -114,7 +114,7 @@ function shapeMarkup(element) {
       return pathsMarkup(generator.polygon([[x + width / 2, y], [x + width, y + height / 2], [x + width / 2, y + height], [x, y + height / 2]], options), dash);
     case 'line':
     case 'arrow':
-      return linearMarkup(element, { ...options, fill: undefined });
+      return element.polygon ? pathsMarkup(generator.polygon(absolutePoints(element).slice(0, -1), options), dash) : linearMarkup(element, { ...options, fill: undefined });
     case 'freedraw':
       return linearMarkup(element, { ...options, fill: undefined, roughness: 0.2 });
     case 'text':

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardWidth } from './holo.mjs';
+import { cardHeight, cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { placeThings } from './layout.mjs';
+import { footprint, outlineAt, placeThings } from './layout.mjs';
 
 const place = (...block) => placeThings(readHoloText(['```mermaid', 'flowchart TB', ...block, '```'].join('\n')).blocks[0].diagram).boxes;
 const middle = ({ x, width }) => x + width / 2;
@@ -120,4 +120,14 @@ test('the legend stands above the drawing, where the block declares it among the
   assert.deepEqual(legends[0].items.map(({ name }) => name), ['key']);
   assert.ok(boxes.get('title').y < legends[0].y && legends[0].y < boxes.get('A').y);
   assert.equal(boxes.has('key'), false);
+});
+
+test('a card with a shape takes the room its shape needs for its words, and an arrow lands on its outline', () => {
+  const plain = { name: 'A', kind: 'card', text: 'MySQL row', parent: null, style: {} };
+  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+    const thing = { ...plain, shape };
+    assert.deepEqual([footprint(thing).width, footprint(thing).height], [cardWidth('MySQL row', { shape }), cardHeight('MySQL row', { shape })], shape);
+    assert.deepEqual(outlineAt(thing, { x: 10, y: 20, width: 100, height: 50 })[0].map(Math.round).length, 2, shape);
+  }
+  assert.equal(outlineAt(plain, { x: 10, y: 20, width: 100, height: 50 }), undefined);
 });

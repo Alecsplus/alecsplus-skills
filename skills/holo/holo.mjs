@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { covers, coversWritten, passingOver } from './strokes.mjs';
+import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
-const PADDING = 16;
 const CORNER_INSET = 12;
 const CORNER_SIZE = 13;
 const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
@@ -39,15 +39,15 @@ export function measure(text, size) {
   return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
 }
 
-/** How tall `page.card` draws a card with this text, corner word and size: known before drawing it. */
-export function cardHeight(content, { corner, size = 18 } = {}) {
+/** How tall `page.card` draws a card with this text, corner word, size and shape (a key of `CARD_SHAPES`): known before drawing it. */
+export function cardHeight(content, { corner, size = 18, shape = 'plain' } = {}) {
   const cornerHeight = corner ? measure(corner, CORNER_SIZE).height : 0;
-  return measure(content, size).height + 2 * PADDING + cornerHeight;
+  return CARD_SHAPES[shape].around(measure(content, size)).height + cornerHeight;
 }
 
-/** The narrowest card that holds its text and its corner word, in whole pixels. */
-export function cardWidth(content, { corner, size = 18 } = {}) {
-  const forText = Math.ceil(measure(content, size).width) + 2 * PADDING;
+/** The narrowest card of that shape that holds its text and its corner word, in whole pixels. */
+export function cardWidth(content, { corner, size = 18, shape = 'plain' } = {}) {
+  const forText = CARD_SHAPES[shape].around(measure(content, size)).width;
   return corner ? Math.max(forText, Math.ceil(measure(corner, CORNER_SIZE).width) + PADDING + CORNER_INSET) : forText;
 }
 
@@ -141,19 +141,38 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return element;
   }
 
-  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, thing } = {}) {
+  /** A line through `points` (from the top left corner of the box that holds them), as one element: its first point is where it starts. */
+  function path(x, y, points, fields) {
+    const [[startX, startY]] = points;
+    const [xs, ys] = [0, 1].map((axis) => points.map((point) => point[axis]));
+    return add('line', x + startX, y + startY, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), {
+      points: points.map(([pointX, pointY]) => [pointX - startX, pointY - startY]), roundness: null, startArrowhead: null, endArrowhead: null, ...fields,
+    });
+  }
+
+  /** The body of a card of a shape with an outline: a closed line filled with its colour, and the lines inside it. */
+  function shapedBody(x, y, width, height, form, { color, opacity }) {
+    path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
+    for (const points of form.details?.(width, height) ?? []) {
+      path(x, y, points, { strokeColor: color ? lightTint(color) : DASHED_GRAY, strokeWidth: 2, roughness: 1, opacity });
+    }
+  }
+
+  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', thing } = {}) {
+    const form = CARD_SHAPES[shape];
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
-    const height = cardHeight(content, { corner, size });
-    add('rectangle', x, y, width, height, {
-      strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity,
-    });
-    unmarkedText(x + PADDING, y + PADDING, content, { size, opacity });
+    const height = cardHeight(content, { corner, size, shape });
+    if (form.outline) shapedBody(x, y, width, height, form, { color, opacity });
+    else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
+    const room = form.inner(width, height);
+    if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
+    else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
     marks.push({
       kind: 'card', name: content, box: { x, y, width, height }, thing,
       words: [
-        { text: content, width: words.width, room: width - 2 * PADDING },
+        { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
       ],
     });

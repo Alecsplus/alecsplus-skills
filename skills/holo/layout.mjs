@@ -17,6 +17,7 @@ import { fencesAround } from './fences.mjs';
 import {
   ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
 } from './holo.mjs';
+import { CARD_SHAPES } from './card-shapes.mjs';
 
 /** The room the first drawing leaves, which a drawing made again keeps for what it adds. */
 export const ORIGIN = 20;
@@ -53,7 +54,7 @@ function fromParts(parts) {
 }
 const FIGURE_PARTS = { person: personParts, claude: claudeParts };
 const FOOTPRINTS = {
-  card: ({ text, corner }) => single(cardWidth(text, { corner }), cardHeight(text, { corner })),
+  card: ({ text, corner, shape }) => single(cardWidth(text, { corner, shape }), cardHeight(text, { corner, shape })),
   slot: ({ text }) => { const { width, height } = slotSize(text); return single(width, height); },
   text: ({ text, style }) => { const { width, height } = measure(text, style.fontSize ?? 18); return single(width, height); },
   person: ({ text }) => fromParts(FIGURE_PARTS.person(text)),
@@ -72,6 +73,9 @@ export function footprint(thing) {
 export function partsAt(thing, box) {
   return thing.kind in FIGURE_PARTS ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
 }
+
+/** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
+export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
 
 /** How far below the top of a fence what it holds starts, below its label. */
 export const headerOf = (fence) => { const label = fenceLabelBox(fence.text); return label.y + label.height + BELOW_LABEL; };

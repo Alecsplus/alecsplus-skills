@@ -49,3 +49,16 @@ test('a character no font file has is said with the character and its text, and 
   assert.ok(said.includes('😀') && said.includes('U+1F600') && said.includes('smile 😀 here'), said);
   assert.ok(svg.includes('>smile 😀 here</text>'));
 });
+
+test('a card with a shape renders filled with its colour, as a card does, and a line of the page is not filled', () => {
+  const filledWith = (options) => {
+    const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
+    page.card(0, 0, 200, 'db', options);
+    return renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"');
+  };
+  assert.equal(filledWith({ color: '#5e2a4b' }), true);
+  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) assert.equal(filledWith({ color: '#5e2a4b', shape }), true, shape);
+  const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
+  page.line([0, 0], [100, 0], { color: '#5e2a4b' });
+  assert.equal(renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"'), false);
+});

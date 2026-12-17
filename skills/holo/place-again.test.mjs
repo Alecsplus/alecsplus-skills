@@ -280,3 +280,15 @@ test('a card that takes lines more where it would push what is below it onto an 
   assert.deepEqual([stayed, moved], [[], [{ name: 'K', where: 'at the bottom' }]]);
   assert.equal(places.boxes.get('B').y, below);
 });
+
+test('drawn again, a card that changes shape stays where it stood and grows to the size its new shape needs for its words, said by name', () => {
+  const plain = textOf('A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+  const before = drawnBefore(plain);
+  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+    const shaped = { ...plain, things: plain.things.map((thing) => (thing.name === 'A' ? { ...thing, shape } : thing)) };
+    const { places, stayed } = placeAgain(shaped, before);
+    const [was, now] = [before.boxes.get('A'), places.boxes.get('A')];
+    assert.deepEqual([now.x + now.width / 2, now.y, now.width, now.height], [was.x + was.width / 2, was.y, Math.max(was.width, cardWidth('MySQL row', { shape })), cardHeight('MySQL row', { shape })], shape);
+    assert.ok(stayed.some(({ name, size }) => name === 'A' && size.height === now.height), `${shape} is said to have stayed, taller`);
+  }
+});
