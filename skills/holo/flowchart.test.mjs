@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { drawText, drawingOf, flowchartDrawer } from './flowchart.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { holo } from './holo.mjs';
+import { CARD_SHAPES } from './card-shapes.mjs';
+import { distanceToOutline } from './outlines-for-tests.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
@@ -303,4 +305,23 @@ test('the box a placed flowchart takes holds its legend and its bends', () => {
   const hands = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
   const placed = flowchartDrawer.place(diagram, { hands, newPage });
   assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
+});
+
+test('a text with a diamond, a cylinder, a document and a cloud draws each as its shape, with the arrows ending on their outlines and the plain cards as before', () => {
+  const { elements, places } = drawn(textOf(
+    'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'plain["a card"]',
+    'ask -->|yes| base', 'base --> paper', 'paper --> sky', 'sky --> plain',
+  ));
+  assert.equal(elements.filter(({ type }) => type === 'line').length, 5, 'four bodies and the rim of the cylinder');
+  assert.equal(elements.filter(({ type }) => type === 'rectangle').length, 1, 'the plain card');
+  const outline = (name) => {
+    const { x, y } = places.boxes.get(name);
+    const shape = { ask: 'diamond', base: 'cylinder', paper: 'document', sky: 'cloud' }[name];
+    return CARD_SHAPES[shape].outline(places.boxes.get(name).width, places.boxes.get(name).height).map(([across, down]) => [x + across, y + down]);
+  };
+  for (const [index, [from, to]] of [['ask', 'base'], ['base', 'paper'], ['paper', 'sky']].entries()) {
+    const { start, end } = arrowsOf(elements)[index];
+    assert.ok(distanceToOutline(outline(from), start) < 2, `${from}: the arrow leaves ${start}`);
+    assert.ok(distanceToOutline(outline(to), end) < 2, `${to}: the arrow arrives ${end}`);
+  }
 });

@@ -45,7 +45,7 @@ function outlineToward(outline, from, target) {
     return cross !== 0 && onRay > 0 && onEdge >= 0 && onEdge <= 1 ? [onRay] : [];
   });
   return exits.length > 0 ? [from[0] + Math.max(...exits) * dx, from[1] + Math.max(...exits) * dy]
-    : outline.toSorted((one, other) => distance(one, target) - distance(other, target))[0];
+    : [...outline].sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
 /** The point of the parts of a thing where an arrow toward `target` leaves it: on the part nearest the target, on the `outline` of the thing when it has one. */

@@ -1,0 +1,64 @@
+// The forms a node of a flowchart block can take after its name, by the name Mermaid gives each (its source at the tag
+// mermaid@12.4.1, the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md), and what each makes of the thing:
+//   name["words"] name[words]            a card
+//   name{"words"}                        a card with the shape of a diamond: a choice
+//   name[("words")]                      a card with the shape of a cylinder: where data stands
+//   name@{ shape: <short name>, label: "words" }   the shape named: diam, cyl, doc (a document), cloud, or person and text,
+//                                        which make the thing a person and a note, as `:::persona` and `:::text` do
+// Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
+// branch: a new one is a row (Strategy pattern).
+
+const NAME = '[A-Za-z0-9_]+';
+const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`). */
+export const NODE_SHAPES = {
+  diam: { aliases: ['decision', 'diamond', 'question'], brackets: ['{', '}'], makes: { shape: 'diamond' } },
+  cyl: { aliases: ['cylinder', 'database', 'db'], brackets: ['[(', ')]'], makes: { shape: 'cylinder' } },
+  doc: { aliases: ['document'], makes: { shape: 'document' } },
+  cloud: { aliases: [], makes: { shape: 'cloud' } },
+  person: { aliases: [], makes: { kind: 'person' } },
+  text: { aliases: [], makes: { kind: 'text' } },
+};
+
+// The forms of Mermaid written with brackets that holo does not read, by the short name of their shape.
+const REFUSED_BRACKETS = {
+  'dbl-circ': ['(((', ')))'], circle: ['((', '))'], stadium: ['([', '])'], rounded: ['(', ')'], hex: ['{{', '}}'], 'fr-rect': ['[[', ']]'],
+  'lean-r': ['[/', '/]'], 'lean-l': ['[\\', '\\]'], 'trap-b': ['[/', '\\]'], 'trap-t': ['[\\', '/]'], odd: ['>', ']'],
+};
+
+// Every form with brackets, the longer opening first so `[(` is a cylinder and not a card whose words begin with `(`.
+const BRACKETED = [
+  { brackets: ['[', ']'], makes: {} },
+  ...Object.values(NODE_SHAPES).filter(({ brackets }) => brackets).map(({ brackets, makes }) => ({ brackets, makes })),
+  ...Object.entries(REFUSED_BRACKETS).map(([refused, brackets]) => ({ brackets, refused })),
+].sort((one, other) => other.brackets[0].length - one.brackets[0].length)
+  .map((row) => ({ ...row, form: new RegExp(`^${escaped(row.brackets[0])}(?:"([^"]*)"|([^"]*))${escaped(row.brackets[1])}$`) }));
+
+const EXTENDED = /^@\{\s*shape:\s*([\w-]+)\s*,\s*label:\s*"([^"]*)"\s*\}$/;
+
+/** What a line of a block with a node says it reads: the forms, in the words of the problem. */
+const READ_SAID = `[ ], { }, [( )] and @{ shape: ${Object.keys(NODE_SHAPES).join(', ')}, label: "…" }`;
+
+/** What holo reads, by the name of each construct as its reader says it, as the form of a line that has it (the proof asks each an example). */
+export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap(([short, { brackets }]) => [
+  ...(brackets ? [[`node ${short} ${brackets[0]} ${brackets[1]}`, new RegExp(`^${NAME}\\s*${escaped(brackets[0])}`)]] : []),
+  [`node ${short} @{ shape: ${short} }`, new RegExp(`^${NAME}\\s*@\\{\\s*shape:\\s*${short}\\s*,`)],
+]));
+
+/**
+ * What the written `tail` of a node (what follows its name) says: `{ words, shape, kind }`, its words with its tags as written,
+ * the `shape` of the card it makes, or the `kind` of thing it makes instead, none of them for a plain card; or `{ problem }`,
+ * what to say of the `line` it is written in when holo does not read it.
+ */
+export function nodeOf(tail, line) {
+  const bracketed = BRACKETED.find(({ form }) => form.test(tail));
+  const [, quoted, plain] = bracketed?.form.exec(tail) ?? [];
+  const [, shapeName, label] = EXTENDED.exec(tail) ?? [];
+  const named = Object.entries(NODE_SHAPES).find(([short, { aliases }]) => short === shapeName || aliases.includes(shapeName));
+  const refusedName = bracketed?.refused ?? (shapeName !== undefined && named === undefined ? shapeName : undefined);
+  if (named && named[0] !== shapeName) return { problem: `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }` };
+  if (refusedName !== undefined) return { problem: `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}` };
+  if (bracketed) return { words: quoted ?? plain, ...bracketed.makes };
+  return named ? { words: label, ...named[1].makes } : { problem: `holo does not read "${line}"` };
+}

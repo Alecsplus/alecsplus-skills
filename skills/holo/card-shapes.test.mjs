@@ -1,19 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { insideOutline } from './outlines-for-tests.mjs';
 
 const WORDS = [{ width: 18, height: 22.5 }, { width: 99, height: 22.5 }, { width: 264, height: 67.5 }, { width: 40, height: 112.5 }, { width: 400, height: 22.5 }];
 const NEW_SHAPES = ['diamond', 'cylinder', 'document', 'cloud'];
-
-/** Whether `point` is inside the closed polygon `outline` (even-odd). */
-function inside(outline, [x, y]) {
-  let crossings = 0;
-  outline.slice(1).forEach(([toX, toY], index) => {
-    const [fromX, fromY] = outline[index];
-    if ((fromY > y) !== (toY > y) && x < fromX + ((y - fromY) / (toY - fromY)) * (toX - fromX)) crossings += 1;
-  });
-  return crossings % 2 === 1;
-}
 
 test('the plain card is the card of every drawing: its words and a padding of 16 px around them', () => {
   assert.equal(PADDING, 16);
@@ -31,7 +22,7 @@ for (const name of NEW_SHAPES) {
       const middle = [room.x + room.width / 2, room.y + room.height / 2];
       const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([side, row]) => [middle[0] + (side * words.width) / 2, middle[1] + (row * words.height) / 2]);
       const outline = CARD_SHAPES[name].outline(width, height);
-      corners.forEach((corner) => assert.ok(inside(outline, corner), `${name} ${JSON.stringify(words)}: the words reach out of the outline at ${corner}`));
+      corners.forEach((corner) => assert.ok(insideOutline(outline, corner), `${name} ${JSON.stringify(words)}: the words reach out of the outline at ${corner}`));
     }
   });
 

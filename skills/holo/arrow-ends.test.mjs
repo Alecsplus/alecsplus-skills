@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
+import { distanceToOutline } from './outlines-for-tests.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const arrow = (from, to, label) => ({ from, to, dotted: false, label });
@@ -49,13 +50,6 @@ test('an arrow with bends does not take a place beside the straight arrows betwe
   const [, straight] = arrowEnds([bent('A', 'B', [[300, 110]]), arrow('B', 'A')], things, boxes);
   assert.deepEqual(straight, arrowEnds([arrow('B', 'A')], things, boxes)[0]);
 });
-
-const distanceToOutline = (outline, [x, y]) => Math.min(...outline.slice(1).map(([toX, toY], index) => {
-  const [fromX, fromY] = outline[index];
-  const [dx, dy] = [toX - fromX, toY - fromY];
-  const along = Math.max(0, Math.min(1, ((x - fromX) * dx + (y - fromY) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - (fromX + along * dx), y - (fromY + along * dy));
-}));
 
 test('an arrow to a card with a shape ends on the outline of the shape, from whichever side it comes, and not on the box around it', () => {
   for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {

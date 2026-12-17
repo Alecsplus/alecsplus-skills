@@ -13,6 +13,7 @@ const withSubgraph = flowchart('subgraph shop["the shop"]', '  one["one"]', '  t
 const arrowBetween = (arrow) => flowchart('card["a card"]', 'store["the store"]', `card ${arrow} store`);
 const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
 const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
+const shapeOf = (shape, label) => flowchart(`thing@{ shape: ${shape}, label: "${label}" }`);
 
 export const EXAMPLES = {
   block: {
@@ -36,6 +37,14 @@ export const EXAMPLES = {
     'statement class': [propertyOf('fill:#5e2a4b')],
     'statement style': [flowchart('card["a card"]', 'style card fill:#1f4e8c')],
     'statement linkStyle': [flowchart('card["a card"]', 'store["the store"]', 'card --> store', 'linkStyle 0 stroke:#cc3333')],
+    'node diam { }': [flowchart('choice{"go on?"}'), flowchart('choice{go on?}'), flowchart('choice{"go on?<br>or stop"}')],
+    'node diam @{ shape: diam }': [shapeOf('diam', 'go on?'), shapeOf('diam', 'go on?<br>or stop')],
+    'node cyl [( )]': [flowchart('base[("the store")]'), flowchart('base[(the store)]')],
+    'node cyl @{ shape: cyl }': [shapeOf('cyl', 'the store')],
+    'node doc @{ shape: doc }': [shapeOf('doc', 'the report')],
+    'node cloud @{ shape: cloud }': [shapeOf('cloud', 'the internet')],
+    'node person @{ shape: person }': [shapeOf('person', 'the cashier')],
+    'node text @{ shape: text }': [shapeOf('text', 'a note')],
     'mark :::slot': [kindOf('slot')],
     'mark :::persona': [kindOf('persona')],
     'mark :::claude': [kindOf('claude')],
