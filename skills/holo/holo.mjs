@@ -15,6 +15,7 @@ const CORNER_SIZE = 13;
 const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
 const BURST = { rays: 12, outer: 26, inner: 7, shortBy: 6, color: '#d97757' };
 const DASHED_GRAY = '#9a9a9a';
+const DOT_RADIUS = 7;
 const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
 const FENCE_LABEL_SIZE = 16;
@@ -226,10 +227,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'bar', name, box: { x, y, width, height }, room });
   }
 
-  /** The line of a chart through `points`, drawn by hand as one element: no word may stand under it. `name` is what it is of. */
-  function trace(points, { color = ARROW_COLOR, width = 3, name } = {}) {
+  /**
+   * The line of a chart through `points`, drawn by hand as one element: no word may stand under it. `name` is what it is of;
+   * `placed` is where the place of what it passes through is fixed when that is not the text's (a --move, or a list of them).
+   */
+  function trace(points, { color = ARROW_COLOR, width = 3, name, placed } = {}) {
     path(0, 0, points, { strokeColor: color, strokeWidth: width, roughness: 1 });
-    marks.push({ kind: 'trace', name, line: points });
+    marks.push({ kind: 'trace', name, line: points, placed });
   }
 
   /**
@@ -239,6 +243,16 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function lifeline(x, top, bottom, { color = DASHED_GRAY, name, placed } = {}) {
     unmarkedLine([x, top], [x, bottom], { color, width: 2, style: 'dashed' });
     marks.push({ kind: 'lifeline', name, box: { x, y: top, width: 0, height: bottom - top }, placed });
+  }
+
+  /**
+   * A dot, filled, centred on (x, y): where a moment stands on a line, where a state machine starts (the page keeps it as the mark
+   * `dot`, which an arrow lands on). `name` is what it is of.
+   */
+  function dot(x, y, { color = ARROW_COLOR, name } = {}) {
+    const box = { x: x - DOT_RADIUS, y: y - DOT_RADIUS, width: 2 * DOT_RADIUS, height: 2 * DOT_RADIUS };
+    add('ellipse', box.x, box.y, box.width, box.height, { strokeColor: color, backgroundColor: color, roughness: 1 });
+    marks.push({ kind: 'dot', name, box });
   }
 
   /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
@@ -378,5 +392,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, bar, trace, legend, blockTitle, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bar, trace, legend, blockTitle, crossings, drawingFor, save };
 }

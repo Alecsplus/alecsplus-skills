@@ -35,6 +35,9 @@ const barsOf = (opening) => ({
 const sequence = (...lines) => ['sequenceDiagram', 'participant A', 'participant B', ...lines];
 const noteOf = (place) => sequence(`Note ${place}: words`);
 
+// The timeline of the examples of a timeline: each construct in the line that has it.
+const timeline = (...lines) => ['timeline', ...lines];
+
 export const EXAMPLES = {
   block: {
     comment: [flowchart('%% a comment', 'card["a card"]')],
@@ -103,6 +106,14 @@ export const EXAMPLES = {
     'note over one': [noteOf('over A')],
     'note over two': [noteOf('over A,B')],
     'statement autonumber': [['sequenceDiagram', 'autonumber', 'participant A', 'participant B', 'A->>B: hello']],
+  },
+  timeline: {
+    'statement header': [timeline('8 oct 2026 : 0.1.0')],
+    'statement title': [timeline('title the versions of the plugin', '8 oct 2026 : 0.1.0')],
+    'statement section': [timeline('section october', '8 oct 2026 : 0.1.0, the first', '19 oct : 1.0.0', 'section november', '3 nov : 1.2.0')],
+    'statement moment': [timeline('8 oct 2026 : 0.1.0, the first')],
+    'moment with more events': [timeline('19 oct : 1.0.0 : 1.0.1')],
+    'statement event continuing a moment': [timeline('19 oct : 1.0.0', ': 1.0.1')],
   },
   'xychart-beta': barsOf('xychart-beta'),
   xychart: barsOf('xychart'),

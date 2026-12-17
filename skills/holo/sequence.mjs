@@ -17,10 +17,11 @@
 // of a message that starts there, the notes beside it, so no word covers a lifeline or another word; what a --move spoils the
 // page refuses (refusals.mjs: a lifeline over a word).
 
-import { positionsShifted, readPositionLines } from './flowchart-positions.mjs';
+import { placedBy, readColumnLines } from './columns.mjs';
+import { positionsShifted } from './flowchart-positions.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';
 import { ORIGIN, bounds, footprint } from './layout.mjs';
-import { Refusal, moveSaid, quoted } from './refusals.mjs';
+import { Refusal } from './refusals.mjs';
 import { SEQUENCE_READS, readSequence } from './sequence-text.mjs';
 
 const HEAD_GAP_X = 30;
@@ -169,11 +170,6 @@ function layOut({ events }, columns) {
   return { columns, rows, lifelines, box: bounds([...heads, ...lifelineBoxes, ...rows.flatMap(({ boxes }) => boxes)]) };
 }
 
-/** What a refusal says to fix a participant's place: the --move that put it, the --move of its block, the saved place unless a hand spoils it. */
-function placedBy(name, { moves, movedBy, handed, saved }) {
-  const hand = moves.findLast((move) => move.name === name);
-  return hand !== undefined ? moveSaid(hand) : movedBy ?? (saved && !handed ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
-}
 
 /** Throws the Refusal of a hand a sequence does not take: a bend (its messages are straight) and a size for a participant. */
 function assertHandsTaken({ moves, bends }) {
@@ -237,20 +233,14 @@ function drawSequence({ columns, rows, lifelines, said }, page) {
 }
 
 /** The positions saved of a sequence, `{ positions, problems }` as `readPositionLines` gives them, but for the lines that are not of a participant. */
-function readColumnLines(lines, named) {
-  const read = readPositionLines(lines, named);
-  const strangers = lines.map((line, index) => ({ line, index })).filter(({ line, index }) => !COLUMN_KINDS.includes(line?.kind) && read.problems.every((problem) => problem.index !== index))
-    .map(({ index }) => ({ index, problem: 'a sequence saves where each participant stands, a card or a person' }));
-  const problems = [...read.problems, ...strangers].sort((one, other) => one.index - other.index);
-  return { positions: problems.length === 0 ? read.positions : undefined, problems };
-}
+const readParticipantLines = (lines, named) => readColumnLines(lines, named, { kinds: COLUMN_KINDS, saved: 'a sequence saves where each participant stands, a card or a person' });
 
 /** The drawer of a sequenceDiagram block, by the contract at the top of flowchart.mjs. */
 export const sequenceDrawer = {
   reads: SEQUENCE_READS,
   read: readSequence,
   names: ({ participants }) => participants.map(({ name }) => name),
-  readPositions: readColumnLines,
+  readPositions: readParticipantLines,
   place: placeSequence,
   draw: drawSequence,
 };

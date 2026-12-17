@@ -4,6 +4,7 @@
 
 import { flowchartDrawer } from './flowchart.mjs';
 import { sequenceDrawer } from './sequence.mjs';
+import { timelineDrawer } from './timeline.mjs';
 import { xychartDrawer } from './xychart.mjs';
 
 const DRAWERS = {
@@ -11,6 +12,7 @@ const DRAWERS = {
   'xychart-beta': xychartDrawer,
   xychart: xychartDrawer,
   sequenceDiagram: sequenceDrawer,
+  timeline: timelineDrawer,
 };
 
 /** The types of block holo draws, as a reader says them. */
