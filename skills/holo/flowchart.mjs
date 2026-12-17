@@ -51,13 +51,13 @@
 import { arrowPaths } from './arrow-ends.mjs';
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { detoured } from './detours.mjs';
+import { CARD_COLOR } from './holo.mjs';
 import { ORIGIN, bounds, footprint, legendFootprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
-const CARD_COLOR = '#2b3340';
 const FENCE_COLOR = '#1f4e8c';
 
 const figureAt = (thing, box) => {

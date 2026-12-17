@@ -20,6 +20,8 @@ const SLOT_SIZE = 14;
 const FENCE_LABEL_SIZE = 16;
 const BLOCK_TITLE_SIZE = 15;
 const BLOCK_TITLE_GAP = 10;
+/** The colour of a card, and of a bar of a chart, when the drawing does not choose one. */
+export const CARD_COLOR = '#2b3340';
 /** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
 const ARROW_COLOR = '#f2f2f2';
 export const ARROW_LABEL_SIZE = 14;
@@ -135,9 +137,10 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
   }
 
+  /** A text; its `room`, when it has one, is the box the measure keeps its words in. */
   function text(x, y, content, options = {}) {
     const element = unmarkedText(x, y, content, options);
-    marks.push({ kind: 'text', name: content, box: boxOf(element), thing: options.thing });
+    marks.push({ kind: 'text', name: content, box: boxOf(element), thing: options.thing, room: options.room });
     return element;
   }
 
@@ -195,9 +198,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'slot', name: content, box: { x, y, width, height }, thing });
   }
 
-  function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100 } = {}) {
+  function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0 } = {}) {
     return add('line', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
-      points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width, opacity,
+      points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width, opacity, roughness,
       roundness: null, startArrowhead: null, endArrowhead: null,
     });
   }
@@ -206,6 +209,21 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const element = unmarkedLine(from, to, options);
     marks.push({ kind: 'line', from, to });
     return element;
+  }
+
+  /**
+   * A bar of a chart: a filled rectangle in its colour, which draws nothing when it has no height, and the measure still
+   * has it. `name` is what the bar is of (its category); `room` is the box of its column, which it must stay in.
+   */
+  function bar(x, y, width, height, { color = CARD_COLOR, name, room } = {}) {
+    if (height > 0) add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
+    marks.push({ kind: 'bar', name, box: { x, y, width, height }, room });
+  }
+
+  /** The line of a chart through `points`, drawn by hand as one element: no word may stand under it. `name` is what it is of. */
+  function trace(points, { color = ARROW_COLOR, width = 3, name } = {}) {
+    path(0, 0, points, { strokeColor: color, strokeWidth: width, roughness: 1 });
+    marks.push({ kind: 'trace', name, line: points });
   }
 
   /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
@@ -337,5 +355,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, legend, blockTitle, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, bar, trace, legend, blockTitle, crossings, drawingFor, save };
 }
