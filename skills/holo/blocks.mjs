@@ -15,8 +15,9 @@
 // things, its legend and the bends of its arrows; the rest of the page stays. It is judged as a block placed by the text
 // is, from where the text alone would have put it, so a block put beside another stays beside it when it grows.
 
+import assert from 'node:assert/strict';
 import { drawerFor } from './drawers.mjs';
-import { blockTitleRoom } from './holo.mjs';
+import { blockTitleBox, blockTitleRoom } from './holo.mjs';
 import { namingOf, savedNamingOf } from './holo-text.mjs';
 import { ORIGIN } from './layout.mjs';
 import { lineProblem } from './positions.mjs';
@@ -194,7 +195,7 @@ function pushedBy(room, roomBefore, now, before) {
  * its way (`pushedBy`) as it needs more now than it needed then to clear those before it in the text, as the text alone
  * places them: as much as they grew over it (a hand does not push a block: what it brings over another, the measure of
  * the page refuses; and what stood over another in the drawing before, the measure passed); then those it did not have,
- * each below the lowest. A block a `--move` names stands with its top left corner, its title's room included, where the
+ * each below the lowest. A block a `--move` names stands with the top left corner of its title and its things, where the
  * move says, whichever of these places it would have had.
  */
 function placedBlocks(page, before, hands, newPage) {
@@ -204,8 +205,8 @@ function placedBlocks(page, before, hands, newPage) {
     hands: { moves: hands[index].moves, bends: hands[index].bends }, handsElsewhere: given.some((handed, other) => handed && other !== index), newPage,
     stood: before?.[index]?.place, ...options,
   });
-  // The place of the block `index` that puts its top left corner, its title's room included, where its --move says, given the box `room` it takes now: how much further from where it stands.
-  const toward = (index, room) => ({ x: hands[index].block.x - room.x, y: hands[index].block.y - room.y });
+  // The place of the block `index` that puts the top left corner of its title and its things (`beneathTitle`, the title's room above it) where its --move says, given the block `byText` as it stands now: how much further from where it stands.
+  const toward = (index, { beneathTitle }) => ({ x: hands[index].block.x - beneathTitle.x, y: hands[index].block.y + page[index].titleRoom - beneathTitle.y });
   const whole = (index) => (hands[index].block === undefined ? {} : { movedBy: moveSaid(hands[index].block) });
   const rooms = () => placed.flatMap((each, index) => (each === undefined ? [] : [roomOf(each, page[index])]));
   const roomsBefore = [];
@@ -220,7 +221,7 @@ function placedBlocks(page, before, hands, newPage) {
       const push = pushedBy(room, roomBefore, roomsNow, roomsBefore);
       roomsBefore.push(roomBefore);
       roomsNow.push(displaced(room, push));
-      const shift = hands[index].block === undefined ? push : toward(index, room);
+      const shift = hands[index].block === undefined ? push : toward(index, byText);
       placed[index] = given[index] || shift.x !== 0 || shift.y !== 0 ? place(index, { before: saved.positions, shift, ...whole(index) }) : byText;
     }
   });
@@ -232,12 +233,25 @@ function placedBlocks(page, before, hands, newPage) {
       if (hands[index].block === undefined) {
         placed[index] = place(index, { at, anew });
       } else {
-        const { x, y } = toward(index, roomOf(place(index, { at, anew, hands: NO_HANDS }), block));
+        const { x, y } = toward(index, place(index, { at, anew, hands: NO_HANDS }));
         placed[index] = place(index, { at: { x: at.x + x, y: at.y + y }, anew, ...whole(index) });
       }
     }
   });
   return placed;
+}
+
+/**
+ * The top left corner of the block the title `title` stands above, by what it stands on (`beneathTitle`, by the contract at
+ * the top of flowchart.mjs): the corner of its things, risen only as far as its room clears every label it would stand over.
+ * Stops when a drawer gives no corner or no list of labels, instead of drawing the title at "NaN".
+ */
+export function titleCorner(title, beneathTitle) {
+  assert(Number.isFinite(beneathTitle?.x) && Number.isFinite(beneathTitle?.y) && Array.isArray(beneathTitle?.labels),
+    `the drawer of the block "${title}" gives no \`beneathTitle\` of { x, y, labels }: ${JSON.stringify(beneathTitle)} (the contract at the top of flowchart.mjs)`);
+  const { x, y, labels } = beneathTitle;
+  const covering = labels.filter((label) => overlaps(blockTitleBox(title, x, y), label));
+  return covering.length === 0 ? { x, y } : titleCorner(title, { x, y: Math.min(...covering.map((label) => label.y)), labels });
 }
 
 /** Where a refusal says to fix the title of a block: the `--move` of the block, and every `--move` of its things, of this launch; none when the text places it. */
@@ -261,8 +275,11 @@ export function drawPage(read, { newPage, before, refuseBefore, hands, svgPath }
   const placed = placedBlocks(page, saved, given, newPage);
   const sheet = newPage();
   const drawn = page.map((block, index) => {
-    const { box: { x, y, width, height } } = placed[index];
-    if (block.titleRoom > 0) sheet.blockTitle(x, y, block.title, { placed: titleMovedBy(given[index]) });
+    const { box: { x, y, width, height }, beneathTitle } = placed[index];
+    if (block.titleRoom > 0) {
+      const corner = titleCorner(block.title, beneathTitle);
+      sheet.blockTitle(corner.x, corner.y, block.title, { placed: titleMovedBy(given[index]) });
+    }
     const { positions, ...rest } = block.drawer.draw(placed[index], sheet);
     const lines = block.title === undefined ? positions : [{ x, y, width, height }, ...positions].map((line) => ({ block: block.title, ...line }));
     return { positions: lines, ...rest };

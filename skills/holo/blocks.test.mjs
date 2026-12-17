@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawPage } from './blocks.mjs';
+import { drawPage, titleCorner } from './blocks.mjs';
 import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';
@@ -55,6 +55,35 @@ test('a page of one block is drawn as before the blocks, its title not drawn; wi
   assert.deepEqual(untitled.map(({ block, name }) => [block, name]), [[undefined, 'A']]);
   const [{ name, kind, ...box }] = untitled;
   assert.deepEqual(alone.positions, [{ block: 'la strada', ...box }, ...untitled.map((line) => ({ block: 'la strada', ...line }))]);
+});
+
+test('the title of a block stands above the label of an arrow too, which stands over the top of the things: the words of a card grown are said wider, not refused as an arrow over the title', () => {
+  const twoBlocks = (words) => textOf(titled('la strada', 'tu["tu"]:::persona', `A["${words}"]`, 'tu -->|scrive| A', 'classDef persona fill:#fde7c8'), titled('quanto aspetti', 'W["one week"]'));
+  const { positions: first } = drawn(twoBlocks('ask one thing<br>on two lines'));
+  const { saying } = drawn(twoBlocks('ask one thing<br>on two lines and wider still'), first);
+  assert.deepEqual(saying.map((line) => line.split(',')[0]), ['wider: la strada.A']);
+});
+
+test('the title of a block whose labels stand above its things, but away from the title, stays right above its things: only a label it would stand over raises it', () => {
+  const lines = ['---', 'title: sopra', '---', 'flowchart RL', 'tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A',
+    'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
+  const { drawing, positions } = drawn(textOf(lines, titled('sotto', 'W["one week"]')));
+  const [place, ...things] = positions.filter(({ block }) => block === 'sopra');
+  const title = textNamed(drawing, 'sopra');
+  const top = Math.min(...things.map(({ y }) => y));
+  assert.ok(place.y < top, JSON.stringify(positions));
+  assert.deepEqual([title.x, title.y], [Math.min(...things.map(({ x }) => x)), top - blockTitleRoom('sopra')]);
+});
+
+test('the title of a block rises only above the label it would stand over, its room, with the gap below its words, counted; a drawer that gives it no corner is stopped, never drawn at NaN', () => {
+  const room = blockTitleRoom('sopra');
+  const label = (y) => ({ x: 0, y, width: 400, height: 8 });
+  assert.deepEqual(titleCorner('sopra', { x: 20, y: 100, labels: [label(100), label(20)] }), { x: 20, y: 100 }, 'one at the corner and one far above do not raise it');
+  assert.deepEqual(titleCorner('sopra', { x: 20, y: 100, labels: [label(100 - 5)] }), { x: 20, y: 95 }, 'one in the gap below the words does');
+  assert.deepEqual(titleCorner('sopra', { x: 20, y: 100, labels: [label(100 - 5), label(100 - 5 - room - 3)] }), { x: 20, y: 100 - 5 - room - 3 }, 'and above the next one it then stands over');
+  for (const missing of [undefined, { x: 20, y: 100 }, { x: undefined, y: 100, labels: [] }, { x: 20, y: NaN, labels: [] }]) {
+    assert.throws(() => titleCorner('sopra', missing), /gives no `beneathTitle`/, JSON.stringify(missing));
+  }
 });
 
 test('drawn again, each block keeps its things where they stood; one that grows over the block below brings it down as much as it needs, never refused', () => {
@@ -248,6 +277,29 @@ test('--move with the title of a block puts the block, its title with it, where 
   assert.deepEqual(saying, []);
   const again = drawn(markdown, moved);
   assert.deepEqual([again.positions, again.saying], [moved, []]);
+});
+
+test('--move with the title of a block puts the corner of its title and its things where it says, whatever the labels of its arrows and its legend stand beyond: a flowchart in LR, in RL, with a legend, and a sequence, a timeline, a chart', () => {
+  const arrows = ['tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A', 'A -->|passa la palla a chi legge con calma tutto quanto| B',
+    'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
+  const blocks = {
+    sopra: (direction) => ['---', 'title: sopra', '---', `flowchart ${direction}`, ...arrows],
+    'con legenda': () => ['---', 'title: con legenda', '---', 'flowchart LR', 'k1["blu: lo tiene il fornitore"]:::legend', ...arrows, 'classDef legend fill:#1f4e8c'],
+    'chi parla': () => ['---', 'title: chi parla', '---', 'sequenceDiagram', 'participant A as tu', 'participant B as Claude', 'A->>B: chiede', 'B->>A: risponde'],
+    quando: () => ['---', 'title: quando', '---', 'timeline', 'ott : uno', 'nov : due'],
+    'il grafico': () => ['---', 'title: il grafico', '---', 'xychart-beta', 'x-axis [ott, nov]', 'y-axis 0 --> 10', 'bar [2, 7]'],
+  };
+  const scenes = [['sopra', 'LR'], ['sopra', 'RL'], ['con legenda', 'LR'], ['chi parla'], ['quando'], ['il grafico']];
+  for (const [title, direction] of scenes) {
+    const markdown = textOf(blocks[title](direction), titled('sotto', 'W["one week"]'));
+    const { positions: first } = drawn(markdown);
+    const { drawing, positions } = drawn(markdown, first, moveBlock(title, 400, 450));
+    const things = positions.filter(({ block, kind }) => block === title && kind !== undefined);
+    if (things.length === 0) things.push(placeOf(positions, title)); // a chart has no thing of its own
+    const written = textNamed(drawing, title);
+    assert.deepEqual([written.x, Math.min(...things.map(({ x }) => x))], [400, 400], `${title} ${direction}: title and things across the page`);
+    assert.equal(written.y, 450, `${title} ${direction}: the title down the page`);
+  }
 });
 
 test('a block moved beside another stays beside it when it grows: the one after it in the text moves aside as much as it needs, and is not brought down', () => {

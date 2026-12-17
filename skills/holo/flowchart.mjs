@@ -28,8 +28,11 @@
 //                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
 //                    whether the launch gives a hand to another block of the page, which may spoil what the block
 //                    kept as a hand of its own does. It tries what it needs on pages of holo.mjs of its own, each a
-//                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box it takes on the page,
-//                    which the page saves: the next drawing measures against it how much the block grew.
+//                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box all it draws takes on
+//                    the page, which the page saves: the next drawing measures against it how much the block grew; and
+//                    `beneathTitle`, `{ x, y, labels }`, what the title of the block stands on: the top left corner of
+//                    its things, and the boxes of the words it writes beside its arrows, which the title rises above
+//                    only where it would stand over one.
 //   draw(placed, page)
 //                    draws what `place` gave on the page of the text `page` and gives `{ positions, saying, seen }`:
 //                    the lines of the positions for the next drawing in the form `readPositions` reads, which the
@@ -208,11 +211,18 @@ function crossingsWithoutHands(read, before, newPage) {
 const seenOf = (before, crossings, unhanded) => (before === undefined ? crossings
   : [...before.crossings, ...crossings.filter((crossing) => unhanded.some(sameCrossing(crossing)))]);
 
-/** The box a flowchart takes on the page where its things stand (`places`, a Map of boxes by name and the legends) and its `arrows` bend. */
-function boxOf({ boxes, legends }, arrows) {
+/**
+ * Where a flowchart `text` stands on the page, its things where `places` puts them (a Map of boxes by name and the legends):
+ * `box`, all it draws, its things, the legends, the bends of its arrows and their labels, which stand where the page puts
+ * them when it draws it; and `beneathTitle`, the top left corner of its things, its legends and its bends, with those labels.
+ */
+function whereItStands(text, places, newPage) {
+  const { boxes, legends } = places;
   const legendBoxes = legends.map(({ x, y, items }) => ({ x, y, ...legendFootprint(items) }));
-  const bendBoxes = arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y, width: 0, height: 0 })));
-  return bounds([...boxes.values(), ...legendBoxes, ...bendBoxes]);
+  const bendBoxes = text.arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y, width: 0, height: 0 })));
+  const drawn = bounds([...boxes.values(), ...legendBoxes, ...bendBoxes]);
+  const labels = drawText(text, places, newPage).arrowLabels();
+  return { box: bounds([drawn, ...labels]), beneathTitle: { x: drawn.x, y: drawn.y, labels } };
 }
 
 
@@ -231,7 +241,7 @@ function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, 
   const { arrows, bentNow } = bendArrows(kept, bends);
   const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, handsElsewhere });
   const handed = handsElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
-  return { ...placed, dropped, box: boxOf(placed.places, placed.text.arrows), withoutHands: { ...read, arrows: kept }, before, handed, newPage };
+  return { ...placed, dropped, ...whereItStands(placed.text, placed.places, newPage), withoutHands: { ...read, arrows: kept }, before, handed, newPage };
 }
 
 /**

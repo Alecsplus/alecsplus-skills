@@ -137,7 +137,8 @@ function assertHandsTaken({ moves, bends }) {
  * The block `read` (as `readTimeline` gives it) placed on the page, by the contract at the top of flowchart.mjs: the moments where the
  * drawing before (`before`, as `readPositions` gives it) put them as far `shift` as the page asks, the new ones beside the one before;
  * else, with no moment saved, as the text puts them with the top left corner of the block where the page saw it (`stood`) or at `at`;
- * then moved by each of the `moves` of the hands, in order. `{ columns, fences, line, title, box, said }`.
+ * then moved by each of the `moves` of the hands, in order. `{ columns, fences, line, title, box, beneathTitle, said }`: the
+ * title of the block stands on the corner of its box, with no label.
  */
 function placeTimeline(read, { before, stood, shift = NOT_SHIFTED, at = ALONE, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false }) {
   assertHandsTaken({ moves, bends });
@@ -151,7 +152,8 @@ function placeTimeline(read, { before, stood, shift = NOT_SHIFTED, at = ALONE, h
     .map((column) => ({ ...column, placed: placedBy(column.moment.name, { moves, movedBy, handed, saved: column.saved }) }));
   const said = standing ? columns.flatMap(({ moment, saved: kept }, index) => (kept ? []
     : [`new: ${moment.name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).moment.name}`])) : [];
-  return { ...layOut(read, columns), said };
+  const laid = layOut(read, columns);
+  return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said };
 }
 
 /** The fence of a section drawn for its place on `page`. */
