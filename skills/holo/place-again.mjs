@@ -9,20 +9,21 @@
 // - a new fence around things already drawn wraps them where they stand;
 // - a new thing, with what it holds as the first drawing would lay it out (layout.mjs), stands beside what an arrow
 //   ties it to: below it if the first drawing puts it below, beside it if beside, with room for the labels of the
-//   arrows between them as the first drawing keeps; when that place is taken, or an arrow would pass over a thing
-//   there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
-//   free of arrows passing over things, it stands where the fewest do;
+//   arrows between them as the first drawing keeps; when that place is taken, or an arrow or a label would pass over
+//   something there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
+//   free of arrows and labels passing over things, it stands where the fewest do;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
-// An arrow passes over a thing as the drawing is refused for it (crossingsAmong, strokes.mjs).
+// An arrow, or its label as the page would put it, passes over something as the drawing says it (crossingsOf, refusals.mjs).
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
 import { arrowPaths } from './arrow-ends.mjs';
 import { fencesAround } from './fences.mjs';
-import { drawnLine } from './drawn-line.mjs';
-import { crossingsAmong } from './strokes.mjs';
-import { Refusal } from './refusals.mjs';
+import { drawnLine, labelBoxes } from './drawn-line.mjs';
+import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
+import { labelPlaceAmong, passingOver } from './strokes.mjs';
+import { Refusal, crossingsNamedAmong, sameCrossing } from './refusals.mjs';
 import {
-  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, partsAt, placeThings, sideGap,
+  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, nameBoxAt, partsAt, placeThings, sideGap,
 } from './layout.mjs';
 
 const SIDES = ['below', 'right', 'left', 'above'];
@@ -61,6 +62,34 @@ function sideOf(box, anchor) {
 }
 
 const legendKey = (items) => `legend ${items[0].name}`; // a space: no name of a text has one
+
+/**
+ * What the `arrows` of a flowchart (as `readFlowchart` gives them), those whose two `things` stand in `boxes` (a Map by
+ * name), and their labels pass over when the page draws the things there, as the drawing judges it (`crossingsOf`,
+ * refusals.mjs): the crossings by their names, as it gives them.
+ */
+export function crossingsPlaced(things, boxes, arrows) {
+  const placed = things.filter(({ name }) => boxes.has(name));
+  const drawn = arrows.filter(({ from, to }) => boxes.has(from) && boxes.has(to));
+  const paths = arrowPaths(drawn, placed, boxes);
+  const parts = new Map(placed.map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
+  // A thing as the page draws it (holo.mjs): a person or Claude as its figure, a fence with the box its name is written in.
+  const judged = placed.map((thing) => ({
+    name: thing.name, kind: thing.kind, fence: thing.parent, box: parts.get(thing.name)[0], nameBox: thing.kind === 'fence' ? nameBoxAt(thing, boxes.get(thing.name)) : undefined,
+  }));
+  // The caption of a person or Claude, written beside its figure: no arrow is said to pass over it, but a label keeps clear of it.
+  const captions = placed.flatMap(({ name }) => parts.get(name).slice(1)).map((box) => ({ kind: 'text', box }));
+  const lines = paths.map(drawnLine);
+  const around = { things: [...judged, ...captions], passing: lines.map(passingOver) };
+  // Each label where the page puts it (`labelPlace`, holo.mjs): the first place clear of what is drawn and of the labels before it.
+  const labelBoxesDrawn = drawn.reduce((standing, { label }, index) => {
+    const labelBox = label === undefined ? undefined
+      : labelPlaceAmong(labelBoxes(paths[index], measure(label, ARROW_LABEL_SIZE)), { ...around, labels: standing.filter((box) => box !== undefined) });
+    return [...standing, labelBox];
+  }, []);
+  return crossingsNamedAmong(judged, drawn.map(({ from, to, label }, index) => ({ from, to, label, line: lines[index], labelBox: labelBoxesDrawn[index] })));
+}
+
 
 /**
  * The drawing being made: a box for every thing and legend placed so far, by key (a thing's name, or a legend key).
@@ -187,23 +216,14 @@ class Sheet {
     return belowLabel && apart && fencesApart;
   }
 
-  /**
-   * What the `arrows` drawn on the sheet, those whose two things are placed, pass over, as `crossingsAmong` judges the
-   * drawing: a set of `from`, `to` and `over` joined by a space, which no name of a text has.
-   */
+  /** What the `arrows` drawn on the sheet and their labels pass over, as `crossingsPlaced` gives it. */
   crossings(arrows) {
-    const placed = [...this.byName.values()].filter(({ name }) => this.boxes.has(name));
-    const drawn = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to));
-    const paths = arrowPaths(drawn, placed, this.boxes);
-    // The box the page draws a thing in (holo.mjs): for a person or Claude its figure, not its caption.
-    const things = placed.map((thing) => ({ name: thing.name, kind: thing.kind, fence: thing.parent, box: partsAt(thing, this.boxes.get(thing.name))[0] }));
-    const crossings = crossingsAmong(things, drawn.map(({ from, to }, index) => ({ from, to, line: drawnLine(paths[index]) })));
-    return new Set(crossings.map(({ arrow: { from, to }, over: { name } }) => `${from} ${to} ${name}`));
+    return crossingsPlaced([...this.byName.values()], this.boxes, arrows);
   }
 
-  /** How many arrows pass over a thing on the sheet that did not on the sheet whose `crossings` were `before`. */
+  /** How many arrows or labels pass over something on the sheet that did not on the sheet whose `crossings` were `before`. */
   countCrossingsAnew(before, arrows) {
-    return [...this.crossings(arrows)].filter((crossing) => !before.has(crossing)).length;
+    return this.crossings(arrows).filter((crossing) => !before.some(sameCrossing(crossing))).length;
   }
 
   /** Where something new goes when nothing beside what ties it has room: below everything in `container`, at its left. */
@@ -282,7 +302,7 @@ const fewer = (one, other) => (other.crossingsAnew < one.crossingsAnew ? other :
 
 /**
  * The sheet with a new thing placed beside what ties it, or at the bottom when nothing beside has room; where it went;
- * and how many arrows pass over a thing that did not on the sheet whose `crossings` were `before`. The first place with
+ * and how many arrows or labels pass over something that did not on the sheet whose `crossings` were `before`. The first place with
  * room and none is taken, else the one with the fewest, the first of them.
  */
 function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)) {
@@ -317,8 +337,8 @@ function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)
 /**
  * The sheet with a kept thing given the `size` its words take now, from the middle of its top edge, and where it went
  * (null: where it stood): what stands below it comes down as much as it grew taller, its fence grows to hold it. A
- * thing that grew stays when it has room there, nothing under it, and no arrow passes over a thing anew; else it is
- * placed as a new thing is, unless it has room where it stood and no new place has fewer arrows passing over things.
+ * thing that grew stays when it has room there, nothing under it, and no arrow or label passes over something anew; else it is
+ * placed as a new thing is, unless it has room where it stood and no new place has fewer arrows or labels passing over something.
  * A thing that only shrank stays.
  */
 function refit(sheet, thing, size, context) {

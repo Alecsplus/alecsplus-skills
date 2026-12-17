@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertDrawable, crossingsOf } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
-import { covers, coversWritten, passingOver } from './strokes.mjs';
+import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
@@ -317,16 +317,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
-   * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over, no name of a
-   * fence and no label drawn before it, that stands across the border of no fence, and that no line on the page passes
-   * over, its own arrow's too, `passing` being what each of those lines passes over (`covers`, strokes.mjs); else the
-   * first that only lines cover, the border of a fence or a line of an arrow, since a label with a line over it is still
-   * read and one over a word, a thing or another label is not (`coversWritten`); else the first, by the middle of the stretch.
+   * drawn-line.mjs), the one `labelPlaceAmong` (strokes.mjs) takes around what is drawn on the page and the labels drawn
+   * before it, `passing` being what each line on the page passes over, its own arrow's too.
    */
   function labelPlace(path, content, passing) {
-    const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
-    const around = { things: marks, labels: arrowLabels(), passing };
-    return places.find((place) => !covers(place, around)) ?? places.find((place) => !coversWritten(place, around)) ?? places[0];
+    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marks, labels: arrowLabels(), passing });
   }
 
   /**

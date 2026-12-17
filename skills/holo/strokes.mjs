@@ -110,6 +110,14 @@ export const covers = (box, { things, labels, passing }) => underLabel(box, writ
 export const coversWritten = (box, { things, labels }) => writtenUnder(box, writtenAmong(things, labels.map((label) => ({ box: label })))).length > 0;
 
 /**
+ * Where a label stands, of the `places` it may stand in, in the order it prefers them (`labelBoxes`, drawn-line.mjs): the
+ * first that `covers` nothing around it (`around`, as `covers` takes it); else the first that `coversWritten` nothing,
+ * since a label with a line over it is still read and one over a word, a thing or another label is not; else the first.
+ */
+export const labelPlaceAmong = (places, around) => places.find((place) => !covers(place, around))
+  ?? places.find((place) => !coversWritten(place, around)) ?? places[0];
+
+/**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
  * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join,
  * over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`, or over the name of a fence, any fence,

@@ -1,20 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveThing, placeAgain } from './place-again.mjs';
+import { crossingsPlaced, moveThing, placeAgain } from './place-again.mjs';
 import { Refusal } from './refusals.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
-import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
+import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, measure } from './holo.mjs';
+import { drawText } from './flowchart.mjs';
 
 const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
-const textOf = (...block) => {
-  const read = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`);
+const flowchartOf = (direction, ...block) => {
+  const read = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart ${direction}\n${block.join('\n')}\n\`\`\`\n`);
   assert.deepEqual(read.problems, []);
   return read.blocks[0].diagram;
 };
+const textOf = (...block) => flowchartOf('TB', ...block);
+// What the page drawn from `text` with its things in `places` says its arrows and their labels pass over.
+const drawnCrossings = (text, places) => drawText(text, places, () => holo({ says: 'one row', sources: ['db/schema.sql:42'], writtenIn: 'topic.holo.md' })).crossings();
 // The positions a drawing of `text` carries, as the flowchart reads them back from the zone of holo.
 function drawnBefore(text, places = placeThings(text)) {
   const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things))), 'topic.holo.md').zone.lines.map(({ line }) => line));
@@ -308,4 +312,24 @@ test('a new state is placed where no arrow passes over the start of the state di
   const before = drawnBefore(old, { boxes: new Map([at('P', 0, 0), at('Q', 900, 0), at('root_start', 433, 40)]), legends: [] });
   const { places } = placeAgain(stateOf('[*] --> P', 'P --> Q', 'N --> P', 'N --> Q'), before);
   assert.ok(places.boxes.get('N').y < places.boxes.get('P').y, JSON.stringify(places.boxes.get('N')));
+});
+
+test('a card grown beside an arrow with a long label is placed where the label as drawn covers nothing, as a first drawing of the same text leaves none covered', () => {
+  const lines = (name) => ['A["MySQL row"]', `B["${name}"]`, 'C["shop init"]', 'Q["q"]', 'A --> B', 'B --> C', 'B -->|a very very very long label of words standing here| Q'];
+  const old = textOf(...lines('Mongo document'));
+  const grown = textOf(...lines('Mongo document of every night shift and of every day too'));
+  const { places } = placeAgain(grown, drawnBefore(old));
+  assert.deepEqual(drawnCrossings(grown, places), drawnCrossings(grown, placeThings(grown)));
+});
+
+test('a drawing made again puts a label where the page does, clear of the caption of a person, and says what it passes over as the page says it', () => {
+  const text = flowchartOf('LR', 'A["MySQL row"]', 'you["the cashier who counts every coin"]:::persona', 'A -->|gives a long answer back here| you', 'B["b"]', 'A --> B', 'B -->|ok| you');
+  const places = placeThings(text);
+  assert.deepEqual(crossingsPlaced(text.things, places.boxes, text.arrows), drawnCrossings(text, places));
+});
+
+test('a drawing made again says the line of an arrow over the name of a fence as the page says it', () => {
+  const text = textOf('you["you"]:::persona', 'C["the reading"]', 'S["tidied"]', 'subgraph F["the director follows every piece to the end"]', 'Q["the director lines up the pieces"]', 'T["tidy"]', 'end', 'C --> you', 'S --> you', 'C --> Q', 'S --> T');
+  const places = placeThings(text);
+  assert.deepEqual(crossingsPlaced(text.things, places.boxes, text.arrows), drawnCrossings(text, places));
 });
