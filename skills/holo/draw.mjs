@@ -11,8 +11,9 @@
 // is given, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
 // block after block (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
 // and its sources.
-// A text holo does not read, a zone that does not read, a drawing that fails a measure, or an SVG beside a text with no
-// zone that does not carry readable positions is refused with every problem listed; nothing is written, the SVG nor the text.
+// A text holo does not read, a zone that does not read, a drawing that fails a measure, an SVG beside a text with no
+// zone that does not carry readable positions, or an SVG that is not the one the zone was written for (changed outside
+// holo) is refused with every problem listed; nothing is written, the SVG nor the text.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { drawPage } from './blocks.mjs';
 import { holo, spokenSentence } from './holo.mjs';
@@ -31,13 +32,14 @@ function draw({ textPath, png, excalidraw, moves, bends }) {
   const read = readHoloText(text);
   assertNoProblems(svgPath, writtenIn, read.problems);
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
-  const svg = existsSync(svgPath) ? readFileSync(svgPath, 'utf8') : undefined;
+  const svg = existsSync(svgPath) ? readFileSync(svgPath) : undefined;
   const { before, refuseBefore, saves, opening } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
   const { drawing, positions, saying } = drawPage(read, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
   const rendered = renderSvg(drawing);
   if (saves) {
-    // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, drawn again
-    // from the zone; the other way round, a first drawing would leave an SVG with no zone, refused as drawn by another hand.
+    // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, refused as changed
+    // outside holo and drawn again from the zone once that SVG is moved away; the other way round, a first drawing would
+    // leave an SVG with no zone, refused as drawn by another hand.
     writeFileSync(textPath, withZone(text, rendered.svg, positions));
     writeFileSync(svgPath, rendered.svg);
   }

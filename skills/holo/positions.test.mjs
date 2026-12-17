@@ -25,6 +25,6 @@ test('an SVG of a holo drawn before the zone gives the lines it carries, each re
 
 test('an SVG without positions, or of another version, is refused, saying why', () => {
   const refused = (svg, expected) => assert.throws(() => readSvgPositions(svg, 'topic.svg'), (error) => error instanceof Refusal && expected.test(error.message));
-  refused('<svg><rect/></svg>', /holo did not draw over topic\.svg, .*\n- it carries no positions: draw\.mjs did not draw it/);
+  refused('<svg><rect/></svg>', /holo did not draw over topic\.svg, .*\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw\.mjs did not draw it/);
   refused(svgWith('<holo-places version="2">\n</holo-places>'), /- its positions are of version "2", draw\.mjs reads version 1/);
 });
