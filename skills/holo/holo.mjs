@@ -227,10 +227,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'bar', name, box: { x, y, width, height }, room });
   }
 
-  /** The line of a chart through `points`, drawn by hand as one element: no word may stand under it. `name` is what it is of. */
-  function trace(points, { color = ARROW_COLOR, width = 3, name } = {}) {
+  /**
+   * The line of a chart through `points`, drawn by hand as one element: no word may stand under it. `name` is what it is of;
+   * `placed` is where the place of what it passes through is fixed when that is not the text's (a --move, or a list of them).
+   */
+  function trace(points, { color = ARROW_COLOR, width = 3, name, placed } = {}) {
     path(0, 0, points, { strokeColor: color, strokeWidth: width, roughness: 1 });
-    marks.push({ kind: 'trace', name, line: points });
+    marks.push({ kind: 'trace', name, line: points, placed });
   }
 
   /**

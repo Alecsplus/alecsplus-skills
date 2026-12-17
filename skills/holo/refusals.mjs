@@ -3,7 +3,7 @@
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
 // { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, box },
 // a bar of a chart { kind, name, box, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
-// stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line } (the points it passes),
+// stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
 // a dot { kind, name, box } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere), a lifeline of a sequence { kind, name, box, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
 // along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
