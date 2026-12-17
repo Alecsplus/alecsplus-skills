@@ -80,6 +80,9 @@ export function partsAt(thing, box) {
   return thing.kind in FIGURE_PARTS ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
 }
 
+/** Where the page writes the name of a fence placed in `box`. */
+export const nameBoxAt = (fence, box) => shifted(fenceLabelBox(fence.text), box.x, box.y);
+
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
 export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
 
