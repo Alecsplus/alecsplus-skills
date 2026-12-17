@@ -31,6 +31,10 @@ const barsOf = (opening) => ({
   'number with decimals or a minus': [xychart(opening, 'x-axis [a, b]', 'y-axis -2.5 --> 10', 'bar [1.5, -1]')],
 });
 
+// The sequence of the examples of a sequenceDiagram: the participants A and B, and each construct in the line that has it.
+const sequence = (...lines) => ['sequenceDiagram', 'participant A', 'participant B', ...lines];
+const noteOf = (place) => sequence(`Note ${place}: words`);
+
 export const EXAMPLES = {
   block: {
     comment: [flowchart('%% a comment', 'card["a card"]')],
@@ -84,6 +88,21 @@ export const EXAMPLES = {
     'property color': [propertyOf('color:#ffffff')],
     'property opacity': [propertyOf('opacity:0.45')],
     'property font-size': [propertyOf('font-size:20px')],
+  },
+  sequenceDiagram: {
+    'statement header': [sequence('A->>B: hello')],
+    'statement participant': [sequence('A->>B: hello')],
+    'statement actor': [['sequenceDiagram', 'actor A', 'participant B', 'A->>B: hello']],
+    'participant alias': [['sequenceDiagram', 'actor A as Alessandro', 'participant B as la sessione', 'A->>B: hello']],
+    'participant named by a message': [['sequenceDiagram', 'A->>B: hello']],
+    'message ->>': [sequence('A->>B: hello')],
+    'message -->>': [sequence('A-->>B: hello')],
+    'message -)': [sequence('A-)B: hello')],
+    'note right of': [noteOf('right of A')],
+    'note left of': [noteOf('left of B')],
+    'note over one': [noteOf('over A')],
+    'note over two': [noteOf('over A,B')],
+    'statement autonumber': [['sequenceDiagram', 'autonumber', 'participant A', 'participant B', 'A->>B: hello']],
   },
   'xychart-beta': barsOf('xychart-beta'),
   xychart: barsOf('xychart'),

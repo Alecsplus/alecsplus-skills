@@ -4,7 +4,8 @@
 // { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, box },
 // a bar of a chart { kind, name, box, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line } (the points it passes),
-// a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
+// a lifeline of a sequence { kind, name, box, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
+// along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the title of a block has `placed` itself,
@@ -28,14 +29,15 @@ const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
 const ofKind = (marks, ...kinds) => marks.filter((mark) => kinds.includes(mark.kind));
 
 // Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
-// (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on the title of a block
-// nowhere (it names the block, not a thing an arrow joins).
+// (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
+// it, on the title of a block nowhere (it names the block, not a thing an arrow joins).
 const reachesArea = ({ box }, point) => holds(grown(box, ARROW_REACH), point);
 const reachesBorder = ({ box }, point) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point);
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
   card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
   fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
+  lifeline: reachesArea,
 };
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
@@ -77,6 +79,12 @@ function tracesOverWords({ marks }) {
   const words = ofKind(marks, 'text');
   return ofKind(marks, 'trace').flatMap((trace) => words.filter(({ box }) => passingOver(trace.line)(box))
     .map((word) => ({ problem: `trace "${trace.name}" passes over text "${word.name}"`, marks: [trace, word] })));
+}
+
+function lifelinesOverWords({ marks }) {
+  const words = ofKind(marks, 'text');
+  return ofKind(marks, 'lifeline').flatMap((lifeline) => words.filter(({ box }) => overlaps(lifeline.box, box))
+    .map((word) => ({ problem: `lifeline "${lifeline.name}" passes over text "${word.name}"`, marks: [lifeline, word] })));
 }
 
 function cardsCrossingFences({ marks }) {
@@ -224,6 +232,7 @@ const CHECKS = [
   [overlappingBars, ['placed']],
   [outsideTheirRoom, ['said']],
   [tracesOverWords, ['placed']],
+  [lifelinesOverWords, ['said', 'placed']],
   [cardsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
   [arrowsOverThings, ['said', 'placed']],
