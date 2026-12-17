@@ -6,7 +6,7 @@ import { placeThings } from './layout.mjs';
 import { positionLines, positionsOf } from './flowchart-positions.mjs';
 import { Refusal } from './refusals.mjs';
 import { textOf } from './texts-for-tests.mjs';
-import { readZone, withZone } from './zone.mjs';
+import { isZoneOfText, readZone, withZone } from './zone.mjs';
 
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const block = ['A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'A -->|"x --> y"| B'];
@@ -71,4 +71,12 @@ test('a zone that does not read is refused, naming the text and each line that d
   refused(zoneWith('{"drawn":1}', '{"name":"A","kind":"card","x":1,"y":2,"width":3,"height":4}'),
     /^holo did not draw store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n- its first line is not the imprints draw\.mjs writes\n/);
   refused(zoneWith(imprints, '{"name":"A","kind":"card","x":1'), /:\n- line 1 of the positions: it is not JSON .*\nfix the zone/);
+});
+
+test('a zone is of the text it was written for, whatever its prose says, and of no text whose head or blocks changed', () => {
+  const text = `${textOf(...block)}\nProse.`;
+  const { zone } = readZone(withZone(text, svg, lines), 'store.holo.md');
+  assert.equal(isZoneOfText(zone, text), true);
+  assert.equal(isZoneOfText(zone, text.replace('Prose.', 'Other prose.')), true);
+  assert.equal(isZoneOfText(zone, text.replace('MySQL row', 'MySQL key')), false);
 });

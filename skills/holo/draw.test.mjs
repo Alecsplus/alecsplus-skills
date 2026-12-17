@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readHoloText } from './holo-text.mjs';
@@ -73,7 +73,7 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
     write('store', 'A["MySQL key"]', 'B["Mongo document"]', 'N["two prices"]', 'A --> B', 'B -.-> N');
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^store\.svg\nnew: N, in a provisional place beside B\nsays: /);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\nnew: N, in a provisional place beside B\nsays: /);
     const { boxes } = placesIn(join(directory, 'store.svg'));
     assert.deepEqual([boxes.get('A'), boxes.get('B'), boxes.has('C'), boxes.has('N')], [first.boxes.get('A'), { ...first.boxes.get('B'), x: 400, y: -20, width: 340 }, false, true]);
     const unknown = run(directory, drawPath, 'store.holo.md', '--move', 'Z', '0', '0');
@@ -132,7 +132,7 @@ test('drawn again, a card whose words no longer fit is drawn wider, and the comm
     write('store', 'A["MySQL row of every night shift"]', 'B["Mongo document"]', 'A --> B');
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^store\.svg\nwider: A, 329 px so its words fit\nsays: /);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\nwider: A, 329 px so its words fit\nsays: /);
   });
 });
 
@@ -143,7 +143,7 @@ test('drawn again, a card that takes lines more and stays where it stood is draw
     write('store', 'A["MySQL row<br>one<br>two"]', 'B["Mongo document"]', 'A --> B');
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^store\.svg\ntaller: A, [\d.]+ px so its words fit\nsays: /);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\ntaller: A, [\d.]+ px so its words fit\nsays: /);
   });
 });
 
@@ -689,4 +689,75 @@ test('what an arrow passes over, of a kind strokes.mjs gives and refusals.mjs do
   assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'card', name: 'C' } }), { from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } });
   assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'fence', name: 'F' } }).over, { kind: 'border', fence: 'F' });
   assert.throws(() => crossingNamed({ arrow, part: 'line', over: { kind: 'banner', name: 'C' } }), /"banner"/);
+});
+
+// Sets the time of change of the files `names` of `directory` far in the past and gives a function that says which of them were written since.
+function watched(directory, ...names) {
+  const longAgo = new Date('2020-01-01T00:00:00Z');
+  names.forEach((name) => utimesSync(join(directory, name), longAgo, longAgo));
+  return () => names.filter((name) => statSync(join(directory, name)).mtime.getTime() !== longAgo.getTime());
+}
+
+test('a text the zone was written for, with its SVG beside it and no hand, is said unchanged and nothing is written: neither the text nor the SVG', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const writtenSince = watched(directory, 'store.holo.md', 'store.svg');
+    const unchanged = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(unchanged.status, 0, unchanged.output);
+    assert.match(unchanged.output, /^unchanged: store\.svg\nsays: the Patatine are one row in MySQL\nsource: db\/schema\.sql:42\n$/);
+    assert.deepEqual(writtenSince(), []);
+  });
+});
+
+test('unchanged still writes the outputs asked for with it: the PNG is tried from the drawing, and --excalidraw writes its file', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    const writtenSince = watched(directory, 'store.holo.md', 'store.svg');
+    const unchanged = run(directory, drawPath, 'store.holo.md', '--excalidraw');
+    assert.equal(unchanged.status, 0, unchanged.output);
+    assert.match(unchanged.output, /^unchanged: store\.svg\nPNG not written: no Chrome .*\nstore\.excalidraw\nsays: /);
+    assert.equal(existsSync(join(directory, 'store.excalidraw')), true);
+    assert.deepEqual(writtenSince(), []);
+  });
+});
+
+test('the prose of the text is not the drawing: changed outside the head and the blocks it leaves the text unchanged, changed inside a block it does not', () => {
+  inDirectory((directory, write) => {
+    const textPath = join(directory, 'store.holo.md');
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    writeFileSync(textPath, `${readFileSync(textPath, 'utf8')}\nProse for Claude.`);
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    writeFileSync(textPath, readFileSync(textPath, 'utf8').replace('Prose for Claude.', 'Other prose for Claude.'));
+    assert.match(run(directory, drawPath, 'store.holo.md', '--no-png').output, /^unchanged: store\.svg\n/);
+    writeFileSync(textPath, readFileSync(textPath, 'utf8').replace('MySQL row', 'MySQL key'));
+    assert.match(run(directory, drawPath, 'store.holo.md', '--no-png').output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n/);
+  });
+});
+
+test('a launch with a hand on a text the zone was written for draws again and says neither unchanged nor that the text had changed; a first drawing says neither too', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    const first = run(directory, drawPath, 'store.holo.md', '--no-png');
+    const moved = run(directory, drawPath, 'store.holo.md', '--move', 'B', '400', '300', '--no-png');
+    const bent = run(directory, drawPath, 'store.holo.md', '--bend', 'A', 'B', '--no-png');
+    [first, moved, bent].forEach(({ status, output }) => {
+      assert.equal(status, 0, output);
+      assert.match(output, /^store\.svg\nsays: /);
+    });
+    assert.deepEqual(placesIn(join(directory, 'store.svg')).boxes.get('B').x, 400);
+  });
+});
+
+test('an SVG deleted beside a text the zone was written for is drawn again from the zone and says neither unchanged nor that the text had changed', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
+    rmSync(join(directory, 'store.svg'));
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^store\.svg\nsays: /);
+    assert.equal(existsSync(join(directory, 'store.svg')), true);
+  });
 });

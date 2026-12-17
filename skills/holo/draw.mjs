@@ -5,7 +5,9 @@
 // (launches.mjs: the zone of holo at the bottom of the text, or once the SVG of a holo drawn before the zone), with each
 // --move and --bend given, in order: what each does is the drawer's (flowchart.mjs). Then it writes in the text its zone
 // (zone.mjs), with the lines of the positions the drawer gives, beside the text `<name>.svg`, only the drawing,
-// `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; it prints the lines the drawer says
+// `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
+// left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there and no hand
+// is given, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines the drawer says
 // (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
 // and its sources.
 // A text holo does not read, a zone that does not read, a drawing that fails a measure, or an SVG beside a text with no
@@ -30,14 +32,16 @@ function draw({ textPath, png, excalidraw, moves, bends }) {
   const [{ type, diagram }] = read.blocks;
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
   const svg = existsSync(svgPath) ? readFileSync(svgPath, 'utf8') : undefined;
-  const { before, refuseBefore } = launchOf({ zone, svg, svgPath, textPath });
+  const { before, refuseBefore, saves, opening } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
   const { drawing, positions, saying } = drawerFor(type).draw(diagram, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
   const rendered = renderSvg(drawing);
-  // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, drawn again
-  // from the zone; the other way round, a first drawing would leave an SVG with no zone, refused as drawn by another hand.
-  writeFileSync(textPath, withZone(text, rendered.svg, positions));
-  writeFileSync(svgPath, rendered.svg);
-  console.log(svgPath);
+  if (saves) {
+    // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, drawn again
+    // from the zone; the other way round, a first drawing would leave an SVG with no zone, refused as drawn by another hand.
+    writeFileSync(textPath, withZone(text, rendered.svg, positions));
+    writeFileSync(svgPath, rendered.svg);
+  }
+  opening.forEach((line) => console.log(line));
   if (png) writePng(rendered, `${base}.png`);
   if (excalidraw) {
     writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
