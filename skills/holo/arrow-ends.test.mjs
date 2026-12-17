@@ -5,7 +5,7 @@ import { CARD_SHAPES } from './card-shapes.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
-const arrow = (from, to, label) => ({ from, to, dotted: false, label });
+const arrow = (from, to, label) => ({ from, to, stroke: 'solid', label });
 const boxes = new Map([['A', { x: 0, y: 0, width: 200, height: 60 }], ['B', { x: 0, y: 160, width: 200, height: 60 }], ['C', { x: 400, y: 0, width: 100, height: 60 }]]);
 
 test('an arrow goes straight from the border of one thing to the border of the other', () => {

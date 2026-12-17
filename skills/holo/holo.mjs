@@ -23,6 +23,10 @@ const BLOCK_TITLE_GAP = 10;
 /** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
 const ARROW_COLOR = '#f2f2f2';
 export const ARROW_LABEL_SIZE = 14;
+/** How the stroke of an arrow is drawn, by its name: its dash and its width. */
+const ARROW_STROKES = { solid: { style: 'solid', width: 2 }, dotted: { style: 'dotted', width: 2 }, thick: { style: 'solid', width: 4 } };
+/** How far from where an arrow ends each of the two strokes of a cross at its end reaches, along each axis. */
+const CROSS_REACH = 9;
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
 function lightTint(color) {
@@ -273,15 +277,22 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   const arrow = (from, to, options = {}) => arrows([{ from, to, ...options }]);
 
   // An arrow as `arrow` draws it, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
-  function drawArrow({ from, to, dotted = false, color = ARROW_COLOR, width = 2, label, bends = [], joins }, pageLine, passing) {
+  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color = ARROW_COLOR, label, bends = [], joins }, pageLine, passing) {
     const path = [from, ...bends, to];
     const drawn = handDrawnPoints(path);
     const [left, top] = [0, 1].map((axis) => Math.min(...drawn.map((point) => point[axis])));
     const [right, bottom] = [0, 1].map((axis) => Math.max(...drawn.map((point) => point[axis])));
     add('arrow', from[0], from[1], right - left, bottom - top, {
-      points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: width,
-      strokeStyle: dotted ? 'dotted' : 'solid', roughness: 1, roundness: { type: 2 }, startArrowhead: null, endArrowhead: 'arrow',
+      points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: ARROW_STROKES[stroke].width,
+      strokeStyle: ARROW_STROKES[stroke].style, roughness: 1, roundness: { type: 2 },
+      startArrowhead: start === 'arrow' ? 'arrow' : null, endArrowhead: end === 'arrow' ? 'arrow' : null,
     });
+    // Excalidraw has no head that is a cross: it is two strokes, crossing where the arrow ends.
+    for (const point of [[start, from], [end, to]].filter(([kind]) => kind === 'cross').map(([, place]) => place)) {
+      for (const slope of [1, -1]) {
+        unmarkedLine([point[0] - CROSS_REACH, point[1] - slope * CROSS_REACH], [point[0] + CROSS_REACH, point[1] + slope * CROSS_REACH], { color, width: ARROW_STROKES[stroke].width });
+      }
+    }
     const labelBox = label ? labelPlace(path, label, passing) : undefined;
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color });
     marks.push({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });

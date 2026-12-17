@@ -96,8 +96,8 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
   }
   for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ sample: 'card', color: fill ?? CARD_COLOR, text })));
   page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
-    const { from, to, dotted, label, color } = arrows[index];
-    return { from: path[0], to: path.at(-1), dotted, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };
+    const { from, to, stroke, start, end, label, color } = arrows[index];
+    return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };
   }));
   return page;
 }

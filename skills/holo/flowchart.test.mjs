@@ -61,6 +61,18 @@ test('colours, opacity, corner words, sizes and dashes reach the page as the blo
   assert.deepEqual([dotted.strokeStyle, solid.strokeStyle, solid.strokeColor], ['dotted', 'solid', '#cc3333']);
 });
 
+test('the four new links reach the page as their heads, their cross and their stroke, each end on the card it joins, the others as they were', () => {
+  const { elements } = drawn(textOf(
+    'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'E["Log"]',
+    'A --- B', 'B <-->|agree| C', 'C --x|stops here| D', 'D ==> E', 'A --> E',
+  ));
+  const arrows = elements.filter(({ type }) => type === 'arrow').map(({ strokeWidth, strokeStyle, startArrowhead, endArrowhead }) => [strokeWidth, strokeStyle, startArrowhead, endArrowhead]);
+  assert.deepEqual(arrows, [
+    [2, 'solid', null, null], [2, 'solid', 'arrow', 'arrow'], [2, 'solid', null, null], [4, 'solid', null, 'arrow'], [2, 'solid', null, 'arrow'],
+  ]);
+  assert.equal(elements.filter(({ type }) => type === 'line').length, 2);
+});
+
 // The ways to write a thing that is a card of a shape, or one of the plain card, as `(name, words)`.
 const SHAPED = [
   (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}[("${words}")]`,

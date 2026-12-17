@@ -10,21 +10,27 @@
 //                                                   and name@{ shape: …, label: "…" } give it the shape the form says
 //                                                   (flowchart-nodes.mjs)
 //   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside
-//   a --> b, a -.-> b, with |label| or |"label"|      a solid or a dotted arrow between two declared names
+//   a --> b, a -.-> b, a --- b, a <--> b, a --x b, a ==> b, with |label| or |"label"|
+//                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 
 import { NODE_READS, nodeOf } from './flowchart-nodes.mjs';
+import { ANY_LINK, LINKS, LINK_READS, READ_LINK, refusedLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
+const LINK_LABEL = '(?:\\|(?:"([^"]*)"|([^|"]*))\\|)?';
+// The statements of a link: each link the table reads is a construct of its own (`LINK_READS`), and a link it does not read is refused.
+const LINK_STATEMENTS = ['arrow', 'refusedLink'];
 const STATEMENTS = {
   header: /^flowchart\s+(?:TB|TD)$/,
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
   end: /^end$/,
   thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
-  arrow: new RegExp(`^(${NAME})\\s*(-->|-\\.->)\\s*(?:\\|(?:"([^"]*)"|([^|"]*))\\|)?\\s*(${NAME})$`),
+  arrow: new RegExp(`^(${NAME})\\s*(${READ_LINK})\\s*${LINK_LABEL}\\s*(${NAME})$`),
+  refusedLink: new RegExp(`^(${NAME})\\s*(${ANY_LINK})\\s*${LINK_LABEL}\\s*(${NAME})$`),
   classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`),
   class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`),
   style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`),
@@ -40,7 +46,8 @@ const PROPERTIES = {
 };
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
-  ...Object.fromEntries(Object.entries(STATEMENTS).map(([name, form]) => [`statement ${name}`, form])),
+  ...Object.fromEntries(Object.entries(STATEMENTS).filter(([name]) => !LINK_STATEMENTS.includes(name)).map(([name, form]) => [`statement ${name}`, form])),
+  ...LINK_READS,
   ...NODE_READS,
   ...Object.fromEntries(Object.keys(KINDS).map((name) => [`mark :::${name}`, new RegExp(`:::${name}$`)])),
   ...Object.fromEntries(Object.keys(PROPERTIES).map((name) => [`property ${name}`, new RegExp(`(?:^|[\\s,])${name}:`)])),
@@ -85,7 +92,8 @@ function statementsOf(written, problems) {
   for (const { line, text } of startsWithHeader ? written.slice(1) : written) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const node = kind === 'thing' ? nodeOf(match[2], text) : undefined;
-    if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
+    if (kind === 'refusedLink') problems.push(at(line, refusedLink(match[2])));
+    else if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !['subgraph', 'end', 'thing'].includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
@@ -125,7 +133,8 @@ function arrowsOf(statements, declared, problems) {
     }
     if (from === to) problems.push(at(line, `an arrow from "${from}" to itself cannot be drawn straight`));
     const label = quoted ?? plain?.trim();
-    return { from, to, dotted: link === '-.->', label: label ? wordsOf(label, line, problems).text : undefined, line };
+    const { stroke, start, end } = LINKS[link];
+    return { from, to, stroke, start, end, label: label ? wordsOf(label, line, problems).text : undefined, line };
   });
 }
 
@@ -177,7 +186,8 @@ function styledThings(statements, declared, arrows, problems) {
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
  * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
  * also has `shape`, one of diamond, cylinder, document, cloud; its style has the
- * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, dotted, label, color }`,
+ * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, stroke, start, end, label, color }`, its `stroke` solid, dotted or thick and `start` and `end` what stands at
+ * each end (null, 'arrow' or 'cross'),
  * in the order the block writes them. Every name of a thing is as `named` calls it (itself, by default); the problems
  * say the names as written. The block is drawn only when `problems` is empty: each says the line to fix.
  */

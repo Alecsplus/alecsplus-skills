@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bendArrow, bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { Refusal } from './refusals.mjs';
 
-const arrow = (from, to, label) => ({ from, to, dotted: false, label });
+const arrow = (from, to, label) => ({ from, to, stroke: 'solid', label });
 const arrows = [arrow('A', 'B', 'becomes'), arrow('A', 'B'), arrow('B', 'C')];
 
 test('an arrow takes the bends the drawing before carried for the arrow of the same things, and label when two arrows go between them, and none otherwise', () => {

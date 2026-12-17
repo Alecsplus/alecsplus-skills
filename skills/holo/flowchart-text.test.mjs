@@ -48,10 +48,30 @@ test('arrows are read by name, solid or dotted, with a quoted or a plain label, 
   ));
   assert.deepEqual(problems, []);
   assert.deepEqual(arrows, [
-    { from: 'A', to: 'B', dotted: false, label: 'becomes\ntwo' },
-    { from: 'B', to: 'A', dotted: true, label: 'reads', color: '#cc3333' },
-    { from: 'A', to: 'B', dotted: false, label: undefined, color: '#cc3333' },
+    { from: 'A', to: 'B', stroke: 'solid', start: null, end: 'arrow', label: 'becomes\ntwo' },
+    { from: 'B', to: 'A', stroke: 'dotted', start: null, end: 'arrow', label: 'reads', color: '#cc3333' },
+    { from: 'A', to: 'B', stroke: 'solid', start: null, end: 'arrow', label: undefined, color: '#cc3333' },
   ]);
+});
+
+test('each of the six links is read with its stroke and what stands at each of its two ends, with or without a label', () => {
+  const links = ['-->', '-.->', '---', '<-->', '--x', '==>'];
+  const { blocks: [{ diagram: { arrows } }], problems } = readHoloText(textWith(
+    'A["one"]', 'B["two"]', ...links.map((link) => `A ${link} B`), 'B ==>|thick, labelled| A', 'A --x|stops here| B',
+  ));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(arrows.map(({ stroke, start, end, label }) => [stroke, start, end, label]), [
+    ['solid', null, 'arrow', undefined], ['dotted', null, 'arrow', undefined], ['solid', null, null, undefined],
+    ['solid', 'arrow', 'arrow', undefined], ['solid', null, 'cross', undefined], ['thick', null, 'arrow', undefined],
+    ['thick', null, 'arrow', 'thick, labelled'], ['solid', null, 'cross', 'stops here'],
+  ]);
+});
+
+test('a link that holo does not read is refused with its line and the link as written, and the ones it reads are said', () => {
+  const links = ['--o', '~~~', 'o--o', 'x--x', '-.-', '===', '<==>', '--->'];
+  const block = ['A["one"]', 'B["two"]', ...links.map((link) => `A ${link} B`)];
+  assert.deepEqual(problemsOf(...block), links.map((link) => `line ${lineOf(block, `A ${link} B`)}: holo does not read the link "${link}": it reads `
+    + '"-->" (arrow), "-.->" (dotted arrow), "---" (open link), "<-->" (multi-directional arrow), "--x" (cross) and "==>" (thick arrow)'));
 });
 
 test('a name declared twice with the same words is one thing; with other words it is a problem with both lines', () => {
