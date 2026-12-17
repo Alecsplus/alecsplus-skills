@@ -1,4 +1,4 @@
-// Holo texts drawn by the tests of draw.mjs and of flowchart.mjs, which both need them.
+// Holo texts used by the tests of draw.mjs, flowchart.mjs, flowchart-text.mjs and holo-text.mjs, which need them.
 
 const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.sql:42\n';
 
@@ -17,3 +17,11 @@ export const EVOLVO = [
   'runner -->|legge| personaggio', 'runner -->|propone azioni| imbuto', 'imbuto -->|chiede il sì| padrone', 'imbuto -->|lascia passare| exec',
   'exec -->|scrive| journal', 'exec -->|manda| mani', 'motore -.->|legge| carte', 'pompiere -.->|rianima| motore', 'classDef persona fill:#fde7c8',
 ];
+
+const storeHead = ['# the store', '', 'Says: the Patatine are one row in MySQL', '', 'Sources:', '- db/schema.sql:42', '- shop/init.ts:7', ''];
+
+/** A holo text with a head, prose around the block, and one flowchart block of the lines `block`. */
+export const textWith = (...block) => [...storeHead, 'Prose for Claude: A --> B here is not read.', '', '```mermaid', 'flowchart TB', ...block, '```', ''].join('\n');
+
+/** The line in the file of `written`, a line of the `block` of `textWith`. */
+export const lineOf = (block, written) => storeHead.length + 5 + block.indexOf(written);
