@@ -10,8 +10,9 @@
 //                    written in; undefined at the first drawing) and with the hands of this launch that name its things
 //                    (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). It checks the drawing
 //                    (MEASURED: `drawingFor` throws a Refusal) and gives `{ drawing, positions, saying }`: the drawing,
-//                    the positions to save for the next one, and what to say, by list (the keys of SAYS in draw.mjs:
-//                    stayed, moved, news, dropped, crosses). `svgPath` names the drawing in refusals.
+//                    the positions to save for the next one, and what to say: `saying`, the lines of text, ready, in the
+//                    order draw.mjs prints them, one `console.log` each (`wider:`/`taller:`, `moved:`, `new:`,
+//                    `dropped bends:`, `crosses:` in a flowchart). `svgPath` names the drawing in refusals.
 //
 // A flowchart is top-to-bottom: the part of Mermaid a holo draws of one. Every other line of the block is a problem with
 // its line number in the file, so nothing is drawn by half.
@@ -40,7 +41,7 @@ import { footprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { at } from './problem-at.mjs';
-import { sameCrossing } from './refusals.mjs';
+import { crossingSaid, sameCrossing } from './refusals.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
 const NAME = '[A-Za-z0-9_]+';
@@ -352,9 +353,26 @@ export function drawingOf(read, before, { moves = [], bends = [] }, svgPath, new
   return { text, places, said, dropped, ...checkedDrawing(page, svgPath, before, crossings, unhanded) };
 }
 
+const provisional = (where) => `in a provisional place ${where}`;
+
+// What a flowchart says of each thing placed again, by the list `placeAgain` gives it in; the lines come in this order.
+const SAYS = {
+  stayed: ({ name, was, size }) => [
+    ...(size.width > was.width ? [`wider: ${name}, ${size.width} px so its words fit`] : []),
+    ...(size.height > was.height ? [`taller: ${name}, ${size.height} px so its words fit`] : []),
+  ],
+  moved: ({ name, where }) => [`moved: ${name}, ${provisional(where)}`],
+  news: ({ name, where }) => [`new: ${name}, ${provisional(where)}`],
+  dropped: ({ from, to, label }) => [`dropped bends: arrow ${from} → ${to}${label === undefined ? '' : ` labelled "${label}"`}`],
+  crosses: (crossing) => [crossingSaid(crossing)],
+};
+
+/** The lines a flowchart says, as text: what placing again says (`said`), the bends dropped and what its arrows pass over. */
+const sayingOf = (lists) => Object.entries(SAYS).flatMap(([list, say]) => lists[list].flatMap(say));
+
 /** The drawer's `draw` of a flowchart block, by the contract at the top of this file. */
 export function drawFlowchart(diagram, { newPage, saved, hands, svgPath }) {
   const before = saved === undefined ? undefined : readPositions(saved, svgPath);
   const { text, places, said, dropped, drawing, crossings } = drawingOf(diagram, before, hands, svgPath, newPage);
-  return { drawing, positions: positionsMarkup(places, text.things, text.arrows, crossings), saying: { ...said, dropped, crosses: crossings } };
+  return { drawing, positions: positionsMarkup(places, text.things, text.arrows, crossings), saying: sayingOf({ ...said, dropped, crosses: crossings }) };
 }
