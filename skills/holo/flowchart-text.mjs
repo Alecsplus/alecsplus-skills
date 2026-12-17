@@ -15,22 +15,23 @@
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 
 import { NODE_READS, nodeOf } from './flowchart-nodes.mjs';
-import { ANY_LINK, LINKS, LINK_READS, READ_LINK, problemOfUnreadLink } from './flowchart-links.mjs';
+import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf } from './flowchart-chains.mjs';
+import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
-const LINK_LABEL = '(?:\\|(?:"([^"]*)"|([^|"]*))\\|)?';
-// The statements of a link: each link the table reads is a construct of its own (`LINK_READS`), and a link it does not read is refused.
+// The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
+// (`CHAIN_READS`), and a link it does not read is refused.
 const LINK_STATEMENTS = ['arrow', 'refusedLink'];
 const STATEMENTS = {
   header: /^flowchart\s+(?:TB|TD)$/,
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
   end: /^end$/,
   thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
-  arrow: new RegExp(`^(${NAME})\\s*(${READ_LINK})\\s*${LINK_LABEL}\\s*(${NAME})$`),
-  refusedLink: new RegExp(`^(${NAME})\\s*(${ANY_LINK})\\s*${LINK_LABEL}\\s*(${NAME})$`),
+  arrow: READ_ROW,
+  refusedLink: ANY_ROW,
   classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`),
   class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`),
   style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`),
@@ -48,6 +49,7 @@ const PROPERTIES = {
 export const FLOWCHART_READS = {
   ...Object.fromEntries(Object.entries(STATEMENTS).filter(([name]) => !LINK_STATEMENTS.includes(name)).map(([name, form]) => [`statement ${name}`, form])),
   ...LINK_READS,
+  ...CHAIN_READS,
   ...NODE_READS,
   ...Object.fromEntries(Object.keys(KINDS).map((name) => [`mark :::${name}`, new RegExp(`:::${name}$`)])),
   ...Object.fromEntries(Object.keys(PROPERTIES).map((name) => [`property ${name}`, new RegExp(`(?:^|[\\s,])${name}:`)])),
@@ -92,14 +94,14 @@ function statementsOf(written, problems) {
   for (const { line, text } of startsWithHeader ? written.slice(1) : written) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const node = kind === 'thing' ? nodeOf(match[2], text) : undefined;
-    if (kind === 'refusedLink') problems.push(at(line, problemOfUnreadLink(match[2])));
+    if (kind === 'refusedLink') problems.push(at(line, problemOfUnreadLink(chainOf(text).find(({ written }) => !(written in LINKS)).written)));
     else if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !['subgraph', 'end', 'thing'].includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
     else if (node?.problem !== undefined) problems.push(at(line, node.problem));
     else {
-      statements.push({ kind, match, line, parent: inside.at(-1)?.name ?? null, node });
+      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node });
       if (kind === 'subgraph') inside.push({ name: match[1], line });
       if (kind === 'end') inside.pop();
     }
@@ -124,17 +126,25 @@ function declarationsOf(statements, problems) {
   return declared;
 }
 
+/** The arrows of the rows of links, in the order the block writes them (the order linkStyle counts): a row from left to right, and in a step each start name with every end name. */
 function arrowsOf(statements, declared, problems) {
-  return statements.filter(({ kind }) => kind === 'arrow').map(({ match, line }) => {
-    const [, from, link, quoted, plain, to] = match;
-    for (const name of [from, to]) {
-      if (!declared.has(name)) problems.push(at(line, `the arrow names "${name}", which no thing declares`));
-      else if (declared.get(name).declaredClass === 'legend') problems.push(at(line, `"${name}" is a legend entry: an arrow goes between things`));
+  return statements.filter(({ kind }) => kind === 'arrow').flatMap(({ text, line }) => {
+    const steps = chainOf(text);
+    const found = new Set();
+    for (const name of new Set(steps.flatMap(({ from, to }) => [...from, ...to]))) {
+      if (!declared.has(name)) found.add(`the arrow names "${name}", which no thing declares`);
+      else if (declared.get(name).declaredClass === 'legend') found.add(`"${name}" is a legend entry: an arrow goes between things`);
     }
-    if (from === to) problems.push(at(line, `an arrow from "${from}" to itself cannot be drawn straight`));
-    const label = quoted ?? plain?.trim();
-    const { stroke, start, end } = LINKS[link];
-    return { from, to, stroke, start, end, label: label ? wordsOf(label, line, problems).text : undefined, line };
+    for (const { from, to, labelledTwice } of steps) {
+      if (labelledTwice) found.add(`a link carries its label once, between bars or in line: "${text}"`);
+      for (const start of from) if (to.includes(start)) found.add(`an arrow from "${start}" to itself cannot be drawn straight`);
+    }
+    found.forEach((problem) => problems.push(at(line, problem)));
+    return steps.flatMap(({ from, to, written, label }) => {
+      const { stroke, start, end } = LINKS[written];
+      const words = label ? wordsOf(label, line, problems).text : undefined;
+      return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words, line })));
+    });
   });
 }
 

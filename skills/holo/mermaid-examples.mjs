@@ -11,6 +11,7 @@
 const flowchart = (...lines) => ['flowchart TB', ...lines];
 const withSubgraph = flowchart('subgraph shop["the shop"]', '  one["one"]', '  two["two"]', 'end');
 const arrowBetween = (link) => flowchart('card["a card"]', 'store["the store"]', `card ${link} store`);
+const threeCards = (...lines) => flowchart('card["a card"]', 'store["the store"]', 'shelf["the shelf"]', ...lines);
 const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
 const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
 const shapeOf = (shape, label) => flowchart(`thing@{ shape: ${shape}, label: "${label}" }`);
@@ -51,6 +52,16 @@ export const EXAMPLES = {
     'link <-->': [arrowBetween('<-->'), arrowBetween('<-->|agree|')],
     'link --x': [arrowBetween('--x'), arrowBetween('--x|stops here|')],
     'link ==>': [arrowBetween('==>'), arrowBetween('==>|the main road|')],
+    'label in line -- … -->': [arrowBetween('-- reads -->'), arrowBetween('-- "reads<br>twice" -->')],
+    'label in line -. … .->': [arrowBetween('-. reads .->')],
+    'label in line -- … ---': [arrowBetween('-- stand together ---')],
+    'label in line <-- … -->': [arrowBetween('<-- agree -->')],
+    'label in line -- … --x': [arrowBetween('-- stops here --x')],
+    'label in line == … ==>': [arrowBetween('== the main road ==>')],
+    // The order of the arrows of a chain and of a group is what Mermaid counts for linkStyle, read from its grammar: the example
+    // colours the second arrow of each; looking at it on mermaid.live is not done yet (the proof only asks that holo reads it).
+    'chain a --> b --> c': [threeCards('card --> store --> shelf'), threeCards('card -- reads --> store -.-> shelf', 'linkStyle 1 stroke:#cc3333')],
+    'group a & b': [threeCards('card & store --> shelf'), threeCards('card --> store & shelf', 'linkStyle 1 stroke:#cc3333')],
     'statement classDef': [propertyOf('fill:#5e2a4b')],
     'statement class': [propertyOf('fill:#5e2a4b')],
     'statement style': [flowchart('card["a card"]', 'style card fill:#1f4e8c')],

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readHoloText } from './holo-text.mjs';
 import { lineOf, textWith } from './texts-for-tests.mjs';
+import { problemOfUnreadLink } from './flowchart-links.mjs';
 
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
 
@@ -89,9 +90,67 @@ test('an arrow naming what no thing declares is a problem with its line, and so 
 });
 
 test('a line outside what holo reads is a problem with its line in the file, never drawn by half', () => {
-  const block = ['A["MySQL row"]', 'A --> B --> C', 'A -- reads --> A', 'direction LR', 'B["Mongo document"] x'];
+  const block = ['A["MySQL row"]', 'direction LR', 'B["Mongo document"] x', 'A --> B["x"] --> A'];
   const problems = problemsOf(...block);
   assert.deepEqual(problems, block.slice(1).map((written) => `line ${lineOf(block, written)}: holo does not read "${written}"`));
+});
+
+const diagramOf = (...block) => {
+  const { blocks: [{ diagram }], problems } = readHoloText(textWith('A["one"]', 'B["two"]', 'C["three"]', 'D["four"]', ...block));
+  assert.deepEqual(problems, []);
+  return diagram;
+};
+
+test('a chain, a group and a label written in line read as the separate lines they stand for, in the order Mermaid counts arrows', () => {
+  const same = [
+    [['A --> B --> C'], ['A --> B', 'B --> C']],
+    [['A & B --> C'], ['A --> C', 'B --> C']],
+    [['A --> B & C'], ['A --> B', 'A --> C']],
+    [['A & B --> C & D'], ['A --> C', 'A --> D', 'B --> C', 'B --> D']],
+    [['A -- reads --> B'], ['A -->|reads| B']],
+    [['A -- "reads<br>twice" --> B'], ['A -->|"reads<br>twice"| B']],
+    [['A-- reads -->B'], ['A -->|reads| B']],
+    [['A -- reads --> B & C ==> D'], ['A -->|reads| B', 'A -->|reads| C', 'B ==> D', 'C ==> D']],
+    [['A & B -. says .-> C -- agrees --- D', 'linkStyle 1,2 stroke:#c33'], ['A -.->|says| C', 'B -.->|says| C', 'C ---|agrees| D', 'linkStyle 1,2 stroke:#c33']],
+  ];
+  for (const [chained, separate] of same) assert.deepEqual(diagramOf(...chained), diagramOf(...separate), chained.join(' / '));
+});
+
+test('a link written in line with its label is the link of the table, whatever it stands for', () => {
+  const inline = { '-->': ['--', '-->'], '-.->': ['-.', '.->'], '---': ['--', '---'], '<-->': ['<--', '-->'], '--x': ['--', '--x'], '==>': ['==', '==>'] };
+  for (const [link, [open, close]] of Object.entries(inline)) {
+    assert.deepEqual(diagramOf(`A ${open} reads ${close} B`).arrows, diagramOf(`A ${link}|reads| B`).arrows, link);
+  }
+});
+
+test('linkStyle counts the arrows a chain gives from left to right, a group in the order written', () => {
+  const { arrows } = diagramOf('A & B --> C --> D', 'linkStyle 2 stroke:#c33');
+  assert.deepEqual(arrows.map(({ from, to, color }) => [from, to, color]), [['A', 'C', undefined], ['B', 'C', undefined], ['C', 'D', '#cc3333']]);
+});
+
+test('a chain with a name no thing declares is a problem with the line of the text, said once however many arrows it gives', () => {
+  const block = ['A["MySQL row"]', 'A --> B --> C', 'A -- reads --> A', 'A & A --> A'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[1])}: the arrow names "B", which no thing declares`,
+    `line ${lineOf(block, block[1])}: the arrow names "C", which no thing declares`,
+    `line ${lineOf(block, block[2])}: an arrow from "A" to itself cannot be drawn straight`,
+    `line ${lineOf(block, block[3])}: an arrow from "A" to itself cannot be drawn straight`,
+  ]);
+});
+
+test('a link that carries its label twice, between bars and in line, is a problem with its line', () => {
+  const block = ['A["one"]', 'B["two"]', 'A -- reads --> |writes| B'];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[2])}: a link carries its label once, between bars or in line: "A -- reads --> |writes| B"`]);
+});
+
+test('a link of a chain that holo does not read is refused with the link as written, as a link alone is', () => {
+  const block = ['A["one"]', 'B["two"]', 'C["three"]', 'A --> B --o C'];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[3])}: ${problemOfUnreadLink('--o')}`]);
+});
+
+test('a row of links that ends on a link is refused with its line, not crashed on', () => {
+  const block = ['A["one"]', 'B["two"]', 'A --> B -->'];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[2])}: holo does not read "A --> B -->"`]);
 });
 
 test('an arrow written inside a subgraph is a problem, as any line but things and subgraphs', () => {
