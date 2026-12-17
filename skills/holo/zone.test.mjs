@@ -6,7 +6,7 @@ import { placeThings } from './layout.mjs';
 import { positionLines, positionsOf } from './flowchart-positions.mjs';
 import { Refusal } from './refusals.mjs';
 import { textOf } from './texts-for-tests.mjs';
-import { isZoneOfText, readZone, withZone } from './zone.mjs';
+import { isZoneOfSvg, isZoneOfText, readZone, withZone } from './zone.mjs';
 
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const block = ['A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'A -->|"x --> y"| B'];
@@ -49,6 +49,20 @@ test('what Claude writes after the zone stays, and the zone is written again at 
   const after = 'A line written after the zone.\n';
   const { text } = readZone(`${withZone(textOf(...block), svg, lines)}${after}`, 'store.holo.md');
   assert.equal(text, `${textOf(...block)}${after}`);
+});
+
+test('what Claude writes after the zone of a text that ended with no line break starts on a line of its own, not joined to the last line of the prose', () => {
+  const prose = textOf(...block).replace(/\n$/, '');
+  const { text } = readZone(`${withZone(prose, svg, lines)}Written after the zone.`, 'store.holo.md');
+  assert.equal(text, `${prose}\nWritten after the zone.`);
+  assert.equal(readZone(withZone(prose, svg, lines), 'store.holo.md').text, prose);
+});
+
+test('the zone is of an SVG when its imprint is of every byte of it: one byte changed, or one invalid byte for another, is not', () => {
+  const { zone } = readZone(withZone(textOf(...block), Buffer.from([0x3c, 0xff]), lines), 'store.holo.md');
+  assert.equal(isZoneOfSvg(zone, Buffer.from([0x3c, 0xff])), true);
+  assert.equal(isZoneOfSvg(zone, Buffer.from([0x3c, 0xfe])), false);
+  assert.equal(isZoneOfSvg(zone, Buffer.from([0x3c, 0xff, 0x20])), false);
 });
 
 test('a label with --> in it never closes the zone: the only line that closes it is the last, and the label reads back the same', () => {

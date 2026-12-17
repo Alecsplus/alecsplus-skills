@@ -57,23 +57,35 @@ function zoneOf([first, ...written], textPath) {
   return { ...imprints, lines, problems };
 }
 
+// The text around the zone `found` (a match of `ZONE`), the zone taken out: what is written right after it starts on a
+// line of its own, as the line break the zone took away from the last line before it would have been.
+function withoutZone(markdown, found) {
+  const before = markdown.slice(0, found.index);
+  const after = markdown.slice(found.index + found[0].length);
+  const joined = after !== '' && !before.endsWith('\n');
+  return `${before}${joined ? '\n' : ''}${after}`;
+}
+
 /**
  * The holo text `markdown` (at `textPath`, named in refusals) as `{ text, zone }`: `text` all of it but its zone, byte for
- * byte, and `zone` undefined when it has none, else `{ drawn, svg, lines, problems }`: the imprints, and the lines of the
+ * byte (what is written right after the zone, when the line before it has no line break, on a line of its own), and `zone` undefined when it has none, else `{ drawn, svg, lines, problems }`: the imprints, and the lines of the
  * positions as `readJsonLines` gives them, none of their keys checked, with the problems of those that are not JSON,
  * refused with those of the drawers, all at once. Of two zones the last is read, the one draw.mjs wrote at the bottom;
  * the other stays in `text`. Throws a Refusal when the imprints of the zone do not read.
  */
 export function readZone(markdown, textPath) {
   const found = [...markdown.matchAll(ZONE)].at(-1);
-  return found === undefined
-    ? { text: markdown, zone: undefined }
-    : { text: markdown.slice(0, found.index) + markdown.slice(found.index + found[0].length), zone: zoneOf(found[1].split('\n'), textPath) };
+  return found === undefined ? { text: markdown, zone: undefined } : { text: withoutZone(markdown, found), zone: zoneOf(found[1].split('\n'), textPath) };
 }
 
 /** Whether the zone `zone` (as `readZone` gives it) was written for the head and the blocks of the text `text` (as `readZone` gives it), whatever its prose says. */
 export function isZoneOfText(zone, text) {
   return zone.drawn === drawnImprintOf(text);
+}
+
+/** Whether the zone `zone` (as `readZone` gives it) was written for the SVG `svg`, its bytes as the file holds them: one byte changed makes it not. */
+export function isZoneOfSvg(zone, svg) {
+  return zone.svg === imprintOf(svg);
 }
 
 /** The text `text` (as `readZone` gives it) with, at the bottom, the zone of the SVG `svg` drawn from it and of the lines of its positions `lines`. */

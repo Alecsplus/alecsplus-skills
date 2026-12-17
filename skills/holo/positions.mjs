@@ -49,13 +49,14 @@ export function assertSvgPositionsRead(svgPath, problems) {
 /**
  * The lines of the positions a holo drawn before the zone carried in its SVG `svg` (at `svgPath`, named in refusals),
  * `{ lines, problems }` as `readJsonLines` gives them: the problems are refused with those of the drawer, all at once.
- * Throws a Refusal when the SVG carries none (render.mjs or a hand drew it), or of a version draw.mjs does not read.
+ * Throws a Refusal when the SVG carries none (its text has lost the zone, or render.mjs or a hand drew it), or of a version draw.mjs does not read.
+ * Read only beside a text with no zone, so the Refusal says so.
  */
 export function readSvgPositions(svg, svgPath) {
   const found = SVG_PLACES.exec(svg);
   const known = found !== null && found[1] === SVG_VERSION;
   assertSvgPositionsRead(svgPath, [
-    ...(found === null ? ['it carries no positions: draw.mjs did not draw it (render.mjs or a hand did)'] : []),
+    ...(found === null ? ['it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw.mjs did not draw it (render.mjs or a hand did)'] : []),
     ...(found !== null && !known ? [`its positions are of version "${found[1]}", draw.mjs reads version ${SVG_VERSION}`] : []),
   ]);
   return readJsonLines(found[2].split('\n'));
