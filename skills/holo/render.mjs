@@ -137,11 +137,8 @@ function elementBounds(element) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/**
- * An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }.
- * `metadata`, markup the caller has made safe for XML, goes in the SVG's <metadata>, which a browser does not draw.
- */
-export function renderSvg(drawing, { metadata } = {}) {
+/** An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }. */
+export function renderSvg(drawing) {
   const background = drawing.appState?.viewBackgroundColor || '#ffffff';
   const groups = [];
   const bounds = [];
@@ -167,7 +164,7 @@ export function renderSvg(drawing, { metadata } = {}) {
   const { css, uncovered } = embeddedFonts(drawing.elements.filter((element) => !element.isDeleted && element.type === 'text'));
   uncovered.forEach((missing) => process.stderr.write(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
-    + `${css === '' ? '' : `<style>${css}</style>`}${metadata === undefined ? '' : `<metadata>${metadata}</metadata>`}`
+    + `${css === '' ? '' : `<style>${css}</style>`}`
     + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}</svg>`;
   return { svg, width, height, background };
 }

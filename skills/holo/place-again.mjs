@@ -1,4 +1,4 @@
-// Where the things of a holo text stand when the text is drawn again, from the positions its drawing carried
+// Where the things of a holo text stand when the text is drawn again, from the positions its zone of holo carried
 // (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows from its centre as much as they need, as do a person, Claude and a text; when

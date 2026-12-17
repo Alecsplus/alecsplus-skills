@@ -7,10 +7,12 @@
 import { drawerFor } from './drawers.mjs';
 import { at } from './problem-at.mjs';
 
-function headOf(lines) {
-  const says = lines.map((line) => /^Says:\s*(.*)$/.exec(line)?.[1]).find((sentence) => sentence !== undefined);
-  const sourcesAt = lines.findIndex((line) => /^Sources:\s*$/.test(line));
-  const listed = sourcesAt < 0 ? [] : lines.slice(sourcesAt + 1).map((line) => /^- (.*)$/.exec(line)?.[1]);
+/** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
+function headOf(lines, first) {
+  const above = first ? lines.slice(0, first.first) : lines;
+  const says = above.map((line) => /^Says:\s*(.*)$/.exec(line)?.[1]).find((sentence) => sentence !== undefined);
+  const sourcesAt = above.findIndex((line) => /^Sources:\s*$/.test(line));
+  const listed = sourcesAt < 0 ? [] : above.slice(sourcesAt + 1).map((line) => /^- (.*)$/.exec(line)?.[1]);
   const end = listed.indexOf(undefined);
   return { says, sources: sourcesAt < 0 ? undefined : listed.slice(0, end < 0 ? listed.length : end) };
 }
@@ -51,7 +53,19 @@ export function readHoloText(markdown) {
   const lines = markdown.split('\n');
   const problems = [];
   const [first] = blocksOf(lines, problems);
-  const { says, sources } = headOf(first ? lines.slice(0, first.first) : lines);
+  const { says, sources } = headOf(lines, first);
   const { block, problems: blockProblems } = first ? readBlock(lines, first) : { block: undefined, problems: [] };
   return { says, sources, blocks: block ? [block] : [], problems: [...problems, ...blockProblems] };
+}
+
+/**
+ * What of a holo text is drawn, as one string: its sentence, its sources and every mermaid block as written, so it
+ * changes with any character of them and with no word of the prose around them (the imprint `drawn`, zone.mjs). What
+ * does not read is said by `readHoloText`, not here.
+ */
+export function drawnPartOf(markdown) {
+  const lines = markdown.split('\n');
+  const blocks = blocksOf(lines, []);
+  const { says, sources } = headOf(lines, blocks[0]);
+  return JSON.stringify({ says, sources, blocks: blocks.map(({ first, last }) => lines.slice(first, last + 1).join('\n')) });
 }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { Refusal } from './refusals.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
-import { positionsMarkup, readPositions } from './positions.mjs';
 import { readHoloText } from './holo-text.mjs';
+import { readZone, withZone } from './zone.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
 
@@ -15,8 +15,8 @@ const textOf = (...block) => {
   assert.deepEqual(read.problems, []);
   return read.blocks[0].diagram;
 };
-// The positions a drawing of `text` carries, as the flowchart reads them back from its SVG.
-const drawnBefore = (text, places = placeThings(text)) => readPositionLines(readPositions(`<svg><metadata>${positionsMarkup(positionLines(positionsOf(places, text.things)))}</metadata></svg>`, 'topic.svg'),
+// The positions a drawing of `text` carries, as the flowchart reads them back from the zone of holo.
+const drawnBefore = (text, places = placeThings(text)) => readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things))), 'topic.holo.md').zone.lines,
   (problems) => assert.deepEqual(problems, []));
 const bottom = ({ y, height }) => y + height;
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y

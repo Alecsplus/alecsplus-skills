@@ -1,6 +1,6 @@
-// What the positions of a flowchart block say, one line per thing in the metadata of the SVG drawn from it, so the next
-// drawing of the same text puts every thing back where it stood, found by its name, also after Claude moved it by hand.
-// The command carries the lines without reading them (positions.mjs); only the flowchart knows what they say:
+// What the positions of a flowchart block say, one line of the zone of holo per thing, so the next drawing of the same
+// text puts every thing back where it stood, found by its name, also after Claude moved it by hand. The command carries
+// the lines without reading them (positions.mjs, zone.mjs); only the flowchart knows what they say:
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)

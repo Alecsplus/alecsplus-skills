@@ -7,9 +7,9 @@ import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
-import { positionsMarkup, readPositions } from './positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { EVOLVO, textOf } from './texts-for-tests.mjs';
+import { readZone, withZone } from './zone.mjs';
 
 // The blank pages of a holo text read by `readHoloText`, as draw.mjs gives them to the drawer of its block.
 const newPageOf = ({ says, sources }, writtenIn = 'the text topic.holo.md') => () => holo({ says, sources, writtenIn });
@@ -136,8 +136,8 @@ test('the drawing of a valid text passes every measure at the first go, what its
   assert.ok(namesCrossed <= NAMES_CROSSED_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
 });
 
-// The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in an SVG.
-const savedAndReadBack = (positions) => readPositionLines(readPositions(`<svg><metadata>${positionsMarkup(positionLines(positions))}</metadata></svg>`, 'topic.svg'),
+// The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
+const savedAndReadBack = (positions) => readPositionLines(readZone(withZone('', '<svg/>', positionLines(positions)), 'topic.holo.md').zone.lines,
   (problems) => assert.deepEqual(problems, []));
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {

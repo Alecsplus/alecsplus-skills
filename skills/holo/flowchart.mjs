@@ -280,8 +280,8 @@ function placesFor(text, before, moves, bentNow, newPage) {
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
-    bend: placersOf(['layout', arrows], ['svg', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...byHand),
+    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
     handed: byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
   };
   return {
@@ -303,13 +303,13 @@ const bendsOf = (arrow, arrows) => {
 };
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
-// --move that placed the thing, the --bend of the arrow); `svg`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
+// --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
 // no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `layout`: nothing,
 // the text places it.
 function fixedIn({ thing, bend, handed }) {
-  const say = (says, who, ...args) => (who === 'svg' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
-  const thingSays = { hand: (name) => moveGiven(thing.get(name)), svg: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
-  const bendSays = { hand: bendsOf, svg: bendsOf };
+  const say = (says, who, ...args) => (who === 'saved' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
+  const thingSays = { hand: (name) => moveGiven(thing.get(name)), saved: (name) => `the position of ${name} (--move ${name} <x> <y>)` };
+  const bendSays = { hand: bendsOf, saved: bendsOf };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),
     bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
@@ -318,7 +318,7 @@ function fixedIn({ thing, bend, handed }) {
 
 /**
  * What the arrows of `read` pass over in the drawing of it with no hand of this launch (no --move, no --bend): where placing
- * things again puts each thing, the bends as the SVG before kept them. It is the measure of what the hands have broken.
+ * things again puts each thing, the bends as the drawing before kept them. It is the measure of what the hands have broken.
  */
 function crossingsWithoutHands(read, before, newPage) {
   const { text, places } = placesFor(read, before, [], [], newPage);

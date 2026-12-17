@@ -1,20 +1,13 @@
 // The positions of a drawing as the command carries them from one drawing to the next: lines of JSON, one object per
 // line, which only the drawer of the block reads (flowchart-positions.mjs for a flowchart). The command checks that each
 // line is JSON and no key of it, so a new drawer saves what it needs without changing the command.
-// They sit in the <metadata> of the SVG, which a browser does not draw, between `<holo-places version="1">` and
-// `</holo-places>`.
+// They live in the zone of holo at the bottom of the text (zone.mjs). A holo drawn before the zone carried the same lines
+// in the <metadata> of its SVG, between `<holo-places version="1">` and `</holo-places>`: they are read from there once,
+// and the zone takes them (`readSvgPositions`).
 import { Refusal } from './refusals.mjs';
 
-const VERSION = '1';
-const PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;
-
-// JSON escapes `<` and `&` as \u003c and \u0026, which JSON.parse reads back: the line is then safe inside XML.
-const xmlSafe = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/&/g, '\\u0026');
-
-/** The lines of the positions `lines`, one object each as the drawer gives them, as markup for the metadata of an SVG. */
-export function positionsMarkup(lines) {
-  return `<holo-places version="${VERSION}">\n${lines.map((line) => `${xmlSafe(line)}\n`).join('')}</holo-places>`;
-}
+const SVG_VERSION = '1';
+const SVG_PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;
 
 function readJsonLine(line, number) {
   let read;
@@ -37,8 +30,8 @@ export function readJsonLines(lines) {
 }
 
 /**
- * Throws the Refusal of the positions the SVG at `svgPath` carries, listing `problems`, when there is any: the SVG is
- * not drawn over, since what was moved by hand would be lost.
+ * Throws the Refusal of the positions an SVG at `svgPath` carried before the zone, listing `problems`, when there is any:
+ * the SVG is not drawn over, since what was moved by hand would be lost.
  */
 export function assertSvgPositionsRead(svgPath, problems) {
   if (problems.length > 0) {
@@ -48,17 +41,17 @@ export function assertSvgPositionsRead(svgPath, problems) {
 }
 
 /**
- * The lines of the positions written by `positionsMarkup` in the SVG `svg` (at `svgPath`, named in refusals), as
+ * The lines of the positions a holo drawn before the zone carried in its SVG `svg` (at `svgPath`, named in refusals), as
  * `readJsonLines` gives them. Throws a Refusal when the SVG carries none (render.mjs or a hand drew it), of a version
  * draw.mjs does not read, or with a line that is not JSON.
  */
-export function readPositions(svg, svgPath) {
-  const found = PLACES.exec(svg);
-  const known = found !== null && found[1] === VERSION;
+export function readSvgPositions(svg, svgPath) {
+  const found = SVG_PLACES.exec(svg);
+  const known = found !== null && found[1] === SVG_VERSION;
   const { lines, problems } = readJsonLines(known ? found[2].split('\n') : []);
   assertSvgPositionsRead(svgPath, [
     ...(found === null ? ['it carries no positions: draw.mjs did not draw it (render.mjs or a hand did)'] : []),
-    ...(found !== null && !known ? [`its positions are of version "${found[1]}", draw.mjs reads version ${VERSION}`] : []),
+    ...(found !== null && !known ? [`its positions are of version "${found[1]}", draw.mjs reads version ${SVG_VERSION}`] : []),
     ...problems,
   ]);
   return lines;

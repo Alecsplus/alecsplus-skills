@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { legendFootprint, placeThings } from './layout.mjs';
-import { positionsMarkup, readPositions } from './positions.mjs';
 import { Refusal } from './refusals.mjs';
+import { readZone, withZone } from './zone.mjs';
 
 const textOf = (...block) => readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`).blocks[0].diagram;
 const linesOf = (...placed) => positionLines(positionsOf(...placed));
-// The lines as the SVG carries them, one line of JSON each.
+// The lines as the zone of holo writes them, one line of JSON each.
 const written = (lines, kind) => lines.filter((line) => line.kind === kind).map((line) => JSON.stringify(line));
-// The lines `lines` saved in an SVG and read back from it by the command, then by the flowchart.
-const readBack = (lines) => readPositionLines(readPositions(`<svg><metadata>${positionsMarkup(lines)}</metadata></svg>`, 'topic.svg'), (problems) => assert.deepEqual(problems, []));
+// The lines `lines` saved in the zone of holo and read back from it by the command, then by the flowchart.
+const readBack = (lines) => readPositionLines(readZone(withZone('', '<svg/>', lines), 'topic.holo.md').zone.lines, (problems) => assert.deepEqual(problems, []));
 // The problems the flowchart finds in `lines`, one object each, given to the refusal of the command.
 function problemsOf(...lines) {
   let given;

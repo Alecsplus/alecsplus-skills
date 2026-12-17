@@ -1,0 +1,73 @@
+// The zone of holo: an HTML comment at the bottom of a holo text, which draw.mjs writes again at every drawing. Whoever
+// reads the rendered markdown does not see it; Claude reads it with the text. Its first line is the imprints of what was
+// drawn: `drawn`, of the head and the blocks of the text (holo-text.mjs), and `svg`, of the SVG written; then come the
+// lines of the positions of the drawing, one object of JSON per line, which only the drawer reads (positions.mjs):
+//   <!-- holo: written by draw.mjs, do not edit
+//   {"drawn":"<SHA-256 of the head and the blocks>","svg":"<SHA-256 of the SVG>"}
+//   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
+//   -->
+// The text is the only source of a holo: the zone is the only part of it draw.mjs writes, so every other byte stays as
+// Claude wrote it.
+import { createHash } from 'node:crypto';
+import { drawnPartOf } from './holo-text.mjs';
+import { readJsonLines } from './positions.mjs';
+import { Refusal } from './refusals.mjs';
+
+const OPENING = '<!-- holo: written by draw.mjs, do not edit';
+const CLOSING = '-->';
+// The zone as `withZone` writes it, with the line break before it: what is left around it is the text as it was.
+const ZONE = new RegExp(`\\n${OPENING.replace(/[.]/g, '\\.')}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
+
+const imprintOf = (written) => createHash('sha256').update(written).digest('hex');
+// In a line of JSON a `>` stands only inside a string, where \u003e is the same character to JSON.parse: so no line
+// closes the comment of the zone before its end, whatever words a label or a name holds.
+const zoneSafe = (line) => line.replace(/>/g, '\\u003e');
+
+/** The imprints of the first line of a zone, `{ drawn, svg }`, or undefined when `line` is not that. */
+function imprintsIn(line) {
+  let imprints;
+  try {
+    imprints = JSON.parse(line);
+  } catch {
+    imprints = undefined;
+  }
+  return typeof imprints?.drawn === 'string' && typeof imprints?.svg === 'string' ? { drawn: imprints.drawn, svg: imprints.svg } : undefined;
+}
+
+/**
+ * Throws the Refusal of the zone of the text at `textPath`, listing `problems`, when there is any: the text is not drawn
+ * again, since what was moved by hand would be lost.
+ */
+export function assertZoneReads(textPath, problems) {
+  if (problems.length > 0) {
+    throw new Refusal(`holo did not draw ${textPath} again, so nothing placed by hand is lost: its zone does not read:\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`
+      + 'fix the zone at the bottom of the text, or take it and the SVG beside the text away to draw the text from nothing');
+  }
+}
+
+/** What the lines inside a zone say, `{ drawn, svg, lines }`; a Refusal naming `textPath` when they do not read. */
+function zoneOf([first, ...written], textPath) {
+  const imprints = imprintsIn(first);
+  const { lines, problems } = readJsonLines(written);
+  assertZoneReads(textPath, [...(imprints === undefined ? ['its first line is not the imprints draw.mjs writes'] : []), ...problems]);
+  return { ...imprints, lines };
+}
+
+/**
+ * The holo text `markdown` (at `textPath`, named in refusals) as `{ text, zone }`: `text` all of it but its zone, byte for
+ * byte, and `zone` undefined when it has none, else `{ drawn, svg, lines }`: the imprints, and the lines of the positions
+ * as `readJsonLines` gives them, none of their keys checked. Of two zones the last is read, the one draw.mjs wrote at the
+ * bottom; the other stays in `text`. Throws a Refusal when the zone does not read.
+ */
+export function readZone(markdown, textPath) {
+  const found = [...markdown.matchAll(ZONE)].at(-1);
+  return found === undefined
+    ? { text: markdown, zone: undefined }
+    : { text: markdown.slice(0, found.index) + markdown.slice(found.index + found[0].length), zone: zoneOf(found[1].split('\n'), textPath) };
+}
+
+/** The text `text` (as `readZone` gives it) with, at the bottom, the zone of the SVG `svg` drawn from it and of the lines of its positions `lines`. */
+export function withZone(text, svg, lines) {
+  const imprints = JSON.stringify({ drawn: imprintOf(drawnPartOf(text)), svg: imprintOf(svg) });
+  return `${text}\n${[OPENING, imprints, ...lines.map((line) => zoneSafe(JSON.stringify(line))), CLOSING].join('\n')}\n`;
+}

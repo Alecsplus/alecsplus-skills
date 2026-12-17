@@ -1,4 +1,4 @@
-// The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the drawing carries (flowchart-positions.mjs):
+// The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the zone of holo carries (flowchart-positions.mjs):
 // an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
 // another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
 // changing the words of the only arrow between two things does not lose them. The drawing saves the label of every
