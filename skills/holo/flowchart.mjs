@@ -72,7 +72,7 @@ const named = ({ name, parent }, placed) => ({ name, fence: parent, placed });
 const DRAWN_AS = {
   fence: (page, thing, box, placed) => page.fence(box.x, box.y, box.width, box.height, thing.text, { color: thing.style.fill ?? FENCE_COLOR, thing: named(thing, placed) }),
   card: (page, thing, box, placed) => page.card(box.x, box.y, box.width, thing.text, {
-    color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, opacity: thing.style.opacity, thing: named(thing, placed),
+    color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, shape: thing.shape, opacity: thing.style.opacity, thing: named(thing, placed),
   }),
   slot: (page, thing, box, placed) => page.slot(box.x, box.y, box.width, box.height, thing.text, { thing: named(thing, placed) }),
   text: (page, thing, box, placed) => page.text(box.x, box.y, thing.text, {

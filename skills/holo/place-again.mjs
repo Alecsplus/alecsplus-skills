@@ -20,7 +20,6 @@ import { arrowPaths } from './arrow-ends.mjs';
 import { fencesAround } from './fences.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { crossingsAmong } from './strokes.mjs';
-import { cardHeight, cardWidth } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import {
   COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, footprint, headerOf, labelRoom, legendFootprint, partsAt, placeThings, sideGap,
@@ -249,7 +248,7 @@ class Sheet {
 // a fence are not in the table: they keep the size they had. `was` is the box of the drawing before.
 const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const SIZE_NOW = {
-  card: (thing, was) => ({ width: Math.max(was.width, cardWidth(thing.text, { corner: thing.corner })), height: cardHeight(thing.text, { corner: thing.corner }) }),
+  card: (thing, was) => ({ ...sizeOfWords(thing), width: Math.max(was.width, sizeOfWords(thing).width) }),
   person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords,
 };
 

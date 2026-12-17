@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
+import { CARD_SHAPES } from './card-shapes.mjs';
+import { distanceToOutline } from './outlines-for-tests.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const arrow = (from, to, label) => ({ from, to, dotted: false, label });
@@ -47,4 +49,19 @@ test('an arrow with bends does not take a place beside the straight arrows betwe
   const things = ['A', 'B'].map(card);
   const [, straight] = arrowEnds([bent('A', 'B', [[300, 110]]), arrow('B', 'A')], things, boxes);
   assert.deepEqual(straight, arrowEnds([arrow('B', 'A')], things, boxes)[0]);
+});
+
+test('an arrow to a card with a shape ends on the outline of the shape, from whichever side it comes, and not on the box around it', () => {
+  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+    const box = { x: 100, y: 100, width: 200, height: 100 };
+    const things = [{ ...card('S'), shape }, card('A')];
+    const outline = CARD_SHAPES[shape].outline(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
+    for (const [name, at] of [['above', [150, -100]], ['right', [500, 100]], ['below', [150, 400]], ['left', [-200, 130]], ['corner', [400, 300]]]) {
+      const around = new Map([['S', box], ['A', { x: at[0], y: at[1], width: 100, height: 60 }]]);
+      const [[start], [, end]] = [arrowEnds([arrow('S', 'A')], things, around)[0], arrowEnds([arrow('A', 'S')], things, around)[0]];
+      for (const point of [start, end]) assert.ok(distanceToOutline(outline, point) <= 1.5, `${shape}, from ${name}: ${point} is ${distanceToOutline(outline, point)} px from the outline`);
+    }
+  }
+  const [[, end]] = arrowEnds([arrow('A', 'S')], [{ ...card('S'), shape: 'diamond' }, card('A')], new Map([['S', { x: 100, y: 100, width: 200, height: 100 }], ['A', { x: 500, y: 100, width: 100, height: 60 }]]));
+  assert.ok(end[0] < 295, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
 });

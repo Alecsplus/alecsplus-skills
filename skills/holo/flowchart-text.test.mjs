@@ -69,7 +69,7 @@ test('an arrow naming what no thing declares is a problem with its line, and so 
 });
 
 test('a line outside what holo reads is a problem with its line in the file, never drawn by half', () => {
-  const block = ['A["MySQL row"]', 'B("Mongo document")', 'A --> B --> C', 'A -- reads --> A', 'direction LR'];
+  const block = ['A["MySQL row"]', 'A --> B --> C', 'A -- reads --> A', 'direction LR', 'B["Mongo document"] x'];
   const problems = problemsOf(...block);
   assert.deepEqual(problems, block.slice(1).map((written) => `line ${lineOf(block, written)}: holo does not read "${written}"`));
 });
@@ -115,4 +115,75 @@ test('a legend entry inside a fence is a problem naming the entry, the fence and
     `line ${lineOf(block, block[2])}: "key" is a legend entry inside the fence "shelf": a legend belongs to the drawing, not to a fence`,
     `line ${lineOf(block, block[5])}: "B" is a legend entry inside the fence "store": a legend belongs to the drawing, not to a fence`,
   ]);
+});
+
+const SHAPES_READ = '[ ], { }, [( )] and @{ shape: diam, cyl, doc, cloud, person, text, label: "…" }';
+
+test('the shapes holo draws are read with brackets where Mermaid has them and with @{ shape: …, label: "…" }, quoted or not, with their words', () => {
+  const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
+    'choice{"go on?<br>or stop"}', 'plain{go on}', 'base[("the store")]', 'basic[(the store)]',
+    'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'also@{ shape: diam, label: "a choice" }', 'dbase@{ shape: cyl, label: "a base" }',
+  ));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things.map(({ name, kind, shape, text }) => [name, kind, shape, text]), [
+    ['choice', 'card', 'diamond', 'go on?\nor stop'], ['plain', 'card', 'diamond', 'go on'], ['base', 'card', 'cylinder', 'the store'], ['basic', 'card', 'cylinder', 'the store'],
+    ['paper', 'card', 'document', 'the report'], ['sky', 'card', 'cloud', 'the net'], ['also', 'card', 'diamond', 'a choice'], ['dbase', 'card', 'cylinder', 'a base'],
+  ]);
+});
+
+test('a card with no shape has none: the card of today is read as it was, with no key for a shape', () => {
+  const { blocks: [{ diagram: { things } }] } = readHoloText(textWith('A["MySQL row"]'));
+  assert.deepEqual(things, [{ name: 'A', kind: 'card', text: 'MySQL row', corner: undefined, parent: null, style: {} }]);
+});
+
+test('@{ shape: person } and @{ shape: text } are the person and the note of :::persona and :::text, alone or with that mark: one mark, drawn as today', () => {
+  const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
+    'cashier@{ shape: person, label: "the cashier" }', 'again@{ shape: person, label: "the manager" }:::persona', 'title@{ shape: text, label: "the Patatine" }', 'note@{ shape: text, label: "a note" }:::text',
+  ));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things.map(({ name, kind, text, shape }) => [name, kind, text, shape]), [
+    ['cashier', 'person', 'the cashier', undefined], ['again', 'person', 'the manager', undefined], ['title', 'text', 'the Patatine', undefined], ['note', 'text', 'a note', undefined],
+  ]);
+});
+
+test('every other form of Mermaid is refused with its line and the name of its shape, and what holo reads is said', () => {
+  const forms = {
+    circle: 'A((x))', stadium: 'A([x])', rounded: 'A(x)', hex: 'A{{x}}', 'fr-rect': 'A[[x]]', 'lean-r': 'A[/x/]', 'lean-l': 'A[\\x\\]',
+    'trap-b': 'A[/x\\]', 'trap-t': 'A[\\x/]', odd: 'A>x]', 'dbl-circ': 'A(((x)))', rect: 'A@{ shape: rect, label: "x" }', 'lin-doc': 'A@{ shape: lin-doc, label: "x" }',
+    hourglass: 'A@{ shape: hourglass, label: "x" }',
+  };
+  for (const [shape, written] of Object.entries(forms)) {
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": it reads ${SHAPES_READ}`]);
+  }
+});
+
+test('a Mermaid alias of a shape holo reads is refused with the short name to write', () => {
+  const written = 'A@{ shape: database, label: "x" }';
+  assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo reads the shape "database" as "cyl": write @{ shape: cyl, label: "…" }`]);
+  for (const [alias, short] of [['decision', 'diam'], ['diamond', 'diam'], ['question', 'diam'], ['cylinder', 'cyl'], ['db', 'cyl'], ['document', 'doc']]) {
+    assert.match(problemsOf(`A@{ shape: ${alias}, label: "x" }`)[0], new RegExp(`reads the shape "${alias}" as "${short}"`));
+  }
+});
+
+test('a node with a shape written without its label, or with a key holo does not read, is a line holo does not read', () => {
+  for (const written of ['A@{ shape: doc }', 'A@{ label: "x", shape: doc }', 'A@{ shape: doc, label: "x", w: 3 }', 'A{x} y']) {
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read "${written}"`]);
+  }
+});
+
+test('what a mark cannot be or have is a problem with its line, for a shape too: a shape is only for a card, a corner word only for a card with none', () => {
+  const block = ['A{"x"}:::persona', 'B@{ shape: person, label: "x" }:::text', 'C{"x<br><small>corner</small>"}', 'D@{ shape: text, label: "x<br><small>corner</small>" }', 'E{"x"}:::slot'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[0])}: "A" is a person: only a card has a shape`,
+    `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: person and text`,
+    `line ${lineOf(block, block[2])}: "C" is a diamond: only a card with no shape has a corner word`,
+    `line ${lineOf(block, block[3])}: "D" is a text: only a card has a corner word`,
+    `line ${lineOf(block, block[4])}: "E" is a slot: only a card has a shape`,
+  ]);
+});
+
+test('a name declared twice with the same shape is one thing; with another shape it is a problem with both lines', () => {
+  assert.deepEqual(problemsOf('A{"x"}', 'A{"x"}'), []);
+  const block = ['A{"x"}', 'A["x"]'];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[1])}: "A" is declared again, differently from line ${lineOf(block, block[0])}: one name, one thing`]);
 });

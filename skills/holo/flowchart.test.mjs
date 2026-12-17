@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { drawText, drawingOf, flowchartDrawer } from './flowchart.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { holo } from './holo.mjs';
+import { CARD_SHAPES } from './card-shapes.mjs';
+import { distanceToOutline } from './outlines-for-tests.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
@@ -59,8 +61,14 @@ test('colours, opacity, corner words, sizes and dashes reach the page as the blo
   assert.deepEqual([dotted.strokeStyle, solid.strokeStyle, solid.strokeColor], ['dotted', 'solid', '#cc3333']);
 });
 
-// Texts of every shape holo reads, made from a seed so a failure can be drawn again.
-function generatedText(seed) {
+// The ways to write a thing that is a card of a shape, or one of the plain card, as `(name, words)`.
+const SHAPED = [
+  (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}[("${words}")]`,
+  (name, words) => `${name}@{ shape: doc, label: "${words}" }`, (name, words) => `${name}@{ shape: cloud, label: "${words}" }`, (name, words) => `${name}{${words}}`,
+];
+
+// Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is as often one of a shape.
+function generatedText(seed, { shapes = false } = {}) {
   let state = seed;
   const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -79,7 +87,8 @@ function generatedText(seed) {
       } else {
         const corner = random() < 0.2 ? '<br><small>every time</small>' : '';
         const kind = pick(kinds);
-        lines.push(`${name}["${pick(words)}${kind === '' ? corner : ''}"]${kind}`);
+        const shape = shapes && kind === '' && corner === '' ? pick(SHAPED) : undefined;
+        lines.push(shape ? shape(name, pick(words)) : `${name}["${pick(words)}${kind === '' ? corner : ''}"]${kind}`);
         names.push(name);
       }
     }
@@ -111,16 +120,16 @@ const LABELS_CROSSED_AT_MOST = 138;
 // label over one before the page saw the names; 103 before a label with no free place went under a line rather than over one.
 const NAMES_CROSSED_AT_MOST = 93;
 
-test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence', () => {
-  let crossed = 0;
-  let labelsCrossed = 0;
-  let namesCrossed = 0;
+// What the 1000 first drawings of the texts `textOf(seed)` have: each passes every measure (`drawn` is refused otherwise), and each fence
+// holds its own things and no other; how many have an arrow over a thing, a label covered, the name of a fence covered.
+function firstDrawingsOf(textOfSeed) {
+  const counts = { crossed: 0, labelsCrossed: 0, namesCrossed: 0 };
   for (let seed = 1; seed <= 1000; seed += 1) {
-    const { text, places: { boxes }, crossings } = drawn(generatedText(seed));
+    const { text, places: { boxes }, crossings } = drawn(textOfSeed(seed));
     const overName = ({ over }) => over.kind === 'fence name';
-    crossed += crossings.some(isOverThing) ? 1 : 0;
-    labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
-    namesCrossed += crossings.some(overName) ? 1 : 0;
+    counts.crossed += crossings.some(isOverThing) ? 1 : 0;
+    counts.labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
+    counts.namesCrossed += crossings.some(overName) ? 1 : 0;
     const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
     const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
     const placed = text.things.filter(({ kind }) => kind !== 'legend');
@@ -131,9 +140,28 @@ test('the drawing of a valid text passes every measure at the first go, what its
       }
     }
   }
+  return counts;
+}
+
+test('the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence', () => {
+  const { crossed, labelsCrossed, namesCrossed } = firstDrawingsOf(generatedText);
   assert.ok(crossed <= CROSSED_AT_MOST, `${crossed} first drawings have an arrow passing over a thing`);
   assert.ok(labelsCrossed <= LABELS_CROSSED_AT_MOST, `${labelsCrossed} first drawings have a label covered`);
   assert.ok(namesCrossed <= NAMES_CROSSED_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
+});
+
+// The same, for 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a cylinder, a document, a
+// cloud) as a plain card: 84 have an arrow passing over a thing, 141 a label covered, 99 the name of a fence covered, against the 66, 138 and 93 of the
+// texts with plain cards only, since a shape is taller than a card.
+const CROSSED_WITH_SHAPES_AT_MOST = 84;
+const LABELS_WITH_SHAPES_AT_MOST = 141;
+const NAMES_WITH_SHAPES_AT_MOST = 99;
+
+test('the drawing of a valid text with cards of every shape passes every measure at the first go, as the plain ones do, and crosses no more than they do', () => {
+  const { crossed, labelsCrossed, namesCrossed } = firstDrawingsOf((seed) => generatedText(seed, { shapes: true }));
+  assert.ok(crossed <= CROSSED_WITH_SHAPES_AT_MOST, `${crossed} first drawings have an arrow passing over a thing`);
+  assert.ok(labelsCrossed <= LABELS_WITH_SHAPES_AT_MOST, `${labelsCrossed} first drawings have a label covered`);
+  assert.ok(namesCrossed <= NAMES_WITH_SHAPES_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
 });
 
 // The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
@@ -144,13 +172,15 @@ function savedAndReadBack(saved) {
 }
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
-  for (let seed = 1; seed <= 1000; seed += 1) {
-    const text = readHoloText(generatedText(seed)).blocks[0].diagram;
-    const first = placeThings(text);
-    const carried = savedAndReadBack(positionsOf(first, text.things));
-    const again = placeAgain(text, carried);
-    assert.deepEqual(again.news, [], `seed ${seed}`);
-    assert.deepEqual(again.places, first, `seed ${seed}`);
+  for (const shapes of [false, true]) {
+    for (let seed = 1; seed <= 1000; seed += 1) {
+      const text = readHoloText(generatedText(seed, { shapes })).blocks[0].diagram;
+      const first = placeThings(text);
+      const carried = savedAndReadBack(positionsOf(first, text.things));
+      const again = placeAgain(text, carried);
+      assert.deepEqual(again.news, [], `seed ${seed}, shapes ${shapes}`);
+      assert.deepEqual(again.places, first, `seed ${seed}, shapes ${shapes}`);
+    }
   }
 });
 
@@ -303,4 +333,23 @@ test('the box a placed flowchart takes holds its legend and its bends', () => {
   const hands = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
   const placed = flowchartDrawer.place(diagram, { hands, newPage });
   assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
+});
+
+test('a text with a diamond, a cylinder, a document and a cloud draws each as its shape, with the arrows ending on their outlines and the plain cards as before', () => {
+  const { elements, places } = drawn(textOf(
+    'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'plain["a card"]',
+    'ask -->|yes| base', 'base --> paper', 'paper --> sky', 'sky --> plain',
+  ));
+  assert.equal(elements.filter(({ type }) => type === 'line').length, 5, 'four bodies and the rim of the cylinder');
+  assert.equal(elements.filter(({ type }) => type === 'rectangle').length, 1, 'the plain card');
+  const outline = (name) => {
+    const { x, y } = places.boxes.get(name);
+    const shape = { ask: 'diamond', base: 'cylinder', paper: 'document', sky: 'cloud' }[name];
+    return CARD_SHAPES[shape].outline(places.boxes.get(name).width, places.boxes.get(name).height).map(([across, down]) => [x + across, y + down]);
+  };
+  for (const [index, [from, to]] of [['ask', 'base'], ['base', 'paper'], ['paper', 'sky']].entries()) {
+    const { start, end } = arrowsOf(elements)[index];
+    assert.ok(distanceToOutline(outline(from), start) < 2, `${from}: the arrow leaves ${start}`);
+    assert.ok(distanceToOutline(outline(to), end) < 2, `${to}: the arrow arrives ${end}`);
+  }
 });

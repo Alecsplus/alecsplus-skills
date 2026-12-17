@@ -559,3 +559,51 @@ test('a correct drawing is saved with its sentence and sources, and save prints 
     assert.ok(output.includes(`source: ${sources[0]}`), output);
   });
 });
+
+const SHAPES = ['diamond', 'cylinder', 'document', 'cloud'];
+
+test('a card with a shape is as high and as wide as its shape needs for its words, known before drawing it, and its words fit exactly', () => {
+  for (const shape of SHAPES) {
+    const options = { shape, size: 20 };
+    const height = holo({ says, sources }).card(0, 0, cardWidth('abcdefghij', options), 'abcdefghij', options);
+    assert.equal(cardHeight('abcdefghij', options), height);
+    assert.ok(height > cardHeight('abcdefghij', { size: 20 }) - 1, `${shape} is as high as the plain card`);
+    const fits = holo({ says, sources });
+    fits.card(0, 0, cardWidth('abcdefghij', options), 'abcdefghij', options);
+    assertSaved(fits);
+    const tight = holo({ says, sources });
+    tight.card(0, 0, cardWidth('abcdefghij', options) - 1, 'abcdefghij', options);
+    assertRefused(tight, /card "abcdefghij": "abcdefghij" is 110 px wide, the card leaves [\d.]+ px/);
+  }
+});
+
+test('a card with a shape is drawn as one closed line filled with its colour, in the box it has, with its words in the middle', () => {
+  for (const shape of SHAPES) {
+    const page = holo({ says, sources });
+    const width = cardWidth('MySQL row', { shape });
+    const height = page.card(100, 50, width, 'MySQL row', { shape, color: '#5e2a4b' });
+    const { elements } = page.drawingFor('topic.excalidraw');
+    const body = elements.find(({ type, backgroundColor }) => type === 'line' && backgroundColor === '#5e2a4b');
+    assert.equal(body.polygon, true, shape);
+    assert.deepEqual([body.x + Math.min(...body.points.map(([across]) => across)), body.y + Math.min(...body.points.map(([, down]) => down)), body.width, body.height].map(Math.round), [100, 50, width, height], shape);
+    assert.deepEqual(body.points[0], body.points.at(-1), `${shape} is closed`);
+    const words = elements.find(({ type }) => type === 'text');
+    assert.equal(words.textAlign, 'center');
+    assert.ok(Math.abs(words.x + words.width / 2 - (100 + width / 2)) < 1 && Math.abs(words.y + words.height / 2 - (50 + height / 2)) < height / 4, `${shape}: the words stand in the middle`);
+  }
+});
+
+test('the cylinder has the front of its rim drawn inside it; the other shapes have no line inside', () => {
+  const lines = (shape) => {
+    const page = holo({ says, sources });
+    page.card(0, 0, cardWidth('db', { shape }), 'db', { shape });
+    return page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'line').length;
+  };
+  assert.deepEqual(SHAPES.map(lines), [1, 2, 1, 1]);
+});
+
+test('a plain card is still the rounded rectangle it was', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'MySQL row', { color: '#5e2a4b' });
+  assert.deepEqual(page.drawingFor('topic.excalidraw').elements.map(({ type }) => type), ['rectangle', 'text']);
+});

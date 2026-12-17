@@ -6,11 +6,14 @@
 //
 // What the block can say, one statement per line:
 //   name["text"] or name[text], optionally :::kind   a thing: a card, or one of KINDS (`<br>` breaks a line;
-//                                                   a final `<small>…</small>` is a card's corner word)
+//                                                   a final `<small>…</small>` is a card's corner word); name{…}, name[(…)]
+//                                                   and name@{ shape: …, label: "…" } give it the shape the form says
+//                                                   (flowchart-nodes.mjs)
 //   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside
 //   a --> b, a -.-> b, with |label| or |"label"|      a solid or a dotted arrow between two declared names
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 
+import { NODE_READS, nodeOf } from './flowchart-nodes.mjs';
 import { at } from './problem-at.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
@@ -20,7 +23,7 @@ const STATEMENTS = {
   header: /^flowchart\s+(?:TB|TD)$/,
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
   end: /^end$/,
-  thing: new RegExp(`^(${NAME})\\s*(?:${LABEL})(?::::(${NAME}))?$`),
+  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
   arrow: new RegExp(`^(${NAME})\\s*(-->|-\\.->)\\s*(?:\\|(?:"([^"]*)"|([^|"]*))\\|)?\\s*(${NAME})$`),
   classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`),
   class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`),
@@ -38,6 +41,7 @@ const PROPERTIES = {
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
   ...Object.fromEntries(Object.entries(STATEMENTS).map(([name, form]) => [`statement ${name}`, form])),
+  ...NODE_READS,
   ...Object.fromEntries(Object.keys(KINDS).map((name) => [`mark :::${name}`, new RegExp(`:::${name}$`)])),
   ...Object.fromEntries(Object.keys(PROPERTIES).map((name) => [`property ${name}`, new RegExp(`(?:^|[\\s,])${name}:`)])),
 };
@@ -80,12 +84,14 @@ function statementsOf(written, problems) {
   if (written.length > 0 && !startsWithHeader) problems.push(at(written[0].line, 'the block starts with "flowchart TB": holo draws top to bottom'));
   for (const { line, text } of startsWithHeader ? written.slice(1) : written) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
+    const node = kind === 'thing' ? nodeOf(match[2], text) : undefined;
     if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !['subgraph', 'end', 'thing'].includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
+    else if (node?.problem !== undefined) problems.push(at(line, node.problem));
     else {
-      statements.push({ kind, match, line, parent: inside.at(-1)?.name ?? null });
+      statements.push({ kind, match, line, parent: inside.at(-1)?.name ?? null, node });
       if (kind === 'subgraph') inside.push({ name: match[1], line });
       if (kind === 'end') inside.pop();
     }
@@ -97,12 +103,13 @@ function statementsOf(written, problems) {
 /** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
 function declarationsOf(statements, problems) {
   const declared = new Map();
-  for (const { kind, match, line, parent } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
+  for (const { kind, match, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
-    const raw = match[2] ?? match[3] ?? match[1];
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[4] };
+    const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
+    const { shape, kind: madeKind } = node ?? {};
+    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind };
     const before = declared.get(thing.name);
-    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass'].every((field) => before[field] === thing[field]);
+    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
     if (!before) declared.set(thing.name, thing);
   }
@@ -146,18 +153,20 @@ function styledThings(statements, declared, arrows, problems) {
       else problems.push(at(line, `linkStyle ${index}, but the block has ${arrows.length} arrows, counted from 0`));
     }
   }
-  return [...declared.values()].map(({ name, text, corner, parent, line, fence }) => {
+  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind }) => {
     const given = classes.get(name);
     given.filter(([className]) => !(className in KINDS) && !classDefs.has(className))
       .forEach(([className, classLine]) => problems.push(at(classLine, `class "${className}" has no classDef`)));
-    const kinds = [...new Set(given.map(([className]) => KINDS[className]).filter(Boolean))];
+    const kinds = [...new Set([madeKind, ...given.map(([className]) => KINDS[className])].filter(Boolean))];
     const kind = fence ? 'fence' : kinds[0] ?? 'card';
     if (fence && kinds.length > 0) problems.push(at(line, `"${name}" is a subgraph, a fence: it takes no ${kinds.join(' or ')} class`));
     if (!fence && kinds.length > 1) problems.push(at(line, `"${name}" is given two kinds of mark: ${kinds.join(' and ')}`));
     if (corner !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a corner word`));
+    if (shape !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a shape`));
+    if (shape !== undefined && corner !== undefined && kind === 'card') problems.push(at(line, `"${name}" is a ${shape}: only a card with no shape has a corner word`));
     if (kind === 'legend' && parent !== null) problems.push(at(line, `"${name}" is a legend entry inside the fence "${parent}": a legend belongs to the drawing, not to a fence`));
     const style = Object.assign({}, ...given.map(([className]) => classDefs.get(className)), styles.get(name));
-    return { name, kind, text, corner, parent, style };
+    return { name, kind, text, corner, parent, style, ...(shape === undefined ? {} : { shape }) };
   });
 }
 
@@ -166,7 +175,8 @@ function styledThings(statements, declared, arrows, problems) {
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
  * no blank line and no comment): `{ things, arrows, problems }`.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
- * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; its style has the
+ * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
+ * also has `shape`, one of diamond, cylinder, document, cloud; its style has the
  * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, dotted, label, color }`,
  * in the order the block writes them. Every name of a thing is as `named` calls it (itself, by default); the problems
  * say the names as written. The block is drawn only when `problems` is empty: each says the line to fix.

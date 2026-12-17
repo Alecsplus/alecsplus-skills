@@ -8,3 +8,4 @@ Una riga per parola, nata quando nasce. Le parole di holo valgono nella skill `h
 - **impronta** (holo): l'hash con cui `draw.mjs` riconosce il testo e l'SVG da cui ha disegnato (ticket 07).
 - **destinatario** (holo): per chi è disegnato il holo, detto da chi lo chiede o intuito dalla richiesta; sceglie i segni (ticket 06, 16 dic 2026).
 - **disegnatore** (holo): il pezzo di holo che legge un tipo di Mermaid, decide le posizioni e lo disegna a mano; uno per tipo (ticket 08, 16 dic 2026).
+- **forma della carta** (holo): the shape of a card besides the plain one — diamond, cylinder, document, cloud — which changes its size for its words, how it is drawn and where an arrow lands on it (its outline), and is read from Mermaid's `{ }`, `[( )]` or `@{ shape: … }` (ticket 48, 17 dic 2026).

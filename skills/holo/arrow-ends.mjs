@@ -2,7 +2,7 @@
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
 // points of its `bends` when the arrow has them, which Claude puts by hand.
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
-import { bounds, partsAt } from './layout.mjs';
+import { bounds, outlineAt, partsAt } from './layout.mjs';
 
 
 const PARALLEL_SPACING = 14; // between two arrows that join the same two things, plus the height of their labels
@@ -29,10 +29,31 @@ function borderToward(box, from, target) {
   return inside(box, target) ? nearest : start.map((value, axis) => value + along * (target[axis] - value));
 }
 
-/** The point of the parts of a thing where an arrow toward `target` leaves it: on the part nearest the target. */
-function endOn(parts, shift, target) {
-  return parts.map((part) => borderToward(part, centre(part).map((value, axis) => value + shift[axis]), target))
-    .sort((one, other) => distance(one, target) - distance(other, target))[0];
+/**
+ * Where the ray from the point `from`, inside the closed `outline`, toward `target` leaves it: the farthest place it crosses
+ * the outline, since a shape is seen from its middle; the point of the outline nearest the target when it crosses nowhere.
+ */
+function outlineToward(outline, from, target) {
+  const [dx, dy] = [target[0] - from[0], target[1] - from[1]];
+  const exits = outline.slice(1).flatMap(([toX, toY], index) => {
+    const [fromX, fromY] = outline[index];
+    const [edgeX, edgeY] = [toX - fromX, toY - fromY];
+    const cross = dx * edgeY - dy * edgeX;
+    const [gapX, gapY] = [fromX - from[0], fromY - from[1]];
+    const onRay = (gapX * edgeY - gapY * edgeX) / cross;
+    const onEdge = (gapX * dy - gapY * dx) / cross;
+    return cross !== 0 && onRay > 0 && onEdge >= 0 && onEdge <= 1 ? [onRay] : [];
+  });
+  return exits.length > 0 ? [from[0] + Math.max(...exits) * dx, from[1] + Math.max(...exits) * dy]
+    : [...outline].sort((one, other) => distance(one, target) - distance(other, target))[0];
+}
+
+/** The point of the parts of a thing where an arrow toward `target` leaves it: on the part nearest the target, on the `outline` of the thing when it has one. */
+function endOn(parts, shift, target, outline) {
+  return parts.map((part) => {
+    const from = centre(part).map((value, axis) => value + shift[axis]);
+    return outline === undefined ? borderToward(part, from, target) : outlineToward(outline, from, target);
+  }).sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
 
@@ -45,6 +66,7 @@ function endOn(parts, shift, target) {
  */
 export function arrowEnds(arrows, things, boxes) {
   const partsByName = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
+  const outlines = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, outlineAt(thing, boxes.get(thing.name))]));
   const pairs = arrows.map(pairOf);
   return arrows.map((arrow, index) => {
     const bends = bendsOf(arrow);
@@ -56,8 +78,8 @@ export function arrowEnds(arrows, things, boxes) {
     const offset = bends.length > 0 ? 0 : (together.indexOf(arrow) - (together.length - 1) / 2) * spacing;
     const shift = across.map((value) => value * offset);
     const toward = bends.length > 0 ? bends[0] : centre(bounds(partsByName.get(arrow.to))).map((value, axis) => value + shift[axis]);
-    const start = endOn(partsByName.get(arrow.from), shift, toward);
-    const end = endOn(partsByName.get(arrow.to), shift, bends.length > 0 ? bends.at(-1) : start);
+    const start = endOn(partsByName.get(arrow.from), shift, toward, outlines.get(arrow.from));
+    const end = endOn(partsByName.get(arrow.to), shift, bends.length > 0 ? bends.at(-1) : start, outlines.get(arrow.to));
     return [start, end].map((point) => point.map(Math.round));
   });
 }
