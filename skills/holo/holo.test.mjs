@@ -706,3 +706,42 @@ test('an arrow landing on nothing is refused as before on a page that has bars a
   page.arrow([10, 50], [300, 300]);
   assertRefused(page, /arrow from \(10, 50\) to \(300, 300\): its start \(10, 50\) lands on no element/);
 });
+
+test('an arrow lands on a lifeline anywhere along it, and on nothing beside it or below its end', () => {
+  const page = (to) => {
+    const sheet = holo({ says, sources });
+    sheet.lifeline(100, 50, 400, { name: 'A' });
+    sheet.lifeline(300, 50, 400, { name: 'B' });
+    sheet.arrow([100, 200], to, { end: 'triangle' });
+    return sheet;
+  };
+  assertSaved(page([300, 200]));
+  assertSaved(page([300, 380]));
+  assertRefused(page([340, 200]), /its end \(340, 200\) lands on no element/);
+  assertRefused(page([300, 430]), /its end \(300, 430\) lands on no element/);
+});
+
+test('a lifeline standing under a word is refused with both named, and a word beside it is saved', () => {
+  const under = holo({ says, sources });
+  under.lifeline(100, 0, 100, { name: 'A', placed: '--move A 80 0' });
+  under.text(80, 40, 'reads');
+  assertRefused(under, /fix the script or --move A 80 0, not the check:\n- lifeline "A" passes over text "reads"/);
+  const beside = holo({ says, sources });
+  beside.lifeline(100, 0, 100, { name: 'A' });
+  beside.text(110, 40, 'reads');
+  assertSaved(beside);
+});
+
+test('a lifeline is drawn dashed, and an arrow can have a filled head or an open one', () => {
+  const page = holo({ says, sources });
+  page.lifeline(100, 50, 400, { name: 'A' });
+  page.arrow([100, 200], [300, 200], { end: 'triangle' });
+  page.arrow([100, 250], [300, 250], { end: 'arrow' });
+  page.lifeline(300, 50, 400, { name: 'B' });
+  inTemporaryDirectory((path) => {
+    const { elements } = page.drawingFor(path);
+    const [firstLine] = elements.filter(({ type }) => type === 'line');
+    assert.deepEqual([firstLine.strokeStyle, firstLine.x, firstLine.y, firstLine.points], ['dashed', 100, 50, [[0, 0], [0, 350]]]);
+    assert.deepEqual(elements.filter(({ type }) => type === 'arrow').map(({ endArrowhead }) => endArrowhead), ['triangle', 'arrow']);
+  });
+});

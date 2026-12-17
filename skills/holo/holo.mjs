@@ -27,6 +27,8 @@ const ARROW_COLOR = '#f2f2f2';
 export const ARROW_LABEL_SIZE = 14;
 /** How the stroke of an arrow is drawn, by its name: its dash and its width. */
 const ARROW_STROKES = { solid: { style: 'solid', width: 2 }, dotted: { style: 'dotted', width: 2 }, thick: { style: 'solid', width: 4 } };
+/** What stands at an end of an arrow, by its name, as Excalidraw draws it: an open head or a filled one; a cross is two strokes of its own, none the head. */
+const ARROWHEADS = { arrow: 'arrow', triangle: 'triangle' };
 /** How far from where an arrow ends each of the two strokes of a cross at its end reaches, along each axis. */
 const CROSS_REACH = 9;
 const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
@@ -202,9 +204,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'slot', name: content, box: { x, y, width, height }, thing });
   }
 
-  function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0 } = {}) {
+  function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0, style = 'solid' } = {}) {
     return add('line', from[0], from[1], Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), {
-      points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width, opacity, roughness,
+      points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: color, strokeWidth: width, strokeStyle: style, opacity, roughness,
       roundness: null, startArrowhead: null, endArrowhead: null,
     });
   }
@@ -228,6 +230,15 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function trace(points, { color = ARROW_COLOR, width = 3, name } = {}) {
     path(0, 0, points, { strokeColor: color, strokeWidth: width, roughness: 1 });
     marks.push({ kind: 'trace', name, line: points });
+  }
+
+  /**
+   * The lifeline of a column of a sequence: a dashed line down from (x, top) to `bottom`, which a message ends on anywhere along it
+   * (the page keeps it as the mark `lifeline`). `name` is the column's, `placed` where its place is fixed when that is not the text's.
+   */
+  function lifeline(x, top, bottom, { color = DASHED_GRAY, name, placed } = {}) {
+    unmarkedLine([x, top], [x, bottom], { color, width: 2, style: 'dashed' });
+    marks.push({ kind: 'lifeline', name, box: { x, y: top, width: 0, height: bottom - top }, placed });
   }
 
   /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
@@ -288,7 +299,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * An arrow from `from` to `to`, through the points of `bends` in order, its `stroke` solid, dotted or thick and what stands at its
-   * `start` and its `end`: null, 'arrow' or 'cross' (a head at its end and none at its start, by default); its label beside the middle of its longest stretch
+   * `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head at its end and none at its start, by default); its label beside the middle of its longest stretch
    * (`labelPlace`), its box kept with the arrow as `labelBox`.
    * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
@@ -304,7 +315,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     add('arrow', from[0], from[1], right - left, bottom - top, {
       points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: ARROW_STROKES[stroke].width,
       strokeStyle: ARROW_STROKES[stroke].style, roughness: 1, roundness: { type: 2 },
-      startArrowhead: start === 'arrow' ? 'arrow' : null, endArrowhead: end === 'arrow' ? 'arrow' : null,
+      startArrowhead: ARROWHEADS[start] ?? null, endArrowhead: ARROWHEADS[end] ?? null,
     });
     // Excalidraw has no head that is a cross: it is two strokes, crossing where the arrow ends.
     for (const point of [[start, from], [end, to]].filter(([kind]) => kind === 'cross').map(([, place]) => place)) {
@@ -367,5 +378,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, bar, trace, legend, blockTitle, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, bar, trace, legend, blockTitle, crossings, drawingFor, save };
 }
