@@ -53,7 +53,7 @@ import { ORIGIN, bounds, footprint, legendFootprint, placeThings } from './layou
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { readFlowchart } from './flowchart-text.mjs';
-import { crossingSaid, sameCrossing } from './refusals.mjs';
+import { crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
 const CARD_COLOR = '#2b3340';
 const FENCE_COLOR = '#1f4e8c';
@@ -162,10 +162,9 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
 // the last to say winning; a thing a hand placed has for who the `--move` that placed it.
 const placersOf = (...lists) => new Map(lists.flatMap(([who, ones]) => ones.map((one) => [one, who])));
 
-const moveGiven = ({ name, x, y, size }) => `--move ${[name, x, y, ...size].join(' ')}`;
 const bendsOf = (arrow, arrows) => {
   const { from, to, label } = nameOfArrow(arrow, arrows);
-  return `the bends of the arrow (--bend ${[from, to, label, '<x>,<y> ...'].filter((word) => word !== undefined).join(' ')})`;
+  return `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;
 };
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
@@ -174,7 +173,7 @@ const bendsOf = (arrow, arrows) => {
 // of the whole block (`movedBy`), which put all it holds; `layout`: nothing, the text places it.
 function fixedIn({ thing, bend, handed, movedBy }) {
   const say = (says, who, ...args) => (who === 'saved' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
-  const thingSays = { hand: (name) => moveGiven(thing.get(name)), saved: (name) => `the position of ${name} (--move ${name} <x> <y>)`, block: () => movedBy };
+  const thingSays = { hand: (name) => moveSaid(thing.get(name)), saved: (name) => `the position of ${name} (--move ${quoted(name)} <x> <y>)`, block: () => movedBy };
   const bendSays = { hand: bendsOf, saved: bendsOf, block: () => movedBy };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),

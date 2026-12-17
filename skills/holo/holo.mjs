@@ -288,7 +288,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   /**
    * The title of a block of a page of more blocks, written small above the block, whose top left corner is (x, y): it
    * takes `blockTitleRoom(title)` there. Marked as `title`, so the measure sees what of another block stands over it;
-   * `placed` is where its place is fixed when that is not the text's (the --move of the block), as for a thing.
+   * `placed` is where its place is fixed when that is not the text's (the --move of the block, or of its things: a place, or a list of them), as for a thing.
    */
   function blockTitle(x, y, title, { placed } = {}) {
     const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });

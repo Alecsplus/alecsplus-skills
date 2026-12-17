@@ -20,7 +20,7 @@ import { blockTitleRoom } from './holo.mjs';
 import { namingOf, savedNamingOf } from './holo-text.mjs';
 import { ORIGIN } from './layout.mjs';
 import { lineProblem } from './positions.mjs';
-import { Refusal } from './refusals.mjs';
+import { Refusal, moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
 
 const BLOCK_GAP = 40; // between a block and the one below it
@@ -239,8 +239,11 @@ function placedBlocks(page, before, hands, newPage) {
   return placed;
 }
 
-/** How a refusal says the `--move` of a block, to fix: the move as the command line gives it. */
-const moveSaid = ({ name, x, y }) => `--move ${name} ${x} ${y}`;
+/** Where a refusal says to fix the title of a block: the `--move` of the block, and every `--move` of its things, of this launch; none when the text places it. */
+const titleMovedBy = ({ block, moves }) => {
+  const hands = [block, ...moves].filter((hand) => hand !== undefined).map(moveSaid);
+  return hands.length > 0 ? hands : undefined;
+};
 
 /**
  * The page of the text `read` (as `readHoloText` gives it, with no problem), drawn on pages `newPage()` gives, for the
@@ -258,7 +261,7 @@ export function drawPage(read, { newPage, before, refuseBefore, hands, svgPath }
   const sheet = newPage();
   const drawn = page.map((block, index) => {
     const { box: { x, y, width, height } } = placed[index];
-    if (block.titleRoom > 0) sheet.blockTitle(x, y, block.title, { placed: given[index].block && moveSaid(given[index].block) });
+    if (block.titleRoom > 0) sheet.blockTitle(x, y, block.title, { placed: titleMovedBy(given[index]) });
     const { positions, ...rest } = block.drawer.draw(placed[index], sheet);
     const lines = block.title === undefined ? positions : [{ x, y, width, height }, ...positions].map((line) => ({ block: block.title, ...line }));
     return { positions: lines, ...rest };

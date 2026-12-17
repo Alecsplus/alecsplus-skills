@@ -5,7 +5,8 @@
 // a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
-// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the title of a block has `placed` itself.
+// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the title of a block has `placed` itself,
+// which may be a list of places: every --move of its block of this launch, since any of them can have put the block where its title stands.
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
@@ -204,6 +205,12 @@ const CHECKS = [
   [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
 ];
 
+/** A name as the command line takes it when a refusal says a command to paste: in quotes when it has a space. */
+export const quoted = (name) => (/\s/.test(name) ? `"${name}"` : name);
+
+/** A `--move` as the command line gives it (`{ name, x, y, size }`, a size when it has one), for a refusal to say what to fix. */
+export const moveSaid = ({ name, x, y, size = [] }) => `--move ${[quoted(name), x, y, ...size].join(' ')}`;
+
 /** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
 export class Refusal extends Error {}
 
@@ -233,7 +240,7 @@ export function assertNoProblems(path, writtenIn, problems) {
  */
 export function assertDrawable(path, drawing, writtenIn) {
   const placedIn = (marks) => {
-    const places = marks.map((mark) => (mark.thing ?? mark.joins ?? mark).placed).filter((place) => place !== undefined);
+    const places = marks.flatMap((mark) => (mark.thing ?? mark.joins ?? mark).placed ?? []);
     return places.length > 0 ? places : [writtenIn];
   };
   const where = { said: () => [writtenIn], placed: placedIn };
