@@ -164,6 +164,27 @@ test('with --excalidraw the drawing is also written for Excalidraw, with the sam
   });
 });
 
+test('a text with the shapes is drawn, its --excalidraw file holds each shape as closed lines Excalidraw has, render.mjs draws the same SVG from it, and a card that changes shape stays and says it grew', () => {
+  inDirectory((directory, write) => {
+    write('store', 'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
+    const drawn = run(directory, drawPath, 'store.holo.md', '--excalidraw', '--no-png');
+    assert.equal(drawn.status, 0, drawn.output);
+    const elements = JSON.parse(readFileSync(join(directory, 'store.excalidraw'), 'utf8')).elements;
+    assert.deepEqual(elements.filter(({ type, polygon }) => type === 'line' && polygon).map(({ backgroundColor }) => backgroundColor), Array(4).fill('#2b3340'));
+    writeFileSync(join(directory, 'copy.excalidraw'), readFileSync(join(directory, 'store.excalidraw')));
+    assert.equal(run(directory, renderPath, 'copy.excalidraw', '--no-png').status, 0);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), readFileSync(join(directory, 'copy.svg'), 'utf8'));
+    write('store', 'ask["go on?"]', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
+    const again = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n/);
+    write('store', 'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
+    const back = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(back.status, 0, back.output);
+    assert.match(back.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n(?:wider: ask, \d+ px so its words fit\n)?taller: ask, [\d.]+ px so its words fit\n/);
+  });
+});
+
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 

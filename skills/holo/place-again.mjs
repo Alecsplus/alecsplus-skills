@@ -248,7 +248,7 @@ class Sheet {
 // a fence are not in the table: they keep the size they had. `was` is the box of the drawing before.
 const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
 const SIZE_NOW = {
-  card: (thing, was) => ({ width: Math.max(was.width, sizeOfWords(thing).width), height: sizeOfWords(thing).height }),
+  card: (thing, was) => ({ ...sizeOfWords(thing), width: Math.max(was.width, sizeOfWords(thing).width) }),
   person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords,
 };
 

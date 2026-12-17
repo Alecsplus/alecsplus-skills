@@ -175,7 +175,8 @@ function styledThings(statements, declared, arrows, problems) {
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
  * no blank line and no comment): `{ things, arrows, problems }`.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
- * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; its style has the
+ * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
+ * also has `shape`, one of diamond, cylinder, document, cloud; its style has the
  * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, dotted, label, color }`,
  * in the order the block writes them. Every name of a thing is as `named` calls it (itself, by default); the problems
  * say the names as written. The block is drawn only when `problems` is empty: each says the line to fix.

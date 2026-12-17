@@ -57,8 +57,9 @@ export function nodeOf(tail, line) {
   const [, shapeName, label] = EXTENDED.exec(tail) ?? [];
   const named = Object.entries(NODE_SHAPES).find(([short, { aliases }]) => short === shapeName || aliases.includes(shapeName));
   const refusedName = bracketed?.refused ?? (shapeName !== undefined && named === undefined ? shapeName : undefined);
-  if (named && named[0] !== shapeName) return { problem: `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }` };
-  if (refusedName !== undefined) return { problem: `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}` };
-  if (bracketed) return { words: quoted ?? plain, ...bracketed.makes };
-  return named ? { words: label, ...named[1].makes } : { problem: `holo does not read "${line}"` };
+  const aliased = named !== undefined && named[0] !== shapeName;
+  const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
+    : refusedName !== undefined ? `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}`
+      : bracketed === undefined && named === undefined ? `holo does not read "${line}"` : undefined;
+  return problem === undefined ? { words: label ?? quoted ?? plain, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }

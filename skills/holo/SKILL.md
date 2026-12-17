@@ -37,6 +37,8 @@ First the reader's question, then the form: the form answers the question.
 Offer them as a vocabulary; a reader learns them once.
 
 - **Card** = a thing, named with the project's words; a final `<small>…</small>` in its label is its small corner word: when, or how often (`every time`, `written once`, `16 Sep`).
+- **Diamond** (`name{"words"}`, or `name@{ shape: diam, label: "words" }`) = a choice: a question the thing waits on, with the ways out as arrows.
+- **Cylinder** (`name[("words")]`, or `name@{ shape: cyl, label: "words" }`) = where the data stands.
 - **Dashed box** (`:::slot`) = appears by itself when needed (a standby, one more machine in the peak).
 - **Person figure** (`:::persona`) = a human who has to be there, with when beside it ("at night: nobody"). Never a human for a program.
 - **Claude's logo** (`:::claude`) = Claude, where it reads, writes or decides; an arrow lands on it as on a person.
@@ -79,7 +81,7 @@ flowchart TB
 ```
 ```
 
-What the block can say, one statement per line: `name["words"]`, optionally `:::slot`, `:::persona`, `:::claude`, `:::text` or `:::legend` (`<br>` breaks a line); `subgraph name["label"] … end` for a fence, with only things inside; `a --> b` or `a -.-> b`, with `|label|`, between two declared names; `classDef`, `class`, `style`, `linkStyle` for colours, opacity and text size; `%%` comments. A name declared twice, an arrow to a name the text does not have, an arrow to a legend entry, a legend entry in a fence, a class without its `classDef` are refused with their line.
+What the block can say, one statement per line: `name["words"]`, optionally `:::slot`, `:::persona`, `:::claude`, `:::text` or `:::legend` (`<br>` breaks a line); a card can take a shape: `name{"words"}` (diamond), `name[("words")]` (cylinder), or `name@{ shape: doc, label: "words" }` (document) and `@{ shape: cloud, … }` (cloud), written with the short name Mermaid gives (`diam`, `cyl`, `doc`, `cloud`; a longer alias such as `database` is refused and the short name said); `@{ shape: person, label: "…" }` and `@{ shape: text, label: "…" }` are the same as `:::persona` and `:::text`; a corner word `<small>` goes only on a card with no shape; every other shape of Mermaid (circle, stadium, hexagon, …) is refused with its name; `subgraph name["label"] … end` for a fence, with only things inside; `a --> b` or `a -.-> b`, with `|label|`, between two declared names; `classDef`, `class`, `style`, `linkStyle` for colours, opacity and text size; `%%` comments. A name declared twice, an arrow to a name the text does not have, an arrow to a legend entry, a legend entry in a fence, a class without its `classDef` are refused with their line.
 
 ## Drawing
 
