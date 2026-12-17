@@ -66,7 +66,7 @@ export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(f
 
 // The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
 // so it is none: a label keeps clear of its border only.
-const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye']);
+const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text', 'start', 'end']);
 
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
 

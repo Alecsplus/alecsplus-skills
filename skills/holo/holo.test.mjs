@@ -784,7 +784,7 @@ test('a bullseye is a filled dot inside a ring, both centred where it is put, an
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });
 
-test('an arrow of a text that passes over a dot or a bullseye of the text it does not join is refused, naming it; one it joins is not', () => {
+test('an arrow of a text that passes over the start or the end of the text, drawn as a dot or a bullseye, and does not join it is refused, naming it as the text does; one it joins is not', () => {
   const over = (mark) => {
     const sheet = holo({ says, sources });
     arrowBetweenAAndB(sheet);
@@ -792,8 +792,8 @@ test('an arrow of a text that passes over a dot or a bullseye of the text it doe
     sheet[mark](112, 177, { name: 'S', thing: named('S') });
     return sheet;
   };
-  assertRefused(over('dot'), /- arrow from "A" to "B" passes over dot "S"/);
-  assertRefused(over('bullseye'), /- arrow from "A" to "B" passes over bullseye "S"/);
+  assertRefused(over('dot'), /- arrow from "A" to "B" passes over start "S"/);
+  assertRefused(over('bullseye'), /- arrow from "A" to "B" passes over end "S"/);
   const joined = holo({ says, sources });
   joined.dot(100, 20, { name: 'S', thing: named('S') });
   joined.card(0, 300, 200, 'one document', { thing: named('B') });

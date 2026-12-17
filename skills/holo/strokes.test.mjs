@@ -47,6 +47,17 @@ test('an arrow passes over the things it does not join; a fence, the two things 
   assert.deepEqual(over(crossingsAmong(things, [across, intoFence])), ['A-B over K', 'A-B over P', 'A-F over K']);
 });
 
+test('an arrow passes over the start and the end of a text, the things the text calls start and end, when it does not join them', () => {
+  const things = [
+    { name: 'A', kind: 'card', fence: null, box: { x: 0, y: 0, width: 50, height: 50 } },
+    { name: 'S', kind: 'start', fence: null, box: { x: 100, y: 0, width: 14, height: 50 } },
+    { name: 'E', kind: 'end', fence: null, box: { x: 200, y: 0, width: 14, height: 50 } },
+    { name: 'B', kind: 'card', fence: null, box: { x: 300, y: 0, width: 50, height: 50 } },
+  ];
+  const across = { from: 'A', to: 'B', line: drawnLine([[25, 25], [325, 25]]) };
+  assert.deepEqual(crossingsAmong(things, [across]).map(({ over: { name } }) => name), ['S', 'E']);
+});
+
 test('what an arrow passes over is judged on the arc the page draws, not on the straight line between its ends', () => {
   const things = [
     { name: 'A', kind: 'card', fence: null, box: { x: -50, y: 75, width: 50, height: 50 } },
