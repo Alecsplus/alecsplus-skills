@@ -103,6 +103,15 @@ const namesUnder = (thing, context) => [thing.name, ...context.childrenOf.get(th
 /** The direction what a fence holds is laid out along: the one it says, else the one it stands in. */
 const directionIn = (fence, around) => DIRECTIONS[fence.direction] ?? around;
 
+/**
+ * The direction the things in `container` (the name of a fence, null for the drawing) go along: that of the nearest
+ * fence around them that says its own, else `block`, the one of the drawing.
+ */
+export function directionInside(container, byName, block) {
+  const fence = container === null ? undefined : byName.get(container);
+  return fence === undefined ? block : directionIn(fence, directionInside(fence.parent, byName, block));
+}
+
 // A block is something placed whole: a thing, a fence with what it holds, a legend, a unit. placeAt writes its boxes.
 function thingBlock(thing, context, direction) {
   return thing.kind === 'fence' ? fenceBlock(thing, unitBlock(context.childrenOf.get(thing.name), context, directionIn(thing, direction))) : leafBlock(thing);
