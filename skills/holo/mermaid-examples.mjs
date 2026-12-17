@@ -15,6 +15,12 @@ const threeCards = (...lines) => flowchart('card["a card"]', 'store["the store"]
 const kindOf = (name) => flowchart(`card["a card"]:::${name}`);
 const propertyOf = (list) => flowchart('card["a card"]', `classDef old ${list}`, 'class card old');
 const shapeOf = (shape, label) => flowchart(`thing@{ shape: ${shape}, label: "${label}" }`);
+// A block along the direction `word`, and a fence along `word` in a block that opens with `header`, as the docs write one:
+// an arrow to the fence itself, none from what it holds to what is outside it.
+const along = (word) => [`flowchart ${word}`, 'card["a card"]', 'store["the store"]', 'card --> store'];
+const fenceAlong = (header, word) => [
+  header, 'card["a card"]', 'subgraph shop["the shop"]', `  direction ${word}`, '  one["one"]', '  two["two"]', 'end', 'one --> two', 'card --> shop',
+];
 
 // The chart of the examples of an xychart, opened as `opening`: each construct is in the line that has it.
 const xychart = (opening, ...lines) => [opening, ...lines];
@@ -37,7 +43,13 @@ export const EXAMPLES = {
     'frontmatter title': [['---', 'title: the road', '---', ...flowchart('card["a card"]')]],
   },
   flowchart: {
-    'statement header': [['flowchart TB', 'card["a card"]'], ['flowchart TD', 'card["a card"]']],
+    'statement header': [['flowchart TB', 'card["a card"]'], ['flowchart TD', 'card["a card"]'], ['flowchart LR', 'card["a card"]']],
+    'statement direction': [fenceAlong('flowchart LR', 'TB')],
+    'direction TB': [along('TB'), fenceAlong('flowchart LR', 'TB')],
+    'direction TD': [along('TD')],
+    'direction BT': [along('BT'), fenceAlong('flowchart TB', 'BT')],
+    'direction LR': [along('LR'), fenceAlong('flowchart TB', 'LR')],
+    'direction RL': [along('RL'), fenceAlong('flowchart TB', 'RL')],
     'statement subgraph': [withSubgraph, flowchart('subgraph bare', '  three["three"]', 'end')],
     'statement end': [withSubgraph],
     'statement thing': [

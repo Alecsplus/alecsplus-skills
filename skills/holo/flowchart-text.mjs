@@ -1,15 +1,16 @@
 // The reader of a flowchart block of a holo text: from the lines of the block it gives its things, its arrows and its
 // problems; the drawer (flowchart.mjs) places and draws what it gives.
 //
-// A flowchart is top-to-bottom: the part of Mermaid a holo draws of one. Every other line of the block is a problem with
-// its line number in the file, so nothing is drawn by half.
+// What the part of Mermaid a holo draws of a flowchart can say; every other line of the block is a problem with its line
+// number in the file, so nothing is drawn by half.
 //
-// What the block can say, one statement per line:
+// What the block can say, one statement per line, after `flowchart` and its direction (TB, TD, BT, LR or RL: directions.mjs):
 //   name["text"] or name[text], optionally :::kind   a thing: a card, or one of KINDS (`<br>` breaks a line;
 //                                                   a final `<small>…</small>` is a card's corner word); name{…}, name[(…)]
 //                                                   and name@{ shape: …, label: "…" } give it the shape the form says
 //                                                   (flowchart-nodes.mjs)
-//   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside
+//   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside,
+//                                                   and `direction` with TB, BT, LR or RL, the direction of what it holds
 //   a --> b, a -.-> b, a --- b, a <--> b, a --x b, a ==> b, with |label| or |"label"|
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
@@ -18,6 +19,8 @@ import { NODE_READS, nodeOf } from './flowchart-nodes.mjs';
 import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf } from './flowchart-chains.mjs';
 import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
+import { DIRECTIONS } from './directions.mjs';
+import { fencesAround } from './fences.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
 const NAME = '[A-Za-z0-9_]+';
@@ -25,10 +28,15 @@ const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
 // (`CHAIN_READS`), and a link it does not read is refused.
 const LINK_STATEMENTS = ['arrow', 'refusedLink'];
+// The words of a direction: every one after `flowchart`; after `direction` in a subgraph all but TD, which Mermaid reads
+// only as the direction of the block.
+const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
+const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 const STATEMENTS = {
-  header: /^flowchart\s+(?:TB|TD)$/,
+  header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
   end: /^end$/,
+  direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
   thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
   arrow: READ_ROW,
   refusedLink: ANY_ROW,
@@ -48,6 +56,7 @@ const PROPERTIES = {
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
   ...Object.fromEntries(Object.entries(STATEMENTS).filter(([name]) => !LINK_STATEMENTS.includes(name)).map(([name, form]) => [`statement ${name}`, form])),
+  ...Object.fromEntries(BLOCK_DIRECTIONS.map((word) => [`direction ${word}`, new RegExp(`^(?:flowchart|direction)\\s+${word}$`)])),
   ...LINK_READS,
   ...CHAIN_READS,
   ...NODE_READS,
@@ -85,19 +94,22 @@ function propertiesOf(list, line, problems) {
   return style;
 }
 
+// What a subgraph holds, and of that what is read only inside one.
+const ONLY_IN_SUBGRAPH = ['direction'];
+const IN_SUBGRAPH = ['subgraph', 'end', 'thing', ...ONLY_IN_SUBGRAPH];
+
 /** The statements of the block, one per line, as they are written; the problems of their form. */
 function statementsOf(written, problems) {
   const statements = [];
   const inside = [];
-  const startsWithHeader = written.length > 0 && STATEMENTS.header.test(written[0].text);
-  if (written.length > 0 && !startsWithHeader) problems.push(at(written[0].line, 'the block starts with "flowchart TB": holo draws top to bottom'));
-  for (const { line, text } of startsWithHeader ? written.slice(1) : written) {
+  for (const { line, text } of written) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const node = kind === 'thing' ? nodeOf(match[2], text) : undefined;
+    const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
     if (kind === 'refusedLink') problems.push(at(line, problemOfUnreadLink(chainOf(text).find(({ written }) => !(written in LINKS)).written)));
-    else if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
-    else if (inside.length > 0 && !['subgraph', 'end', 'thing'].includes(kind)) {
-      problems.push(at(line, 'a subgraph holds only things; write this line after the end of every subgraph'));
+    else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
+    else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
+      problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
     else if (node?.problem !== undefined) problems.push(at(line, node.problem));
     else {
@@ -108,6 +120,32 @@ function statementsOf(written, problems) {
   }
   inside.forEach(({ name, line }) => problems.push(at(line, `subgraph "${name}" has no end`)));
   return statements;
+}
+
+/** The direction of the block, the word after `flowchart` (undefined when its first line is not that); a problem when it is not. */
+function directionOf([first], problems) {
+  const word = first === undefined ? undefined : STATEMENTS.header.exec(first.text)?.[1];
+  if (first !== undefined && word === undefined) {
+    problems.push(at(first.line, `the block starts with "flowchart" and its direction: ${BLOCK_DIRECTIONS.slice(0, -1).join(', ')} or ${BLOCK_DIRECTIONS.at(-1)}`));
+  }
+  return word;
+}
+
+/**
+ * The direction each fence says, by its name: the last `direction` written in it, as Mermaid takes it. A fence that says
+ * one and holds a thing an arrow ties to one outside it is a problem on the line of its direction, with that arrow:
+ * Mermaid would ignore its direction. An arrow to the fence itself is not a tie.
+ */
+function fenceDirectionsOf(statements, declared, arrows, problems) {
+  const directions = new Map(statements.filter(({ kind }) => kind === 'direction').map(({ match, parent, line }) => [parent, { word: match[1], line }]));
+  const isIn = (name, fence) => fencesAround(name, (asked) => declared.get(asked)?.parent).includes(fence);
+  for (const [fence, { line }] of directions) {
+    const tie = arrows.find(({ from, to }) => isIn(from, fence) !== isIn(to, fence));
+    if (tie !== undefined) {
+      problems.push(at(line, `Mermaid ignores the direction of subgraph "${fence}" when a thing in it is tied to one outside: the arrow from "${tie.from}" to "${tie.to}", line ${tie.line}`));
+    }
+  }
+  return new Map([...directions].map(([fence, { word }]) => [fence, word]));
 }
 
 /** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
@@ -149,7 +187,7 @@ function arrowsOf(statements, declared, problems) {
 }
 
 /** Kinds and styles from classes and styles: classDefs in the order the classes are given, then style lines, as Mermaid does. */
-function styledThings(statements, declared, arrows, problems) {
+function styledThings(statements, declared, arrows, fenceDirections, problems) {
   const classDefs = new Map(statements.filter(({ kind }) => kind === 'classDef')
     .map(({ match, line }) => [match[1], propertiesOf(match[2], line, problems)]));
   const classes = new Map([...declared.values()].map(({ name, declaredClass, line }) => [name, declaredClass ? [[declaredClass, line]] : []]));
@@ -185,31 +223,37 @@ function styledThings(statements, declared, arrows, problems) {
     if (shape !== undefined && corner !== undefined && kind === 'card') problems.push(at(line, `"${name}" is a ${shape}: only a card with no shape has a corner word`));
     if (kind === 'legend' && parent !== null) problems.push(at(line, `"${name}" is a legend entry inside the fence "${parent}": a legend belongs to the drawing, not to a fence`));
     const style = Object.assign({}, ...given.map(([className]) => classDefs.get(className)), styles.get(name));
-    return { name, kind, text, corner, parent, style, ...(shape === undefined ? {} : { shape }) };
+    const direction = fenceDirections.get(name);
+    return { name, kind, text, corner, parent, style, ...(shape === undefined ? {} : { shape }), ...(direction === undefined ? {} : { direction }) };
   });
 }
 
 
 /**
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
- * no blank line and no comment): `{ things, arrows, problems }`.
+ * no blank line and no comment): `{ things, arrows, direction, problems }`.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
  * card, slot, person, claude, text, legend, fence and parent the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
- * also has `shape`, one of diamond, cylinder, document, cloud; its style has the
+ * also has `shape`, one of diamond, cylinder, document, cloud, and a fence that says its direction has `direction`, its
+ * word (TB, BT, LR or RL); its style has the
  * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, stroke, start, end, label, color }`, its `stroke` solid, dotted or thick and `start` and `end` what stands at
  * each end (null, 'arrow' or 'cross'),
- * in the order the block writes them. Every name of a thing is as `named` calls it (itself, by default); the problems
+ * in the order the block writes them. `direction` is the word after `flowchart` (TB, TD, BT, LR or RL: directions.mjs).
+ * Every name of a thing is as `named` calls it (itself, by default); the problems
  * say the names as written. The block is drawn only when `problems` is empty: each says the line to fix.
  */
 export function readFlowchart(written, named = (name) => name) {
   const problems = [];
-  const statements = statementsOf(written, problems);
+  const direction = directionOf(written, problems);
+  const statements = statementsOf(direction === undefined ? written : written.slice(1), problems);
   const declared = declarationsOf(statements, problems);
   const arrows = arrowsOf(statements, declared, problems);
-  const things = styledThings(statements, declared, arrows, problems);
+  const fenceDirections = fenceDirectionsOf(statements, declared, arrows, problems);
+  const things = styledThings(statements, declared, arrows, fenceDirections, problems);
   return {
     things: things.map((thing) => ({ ...thing, name: named(thing.name), parent: thing.parent === null ? null : named(thing.parent) })),
     arrows: arrows.map(({ line, ...arrow }) => ({ ...arrow, from: named(arrow.from), to: named(arrow.to) })),
+    direction,
     problems,
   };
 }
