@@ -402,22 +402,29 @@ function assertMovable(name, thing, size) {
 }
 
 /**
- * The places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner to (x, y) and, in
- * `size`, the width a card takes, or the width and height of a fence or slot; the size stays in later drawings.
- * A fence takes what it holds along, a legend entry its legend; nothing else moves. Throws a Refusal for a name the
- * text does not have, or a size the thing does not take.
+ * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner
+ * to (x, y) and, in `size`, the width a card takes, or the width and height of a fence or slot; the size stays in later
+ * drawings. A fence takes what it holds along, with the bends of the `arrows` that have both ends inside it, except
+ * those in `kept`, whose bends are given as they stand; a legend entry takes its legend; nothing else moves. Throws a
+ * Refusal for a name the text does not have, or a size the thing does not take.
  */
-export function moveThing({ boxes, legends }, things, { name, x, y, size }) {
+export function moveThing({ boxes, legends }, things, { name, x, y, size }, arrows, kept = []) {
   const thing = things.find((candidate) => candidate.name === name);
   assertMovable(name, thing, size);
   const legend = legends.find(({ items }) => items.some((item) => item.name === name));
   const moved = thing.kind === 'legend' ? legend : boxes.get(name);
   const [dx, dy] = [x - moved.x, y - moved.y];
-  const carried = new Set([name, ...treeOf(things).under(name).map((inside) => inside.name)]);
+  const inside = new Set(treeOf(things).under(name).map((thing) => thing.name));
+  const carried = new Set([name, ...inside]);
   const given = Object.fromEntries((GIVEN_SIZE[thing.kind] ?? []).map((key, index) => [key, size[index]]).filter(([, value]) => value !== undefined));
   const along = (box) => ({ ...box, x: box.x + dx, y: box.y + dy });
+  const bendsAlong = ({ from, to }) => inside.has(from) && inside.has(to);
   return {
-    boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...given } : carried.has(other) ? along(box) : box])),
-    legends: legends.map((each) => (each === legend ? along(each) : each)),
+    places: {
+      boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...given } : carried.has(other) ? along(box) : box])),
+      legends: legends.map((each) => (each === legend ? along(each) : each)),
+    },
+    arrows: arrows.map((arrow) => (bendsAlong(arrow) && !kept.includes(arrow)
+      ? { ...arrow, bends: arrow.bends.map(([bendX, bendY]) => [bendX + dx, bendY + dy]) } : arrow)),
   };
 }

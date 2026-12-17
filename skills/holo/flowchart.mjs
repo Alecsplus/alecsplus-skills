@@ -268,15 +268,15 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  */
 function placesFor(text, before, moves, bentNow, newPage) {
   const { places: again, kept, ...said } = before === undefined ? firstPlaces(text) : placeAgain(text, before);
-  const { places, byHand } = moves.reduce((placed, move) => {
-    const next = moveThing(placed.places, text.things, move);
-    return { places: next, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.boxes)]]] };
-  }, { places: again, byHand: [] });
-  const arrows = before === undefined ? detouredIn(text, places, bentNow, newPage) : text.arrows;
+  const { places, arrows: carried, byHand } = moves.reduce((placed, move) => {
+    const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
+    return { places: next.places, arrows: next.arrows, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
+  }, { places: again, arrows: text.arrows, byHand: [] });
+  const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const unmoved = (things) => things.filter(({ name }) => !moves.some((move) => move.name === name));
   const placers = {
     thing: placersOf(['layout', [...places.boxes.keys()]], ['svg', kept], ...byHand),
-    bend: placersOf(['layout', arrows], ['svg', text.arrows.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
+    bend: placersOf(['layout', arrows], ['svg', carried.filter(({ bends }) => bends.length > 0)], ['hand', bentNow]),
     handed: byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
   };
   return {
