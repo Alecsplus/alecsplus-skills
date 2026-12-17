@@ -18,7 +18,7 @@
 import { DIRECTIONS, DOWN } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
 import {
-  ARROW_LABEL_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
+  ARROW_LABEL_SIZE, BULLSEYE_SIZE, DOT_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
 } from './holo.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
@@ -63,6 +63,8 @@ const FOOTPRINTS = {
   text: ({ text, style }) => { const { width, height } = measure(text, style.fontSize ?? 18); return single(width, height); },
   person: ({ text }) => fromParts(FIGURE_PARTS.person(text)),
   claude: ({ text }) => fromParts(FIGURE_PARTS.claude(text)),
+  start: () => single(DOT_SIZE, DOT_SIZE),
+  end: () => single(BULLSEYE_SIZE, BULLSEYE_SIZE),
 };
 
 /**

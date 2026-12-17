@@ -44,6 +44,18 @@ const noteOf = (place) => sequence(`Note ${place}: words`);
 // The timeline of the examples of a timeline: each construct in the line that has it.
 const timeline = (...lines) => ['timeline', ...lines];
 
+// The examples of a state diagram opened as `opening`, as the docs of the tag mermaid@12.4.1 write them: each construct in
+// the line that has it.
+const statesOf = (opening) => ({
+  'statement header': [[opening, 's1 --> s2']],
+  'statement state': [[opening, 's1', 's1 --> s2']],
+  'state with its words': [[opening, 'state "This is a state description" as s2', 's1 --> s2']],
+  'statement transition': [[opening, 's1 --> s2']],
+  'transition with a label': [[opening, 's1 --> s2: A transition']],
+  'start [*]': [[opening, '[*] --> s1', 's1 --> [*]']],
+  'end [*]': [[opening, '[*] --> s1', 's1 --> [*]']],
+});
+
 export const EXAMPLES = {
   block: {
     comment: [flowchart('%% a comment', 'card["a card"]')],
@@ -129,4 +141,6 @@ export const EXAMPLES = {
   },
   'xychart-beta': barsOf('xychart-beta'),
   xychart: barsOf('xychart'),
+  'stateDiagram-v2': statesOf('stateDiagram-v2'),
+  stateDiagram: statesOf('stateDiagram'),
 };

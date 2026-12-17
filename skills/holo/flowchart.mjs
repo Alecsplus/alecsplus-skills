@@ -62,6 +62,7 @@ import { crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
 const FENCE_COLOR = '#1f4e8c';
 
+const centreOf = (box) => [box.x + box.width / 2, box.y + box.height / 2];
 const figureAt = (thing, box) => {
   const [dx, dy] = footprint(thing).at;
   return [box.x + dx, box.y + dy];
@@ -70,7 +71,8 @@ const figureAt = (thing, box) => {
 // What a thing tells the page of itself: its name, its fence in the text, and where its place is fixed (`placed`).
 const named = ({ name, parent }, placed) => ({ name, fence: parent, placed });
 
-// How each kind of thing is drawn on the page in its box, telling the page which thing of the text it is.
+// How each kind of thing is drawn on the page in its box, telling the page which thing of the text it is; the start and the
+// end are things of a state diagram (state-text.mjs), drawn as Mermaid draws them.
 const DRAWN_AS = {
   fence: (page, thing, box, placed) => page.fence(box.x, box.y, box.width, box.height, thing.text, { color: thing.style.fill ?? FENCE_COLOR, thing: named(thing, placed) }),
   card: (page, thing, box, placed) => page.card(box.x, box.y, box.width, thing.text, {
@@ -82,6 +84,8 @@ const DRAWN_AS = {
   }),
   person: (page, thing, box, placed) => page.person(...figureAt(thing, box), thing.text, { color: thing.style.fill, thing: named(thing, placed) }),
   claude: (page, thing, box, placed) => page.claude(...figureAt(thing, box), thing.text, { thing: named(thing, placed) }),
+  start: (page, thing, box, placed) => page.dot(...centreOf(box), { name: thing.name, thing: named(thing, placed) }),
+  end: (page, thing, box, placed) => page.bullseye(...centreOf(box), { name: thing.name, thing: named(thing, placed) }),
 };
 
 /**

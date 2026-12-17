@@ -763,3 +763,40 @@ test('a dot is drawn filled and centred where it is put, and an arrow lands on i
   assertSaved(page([300, 86]));
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });
+
+test('a bullseye is a filled dot inside a ring, both centred where it is put, and an arrow lands on its ring and on nothing beside it', () => {
+  const page = (to) => {
+    const sheet = holo({ says, sources });
+    sheet.dot(100, 80, { name: 'start' });
+    sheet.bullseye(300, 80, { name: 'end' });
+    sheet.arrow([100, 80], to);
+    return sheet;
+  };
+  inTemporaryDirectory((path) => {
+    const sheet = holo({ says, sources });
+    sheet.bullseye(100, 80, { name: 'end' });
+    const [ring, dot] = sheet.drawingFor(path).elements.filter(({ type }) => type === 'ellipse');
+    const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+    assert.deepEqual([...centreOf(ring), ...centreOf(dot)], [100, 80, 100, 80]);
+    assert.deepEqual([ring.backgroundColor, ring.width > dot.width, dot.backgroundColor === dot.strokeColor], ['transparent', true, true]);
+  });
+  assertSaved(page([290, 80]));
+  assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
+});
+
+test('an arrow of a text that passes over a dot or a bullseye of the text it does not join is refused, naming it; one it joins is not', () => {
+  const over = (mark) => {
+    const sheet = holo({ says, sources });
+    arrowBetweenAAndB(sheet);
+    // Where the line drawn by hand from A to B passes: it bows out from the straight one.
+    sheet[mark](112, 177, { name: 'S', thing: named('S') });
+    return sheet;
+  };
+  assertRefused(over('dot'), /- arrow from "A" to "B" passes over dot "S"/);
+  assertRefused(over('bullseye'), /- arrow from "A" to "B" passes over bullseye "S"/);
+  const joined = holo({ says, sources });
+  joined.dot(100, 20, { name: 'S', thing: named('S') });
+  joined.card(0, 300, 200, 'one document', { thing: named('B') });
+  joined.arrow([100, 20], [100, 300], { joins: { from: 'S', to: 'B' } });
+  assertSaved(joined);
+});

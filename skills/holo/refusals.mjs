@@ -37,7 +37,7 @@ const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown
 const LANDINGS = {
   card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
   fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
-  lifeline: reachesArea, dot: reachesArea,
+  lifeline: reachesArea, dot: reachesArea, bullseye: reachesArea,
 };
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
@@ -61,7 +61,7 @@ function overlappingCards({ marks }) {
 }
 
 // What is drawn filled or written, which a bar may not cover and no bar may be covered by.
-const SOLID_KINDS = ['bar', 'card', 'slot', 'person', 'claude', 'text', 'fence'];
+const SOLID_KINDS = ['bar', 'card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye', 'fence'];
 
 function overlappingBars({ marks }) {
   const solid = ofKind(marks, ...SOLID_KINDS);
@@ -138,7 +138,7 @@ const OVERS = {
 // The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
 // each thing drawn filled or written is a thing.
 const OVER_OF_DRAWN = {
-  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing',
+  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', dot: 'thing', bullseye: 'thing',
   fence: 'border', label: 'label', 'fence name': 'fence name',
 };
 // A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.

@@ -14,7 +14,7 @@
 import { legendFootprint } from './layout.mjs';
 import { isOverThing } from './refusals.mjs';
 
-const BOXED = new Set(['card', 'slot', 'fence', 'person', 'claude', 'text', 'moment']);
+const BOXED = new Set(['card', 'slot', 'fence', 'person', 'claude', 'text', 'start', 'end', 'moment']);
 
 /**
  * The positions of a drawing, in the form `readPositionLines` gives them: the box of every thing of a flowchart block (as
