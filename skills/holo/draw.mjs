@@ -3,7 +3,7 @@
 // [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and has its block drawn by the drawer of
 // its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions the drawing before
 // saved in the SVG beside the text, with each --move and --bend given, in order: what each does is the drawer's
-// (flowchart.mjs). Then it writes beside the text `<name>.svg` carrying the positions the drawer gives, `<name>.png` for
+// (flowchart.mjs). Then it writes beside the text `<name>.svg` carrying the lines of the positions the drawer gives, `<name>.png` for
 // Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; it prints the lines the drawer says
 // (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
 // and its sources.
@@ -14,6 +14,7 @@ import { holo, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
 import { drawerFor } from './drawers.mjs';
+import { assertSvgPositionsRead, positionsMarkup, readPositions } from './positions.mjs';
 import { Refusal, assertNoProblems } from './refusals.mjs';
 import { renderSvg, writePng } from './render.mjs';
 
@@ -25,9 +26,10 @@ function draw({ textPath, png, excalidraw, moves, bends }) {
   assertNoProblems(svgPath, writtenIn, read.problems);
   const [{ type, diagram }] = read.blocks;
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
-  const saved = existsSync(svgPath) ? readFileSync(svgPath, 'utf8') : undefined;
-  const { drawing, positions, saying } = drawerFor(type).draw(diagram, { newPage, saved, hands: { moves, bends }, svgPath });
-  const rendered = renderSvg(drawing, { metadata: positions });
+  const before = existsSync(svgPath) ? readPositions(readFileSync(svgPath, 'utf8'), svgPath) : undefined;
+  const refuseBefore = (problems) => assertSvgPositionsRead(svgPath, problems);
+  const { drawing, positions, saying } = drawerFor(type).draw(diagram, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
+  const rendered = renderSvg(drawing, { metadata: positionsMarkup(positions) });
   writeFileSync(svgPath, rendered.svg);
   console.log(svgPath);
   if (png) writePng(rendered, `${base}.png`);

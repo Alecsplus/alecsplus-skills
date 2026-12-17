@@ -1,4 +1,4 @@
-// The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the drawing carries (positions.mjs):
+// The bends of the arrows of a holo text, which Claude puts by hand (`--bend`) and the drawing carries (flowchart-positions.mjs):
 // an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
 // another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
 // changing the words of the only arrow between two things does not lose them. The drawing saves the label of every
@@ -24,7 +24,7 @@ function keptFor(arrow, arrows, kept) {
 }
 
 /**
- * `{ arrows, dropped }`: the `arrows` of a holo text, each with the `bends` the drawing before carried for it (`readPositions` gives
+ * `{ arrows, dropped }`: the `arrows` of a holo text, each with the `bends` the drawing before carried for it (`readPositionLines` gives
  * them as `kept`), none when it carried none; and `dropped`, the kept entries no arrow took.
  */
 export function withBends(arrows, kept) {

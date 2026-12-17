@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
+import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
 import { EVOLVO, textOf } from './texts-for-tests.mjs';
@@ -31,7 +32,7 @@ function inDirectory(use) {
   }
 }
 
-const placesIn = (svgPath) => readPositions(readFileSync(svgPath, 'utf8'), svgPath);
+const placesIn = (svgPath) => readPositionLines(readPositions(readFileSync(svgPath, 'utf8'), svgPath), (problems) => assert.deepEqual(problems, []));
 
 test('draw.mjs draws a text as an SVG beside it and prints its sentence; a text it cannot read is refused with the line, and nothing is written', () => {
   inDirectory((directory, write) => {
@@ -96,7 +97,7 @@ test('drawn again, a card that takes lines more with no room where it stood is s
     const first = placeThings(old);
     const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
     const before = { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] };
-    const drawnBefore = `<svg><metadata>${positionsMarkup(before, old.things)}</metadata></svg>`;
+    const drawnBefore = `<svg><metadata>${positionsMarkup(positionLines(positionsOf(before, old.things)))}</metadata></svg>`;
     writeFileSync(join(directory, 'store.svg'), drawnBefore);
     write('store', ...lines('shop init<br>for<br>every<br>till'));
     const again = run(directory, drawPath, 'store.holo.md', '--no-png');
@@ -157,13 +158,25 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
   });
 });
 
+test('a line of the positions the flowchart cannot read is refused by naming the SVG the command read it from; nothing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', 'A["MySQL row"]');
+    const svg = `<svg><metadata><holo-places version="1">\n${JSON.stringify({ name: 'A', kind: 'card', x: 20, y: 20, width: 185 })}\n</holo-places></metadata></svg>`;
+    writeFileSync(join(directory, 'store.svg'), svg);
+    const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /^holo did not draw over .*store\.svg, so nothing placed by hand is lost:\n- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/);
+    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), svg);
+  });
+});
+
 
 // An SVG beside the text, as a drawing before would have left it, with `edit` moving things in it by hand.
 function drawnBeforeWith(directory, markdown, edit) {
   const old = readHoloText(markdown).blocks[0].diagram;
   const { boxes, legends } = placeThings(old);
   const moved = new Map([...boxes].map(([name, box]) => [name, edit[name] === undefined ? box : { ...box, ...edit[name] }]));
-  writeFileSync(join(directory, 'store.svg'), `<svg><metadata>${positionsMarkup({ boxes: moved, legends }, old.things)}</metadata></svg>`);
+  writeFileSync(join(directory, 'store.svg'), `<svg><metadata>${positionsMarkup(positionLines(positionsOf({ boxes: moved, legends }, old.things)))}</metadata></svg>`);
 }
 
 test('a refusal that comes from positions read from the SVG says to fix those positions by name, with the --move to give, not the text', () => {

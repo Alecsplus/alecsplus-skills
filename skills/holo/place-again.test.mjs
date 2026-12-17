@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { Refusal } from './refusals.mjs';
+import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { positionsMarkup, readPositions } from './positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { COLUMN_GAP, legendFootprint, placeThings } from './layout.mjs';
@@ -14,8 +15,9 @@ const textOf = (...block) => {
   assert.deepEqual(read.problems, []);
   return read.blocks[0].diagram;
 };
-// The positions a drawing of `text` carries, as draw.mjs reads them back from its SVG.
-const drawnBefore = (text, places = placeThings(text)) => readPositions(`<svg><metadata>${positionsMarkup(places, text.things)}</metadata></svg>`, 'topic.svg');
+// The positions a drawing of `text` carries, as the flowchart reads them back from its SVG.
+const drawnBefore = (text, places = placeThings(text)) => readPositionLines(readPositions(`<svg><metadata>${positionsMarkup(positionLines(positionsOf(places, text.things)))}</metadata></svg>`, 'topic.svg'),
+  (problems) => assert.deepEqual(problems, []));
 const bottom = ({ y, height }) => y + height;
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
