@@ -35,6 +35,13 @@ const PROPERTIES = {
   opacity: (value) => (/^(0|1|0?\.\d+|1\.0+)$/.test(value) ? Math.round(Number(value) * 100) : undefined),
   'font-size': (value) => (/^\d+(\.\d+)?px$/.test(value) ? Number.parseFloat(value) : undefined),
 };
+/** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
+export const FLOWCHART_READS = {
+  ...Object.fromEntries(Object.entries(STATEMENTS).map(([name, form]) => [`statement ${name}`, form])),
+  ...Object.fromEntries(Object.keys(KINDS).map((name) => [`mark :::${name}`, new RegExp(`:::${name}$`)])),
+  ...Object.fromEntries(Object.keys(PROPERTIES).map((name) => [`property ${name}`, new RegExp(`(?:^|[\\s,])${name}:`)])),
+};
+
 const STYLE_NAMES = { fill: 'fill', stroke: 'stroke', color: 'color', opacity: 'opacity', 'font-size': 'fontSize' };
 
 function colour(value) {

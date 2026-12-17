@@ -1,7 +1,9 @@
 // The drawer of a flowchart block of a holo text: it places the block `flowchart-text.mjs` reads and draws it.
 //
 // Every drawer, one for each type of block (drawers.mjs), is an object of five functions, which blocks.mjs calls in this
-// order to draw its block on the page of the text, with the other blocks:
+// order to draw its block on the page of the text, with the other blocks, and of `reads`: what the drawer reads, by the
+// name of each construct, as the form of a line that has it (an object of regular expressions). The proof of
+// mermaid-proved.test.mjs asks each of them an example in mermaid-examples.mjs, so a construct no example proves is red.
 //   read(written, named)
 //                    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
 //                    says and its problems, each `line N: …` (problem-at.mjs) with the words as written:
@@ -52,7 +54,7 @@ import { detoured } from './detours.mjs';
 import { ORIGIN, bounds, footprint, legendFootprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
-import { readFlowchart } from './flowchart-text.mjs';
+import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
 const CARD_COLOR = '#2b3340';
@@ -284,6 +286,7 @@ function drawFlowchart(placed, page) {
 
 /** The drawer of a flowchart block, by the contract at the top of this file. */
 export const flowchartDrawer = {
+  reads: FLOWCHART_READS,
   read: readFlowchart,
   names: ({ things }) => things.map(({ name }) => name),
   readPositions: readPositionLines,
