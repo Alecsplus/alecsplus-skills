@@ -1,5 +1,5 @@
 // The page of a holo text: its blocks (holo-text.mjs) one below the other in the order of the text, each placed and
-// drawn by the drawer of its type (drawers.mjs, by the contract at the top of flowchart.mjs), on one page measured once
+// drawn by the drawer of its type (by the contract at the top of drawers.mjs), on one page measured once
 // (MEASURED). With more than one block, each is named by its title, written small above it, and every name the command
 // reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a hand that says a
 // name alone is given the block that alone has it.
@@ -243,12 +243,12 @@ function placedBlocks(page, before, hands, newPage) {
 
 /**
  * The top left corner of the block the title `title` stands above, by what it stands on (`beneathTitle`, by the contract at
- * the top of flowchart.mjs): the corner of its things, risen only as far as its room clears every label it would stand over.
+ * the top of drawers.mjs): the corner of its things, risen only as far as its room clears every label it would stand over.
  * Stops when a drawer gives no corner or no list of labels, instead of drawing the title at "NaN".
  */
 export function titleCorner(title, beneathTitle) {
   assert(Number.isFinite(beneathTitle?.x) && Number.isFinite(beneathTitle?.y) && Array.isArray(beneathTitle?.labels),
-    `the drawer of the block "${title}" gives no \`beneathTitle\` of { x, y, labels }: ${JSON.stringify(beneathTitle)} (the contract at the top of flowchart.mjs)`);
+    `the drawer of the block "${title}" gives no \`beneathTitle\` of { x, y, labels }: ${JSON.stringify(beneathTitle)} (the contract at the top of drawers.mjs)`);
   const { x, y, labels } = beneathTitle;
   const covering = labels.filter((label) => overlaps(blockTitleBox(title, x, y), label));
   return covering.length === 0 ? { x, y } : titleCorner(title, { x, y: Math.min(...covering.map((label) => label.y)), labels });

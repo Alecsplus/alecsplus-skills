@@ -19,6 +19,8 @@ const ROAD = [
   'Note over S,L: una lettura sola', 'Note left of A: guarda', 'S-)P: scrivi il pezzo', 'P->>R: rileggi', 'R-->>S: va bene',
 ];
 const TRIO = ['sequenceDiagram', 'participant A', 'participant B', 'participant C', 'A->>B: one', 'B->>C: two'];
+// The words between S and C ask more room than their cards: a hand can put C nearer than they ask.
+const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant C', 'actor U', 'A->>S: one', 'S->>C: two', 'C->>U: three', 'Note over S,C: a note', 'U-->>A: back'];
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
@@ -157,6 +159,82 @@ test('a participant that is new stands beside the one before it in the text, and
   assert.deepEqual(columns(later.drawing).slice(0, 2), columns(first.drawing));
   assert.equal(columns(later.drawing).length, 3);
   assert.deepEqual(later.saying, ['new: C, in a provisional place beside B']);
+});
+
+test('a participant new between two saved stands beside the one before it and the ones after it move away as far as its head and their words ask', () => {
+  const first = drawn(textOf(['sequenceDiagram', 'participant A', 'participant B', 'A->>B: one']));
+  const later = drawn(textOf(['sequenceDiagram', 'participant A', 'actor P', 'participant B', 'A->>B: one']), first.positions);
+  assert.deepEqual(later.saying, ['new: P, in a provisional place beside A']);
+  const fresh = drawn(textOf(['sequenceDiagram', 'participant A', 'actor P', 'participant B', 'A->>B: one']));
+  const gaps = (drawing) => columns(drawing).slice(1).map((x, index) => x - columns(drawing)[index]);
+  assert.deepEqual(gaps(later.drawing), gaps(fresh.drawing));
+  assert.equal(columns(later.drawing)[0], columns(first.drawing)[0]);
+});
+
+test('a participant new stands on the row of the highest head, not on that of a head a hand put lower beside it', () => {
+  const first = drawn(textOf(['sequenceDiagram', 'A->>B: one']));
+  const [a, b] = first.positions;
+  const lower = drawn(textOf(['sequenceDiagram', 'A->>B: one']), first.positions, moving(['B', b.x, a.y + 20]));
+  const later = drawn(textOf(TRIO), lower.positions);
+  assert.equal(later.positions.find(({ name }) => name === 'C').y, a.y);
+});
+
+test('the name of a participant grown longer widens its head from its left and the lifelines on its right move away as far as the heads ask, said wider, and drawn again nothing moves', () => {
+  const first = drawn(textOf(TRIO));
+  const text = textOf(TRIO.map((line) => (line === 'participant B' ? 'participant B as the service that grew a long name' : line)));
+  const grown = drawn(text, first.positions);
+  const [, b, c] = cards(grown.drawing);
+  assert.equal(b.x, first.positions[1].x);
+  assert.ok(b.x + b.width < c.x, 'the card of B stands clear of the one of C');
+  assert.deepEqual(grown.saying, [`wider: B, ${b.width} px so its words fit`]);
+  const again = drawn(text, grown.positions);
+  assert.deepEqual(again.saying, []);
+  assert.deepEqual(again.drawing.elements, grown.drawing.elements);
+});
+
+test('the name of the last participant grown longer is said wider with the width of its card, as the one of a participant in the middle is, though nothing stands on its right to move away', () => {
+  const last = ['sequenceDiagram', 'participant A', 'participant B', 'A->>B: one'];
+  const first = drawn(textOf(last));
+  const grown = drawn(textOf(last.map((line) => (line === 'participant B' ? 'participant B as the last one with a long grown name' : line))), first.positions);
+  const widthOf = grown.positions.find(({ name }) => name === 'B').width;
+  assert.ok(widthOf > first.positions[1].width);
+  assert.equal(cards(grown.drawing).at(-1).width, widthOf);
+  assert.deepEqual(grown.saying, [`wider: B, ${widthOf} px so its words fit`]);
+});
+
+test('a verb grown longer widens the stretch it stands in: the lifelines on its right move away as much as needed, the drawing says the participant on its left is wider, and drawn again nothing moves', () => {
+  const first = drawn(textOf(TRIO));
+  const long = 'two, said now in many more words than it was before';
+  const text = textOf(TRIO.map((line) => (line === 'B->>C: two' ? `B->>C: ${long}` : line)));
+  const grown = drawn(text, first.positions);
+  const [, b, c] = columns(grown.drawing);
+  assert.deepEqual(columns(grown.drawing).slice(0, 2), columns(first.drawing).slice(0, 2));
+  const [, said] = /^wider: B, (\d+) px so its words fit$/.exec(grown.saying.join('\n')) ?? [];
+  assert.ok(Math.abs(c - b - Number(said)) < 1e-9, grown.saying.join('\n'));
+  const verb = wordNamed(grown.drawing, long);
+  assert.ok(verb.x > b && verb.x + verb.width < c, 'the verb stands between B and C');
+  const again = drawn(text, grown.positions);
+  assert.deepEqual(again.saying, []);
+  assert.deepEqual(again.drawing.elements, grown.drawing.elements);
+});
+
+test('a participant put by hand nearer than the words beside it ask, with no word grown, stays where the hand put it, drawn again and again, and the drawing says nothing', () => {
+  const text = textOf(CROWD);
+  const first = drawn(text);
+  const [c, u] = ['C', 'U'].map((name) => first.positions.find((line) => line.name === name));
+  const near = drawn(text, first.positions, moving(['C', c.x - 8, c.y], ['U', u.x - 8, u.y]));
+  const again = drawn(text, near.positions);
+  assert.deepEqual(again.saying, []);
+  assert.deepEqual(again.positions, near.positions);
+});
+
+test('a participant put by hand beyond its neighbour stays there, its neighbour too, when a word of another message changes', () => {
+  const first = drawn(textOf(CROWD));
+  const c = first.positions.find(({ name }) => name === 'C');
+  const beyond = drawn(textOf(CROWD), first.positions, moving(['C', 400, c.y]));
+  const changed = drawn(textOf(CROWD.map((line) => (line === 'A->>S: one' ? 'A->>S: uno' : line))), beyond.positions);
+  const placesOf = ({ positions }) => positions.filter(({ name }) => name === 'C' || name === 'U').map(({ name, x, y }) => [name, x, y]);
+  assert.deepEqual(placesOf(changed), placesOf(beyond));
 });
 
 test('a sequence saves where each participant stands, and a line of another kind, or one that is not a participant, is refused with its number', () => {

@@ -41,9 +41,10 @@ test('a thing without its height, or with a number that is not one, is a problem
     'line 2 of the positions: it needs "x", "y", "width" and "height" as numbers',
     'line 3 of the positions: it needs "x", "y", "width" and "height" as numbers',
   ]);
-  assert.deepEqual(problemsOf({ name: 'A', kind: 'cloud', x: 1, y: 2, width: 3, height: 4 }, null), [
+  assert.deepEqual(problemsOf({ name: 'A', kind: 'cloud', x: 1, y: 2, width: 3, height: 4 }, null, { name: 'M', kind: 'moment', x: 1, y: 2, width: 3, height: 4 }), [
     'line 1 of the positions: it needs a "name" and a "kind" holo draws',
     'line 2 of the positions: it needs a "name" and a "kind" holo draws',
+    'line 3 of the positions: it needs a "name" and a "kind" holo draws',
   ]);
 });
 

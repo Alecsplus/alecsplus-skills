@@ -144,6 +144,61 @@ test('a moment that is new stands beside the one before it in the text, the firs
   assert.deepEqual([a.x - (z.x + z.width), z.y], [24, a.y]);
 });
 
+test('a moment new stands on the row of the moment before it in the text, one a hand lowered too, and the one new after a new one on its row, so the line makes no point; the first of the text stands on the top row', () => {
+  const first = drawn(textOf(VERSIONS));
+  const lowered = ['3 nov', '5 nov', '17 nov'].map((name) => [name, placeOf(first, name).x, 160]);
+  const low = drawn(textOf(VERSIONS), first.positions, moving(...lowered));
+  const text = textOf(VERSIONS.flatMap((line) => (line === '5 nov : 1.3.0' ? ['4 nov : 1.2.5', '4 nov sera : 1.2.6', line] : [line])));
+  const later = drawn(text, low.positions);
+  assert.deepEqual(['4 nov', '4 nov sera'].map((name) => placeOf(later, name).y), [160, 160]);
+  assert.deepEqual(['8 ott 2026', '19 ott'].map((name) => placeOf(later, name).y), ['8 ott 2026', '19 ott'].map((name) => placeOf(first, name).y));
+  const ahead = drawn(textOf(['timeline', 'z : zero', ...VERSIONS.slice(1)]), low.positions);
+  assert.equal(placeOf(ahead, 'z').y, placeOf(low, '8 ott 2026').y);
+});
+
+test('a moment new between two saved stands as far from the one before it as a first drawing puts them, and the ones after it move away as far as a first drawing puts them', () => {
+  const first = drawn(textOf(VERSIONS));
+  const text = textOf(VERSIONS.flatMap((line) => (line === '5 nov : 1.3.0' ? ['4 nov : 1.2.5', line] : [line])));
+  const later = drawn(text, first.positions);
+  const fresh = drawn(text);
+  assert.deepEqual(later.saying, ['new: 4 nov, in a provisional place beside 3 nov']);
+  assert.deepEqual(placeOf(later, '3 nov'), placeOf(first, '3 nov'));
+  const gap = (drawing, one, other) => placeOf(drawing, other).x - (placeOf(drawing, one).x + placeOf(drawing, one).width);
+  [['3 nov', '4 nov'], ['4 nov', '5 nov'], ['5 nov', '17 nov']].forEach(([one, other]) => assert.ok(Math.abs(gap(later, one, other) - gap(fresh, one, other)) < 1e-9, `${one} and ${other}`));
+});
+
+test('a moment that is new in a section of its own stands as far from the one before it as a first drawing puts them, so its fence keeps clear of the one before', () => {
+  const first = drawn(textOf(['timeline', 'section ottobre', 'a : one']));
+  const text = textOf(['timeline', 'section ottobre', 'a : one', 'section novembre', 'b : two']);
+  const later = drawn(text, first.positions);
+  const fresh = drawn(text);
+  const gap = (drawing) => placeOf(drawing, 'b').x - placeOf(drawing, 'a').x;
+  assert.deepEqual(later.saying, ['new: b, in a provisional place beside a']);
+  assert.ok(Math.abs(gap(later) - gap(fresh)) < 1e-9, `${gap(later)} ${gap(fresh)}`);
+});
+
+test('an event grown longer widens its moment from the middle: its dot stays, the moments on both sides move away keeping the distance they had, at most the usual one, the drawing says the moment is wider, and drawn again nothing moves', () => {
+  const first = drawn(textOf(VERSIONS));
+  const long = '1.2.0, an event said now in many more words';
+  const text = textOf(VERSIONS.map((line) => (line === '3 nov : 1.2.0' ? `3 nov : ${long}` : line)));
+  const grown = drawn(text, first.positions);
+  const [was, now] = [placeOf(first, '3 nov'), placeOf(grown, '3 nov')];
+  assert.deepEqual(grown.saying, [`wider: 3 nov, ${now.width} px so its words fit`]);
+  assert.ok(Math.abs(centre(now) - centre(was)) < 1e-9);
+  const gap = (drawing, one, other) => placeOf(drawing, other).x - (placeOf(drawing, one).x + placeOf(drawing, one).width);
+  const pairs = [['8 ott 2026', '19 ott'], ['19 ott', '3 nov'], ['3 nov', '5 nov'], ['5 nov', '17 nov']];
+  pairs.forEach(([one, other]) => assert.ok(Math.abs(gap(grown, one, other) - gap(first, one, other)) < 1e-9, `${one} and ${other}`));
+  assert.ok(placeOf(grown, '19 ott').x < placeOf(first, '19 ott').x && placeOf(grown, '5 nov').x > placeOf(first, '5 nov').x);
+  const again = drawn(text, grown.positions);
+  assert.deepEqual(again.saying, []);
+  assert.deepEqual(again.drawing.elements, grown.drawing.elements);
+  const [far, farther] = [placeOf(first, '5 nov'), placeOf(first, '17 nov')];
+  const apart = drawn(textOf(VERSIONS), first.positions, moving(['5 nov', far.x + 400, far.y], ['17 nov', farther.x + 400, farther.y]));
+  const away = drawn(text, apart.positions);
+  assert.deepEqual(placeOf(away, '5 nov'), placeOf(apart, '5 nov'), 'a moment far away does not move');
+  assert.ok(Math.abs(gap(away, '19 ott', '3 nov') - gap(first, '19 ott', '3 nov')) < 1e-9);
+});
+
 test('a timeline saves where each moment stands, and a line of another kind, or one that is not a moment, is refused with its number', () => {
   const { positions } = drawn(textOf(VERSIONS));
   assert.deepEqual(positions.map(({ name, kind }) => [name, kind]), ['8 ott 2026', '19 ott', '3 nov', '5 nov', '17 nov'].map((name) => [name, 'moment']));

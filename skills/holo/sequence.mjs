@@ -1,5 +1,5 @@
 // The drawer of a sequenceDiagram block of a holo text: it places the block `sequence-text.mjs` reads and draws it, by the
-// contract at the top of flowchart.mjs. It is drawn by hand with the signs of holo (strada A of the prototype): the
+// contract at the top of drawers.mjs. It is drawn by hand with the signs of holo (strada A of the prototype): the
 // participants side by side at the top, a card for a participant and a person for an actor, a dashed lifeline under each,
 // and below them, one row each, in the order of the text, the messages and the notes.
 //
@@ -8,20 +8,23 @@
 // is the note of holo (a text) in a row of its own: beside the lifeline for right and left, over it for over, between the
 // two for a pair; the lifeline is broken for the row of a note that stands on it.
 //
-// What a participant saves is where it stands, its head's box, like a thing of a flowchart (flowchart-positions.mjs): the
-// lifeline hangs from the middle of the card, or of the figure of a person, the rows start below the highest head, and
-// `--move <participant> <x> <y>` puts its head there, its lifeline and the ends of its messages with it, and stays in the
-// drawings after. A participant new in the text stands beside the one before it, said provisional.
+// A participant is a column (columns.mjs) and saves where it stands, its head's box, and how far apart the words on its
+// right ask its lifeline and the next one to stand: the lifeline hangs from the middle of
+// the card, or of the figure of a person, the rows start below the highest head, and `--move <participant> <x> <y>` puts
+// its head there, its lifeline and the ends of its messages with it, and stays in the drawings after. A participant new
+// in the text stands beside the one before it, on the row of the highest head, said provisional.
 //
 // Each stretch between two lifelines is as wide as the widest of what has to stand in it: the cards on its two sides, the words
-// of a message that starts there, the notes beside it, so no word covers a lifeline or another word; what a --move spoils the
-// page refuses (refusals.mjs: a lifeline over a word).
+// of a message that starts there, the notes beside it, so no word covers a lifeline or another word. Drawn again, a stretch
+// whose words grew, or a head on its sides, new or of other words, and is now narrower than its words and its heads ask,
+// widens and the lifelines on its right move away; the drawing says `wider:` the participant whose head grew, with the width
+// of its head, though no lifeline moves, and the participant on the left of a stretch whose words grew, with the new
+// distance; a stretch none of that changed stays as the drawing
+// before left it, as near as a hand put it; what a --move spoils the page refuses (refusals.mjs: a lifeline over a word).
 
-import { placedBy, readColumnLines } from './columns.mjs';
-import { positionsShifted } from './flowchart-positions.mjs';
+import { columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';
-import { ORIGIN, bounds, footprint } from './layout.mjs';
-import { Refusal } from './refusals.mjs';
+import { bounds, footprint } from './layout.mjs';
 import { SEQUENCE_READS, readSequence } from './sequence-text.mjs';
 
 const HEAD_GAP_X = 30;
@@ -33,9 +36,9 @@ const NOTE_SIZE = 18;
 const NOTE_PAD = 8;
 const NOTE_GAP = 12;
 const TAIL = 28;
-const ALONE = { x: ORIGIN, y: ORIGIN };
-const NOT_SHIFTED = { x: 0, y: 0 };
-const COLUMN_KINDS = ['card', 'person'];
+// How much two distances may differ and be the same: the distances between lifelines drawn again are taken from the places
+// saved, with the error of the sums that put them there.
+const SAME = 1e-6;
 
 // How each arrow of a message is drawn: its line and what stands at its end.
 const LOOKS = {
@@ -58,16 +61,16 @@ function headOf({ text, human }) {
 }
 
 /**
- * What the words of the events ask of the stretches between the lifelines, `{ from, to, least }`: the stretches `from` to `to`
- * (an index of a participant each) together are `least` wide at least.
+ * What the words of the events request of the stretches between the lifelines, each `{ from, to, least }`: the stretches
+ * `from` to `to` (an index of a participant each) together are `least` wide at least.
  */
-function asksOf({ participants, events }) {
+function requestsOf({ participants, events }) {
   const indexOf = (name) => participants.findIndex((participant) => participant.name === name);
   const last = participants.length - 1;
   const stretch = (from, least) => ({ from, to: from + 1, least });
   const around = (index, least) => [...(index < last ? [stretch(index, least)] : []), ...(index > 0 ? [stretch(index - 1, least)] : [])];
-  // By the kind of event: what it asks, from the indexes of the participants it names and the width of its words.
-  const ASKS = {
+  // By the kind of event: what it requests, from the indexes of the participants it names and the width of its words.
+  const REQUESTS = {
     message: ([from, to], width) => [stretch(from < to ? from : from - 1, width + 2 * VERB_PAD)],
     'right of': ([first], width) => (first < last ? [stretch(first, NOTE_GAP + width + NOTE_PAD)] : []),
     'left of': ([first], width) => (first > 0 ? [stretch(first - 1, NOTE_GAP + width + NOTE_PAD)] : []),
@@ -77,35 +80,41 @@ function asksOf({ participants, events }) {
   return events.flatMap((event) => {
     const isMessage = event.kind === 'message';
     const width = measure(isMessage ? verbOf(event) : event.text, isMessage ? ARROW_LABEL_SIZE : NOTE_SIZE).width;
-    return ASKS[isMessage ? 'message' : event.place]((isMessage ? [event.from, event.to] : event.names).map(indexOf), width);
+    return REQUESTS[isMessage ? 'message' : event.place]((isMessage ? [event.from, event.to] : event.names).map(indexOf), width);
   });
 }
 
-/** How far apart the lifelines of `heads` stand, one distance for each neighbouring two, to hold what `read` asks. */
-function gapsOf(read, heads) {
-  const gaps = heads.slice(1).map((head, index) => heads[index].width - heads[index].anchor + head.anchor + HEAD_GAP_X);
-  const asks = asksOf(read);
-  asks.filter(({ from, to }) => to - from === 1).forEach(({ from, least }) => { gaps[from] = Math.max(gaps[from], Math.ceil(least)); });
-  asks.filter(({ from, to }) => to - from > 1).forEach(({ from, to, least }) => {
-    const missing = least - sum(gaps.slice(from, to));
-    for (let index = from; missing > 0 && index < to; index += 1) gaps[index] += Math.ceil(missing / (to - from));
+/** The distances `gaps` between neighbouring lifelines, widened where the words of `read` ask more. */
+function widenedFor(read, gaps) {
+  const widened = [...gaps];
+  const requests = requestsOf(read);
+  requests.filter(({ from, to }) => to - from === 1).forEach(({ from, least }) => { widened[from] = widened[from] + SAME < Math.ceil(least) ? Math.ceil(least) : widened[from]; });
+  requests.filter(({ from, to }) => to - from > 1).forEach(({ from, to, least }) => {
+    const missing = least - sum(widened.slice(from, to));
+    for (let index = from; missing > SAME && index < to; index += 1) widened[index] += Math.ceil(missing / (to - from));
   });
-  return gaps;
+  return widened;
 }
 
-/** Where the lifelines stand, across, when nothing else says: the first head at 0, the others after the gaps. */
-const naturalAnchors = (read, heads) => gapsOf(read, heads).reduce((anchors, gap) => [...anchors, anchors.at(-1) + gap], [heads[0].anchor]);
+/** How far apart the words of `read` alone ask each two neighbouring lifelines to stand. */
+const wordsAsk = (read) => widenedFor(read, read.participants.slice(1).map(() => 0));
 
-/** The anchors `known` (a number, or undefined for a participant that is new) with each new one beside the one before it as `natural` has it, the first beside the one after it. */
-function fillAnchors(known, natural) {
-  const anchors = [...known];
-  anchors.forEach((anchor, index) => {
-    if (anchor === undefined && index > 0 && anchors[index - 1] !== undefined) anchors[index] = anchors[index - 1] + natural[index] - natural[index - 1];
-  });
-  for (let index = anchors.length - 2; index >= 0; index -= 1) {
-    if (anchors[index] === undefined) anchors[index] = anchors[index + 1] - (natural[index + 1] - natural[index]);
-  }
-  return anchors;
+/** Whether a head is not as the drawing before saved it: new, or of another width. */
+const reshaped = (head) => isNew(head) || head.width !== head.saved.width;
+
+/** Whether the words of the stretch on the right of `head` ask more than the drawing before saw. */
+const wordsGrew = (head) => !isNew(head) && head.asks > (head.saved.asks ?? head.asks);
+
+/** Whether the stretch from `left` to the next head `right` is not as the drawing before left it: a head on its sides reshaped, or its words ask more. */
+const stretchGrew = (left, right) => reshaped(left) || reshaped(right) || wordsGrew(left);
+
+/** How far apart the heads `left` and the next one `right` ask their lifelines to stand, so a gap stays between the two. */
+const headsApart = (left, right) => left.width - left.anchor + right.anchor + HEAD_GAP_X;
+
+/** Where the lifelines of `heads` stand, across, when nothing else says: the first head at 0, the others as far apart as the heads and the words ask. */
+function naturalAnchors(read, heads) {
+  const gaps = widenedFor(read, heads.slice(1).map((head, index) => headsApart(heads[index], head)));
+  return gaps.reduce((anchors, gap) => [...anchors, anchors.at(-1) + gap], [heads[0].anchor]);
 }
 
 /** The nearest lifeline from `from` toward `to`, not past `to`: where the first stretch of a message ends. */
@@ -147,79 +156,56 @@ function stretchesOf(top, bottom, cuts) {
 }
 
 /**
- * The block laid out from the participants `columns` (`{ name, head, x, y, ... }`, where each head stands): `{ columns, rows,
+ * The block laid out from the participants `columns` (`{ name, x, y, ... }` and its head, where each head stands): `{ columns, rows,
  * lifelines, box }`, each row a message or a note under the highest head, in the order of the text, and the box the block takes.
  */
 function layOut({ events }, columns) {
-  const anchorOf = (name) => { const column = columns.find((each) => each.name === name); return column.x + column.head.anchor; };
+  const anchorOf = (name) => { const column = columns.find((each) => each.name === name); return column.x + column.anchor; };
   const anchors = columns.map(({ name }) => anchorOf(name));
-  const headsBottom = Math.min(...columns.map(({ y }) => y)) + Math.max(...columns.map(({ head }) => head.height));
+  const headsBottom = Math.min(...columns.map(({ y }) => y)) + Math.max(...columns.map(({ height }) => height));
   const { rows } = events.reduce(({ top, rows: laid }, event) => {
     const row = event.kind === 'message' ? messageRow(event, top, anchorOf, anchors) : noteRow(event, top, anchorOf);
     return { top: row.next, rows: [...laid, row] };
   }, { top: headsBottom + HEAD_GAP_Y, rows: [] });
-  const starts = columns.map(({ y, head }) => y + head.bottom);
+  const starts = columns.map(({ y, bottom }) => y + bottom);
   const bottom = Math.max(...starts, ...rows.map((row) => row.bottom)) + TAIL;
   const lifelines = columns.map((column, index) => {
     const x = anchors[index];
     const cuts = rows.filter(({ cut }) => cut !== undefined && x > cut.across[0] && x < cut.across[1]).map(({ cut }) => cut.down);
     return { name: column.name, placed: column.placed, x, stretches: stretchesOf(starts[index], bottom, cuts) };
   });
-  const heads = columns.map(({ x, y, head }) => ({ x, y, width: head.width, height: head.height }));
+  const heads = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
   const lifelineBoxes = lifelines.flatMap(({ x, stretches }) => stretches.map(([from, to]) => ({ x, y: from, width: 0, height: to - from })));
   return { columns, rows, lifelines, box: bounds([...heads, ...lifelineBoxes, ...rows.flatMap(({ boxes }) => boxes)]) };
 }
 
+// The participants as columns (columns.mjs): each a head, the stretches between their lifelines as wide as their words ask.
+const PARTICIPANTS = {
+  column: 'participant',
+  unbent: 'a sequence draws its messages straight between the lifelines',
+  kinds: ['card', 'person'],
+  saves: 'a sequence saves where each participant stands, a card or a person',
+  columnsOf: (read) => {
+    const asks = wordsAsk(read);
+    return read.participants.map((participant, index) => ({ name: participant.name, ...headOf(participant), asks: asks[index] }));
+  },
+  naturalLefts: (read, columns) => naturalAnchors(read, columns).map((anchor, index) => anchor - columns[index].anchor),
+  leftIn: (column, box) => box.x,
+  rowOfNew: (above, highest) => highest,
+  roomOf: (read, { columns, gaps }) => {
+    const reshapedBeside = (index) => reshaped(columns[index]) || reshaped(columns[index + 1]);
+    const widened = widenedFor(read, gaps.map((gap, index) => (reshapedBeside(index) ? Math.max(gap, headsApart(columns[index], columns[index + 1])) : gap)));
+    const least = gaps.map((gap, index) => (stretchGrew(columns[index], columns[index + 1]) ? widened[index] : gap));
+    const headSaid = (column) => (!isNew(column) && column.width > column.saved.width ? [`wider: ${column.name}, ${column.width} px so its words fit`] : []);
+    const stretchSaid = (index) => (wordsGrew(columns[index]) && least[index] > gaps[index] ? [`wider: ${columns[index].name}, ${least[index]} px so its words fit`] : []);
+    return { least, fixed: columns.map(() => true), said: columns.flatMap((column, index) => [...headSaid(column), ...stretchSaid(index)]) };
+  },
+  layOut,
+};
 
-/** Throws the Refusal of a hand a sequence does not take: a bend (its messages are straight) and a size for a participant. */
-function assertHandsTaken({ moves, bends }) {
-  const sized = moves.find(({ size }) => size.length > 0);
-  if (bends.length > 0) throw new Refusal('draw.mjs did not bend anything: a sequence draws its messages straight between the lifelines');
-  if (sized !== undefined) throw new Refusal(`draw.mjs did not move anything: "${sized.name}" is a participant: it takes x and y`);
-}
-
-/** The columns as the drawing before stood them (`saved`, as `readPositions` gives it, already shifted); each new one beside the one before it. */
-function savedColumns(read, heads, saved) {
-  const boxes = read.participants.map(({ name }) => saved.boxes.get(name));
-  const top = Math.min(...boxes.filter((box) => box !== undefined).map(({ y }) => y));
-  const anchors = fillAnchors(boxes.map((box, index) => box && box.x + heads[index].anchor), naturalAnchors(read, heads));
-  return read.participants.map(({ name }, index) => ({ name, head: heads[index], x: anchors[index] - heads[index].anchor, y: boxes[index]?.y ?? top, saved: boxes[index] !== undefined }));
-}
-
-/** The columns where the text alone puts them, the box of the block with its top left corner at `corner`. */
-function firstColumns(read, heads, corner) {
-  const anchors = naturalAnchors(read, heads);
-  const local = read.participants.map(({ name }, index) => ({ name, head: heads[index], x: anchors[index] - heads[index].anchor, y: 0, saved: false }));
-  const { box } = layOut(read, local);
-  return local.map((column) => ({ ...column, x: column.x + corner.x - box.x, y: column.y + corner.y - box.y }));
-}
-
-/**
- * The block `read` (as `readSequence` gives it) placed on the page, by the contract at the top of flowchart.mjs: the participants
- * where the drawing before (`before`, as `readPositions` gives it) put them as far `shift` as the page asks, the new ones beside the
- * one before; else, with no participant saved, as the text puts them with the top left corner of the block where the page saw it (`stood`)
- * or at `at`; then moved by each of the `moves` of the hands, in order. `{ columns, rows, lifelines, box, beneathTitle, said }`:
- * the title of the block stands on the corner of its box, with no label.
- */
-function placeSequence(read, { before, stood, shift = NOT_SHIFTED, at = ALONE, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false }) {
-  assertHandsTaken({ moves, bends });
-  const heads = read.participants.map(headOf);
-  const saved = before === undefined ? undefined : positionsShifted(before, shift);
-  const standing = saved !== undefined && read.participants.some(({ name }) => saved.boxes.has(name));
-  const corner = stood === undefined ? at : { x: stood.x + shift.x, y: stood.y + shift.y };
-  const starting = standing ? savedColumns(read, heads, saved) : firstColumns(read, heads, corner);
-  const handed = handsElsewhere || movedBy !== undefined || moves.length > 0;
-  const columns = moves.reduce((placed, { name, x, y }) => placed.map((column) => (column.name === name ? { ...column, x, y } : column)), starting)
-    .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, handed, saved: column.saved }) }));
-  const said = standing ? columns.flatMap(({ name, saved: kept }, index) => (kept ? []
-    : [`new: ${name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`])) : [];
-  const laid = layOut(read, columns);
-  return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said };
-}
-
-/** The sequence placed by `placeSequence` drawn on `page`: the positions of its participants, what it says, and no crossing it has been told of. */
+/** The sequence placed by `placeColumns` drawn on `page`: the positions of its participants, what it says, and no crossing it has been told of. */
 function drawSequence({ columns, rows, lifelines, said }, page) {
-  columns.forEach(({ name, head, x, y, placed }) => head.drawAt(page, x, y, { name, fence: null, placed }));
+  columns.forEach(({ name, drawAt, x, y, placed }) => drawAt(page, x, y, { name, fence: null, placed }));
   lifelines.forEach(({ name, placed, x, stretches }) => stretches.forEach(([from, to]) => page.lifeline(x, from, to, { name, placed })));
   rows.forEach(({ event, verb, box }) => (event.kind === 'message'
     ? page.text(verb.x, verb.y, verb.text, { size: ARROW_LABEL_SIZE })
@@ -227,22 +213,15 @@ function drawSequence({ columns, rows, lifelines, said }, page) {
   page.arrows(rows.filter(({ event }) => event.kind === 'message').map(({ event, from, to, y }) => ({
     from: [from, y], to: [to, y], bends: [[(from + to) / 2, y]], ...LOOKS[event.arrow], joins: { from: event.from, to: event.to, label: event.text },
   })));
-  return {
-    positions: columns.map(({ name, head, x, y }) => ({ name, kind: head.kind, x, y, width: head.width, height: head.height })),
-    saying: said,
-    seen: [],
-  };
+  return { positions: columnLines(columns), saying: said, seen: [] };
 }
 
-/** The positions saved of a sequence, `{ positions, problems }` as `readPositionLines` gives them, but for the lines that are not of a participant. */
-const readParticipantLines = (lines, named) => readColumnLines(lines, named, { kinds: COLUMN_KINDS, saved: 'a sequence saves where each participant stands, a card or a person' });
-
-/** The drawer of a sequenceDiagram block, by the contract at the top of flowchart.mjs. */
+/** The drawer of a sequenceDiagram block, by the contract at the top of drawers.mjs. */
 export const sequenceDrawer = {
   reads: SEQUENCE_READS,
   read: readSequence,
   names: ({ participants }) => participants.map(({ name }) => name),
-  readPositions: readParticipantLines,
-  place: placeSequence,
+  readPositions: (lines, named) => readColumnLines(lines, named, PARTICIPANTS),
+  place: (read, options) => placeColumns(PARTICIPANTS, read, options),
   draw: drawSequence,
 };
