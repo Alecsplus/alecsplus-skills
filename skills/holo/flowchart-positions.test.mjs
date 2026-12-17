@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { legendFootprint, placeThings } from './layout.mjs';
-import { Refusal } from './refusals.mjs';
+import { lineProblem } from './positions.mjs';
 import { readZone, withZone } from './zone.mjs';
 
 const textOf = (...block) => readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`).blocks[0].diagram;
@@ -11,12 +11,16 @@ const linesOf = (...placed) => positionLines(positionsOf(...placed));
 // The lines as the zone of holo writes them, one line of JSON each.
 const written = (lines, kind) => lines.filter((line) => line.kind === kind).map((line) => JSON.stringify(line));
 // The lines `lines` saved in the zone of holo and read back from it by the command, then by the flowchart.
-const readBack = (lines) => readPositionLines(readZone(withZone('', '<svg/>', lines), 'topic.holo.md').zone.lines, (problems) => assert.deepEqual(problems, []));
-// The problems the flowchart finds in `lines`, one object each, given to the refusal of the command.
+function readBack(lines) {
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', lines), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  assert.deepEqual(problems, []);
+  return positions;
+}
+// The problems the flowchart finds in `lines`, one object each, as the command says them: then it reads no position.
 function problemsOf(...lines) {
-  let given;
-  assert.throws(() => readPositionLines(lines, (problems) => { given = problems; throw new Refusal('refused'); }), Refusal);
-  return given;
+  const { positions, problems } = readPositionLines(lines);
+  assert.equal(positions, undefined);
+  return problems.map(({ index, problem }) => lineProblem(index + 1, problem));
 }
 
 test('every thing of the text is written with its name, kind and box, height included, a legend with its entries, and read back as written', () => {

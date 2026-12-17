@@ -1,13 +1,13 @@
 // The case of a launch of draw.mjs, decided in one place before anything is drawn, from what lies beside the text: its
 // zone of holo (zone.mjs), the SVG beside it, the text itself and the hands of the command (`--move`, `--bend`). Each case
-// says where the lines of the positions of the drawing before come from, and how a drawer that finds some it cannot read
-// refuses them (by naming that place), what the command prints first, and whether it writes the drawing.
+// says where the lines of the positions of the drawing before come from, and how the lines that do not read are refused
+// (by naming that place), what the command prints first, and whether it writes the drawing.
 
 import { assertSvgPositionsRead, readSvgPositions } from './positions.mjs';
 import { assertZoneReads, isZoneOfText } from './zone.mjs';
 
 const drawn = ({ svgPath }) => [svgPath];
-const fromZone = ({ zone, textPath }) => ({ before: zone.lines, refuseBefore: (problems) => assertZoneReads(textPath, problems), saves: true });
+const fromZone = ({ zone, textPath }) => ({ before: { lines: zone.lines, problems: zone.problems }, refuseBefore: (problems) => assertZoneReads(textPath, problems), saves: true });
 
 const LAUNCHES = {
   // Neither a zone nor an SVG: the text is drawn for the first time.
@@ -36,10 +36,11 @@ function kindOf({ zone, svg, text, hands }) {
  * The launch of the text `text` (as `readZone` gives it) at `textPath`, whose zone is `zone` (as `readZone` gives it),
  * beside the SVG `svg` at `svgPath` (undefined when there is none), with `hands` true when the command carries a `--move`
  * or a `--bend`: `{ before, refuseBefore, saves, opening }`. `before` is the lines of the positions the drawing is made
- * again from, undefined at a first drawing; `refuseBefore` what refuses those lines by naming where they were read, for
- * the drawer; `saves` whether the text and the SVG are written; `opening` the lines the command prints first, the path of
- * the SVG among them.
- * Throws a Refusal when the SVG beside a text with no zone carries no readable positions.
+ * again from, `{ lines, problems }` as `readJsonLines` (positions.mjs) gives them, undefined at a first drawing;
+ * `refuseBefore` what throws the Refusal of the problems of those lines, each `line N of the positions: …`, by naming
+ * where they were read, when there is any; `saves` whether the text and the SVG are written; `opening` the lines the
+ * command prints first, the path of the SVG among them.
+ * Throws a Refusal when the SVG beside a text with no zone carries no positions draw.mjs reads.
  */
 export function launchOf({ zone, svg, svgPath, textPath, text, hands }) {
   return LAUNCHES[kindOf({ zone, svg, text, hands })]({ zone, svg, svgPath, textPath });

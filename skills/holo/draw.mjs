@@ -1,22 +1,23 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
-// [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and has its block drawn by the drawer of
-// its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions of the drawing before
-// (launches.mjs: the zone of holo at the bottom of the text, or once the SVG of a holo drawn before the zone), with each
-// --move and --bend given, in order: what each does is the drawer's (flowchart.mjs). Then it writes in the text its zone
+// [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and has its page drawn (blocks.mjs), each
+// block by the drawer of its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions
+// of the drawing before (launches.mjs: the zone of holo at the bottom of the text, or once the SVG of a holo drawn before
+// the zone), with each --move and --bend given, in order: what each does is the drawer's (flowchart.mjs); on a page of
+// more blocks each names a thing `<title>.<name>`, or by its name alone when one block alone has it. Then it writes in the text its zone
 // (zone.mjs), with the lines of the positions the drawer gives, beside the text `<name>.svg`, only the drawing,
 // `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
 // left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there and no hand
-// is given, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines the drawer says
-// (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
+// is given, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
+// block after block (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
 // and its sources.
 // A text holo does not read, a zone that does not read, a drawing that fails a measure, or an SVG beside a text with no
 // zone that does not carry readable positions is refused with every problem listed; nothing is written, the SVG nor the text.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { drawPage } from './blocks.mjs';
 import { holo, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { isLaunchedAsCommand } from './command.mjs';
-import { drawerFor } from './drawers.mjs';
 import { launchOf } from './launches.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { Refusal, assertNoProblems } from './refusals.mjs';
@@ -29,11 +30,10 @@ function draw({ textPath, png, excalidraw, moves, bends }) {
   const { text, zone } = readZone(readFileSync(textPath, 'utf8'), textPath);
   const read = readHoloText(text);
   assertNoProblems(svgPath, writtenIn, read.problems);
-  const [{ type, diagram }] = read.blocks;
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
   const svg = existsSync(svgPath) ? readFileSync(svgPath, 'utf8') : undefined;
   const { before, refuseBefore, saves, opening } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
-  const { drawing, positions, saying } = drawerFor(type).draw(diagram, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
+  const { drawing, positions, saying } = drawPage(read, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
   const rendered = renderSvg(drawing);
   if (saves) {
     // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, drawn again

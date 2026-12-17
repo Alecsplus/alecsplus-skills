@@ -1,7 +1,7 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
 // A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
 // a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
-// { nameBox } (the box its name is written in),
+// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, box },
 // a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
@@ -13,7 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { fencesAround } from './fences.mjs';
-import { contains, crossesBorder, crossingsAmong, overlaps } from './strokes.mjs';
+import { contains, crossesBorder, crossingsAmong, overlaps, passingOver } from './strokes.mjs';
 
 const ARROW_REACH = 12;
 
@@ -25,13 +25,14 @@ const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
 const ofKind = (marks, ...kinds) => marks.filter((mark) => kinds.includes(mark.kind));
 
 // Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
-// (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork).
+// (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on the title of a block
+// nowhere (it names the block, not a thing an arrow joins).
 const reachesArea = ({ box }, point) => holds(grown(box, ARROW_REACH), point);
 const reachesBorder = ({ box }, point) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point);
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
   card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
-  fence: reachesBorder, line: reachesEnd, arrow: reachesEnd,
+  fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false,
 };
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
@@ -68,6 +69,21 @@ function arrowsPointingAtNothing({ marks }) {
 }
 
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
+
+// The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
+// a mark over a mark of another, refused as two cards that overlap. What a script drew names nothing, so its arrows are
+// judged by no one.
+function coveredTitles({ marks }) {
+  const titles = ofKind(marks, 'title');
+  const boxed = ofKind(marks, 'card', 'slot', 'person', 'claude', 'text', 'fence');
+  const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined);
+  const passesOver = (title) => (arrow) => passingOver(arrow.line)(title.box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, title.box));
+  return titles.flatMap((title, index) => [
+    ...[...titles.slice(index + 1), ...boxed].filter((other) => overlaps(title.box, other.box))
+      .map((other) => ({ problem: `title "${title.name}" and ${other.kind} "${other.name}" overlap`, marks: [title, other] })),
+    ...arrows.filter(passesOver(title)).map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title] })),
+  ]);
+}
 
 
 // The label of an arrow of a text by the arrow it belongs to: the names of the two things it joins and its words.
@@ -184,6 +200,7 @@ const CHECKS = [
   [cardsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
   [arrowsOverThings, ['said', 'placed']],
+  [coveredTitles, ['placed']],
   [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
 ];
 

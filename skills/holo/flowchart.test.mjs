@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawText, drawingOf } from './flowchart.mjs';
+import { drawText, drawingOf, flowchartDrawer } from './flowchart.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
@@ -137,8 +137,11 @@ test('the drawing of a valid text passes every measure at the first go, what its
 });
 
 // The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
-const savedAndReadBack = (positions) => readPositionLines(readZone(withZone('', '<svg/>', positionLines(positions)), 'topic.holo.md').zone.lines,
-  (problems) => assert.deepEqual(problems, []));
+function savedAndReadBack(saved) {
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(saved)), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  assert.deepEqual(problems, []);
+  return positions;
+}
 
 test('a text drawn again from the positions its SVG carries gives back the first drawing: no thing loses its place', () => {
   for (let seed = 1; seed <= 1000; seed += 1) {
@@ -291,4 +294,13 @@ test('a fence moved by hand takes along the bends of the arrows with both ends i
   const nested = bentWithin('subgraph G["outer"]', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'B["Mongo document"]', 'end', 'end', 'A --> B');
   assert.deepEqual(bendsBetween(movedBy(nested, 'G', [-30, 90]), 'A', 'B'), [[370, 150]]);
   assert.deepEqual(bendsBetween(movedBy(nested, 'A', [0, 10]), 'A', 'B'), [[400, 60]]);
+});
+
+test('the box a placed flowchart takes holds its legend and its bends', () => {
+  const read = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'q["peach: the shop"]:::legend', 'A --> B'));
+  const { diagram } = read.blocks[0];
+  const newPage = newPageOf(read);
+  const hands = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
+  const placed = flowchartDrawer.place(diagram, { hands, newPage });
+  assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
 });
