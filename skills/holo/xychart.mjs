@@ -107,14 +107,15 @@ function layOut({ title, xTitle, yTitle, categories, range, bar, line }) {
 /**
  * The chart `read` (as `readXychart` gives it) placed on the page, by the contract at the top of flowchart.mjs: where the
  * drawing before stood it (`stood`, the box the page saved) as far `shift` as the page asks, else with its top left corner
- * `at`; `{ parts, offset, box }`, what `layOut` gives, how far from its layout it is drawn and the box it takes on the page.
+ * `at`; `{ parts, offset, box, beneathTitle }`, what `layOut` gives, how far from its layout it is drawn, the box it takes on
+ * the page and what the title of the block stands on: the corner of that box, with no label.
  */
 function placeXychart(read, { stood, shift = NOT_SHIFTED, at = ALONE }) {
   const parts = layOut(read);
   const around = bounds(parts.map(({ box }) => box));
   const base = stood ?? at;
   const corner = { x: base.x + shift.x, y: base.y + shift.y };
-  return { parts, offset: { x: corner.x - around.x, y: corner.y - around.y }, box: { ...corner, width: around.width, height: around.height } };
+  return { parts, offset: { x: corner.x - around.x, y: corner.y - around.y }, box: { ...corner, width: around.width, height: around.height }, beneathTitle: { ...corner, labels: [] } };
 }
 
 /** The chart placed by `placeXychart` drawn on `page`: it gives no position, says nothing and passes over nothing. */

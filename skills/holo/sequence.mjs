@@ -198,7 +198,8 @@ function firstColumns(read, heads, corner) {
  * The block `read` (as `readSequence` gives it) placed on the page, by the contract at the top of flowchart.mjs: the participants
  * where the drawing before (`before`, as `readPositions` gives it) put them as far `shift` as the page asks, the new ones beside the
  * one before; else, with no participant saved, as the text puts them with the top left corner of the block where the page saw it (`stood`)
- * or at `at`; then moved by each of the `moves` of the hands, in order. `{ columns, rows, lifelines, box, said }`.
+ * or at `at`; then moved by each of the `moves` of the hands, in order. `{ columns, rows, lifelines, box, beneathTitle, said }`:
+ * the title of the block stands on the corner of its box, with no label.
  */
 function placeSequence(read, { before, stood, shift = NOT_SHIFTED, at = ALONE, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false }) {
   assertHandsTaken({ moves, bends });
@@ -212,7 +213,8 @@ function placeSequence(read, { before, stood, shift = NOT_SHIFTED, at = ALONE, h
     .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, handed, saved: column.saved }) }));
   const said = standing ? columns.flatMap(({ name, saved: kept }, index) => (kept ? []
     : [`new: ${name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`])) : [];
-  return { ...layOut(read, columns), said };
+  const laid = layOut(read, columns);
+  return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said };
 }
 
 /** The sequence placed by `placeSequence` drawn on `page`: the positions of its participants, what it says, and no crossing it has been told of. */

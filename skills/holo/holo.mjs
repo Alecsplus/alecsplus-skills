@@ -81,6 +81,9 @@ export function fenceLabelBox(label) {
 /** The room `page.blockTitle` takes above a block for its `title`: as tall as its words, and the gap below them. */
 export const blockTitleRoom = (title) => measure(title, BLOCK_TITLE_SIZE).height + BLOCK_TITLE_GAP;
 
+/** The box of the room `page.blockTitle` takes for its `title` above a block whose top left corner is (x, y). */
+export const blockTitleBox = (title, x, y) => ({ x, y: y - blockTitleRoom(title), width: measure(title, BLOCK_TITLE_SIZE).width, height: blockTitleRoom(title) });
+
 const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
 
@@ -309,6 +312,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
   }
 
+  /** The boxes where the labels of the arrows drawn on the page stand. */
+  const arrowLabels = () => marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
+
   /**
    * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
    * drawn-line.mjs, in the order it prefers them), the first that covers no thing an arrow may not pass over, no name of a
@@ -319,8 +325,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function labelPlace(path, content, passing) {
     const places = labelBoxes(path, measure(content, ARROW_LABEL_SIZE));
-    const labels = marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
-    const around = { things: marks, labels, passing };
+    const around = { things: marks, labels: arrowLabels(), passing };
     return places.find((place) => !covers(place, around)) ?? places.find((place) => !coversWritten(place, around)) ?? places[0];
   }
 
@@ -415,5 +420,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, arrowLabels, drawingFor, save };
 }
