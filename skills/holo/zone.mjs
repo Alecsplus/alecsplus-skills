@@ -19,6 +19,7 @@ const CLOSING = '-->';
 const ZONE = new RegExp(`\\n${OPENING.replace(/[.]/g, '\\.')}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
 
 const imprintOf = (written) => createHash('sha256').update(written).digest('hex');
+const drawnImprintOf = (text) => imprintOf(drawnPartOf(text));
 // In a line of JSON a `>` stands only inside a string, where \u003e is the same character to JSON.parse: so no line
 // closes the comment of the zone before its end, whatever words a label or a name holds.
 const zoneSafe = (line) => line.replace(/>/g, '\\u003e');
@@ -66,8 +67,13 @@ export function readZone(markdown, textPath) {
     : { text: markdown.slice(0, found.index) + markdown.slice(found.index + found[0].length), zone: zoneOf(found[1].split('\n'), textPath) };
 }
 
+/** Whether the zone `zone` (as `readZone` gives it) was written for the head and the blocks of the text `text` (as `readZone` gives it), whatever its prose says. */
+export function isZoneOfText(zone, text) {
+  return zone.drawn === drawnImprintOf(text);
+}
+
 /** The text `text` (as `readZone` gives it) with, at the bottom, the zone of the SVG `svg` drawn from it and of the lines of its positions `lines`. */
 export function withZone(text, svg, lines) {
-  const imprints = JSON.stringify({ drawn: imprintOf(drawnPartOf(text)), svg: imprintOf(svg) });
+  const imprints = JSON.stringify({ drawn: drawnImprintOf(text), svg: imprintOf(svg) });
   return `${text}\n${[OPENING, imprints, ...lines.map((line) => zoneSafe(JSON.stringify(line))), CLOSING].join('\n')}\n`;
 }

@@ -1,27 +1,46 @@
 // The case of a launch of draw.mjs, decided in one place before anything is drawn, from what lies beside the text: its
-// zone of holo (zone.mjs) and the SVG beside it. Each case says where the lines of the positions of the drawing before
-// come from, and how a drawer that finds some it cannot read refuses them: by naming that place.
+// zone of holo (zone.mjs), the SVG beside it, the text itself and the hands of the command (`--move`, `--bend`). Each case
+// says where the lines of the positions of the drawing before come from, and how a drawer that finds some it cannot read
+// refuses them (by naming that place), what the command prints first, and whether it writes the drawing.
 
 import { assertSvgPositionsRead, readSvgPositions } from './positions.mjs';
-import { assertZoneReads } from './zone.mjs';
+import { assertZoneReads, isZoneOfText } from './zone.mjs';
+
+const drawn = ({ svgPath }) => [svgPath];
+const fromZone = ({ zone, textPath }) => ({ before: zone.lines, refuseBefore: (problems) => assertZoneReads(textPath, problems), saves: true });
 
 const LAUNCHES = {
   // Neither a zone nor an SVG: the text is drawn for the first time.
-  first: () => ({ before: undefined, refuseBefore: undefined }),
+  first: (launch) => ({ before: undefined, refuseBefore: undefined, saves: true, opening: drawn(launch) }),
   // An SVG and no zone: a holo drawn before the zone, whose positions are read once from its SVG; an SVG that carries
   // none, which holo did not draw, is refused.
-  migrated: ({ svg, svgPath }) => ({ before: readSvgPositions(svg, svgPath), refuseBefore: (problems) => assertSvgPositionsRead(svgPath, problems) }),
-  // A zone: the text is drawn again from its positions, with or without the SVG beside it.
-  again: ({ zone, textPath }) => ({ before: zone.lines, refuseBefore: (problems) => assertZoneReads(textPath, problems) }),
+  migrated: (launch) => ({ before: readSvgPositions(launch.svg, launch.svgPath), refuseBefore: (problems) => assertSvgPositionsRead(launch.svgPath, problems), saves: true, opening: drawn(launch) }),
+  // A zone of the text as it is now: drawn again from its positions, with the hands of the command, or because the SVG beside it is gone.
+  again: (launch) => ({ ...fromZone(launch), opening: drawn(launch) }),
+  // A zone of another text: drawn again from its positions, and the command says the text was ahead of the drawing.
+  changed: (launch) => ({ ...fromZone(launch), opening: [`the text had changed since ${launch.svgPath} was drawn: drawn again`, ...drawn(launch)] }),
+  // A zone of the text as it is now, its SVG beside it and no hand: nothing to write, the command says so.
+  unchanged: (launch) => ({ ...fromZone(launch), saves: false, opening: [`unchanged: ${launch.svgPath}`] }),
 };
 
+/** The case of the launch: the name of one of `LAUNCHES`. */
+function kindOf({ zone, svg, text, hands }) {
+  const hasZone = zone !== undefined;
+  const hasSvg = svg !== undefined;
+  const textAhead = hasZone && !isZoneOfText(zone, text);
+  const nothingToDo = hasSvg && !hands;
+  return hasZone ? (textAhead ? 'changed' : nothingToDo ? 'unchanged' : 'again') : hasSvg ? 'migrated' : 'first';
+}
+
 /**
- * The launch of the text at `textPath`, whose zone is `zone` (as `readZone` gives it), beside the SVG `svg` at `svgPath`
- * (undefined when there is none): `{ before, refuseBefore }`, the lines of the positions the drawing is made again from,
- * undefined at a first drawing, and what refuses those lines by naming where they were read, for the drawer.
+ * The launch of the text `text` (as `readZone` gives it) at `textPath`, whose zone is `zone` (as `readZone` gives it),
+ * beside the SVG `svg` at `svgPath` (undefined when there is none), with `hands` true when the command carries a `--move`
+ * or a `--bend`: `{ before, refuseBefore, saves, opening }`. `before` is the lines of the positions the drawing is made
+ * again from, undefined at a first drawing; `refuseBefore` what refuses those lines by naming where they were read, for
+ * the drawer; `saves` whether the text and the SVG are written; `opening` the lines the command prints first, the path of
+ * the SVG among them.
  * Throws a Refusal when the SVG beside a text with no zone carries no readable positions.
  */
-export function launchOf({ zone, svg, svgPath, textPath }) {
-  const kind = zone !== undefined ? 'again' : svg !== undefined ? 'migrated' : 'first';
-  return LAUNCHES[kind]({ zone, svg, svgPath, textPath });
+export function launchOf({ zone, svg, svgPath, textPath, text, hands }) {
+  return LAUNCHES[kindOf({ zone, svg, text, hands })]({ zone, svg, svgPath, textPath });
 }
