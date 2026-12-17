@@ -18,6 +18,8 @@ const DASHED_GRAY = '#9a9a9a';
 const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
 const FENCE_LABEL_SIZE = 16;
+const BLOCK_TITLE_SIZE = 15;
+const BLOCK_TITLE_GAP = 10;
 /** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
 const ARROW_COLOR = '#f2f2f2';
 export const ARROW_LABEL_SIZE = 14;
@@ -62,6 +64,9 @@ export function fenceLabelBox(label) {
   const [x, y] = fenceLabelAt(0, 0);
   return { x, y, ...measure(label, FENCE_LABEL_SIZE) };
 }
+
+/** The room `page.blockTitle` takes above a block for its `title`: as tall as its words, and the gap below them. */
+export const blockTitleRoom = (title) => measure(title, BLOCK_TITLE_SIZE).height + BLOCK_TITLE_GAP;
 
 const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
@@ -280,6 +285,16 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return cursor - y - 12;
   }
 
+  /**
+   * The title of a block of a page of more blocks, written small above the block, whose top left corner is (x, y): it
+   * takes `blockTitleRoom(title)` there. Marked as `title`, so the measure sees what of another block stands over it.
+   */
+  function blockTitle(x, y, title) {
+    const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
+    marks.push({ kind: 'title', name: title, box: boxOf(written) });
+    return written;
+  }
+
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
@@ -302,5 +317,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, legend, crossings, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, legend, blockTitle, crossings, drawingFor, save };
 }

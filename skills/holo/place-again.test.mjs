@@ -16,8 +16,11 @@ const textOf = (...block) => {
   return read.blocks[0].diagram;
 };
 // The positions a drawing of `text` carries, as the flowchart reads them back from the zone of holo.
-const drawnBefore = (text, places = placeThings(text)) => readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things))), 'topic.holo.md').zone.lines,
-  (problems) => assert.deepEqual(problems, []));
+function drawnBefore(text, places = placeThings(text)) {
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things))), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  assert.deepEqual(problems, []);
+  return positions;
+}
 const bottom = ({ y, height }) => y + height;
 const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;

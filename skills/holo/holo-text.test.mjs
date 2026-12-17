@@ -101,11 +101,59 @@ test('the block is one flowchart from top to bottom', () => {
   assert.match(readHoloText('```mermaid\nflowchart LR\nA["x"]\n```\n').problems[0], /^line 2: the block starts with "flowchart TB"/);
 });
 
-test('the text has exactly one block', () => {
+test('the text has a block at least, and each block closes', () => {
   assert.deepEqual(readHoloText('Says: x\n').problems, ['no ```mermaid block: the drawing is written in one']);
-  const two = '```mermaid\nflowchart TB\nA["x"]\n```\n\n```mermaid\nflowchart TB\nB["y"]\n```\n';
-  assert.deepEqual(readHoloText(two).problems, ['line 6: a second mermaid block: one text draws one holo, a second idea is a second text (ONE_HOLO)']);
   assert.deepEqual(readHoloText('```mermaid\nflowchart TB\nA["x"]\n').problems, ['line 1: the mermaid block has no closing ```']);
+});
+
+// A text of the blocks `blocks`, each the lines inside it, with prose between them.
+const pageOf = (...blocks) => ['Says: the strada of a ticket', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose between the blocks, not drawn.', ''])].join('\n');
+
+test('every block of the text is read, in its order, with its title, its type and its line; with more blocks its names are its title and the name', () => {
+  const { says, sources, blocks, problems } = readHoloText(pageOf(
+    ['---', 'title: la strada', '---', 'flowchart TB', 'subgraph F["the forge"]', 'A["ticket"]', 'end', 'B["piece"]', 'A --> B'],
+    ['---', 'title: quanto aspetti', '---', 'flowchart TB', 'A["one week"]'],
+  ));
+  assert.deepEqual(problems, []);
+  assert.equal(says, 'the strada of a ticket');
+  assert.deepEqual(sources, ['SKILL.md:9']);
+  assert.deepEqual(blocks.map(({ title, type, line }) => ({ title, type, line })), [
+    { title: 'la strada', type: 'flowchart', line: 6 },
+    { title: 'quanto aspetti', type: 'flowchart', line: 20 },
+  ]);
+  const [{ diagram: strada }, { diagram: wait }] = blocks;
+  assert.deepEqual(strada.things.map(({ name, parent }) => [name, parent]), [['la strada.F', null], ['la strada.A', 'la strada.F'], ['la strada.B', null]]);
+  assert.deepEqual(strada.arrows.map(({ from, to }) => [from, to]), [['la strada.A', 'la strada.B']]);
+  assert.deepEqual(wait.things.map(({ name }) => name), ['quanto aspetti.A']);
+});
+
+test('with one block a title is read and the names are as written', () => {
+  const { blocks: [{ title, diagram }], problems } = readHoloText(pageOf(['---', 'title: la strada', '---', 'flowchart TB', 'A["ticket"]']));
+  assert.deepEqual(problems, []);
+  assert.equal(title, 'la strada');
+  assert.deepEqual(diagram.things.map(({ name }) => name), ['A']);
+});
+
+test('the frontmatter is read for its title only: any other line in it, and a frontmatter that does not close, is a problem with its line', () => {
+  assert.deepEqual(readHoloText(pageOf(['---', 'title: la strada', 'config:', '  look: handDrawn', '---', 'flowchart TB', 'A["x"]'])).problems, [
+    'line 9: holo does not read "config:" in the frontmatter: it reads the title',
+    'line 10: holo does not read "look: handDrawn" in the frontmatter: it reads the title',
+  ]);
+  assert.deepEqual(readHoloText(pageOf(['---', 'title: la strada', 'flowchart TB', 'A["x"]'])).problems, ['line 7: the frontmatter has no closing "---"']);
+});
+
+test('with more blocks each has a title of its own: a missing or a repeated one is a problem on the line of its block', () => {
+  assert.deepEqual(readHoloText(pageOf(['flowchart TB', 'A["x"]'], ['---', 'title: b', '---', 'flowchart TB', 'A["y"]'], ['---', 'title: b', '---', 'flowchart TB', 'C["z"]'])).problems, [
+    'line 6: a page of more blocks names each by its title, in a frontmatter that opens the block: ---, title: …, ---',
+    'line 23: "b" is also the title of the block at line 13: one title, one block',
+  ]);
+});
+
+test('a block of a type holo does not draw is a problem with its line and its type, also alone; a problem in a block says its words as written', () => {
+  assert.deepEqual(readHoloText(pageOf(['sequenceDiagram', 'A->>B: hello'])).problems, ['line 7: holo does not draw "sequenceDiagram": it draws flowchart']);
+  assert.deepEqual(readHoloText(pageOf([])).problems, ['line 6: the block is empty: holo draws flowchart']);
+  assert.deepEqual(readHoloText(pageOf(['---', 'title: a', '---', 'flowchart TB', 'A["x"]'], ['---', 'title: b', '---', 'flowchart TB', 'B["y"]', 'B --> C'])).problems,
+    ['line 22: the arrow names "C", which no thing declares']);
 });
 
 test('subgraphs open and close in pairs', () => {

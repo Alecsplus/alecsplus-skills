@@ -46,19 +46,23 @@ export function assertZoneReads(textPath, problems) {
   }
 }
 
-/** What the lines inside a zone say, `{ drawn, svg, lines }`; a Refusal naming `textPath` when they do not read. */
+/**
+ * What the lines inside a zone say, `{ drawn, svg, lines, problems }`; a Refusal naming `textPath` when its imprints do
+ * not read, listing the lines that do not either.
+ */
 function zoneOf([first, ...written], textPath) {
   const imprints = imprintsIn(first);
   const { lines, problems } = readJsonLines(written);
-  assertZoneReads(textPath, [...(imprints === undefined ? ['its first line is not the imprints draw.mjs writes'] : []), ...problems]);
-  return { ...imprints, lines };
+  assertZoneReads(textPath, imprints === undefined ? ['its first line is not the imprints draw.mjs writes', ...problems] : []);
+  return { ...imprints, lines, problems };
 }
 
 /**
  * The holo text `markdown` (at `textPath`, named in refusals) as `{ text, zone }`: `text` all of it but its zone, byte for
- * byte, and `zone` undefined when it has none, else `{ drawn, svg, lines }`: the imprints, and the lines of the positions
- * as `readJsonLines` gives them, none of their keys checked. Of two zones the last is read, the one draw.mjs wrote at the
- * bottom; the other stays in `text`. Throws a Refusal when the zone does not read.
+ * byte, and `zone` undefined when it has none, else `{ drawn, svg, lines, problems }`: the imprints, and the lines of the
+ * positions as `readJsonLines` gives them, none of their keys checked, with the problems of those that are not JSON,
+ * refused with those of the drawers, all at once. Of two zones the last is read, the one draw.mjs wrote at the bottom;
+ * the other stays in `text`. Throws a Refusal when the imprints of the zone do not read.
  */
 export function readZone(markdown, textPath) {
   const found = [...markdown.matchAll(ZONE)].at(-1);

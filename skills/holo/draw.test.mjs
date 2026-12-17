@@ -42,7 +42,11 @@ function inDirectory(use) {
 
 const textBeside = (svgPath) => svgPath.replace(/\.svg$/, '.holo.md');
 // The positions the zone of the text beside the SVG at `svgPath` carries, as the flowchart reads them.
-const placesIn = (svgPath) => readPositionLines(readZone(readFileSync(textBeside(svgPath), 'utf8'), textBeside(svgPath)).zone.lines, (problems) => assert.deepEqual(problems, []));
+function placesIn(svgPath) {
+  const { positions, problems } = readPositionLines(readZone(readFileSync(textBeside(svgPath), 'utf8'), textBeside(svgPath)).zone.lines.map(({ line }) => line));
+  assert.deepEqual(problems, []);
+  return positions;
+}
 // An SVG as draw.mjs wrote it before the zone, carrying the positions `positions` in its metadata.
 const svgBeforeTheZone = (positions) => `<svg><metadata><holo-places version="1">\n${positionLines(positions).map((line) => `${JSON.stringify(line)}\n`).join('')}</holo-places></metadata></svg>`;
 
@@ -235,22 +239,25 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
   });
 });
 
-test('a line of the positions the flowchart cannot read is refused by naming where the command read it, the zone or the SVG before the zone; nothing is written', () => {
+test('the lines of the positions that do not read, as JSON or for the flowchart, are refused at once by naming where the command read them, the zone or the SVG before the zone; nothing is written', () => {
   inDirectory((directory, write) => {
     const textPath = join(directory, 'store.holo.md');
     const svgPath = join(directory, 'store.svg');
     write('store', 'A["MySQL row"]');
     const withoutHeight = { name: 'A', kind: 'card', x: 20, y: 20, width: 185 };
-    writeFileSync(textPath, withZone(textOf('A["MySQL row"]'), '<svg/>', [withoutHeight]));
+    const notJson = '{"name":"B","kind":"card","x":1';
+    const unread = /\n- line 2 of the positions: it is not JSON [^\n]*\n- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\n/;
+    writeFileSync(textPath, withZone(textOf('A["MySQL row"]'), '<svg/>', [withoutHeight]).replace(/-->\n$/, `${notJson}\n-->\n`));
     const fromZone = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(fromZone.status, 1);
-    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nfix the zone/);
+    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n/);
+    assert.match(fromZone.output, new RegExp(`:${unread.source}fix the zone`));
     assert.equal(existsSync(svgPath), false);
     writeFileSync(textPath, textOf('A["MySQL row"]'));
-    writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n</holo-places></metadata></svg>`);
+    writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n${notJson}\n</holo-places></metadata></svg>`);
     const fromSvg = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(fromSvg.status, 1);
-    assert.match(fromSvg.output, /^holo did not draw over .*store\.svg, so nothing placed by hand is lost:\n- line 1 of the positions: it needs "x", "y", "width" and "height" as numbers\nmove it away/);
+    assert.match(fromSvg.output, new RegExp(`^holo did not draw over .*store\\.svg, so nothing placed by hand is lost:${unread.source}move it away`));
     assert.equal(readFileSync(textPath, 'utf8'), textOf('A["MySQL row"]'));
   });
 });
@@ -759,5 +766,38 @@ test('an SVG deleted beside a text the zone was written for is drawn again from 
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^store\.svg\nsays: /);
     assert.equal(existsSync(join(directory, 'store.svg')), true);
+  });
+});
+
+// A holo text of two titled flowchart blocks, «la strada» of the lines `strada` and «quanto aspetti» of the lines `wait`, with prose between.
+const twoBlocksOf = (strada, wait) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '',
+  '```mermaid', '---', 'title: la strada', '---', 'flowchart TB', ...strada, '```', '', 'How long it waits is below.', '',
+  '```mermaid', '---', 'title: quanto aspetti', '---', 'flowchart TB', ...wait, '```', ''].join('\n');
+// The lines of the zone of the text at `textPath`, as written.
+const zoneLinesOf = (textPath) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line);
+
+test('a text of two blocks is drawn in one SVG, each block with its title, the zone with whole names; --move takes a whole name or a name one block alone has, and a block grown over the one below brings it down', () => {
+  inDirectory((directory) => {
+    const textPath = join(directory, 'strada.holo.md');
+    const strada = ['A["ticket"]', 'B["piece"]', 'A --> B'];
+    writeFileSync(textPath, twoBlocksOf(strada, ['W["one week"]']));
+    const first = run(directory, drawPath, 'strada.holo.md', '--no-png');
+    assert.equal(first.status, 0, first.output);
+    const svg = readFileSync(join(directory, 'strada.svg'), 'utf8');
+    assert.ok(['la strada', 'quanto aspetti', 'ticket', 'one week'].every((words) => svg.includes(`>${words}</text>`)), svg);
+    assert.deepEqual(zoneLinesOf(textPath).map(({ block, name }) => `${block}: ${name ?? 'its place'}`), [
+      'la strada: its place', 'la strada: la strada.A', 'la strada: la strada.B', 'quanto aspetti: its place', 'quanto aspetti: quanto aspetti.W',
+    ]);
+    const moved = run(directory, drawPath, 'strada.holo.md', '--no-png', '--move', 'la strada.A', '300', '60', '--move', 'W', '20', '400');
+    assert.equal(moved.status, 0, moved.output);
+    const box = (name) => zoneLinesOf(textPath).find((line) => line.name === name);
+    assert.deepEqual([box('la strada.A').x, box('quanto aspetti.W').y], [300, 400]);
+    const writtenText = readFileSync(textPath, 'utf8');
+    writeFileSync(textPath, writtenText.replace('A --> B', ['C["review"]', 'D["merge"]', 'E["release"]', 'F["done"]', 'A --> B', 'B --> C', 'C --> D', 'D --> E', 'E --> F'].join('\n')));
+    const grown = run(directory, drawPath, 'strada.holo.md', '--no-png');
+    assert.equal(grown.status, 0, grown.output);
+    const lowest = Math.max(...zoneLinesOf(textPath).filter(({ block }) => block === 'la strada').map(({ y, height }) => y + height));
+    assert.ok(box('quanto aspetti.W').y > lowest, JSON.stringify(zoneLinesOf(textPath)));
+    assert.match(grown.output, /^the text had changed since .*strada\.svg was drawn: drawn again\n.*strada\.svg\nnew: la strada\.C, /);
   });
 });

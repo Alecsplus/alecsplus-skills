@@ -12,6 +12,8 @@ const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const block = ['A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'A -->|"x --> y"| B'];
 const diagram = readHoloText(textOf(...block)).blocks[0].diagram;
 const lines = positionLines(positionsOf(placeThings(diagram), diagram.things, [{ ...diagram.arrows[0], bends: [[300, 40]] }]));
+// The lines `written` as a zone gives them back: each with its number among the lines of the positions.
+const numbered = (written) => written.map((line, index) => ({ number: index + 1, line }));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -21,13 +23,13 @@ test('the zone is written at the bottom of the text, opening with its line, and 
     assert.ok(written.startsWith(text));
     assert.equal(written.slice(text.length).split('\n')[1], OPENING);
     assert.ok(written.endsWith('\n-->\n'));
-    assert.deepEqual(readZone(written, 'store.holo.md'), { text, zone: { drawn: readZone(written, 'store.holo.md').zone.drawn, svg: sha256(svg), lines } });
+    assert.deepEqual(readZone(written, 'store.holo.md'), { text, zone: { drawn: readZone(written, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
   });
 });
 
 test('the lines of a zone are read whatever keys they carry: what they say is the drawer\'s; with no lines the zone carries only the imprints', () => {
   const anyLines = [{ block: 'store', anything: [1, 2] }, { said: 'x --> y' }];
-  assert.deepEqual(readZone(withZone(textOf(...block), svg, anyLines), 'store.holo.md').zone.lines, anyLines);
+  assert.deepEqual(readZone(withZone(textOf(...block), svg, anyLines), 'store.holo.md').zone.lines, numbered(anyLines));
   const bare = withZone(textOf(...block), svg, []);
   assert.equal(bare.slice(textOf(...block).length).split('\n').length, 5);
   assert.deepEqual(readZone(bare, 'store.holo.md').zone.lines, []);
@@ -36,7 +38,7 @@ test('the lines of a zone are read whatever keys they carry: what they say is th
 test('of two zones in a text, the last is read, the one draw.mjs wrote at the bottom; the other stays in the text as written', () => {
   const older = withZone(textOf(...block), svg, [{ name: 'older' }]);
   const markdown = withZone(older, svg, lines);
-  assert.deepEqual(readZone(markdown, 'store.holo.md'), { text: older, zone: { drawn: readZone(markdown, 'store.holo.md').zone.drawn, svg: sha256(svg), lines } });
+  assert.deepEqual(readZone(markdown, 'store.holo.md'), { text: older, zone: { drawn: readZone(markdown, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
 });
 
 test('a text with no zone is read as it is, with no zone', () => {
@@ -52,7 +54,7 @@ test('what Claude writes after the zone stays, and the zone is written again at 
 test('a label with --> in it never closes the zone: the only line that closes it is the last, and the label reads back the same', () => {
   const zone = withZone(textOf(...block), svg, lines).slice(textOf(...block).length);
   assert.deepEqual(zone.split('\n').filter((line) => line.includes('>')), ['-->']);
-  assert.equal(readZone(textOf(...block) + zone, 'store.holo.md').zone.lines.find(({ kind }) => kind === 'arrow').label, 'x --> y');
+  assert.equal(readZone(textOf(...block) + zone, 'store.holo.md').zone.lines.find(({ line }) => line.kind === 'arrow').line.label, 'x --> y');
 });
 
 test('the imprint of what was drawn changes with the sentence, a source or a character of a block, not with the prose around them', () => {
@@ -64,13 +66,17 @@ test('the imprint of what was drawn changes with the sentence, a source or a cha
   changed.forEach((other) => assert.notEqual(drawnOf(other), drawnOf(text), other));
 });
 
-test('a zone that does not read is refused, naming the text and each line that does not read', () => {
+test('a zone whose imprints do not read is refused, naming the text and each line that does not read; a line that is not JSON is carried, to be refused with the lines the drawers do not read', () => {
   const zoneWith = (...lines) => `${textOf(...block)}\n${[OPENING, ...lines, '-->'].join('\n')}\n`;
   const imprints = JSON.stringify({ drawn: sha256('a'), svg: sha256(svg) });
   const refused = (markdown, expected) => assert.throws(() => readZone(markdown, 'store.holo.md'), (error) => error instanceof Refusal && expected.test(error.message));
   refused(zoneWith('{"drawn":1}', '{"name":"A","kind":"card","x":1,"y":2,"width":3,"height":4}'),
     /^holo did not draw store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n- its first line is not the imprints draw\.mjs writes\n/);
-  refused(zoneWith(imprints, '{"name":"A","kind":"card","x":1'), /:\n- line 1 of the positions: it is not JSON .*\nfix the zone/);
+  refused(zoneWith('{"drawn":1}', '{"name":"A","kind":"card","x":1'), /:\n- its first line is not the imprints draw\.mjs writes\n- line 1 of the positions: it is not JSON .*\nfix the zone/);
+  const { zone } = readZone(zoneWith(imprints, '{"name":"A","kind":"card","x":1', '{"name":"B"}'), 'store.holo.md');
+  assert.deepEqual(zone.lines, [{ number: 2, line: { name: 'B' } }]);
+  assert.equal(zone.problems.length, 1);
+  assert.match(zone.problems[0], /^line 1 of the positions: it is not JSON/);
 });
 
 test('a zone is of the text it was written for, whatever its prose says, and of no text whose head or blocks changed', () => {

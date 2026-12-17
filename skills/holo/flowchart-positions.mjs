@@ -34,6 +34,21 @@ export function positionsOf({ boxes, legends }, things, arrows = [], crossings =
   };
 }
 
+const shiftedBox = (box, dx, dy) => ({ ...box, x: box.x + dx, y: box.y + dy });
+
+/** The boxes and the legends of `places` (as `placeThings` or `readPositionLines` gives them) moved by `dx` across and `dy` down. */
+export const shiftedPlaces = ({ boxes, legends }, dx, dy) => ({
+  boxes: new Map([...boxes].map(([name, box]) => [name, shiftedBox(box, dx, dy)])),
+  legends: legends.map((legend) => shiftedBox(legend, dx, dy)),
+});
+
+/** The positions `positions` (as `readPositionLines` gives them) of a block that stands `by` lower on the page than they put it. */
+export const positionsDown = (positions, by) => ({
+  ...positions,
+  ...shiftedPlaces(positions, 0, by),
+  arrows: positions.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x, y + by]) })),
+});
+
 /** The positions `positions` (as `positionsOf` and `readPositionLines` give them) as the lines to save, one object per thing. */
 export function positionLines({ boxes, legends, arrows, crossings }) {
   return [
@@ -67,27 +82,30 @@ const NEEDS = {
   ],
 };
 
-function lineProblem(line, number) {
+function lineProblem(line) {
   const entry = line ?? {};
   const shape = ['legend', 'arrow', 'crossing'].includes(entry.kind) ? entry.kind : 'thing';
-  const problem = NEEDS[shape].find(([holds]) => !holds(entry))?.[1];
-  return problem && `line ${number} of the positions: ${problem}`;
+  return NEEDS[shape].find(([holds]) => !holds(entry))?.[1];
 }
+
+const positionsIn = (lines, named) => ({
+  boxes: new Map(lines.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [named(name), box])),
+  legends: lines.filter(({ kind }) => kind === 'legend').map(({ names, x, y, width }) => ({ names: names.map(named), x, y, width })),
+  arrows: lines.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from: named(from), to: named(to), label, bends })),
+  crossings: lines.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from: named(from), to: named(to), over: { kind: 'thing', name: named(over) } })),
+});
 
 /**
  * The positions saved as `positionLines` gives them, in `lines` (each line of JSON already read, as the command gives
- * them): `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name to `{ kind, x, y, width, height }`, `legends`
- * `[{ names, x, y, width }]`, `arrows` the arrows bent by hand, `[{ from, to, label, bends }]`, and `crossings` the things
- * the arrows passed over, as `crossingsOf` (refusals.mjs) gives them, `[{ from, to, over: { kind: 'thing', name } }]`.
- * `refused` is given the problems of the lines, `line N of the positions: …`, an empty list when they read, and throws a
- * Refusal when there is any: then the drawing is not made, since what was moved by hand would be lost.
+ * them), each name they say called as `named` calls it now (itself, unless the block was named otherwise when they were
+ * saved): `{ positions, problems }`. `positions` is `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name
+ * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by hand,
+ * `[{ from, to, label, bends }]`, and `crossings` the things the arrows passed over, as `crossingsOf` (refusals.mjs) gives
+ * them, `[{ from, to, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
+ * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what was moved by hand would
+ * be lost, and the command says where it read them.
  */
-export function readPositionLines(lines, refused) {
-  refused(lines.map((line, index) => lineProblem(line, index + 1)).filter(Boolean));
-  return {
-    boxes: new Map(lines.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [name, box])),
-    legends: lines.filter(({ kind }) => kind === 'legend').map(({ names, x, y, width }) => ({ names, x, y, width })),
-    arrows: lines.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from, to, label, bends })),
-    crossings: lines.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from, to, over: { kind: 'thing', name: over } })),
-  };
+export function readPositionLines(lines, named = (name) => name) {
+  const problems = lines.map((line, index) => ({ index, problem: lineProblem(line) })).filter(({ problem }) => problem !== undefined);
+  return { positions: problems.length === 0 ? positionsIn(lines, named) : undefined, problems };
 }
