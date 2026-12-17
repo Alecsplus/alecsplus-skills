@@ -16,6 +16,8 @@ const STEPS = 16;
 // down the page.
 const LABEL_GAP = 8;
 const LABEL_BESIDE = 14;
+/** How far from the straight line of an arrow going down the page its label can start, by the middle: beside the arc as far as it bows. */
+export const LABEL_REACH = LABEL_BESIDE + BOW_AT_MOST;
 // Where along its stretch, from its start, a label stands when the places by the middle are closed, nearest the middle
 // first; never in the fifth of the stretch near an end, where it would look the card's.
 const LABEL_SLIDES = [0.3, 0.7, 0.2, 0.8];

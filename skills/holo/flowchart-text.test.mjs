@@ -153,13 +153,40 @@ test('a row of links that ends on a link is refused with its line, not crashed o
   assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[2])}: holo does not read "A --> B -->"`]);
 });
 
-test('an arrow written inside a subgraph is a problem, as any line but things and subgraphs', () => {
+test('an arrow written inside a subgraph is a problem, as any line but things, subgraphs and its direction', () => {
   const block = ['subgraph store["the store"]', '  A["MySQL row"]', '  B["Mongo document"]', '  A --> B', '  style A fill:#5e2a4b', 'end'];
-  assert.deepEqual(problemsOf(...block), ['  A --> B', '  style A fill:#5e2a4b'].map((written) => `line ${lineOf(block, written)}: a subgraph holds only things; write this line after the end of every subgraph`));
+  assert.deepEqual(problemsOf(...block), ['  A --> B', '  style A fill:#5e2a4b'].map((written) => `line ${lineOf(block, written)}: a subgraph holds only things and its direction; write this line after the end of every subgraph`));
 });
 
-test('the block is one flowchart from top to bottom', () => {
-  assert.match(readHoloText('```mermaid\nflowchart LR\nA["x"]\n```\n').problems[0], /^line 2: the block starts with "flowchart TB"/);
+// What a block that opens with `header` says, read alone.
+const readOpening = (header, ...block) => readHoloText(['```mermaid', header, ...block, '```', ''].join('\n'));
+
+test('the block says its direction after "flowchart", one of TB, TD, BT, LR and RL, and the reader gives it as written', () => {
+  for (const word of ['TB', 'TD', 'BT', 'LR', 'RL']) {
+    const { blocks: [{ diagram }], problems } = readOpening(`flowchart ${word}`, 'A["x"]');
+    assert.deepEqual([problems, diagram.direction], [[], word], word);
+  }
+  for (const header of ['flowchart', 'flowchart XY', 'flowchart lr']) {
+    assert.equal(readOpening(header, 'A["x"]').problems[0], 'line 2: the block starts with "flowchart" and its direction: TB, TD, BT, LR or RL', header);
+  }
+});
+
+test('a subgraph says its own direction after "direction", one of TB, BT, LR and RL, the last one written as Mermaid takes it; written outside every subgraph, or as TD, it is not read', () => {
+  const { blocks: [{ diagram: { things } }], problems } = readOpening('flowchart TB',
+    'subgraph store["the store"]', '  direction RL', '  A["MySQL row"]', '  subgraph shelf["the shelf"]', '    direction BT', '    direction LR', '    B["two prices"]', '  end', 'end');
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things.map(({ name, direction }) => [name, direction]), [['store', 'RL'], ['A', undefined], ['shelf', 'LR'], ['B', undefined]]);
+  assert.equal('direction' in things[1], false, 'a thing that is not a fence has no direction');
+  assert.deepEqual(readOpening('flowchart TB', 'direction LR', 'A["x"]').problems, ['line 3: holo does not read "direction LR"']);
+  assert.deepEqual(readOpening('flowchart TB', 'subgraph store', '  direction TD', '  A["x"]', 'end').problems, ['line 4: holo does not read "direction TD"']);
+});
+
+test('a subgraph that says its direction and holds a thing an arrow ties to one outside is refused on the line of its direction, with that arrow: Mermaid would ignore it; an arrow to the subgraph itself is not a tie', () => {
+  const block = ['subgraph store["the store"]', '  direction LR', '  A["MySQL row"]', '  subgraph shelf', '    B["two prices"]', '  end', 'end', 'C["the cashier"]', 'A --> B', 'C --> store', 'C -.-> B'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, '  direction LR')}: Mermaid ignores the direction of subgraph "store" when a thing in it is tied to one outside: the arrow from "C" to "B", line ${lineOf(block, 'C -.-> B')}`,
+  ]);
+  assert.deepEqual(problemsOf(...block.slice(0, -1)), []);
 });
 
 test('subgraphs open and close in pairs', () => {

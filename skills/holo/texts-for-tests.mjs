@@ -2,8 +2,11 @@
 
 const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.sql:42\n';
 
+/** A holo text with the sentence of the Patatine and one flowchart block along `direction` (TB, BT, LR, RL) of the lines `block`. */
+export const textAlong = (direction, ...block) => `${head}\n\`\`\`mermaid\nflowchart ${direction}\n${block.join('\n')}\n\`\`\`\n`;
+
 /** A holo text with the sentence of the Patatine and one flowchart block of the lines `block`. */
-export const textOf = (...block) => `${head}\n\`\`\`mermaid\nflowchart TB\n${block.join('\n')}\n\`\`\`\n`;
+export const textOf = (...block) => textAlong('TB', ...block);
 
 // The block of the holo of evolvo, where two labels stood one on the other and an arrow passed over a label.
 export const EVOLVO = [

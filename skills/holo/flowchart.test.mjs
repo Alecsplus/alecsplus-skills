@@ -10,7 +10,7 @@ import { placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
-import { EVOLVO, textOf } from './texts-for-tests.mjs';
+import { EVOLVO, textAlong, textOf } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
 
 // The blank pages of a holo text read by `readHoloText`, as draw.mjs gives them to the drawer of its block.
@@ -79,8 +79,9 @@ const SHAPED = [
   (name, words) => `${name}@{ shape: doc, label: "${words}" }`, (name, words) => `${name}@{ shape: cloud, label: "${words}" }`, (name, words) => `${name}{${words}}`,
 ];
 
-// Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is as often one of a shape.
-function generatedText(seed, { shapes = false } = {}) {
+// Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is
+// as often one of a shape; the block goes along `direction`.
+function generatedText(seed, { shapes = false, direction = 'TB' } = {}) {
   let state = seed;
   const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -111,7 +112,7 @@ function generatedText(seed, { shapes = false } = {}) {
     const [from, to] = [pick(names), pick(names)];
     if (from !== to) lines.push(`${from} ${pick(['-->', '-.->'])}${random() < 0.3 ? `|${pick(words)}|` : ''} ${to}`);
   }
-  return textOf(...lines);
+  return textAlong(direction, ...lines);
 }
 
 const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
@@ -176,6 +177,37 @@ test('the drawing of a valid text with cards of every shape passes every measure
   assert.ok(namesCrossed <= NAMES_WITH_SHAPES_AT_MOST, `${namesCrossed} first drawings have the name of a fence covered`);
 });
 
+// The same 1000 texts along each other direction, how many have an arrow passing over a thing, a label covered, the name
+// of a fence covered, as measured when the first drawing first laid them out along it: sideways, fewer of each than down.
+// LR was 58, 153 and 76, RL 59, 156 and 62, before the label of an arrow from what stands beside the column had its room along it.
+const ALONG_AT_MOST = { BT: [66, 137, 90], LR: [56, 139, 71], RL: [51, 128, 51] };
+
+test('the drawing of a valid text along BT, LR or RL passes every measure at the first go, as top to bottom does, and crosses about as much', () => {
+  for (const [direction, [crossedAtMost, labelsAtMost, namesAtMost]] of Object.entries(ALONG_AT_MOST)) {
+    const { crossed, labelsCrossed, namesCrossed } = firstDrawingsOf((seed) => generatedText(seed, { direction }));
+    assert.ok(crossed <= crossedAtMost, `${direction}: ${crossed} first drawings have an arrow passing over a thing`);
+    assert.ok(labelsCrossed <= labelsAtMost, `${direction}: ${labelsCrossed} first drawings have a label covered`);
+    assert.ok(namesCrossed <= namesAtMost, `${direction}: ${namesCrossed} first drawings have the name of a fence covered`);
+  }
+});
+
+// The block of the holo of holo, where in RL the label of an arrow from a person down to the first thing of the column
+// stood out of its fence, on the right of the arrow, behind the head of the column.
+const HOLO_OF_HOLO = [
+  'subgraph S1["1. quando chiedi una modifica"]', 'subgraph H1["la skill holo"]', 'T1["il testo<br>markdown con un blocco Mermaid"]',
+  'D1["il disegno<br>SVG, con le posizioni dentro"]', 'end', 'C1["Claude"]:::claude', 'U1["tu"]:::persona', 'end',
+  'subgraph S2["2. quando mi chiedi un lavoro sul progetto"]', 'subgraph H2["la skill holo"]', 'T2["il testo<br>markdown con un blocco Mermaid"]',
+  'D2["il disegno<br>SVG, con le posizioni dentro"]', 'end', 'C2["Claude"]:::claude', 'U2["tu"]:::persona', 'P["il progetto"]', 'end',
+  'U1 -->|"tu: «sposta questa carta»"| C1', 'C1 --> T1', 'T1 -->|"holo lo disegna, nelle posizioni di prima"| D1', 'D1 -.-> U1',
+  'U2 -->|"tu: «correggi questo difetto»"| C2', 'T2 -.-> C2', 'C2 --> P',
+];
+
+test('the label of an arrow from what stands beside the column stays inside its fence in every direction: sideways it has its room along the column', () => {
+  for (const direction of ['TB', 'BT', 'LR', 'RL']) {
+    assert.deepEqual(drawn(textAlong(direction, ...HOLO_OF_HOLO)).crossings, [], direction);
+  }
+});
+
 // The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
 function savedAndReadBack(saved) {
   const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(saved)), 'topic.holo.md').zone.lines.map(({ line }) => line));
@@ -192,6 +224,17 @@ test('a text drawn again from the positions its SVG carries gives back the first
       const again = placeAgain(text, carried);
       assert.deepEqual(again.news, [], `seed ${seed}, shapes ${shapes}`);
       assert.deepEqual(again.places, first, `seed ${seed}, shapes ${shapes}`);
+    }
+  }
+});
+
+test('with positions saved the direction moves nothing: a drawing made along one direction, its text turned to another, is drawn again as it stood', () => {
+  const along = (direction) => readHoloText(textAlong(direction, ...EVOLVO)).blocks[0].diagram;
+  for (const saved of ['TB', 'BT', 'LR', 'RL']) {
+    const first = placeThings(along(saved));
+    for (const now of ['TB', 'BT', 'LR', 'RL']) {
+      const again = placeAgain(along(now), savedAndReadBack(positionsOf(first, along(now).things)));
+      assert.deepEqual([again.news, again.moved, again.places], [[], [], first], `${saved} drawn again as ${now}`);
     }
   }
 });
