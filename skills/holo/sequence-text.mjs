@@ -14,14 +14,13 @@
 // The groups of messages (loop, alt, opt, par, critical, break, rect, box), activation, the creation or end of a participant
 // and every other arrow are refused, each with the line and why, until a holo of ours asks for one.
 
-import { at } from './problem-at.mjs';
+import { at, forbiddenWordsProblem } from './problem-at.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const HEADER = /^sequenceDiagram$/;
 const ARROWS = ['->>', '-->>', '-)'];
 const ANY_ARROW = '<<-->>|<<->>|-->>|->>|--x|-x|--\\)|-\\)|-->|->';
-// The words of a statement end at ";" and "#" in Mermaid, and holo reads no tag in them.
-const FORBIDDEN = /[;#<]/;
+
 const ACTIVATION = 'activation (activate, deactivate, + and - before a name) is not drawn';
 const REFUSED_WORDS = [
   [/^(loop|alt|else|opt|par|and|critical|option|break|rect|box|end)(?=\s|$)/, 'groups of messages (loop, alt, opt, par, critical, break, rect, box) are not drawn: write the messages one after the other'],
@@ -53,10 +52,8 @@ export const SEQUENCE_READS = {
   'statement autonumber': STATEMENTS.autonumber,
 };
 
-const HOLDS_NO = 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag';
-
 /** The problem of the words `words` of a statement: none for words that are read. */
-const wordsProblem = (words) => (words === '' ? 'a message needs its words' : FORBIDDEN.test(words) ? HOLDS_NO : undefined);
+const wordsProblem = (words) => (words === '' ? 'a message needs its words' : forbiddenWordsProblem(words));
 /** The words of a note, and their problem. */
 const noteWordsProblem = (words) => (words === '' ? 'a note needs its words' : wordsProblem(words));
 
@@ -92,8 +89,8 @@ export function readSequence(written, named) {
     let problem;
     if (kind === 'participant') {
       const [, word, id, alias] = match;
-      problem = alias !== undefined && FORBIDDEN.test(alias) ? HOLDS_NO
-        : declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined;
+      problem = (alias !== undefined ? forbiddenWordsProblem(alias) : undefined)
+        ?? (declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined);
       if (problem === undefined) {
         appear(id);
         declared.set(id, { line, text: alias ?? id, human: word === 'actor' });
