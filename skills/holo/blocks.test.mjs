@@ -164,7 +164,7 @@ test('a mark of a block over a mark of another is refused as two cards that over
   const { positions } = drawn(markdown);
   const { x, y } = boxOf(positions, 'la strada.A');
   assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'W', x, y, size: [] }], bends: [] }), (error) => error instanceof Refusal
-    && /fix --move quanto aspetti\.W [\d.]+ [\d.]+, not the check:\n- cards "ticket" and "one week" overlap/.test(error.message));
+    && /fix --move "quanto aspetti\.W" [\d.]+ [\d.]+, not the check:\n- cards "ticket" and "one week" overlap/.test(error.message));
 });
 
 test('the title of a block is a mark of its block: a thing of another under it is refused as two cards that overlap', () => {
@@ -175,13 +175,31 @@ test('the title of a block is a mark of its block: a thing of another under it i
     && /\n- title "la strada" and card "one" overlap/.test(error.message));
 });
 
+test('a title covered because a --move of this launch moved things of its block is refused by that --move, not by the text', () => {
+  const markdown = textOf(titled('in cima', 'A["one"]'), titled('la strada', 'C["ticket"]', 'D["piece"]', 'C --> D'));
+  const { positions } = drawn(markdown);
+  const a = boxOf(positions, 'in cima.A');
+  const [x, y] = [a.x, bottom(a) + 5];
+  assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'la strada.C', x, y, size: [] }], bends: [] }), (error) => error instanceof Refusal
+    && error.message.startsWith(`holo did not save t.svg; fix --move "la strada.C" ${x} ${y}, not the check:\n- title "la strada" and card "one" overlap`), 'no refusal by the --move');
+});
+
+test('a refusal that comes from positions saved says the --move to give with the whole name in quotes, as it can be pasted', () => {
+  const markdown = textOf(titled('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'W["one week"]'));
+  const { positions } = drawn(markdown);
+  const a = boxOf(positions, 'la strada.A');
+  const overlapped = positions.map((line) => (line.name === 'la strada.B' ? { ...line, x: a.x, y: a.y } : line));
+  assert.throws(() => drawn(markdown, overlapped), (error) => error instanceof Refusal
+    && error.message.startsWith('holo did not save t.svg; fix the position of la strada.A (--move "la strada.A" <x> <y>) or the position of la strada.B (--move "la strada.B" <x> <y>), not the check:\n'));
+});
+
 test('an arrow of a block bent over the title of another is refused, by the bend that brought it', () => {
   const markdown = textOf(titled('in cima', 'A["one"]', 'E["two"]', 'A --> E'), titled('la strada', 'C["ticket"]'));
   const { drawing, positions } = drawn(markdown);
   const title = textNamed(drawing, 'la strada');
   const over = [boxOf(positions, 'in cima.A').x + 10, title.y + title.height / 2];
   assert.throws(() => drawn(markdown, positions, { moves: [], bends: [{ from: 'in cima.A', to: 'in cima.E', label: undefined, points: [over] }] }), (error) => error instanceof Refusal
-    && /fix the bends of the arrow \(--bend in cima\.A in cima\.E [^\n]*, not the check:\n- arrow from "in cima\.A" to "in cima\.E" passes over title "la strada"/.test(error.message));
+    && /fix the bends of the arrow \(--bend "in cima\.A" "in cima\.E" [^\n]*, not the check:\n- arrow from "in cima\.A" to "in cima\.E" passes over title "la strada"/.test(error.message));
 });
 
 test('an arrow over a thing of another block, said and saved, is the same crossing the next time: a hand that leaves the page as it is, is not refused for it', () => {
@@ -252,7 +270,7 @@ test('a block moved over another is refused as two cards that overlap, by the --
   const { x, y } = placeOf(positions, 'la strada');
   const over = y - blockTitleRoom('la strada');
   assert.throws(() => drawn(markdown, positions, moveBlock('quanto aspetti', x, over)), (error) => error instanceof Refusal
-    && error.message.startsWith(`holo did not save t.svg; fix --move quanto aspetti ${x} ${over}, not the check:\n`)
+    && error.message.startsWith(`holo did not save t.svg; fix --move "quanto aspetti" ${x} ${over}, not the check:\n`)
     && /\n- (cards "ticket" and "one week" overlap|title "la strada" and card "one week" overlap)/.test(error.message), 'no refusal');
 });
 

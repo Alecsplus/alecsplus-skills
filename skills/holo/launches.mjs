@@ -20,7 +20,7 @@ const LAUNCHES = {
   // A zone whose SVG is not the one beside it, a byte of it changed outside holo (by hand, or by another program): refused,
   // whatever the text says, since drawing over it would lose what was done there.
   outside: ({ svgPath }) => {
-    throw new Refusal(`holo did not draw over ${svgPath}: it was changed outside holo, so nothing done by hand is lost. Say the change in the text or with --move, or move the file away`);
+    throw new Refusal(`holo did not draw over ${svgPath}: it was changed outside holo, so nothing done by hand is lost. Move the file away (or delete it) and draw again`);
   },
   // A zone of the text as it is now: drawn again from its positions, with the hands of the command, or because the SVG beside it is gone.
   again: (launch) => ({ ...fromZone(launch), opening: drawn(launch) }),

@@ -247,7 +247,7 @@ test('an SVG changed by a byte after the drawing is refused with the message, an
     const svgPath = join(directory, 'store.svg');
     assert.equal(run(directory, drawPath, 'store.holo.md', '--no-png').status, 0);
     writeFileSync(svgPath, `${readFileSync(svgPath, 'utf8')} `);
-    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done by hand is lost\. Say the change in the text or with --move, or move the file away\n$/;
+    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done by hand is lost\. Move the file away \(or delete it\) and draw again\n$/;
     const [svg, text] = [svgPath, textPath].map((path) => readFileSync(path, 'utf8'));
     const refused = run(directory, drawPath, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
@@ -856,7 +856,7 @@ test('--move with the title of a block, as one word, puts the block where said, 
     const [textBefore, svgBefore] = [readFileSync(textPath), readFileSync(svgPath)];
     const over = run(directory, drawPath, 'strada.holo.md', '--no-png', '--move', 'quanto aspetti', `${strada.x}`, `${top}`);
     assert.equal(over.status, 1);
-    assert.match(over.output, new RegExp(`^holo did not save strada\\.svg; fix --move quanto aspetti ${strada.x} ${top}, not the check:\\n- `));
+    assert.match(over.output, new RegExp(`^holo did not save strada\\.svg; fix --move "quanto aspetti" ${strada.x} ${top}, not the check:\\n- `));
     assert.deepEqual([readFileSync(textPath), readFileSync(svgPath)], [textBefore, svgBefore]);
   });
 });
