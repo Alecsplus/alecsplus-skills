@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { drawnTypes } from './drawers.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { textWith } from './texts-for-tests.mjs';
 
@@ -68,8 +69,8 @@ test('with more blocks each has a title of its own: a missing or a repeated one 
 });
 
 test('a block of a type holo does not draw is a problem with its line and its type, also alone; a problem in a block says its words as written', () => {
-  assert.deepEqual(readHoloText(pageOf(['gantt', 'title a'])).problems, ['line 7: holo does not draw "gantt": it draws flowchart, xychart-beta, xychart, sequenceDiagram']);
-  assert.deepEqual(readHoloText(pageOf([])).problems, ['line 6: the block is empty: holo draws flowchart, xychart-beta, xychart, sequenceDiagram']);
+  assert.deepEqual(readHoloText(pageOf(['gantt', 'title a'])).problems, [`line 7: holo does not draw "gantt": it draws ${drawnTypes.join(', ')}`]);
+  assert.deepEqual(readHoloText(pageOf([])).problems, [`line 6: the block is empty: holo draws ${drawnTypes.join(', ')}`]);
   assert.deepEqual(readHoloText(pageOf(['---', 'title: a', '---', 'flowchart TB', 'A["x"]'], ['---', 'title: b', '---', 'flowchart TB', 'B["y"]', 'B --> C'])).problems,
     ['line 22: the arrow names "C", which no thing declares']);
 });
