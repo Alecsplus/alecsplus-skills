@@ -745,3 +745,21 @@ test('a lifeline is drawn dashed, and an arrow can have a filled head or an open
     assert.deepEqual(elements.filter(({ type }) => type === 'arrow').map(({ endArrowhead }) => endArrowhead), ['triangle', 'arrow']);
   });
 });
+
+test('a dot is drawn filled and centred where it is put, and an arrow lands on it and on nothing beside it', () => {
+  const page = (to) => {
+    const sheet = holo({ says, sources });
+    sheet.dot(100, 80, { name: 'start' });
+    sheet.dot(300, 80, { name: 'end' });
+    sheet.arrow([100, 80], to, { end: 'triangle' });
+    return sheet;
+  };
+  inTemporaryDirectory((path) => {
+    const sheet = holo({ says, sources });
+    sheet.dot(100, 80, { name: 'start' });
+    const [dot] = sheet.drawingFor(path).elements.filter(({ type }) => type === 'ellipse');
+    assert.deepEqual([dot.x + dot.width / 2, dot.y + dot.height / 2, dot.backgroundColor === dot.strokeColor, dot.backgroundColor !== 'transparent'], [100, 80, true, true]);
+  });
+  assertSaved(page([300, 86]));
+  assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
+});
