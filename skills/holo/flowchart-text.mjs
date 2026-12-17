@@ -15,7 +15,7 @@
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 
 import { NODE_READS, nodeOf } from './flowchart-nodes.mjs';
-import { ANY_LINK, LINKS, LINK_READS, READ_LINK, refusedLink } from './flowchart-links.mjs';
+import { ANY_LINK, LINKS, LINK_READS, READ_LINK, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 
 const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
@@ -92,7 +92,7 @@ function statementsOf(written, problems) {
   for (const { line, text } of startsWithHeader ? written.slice(1) : written) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const node = kind === 'thing' ? nodeOf(match[2], text) : undefined;
-    if (kind === 'refusedLink') problems.push(at(line, refusedLink(match[2])));
+    if (kind === 'refusedLink') problems.push(at(line, problemOfUnreadLink(match[2])));
     else if (kind === undefined || kind === 'header') problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !['subgraph', 'end', 'thing'].includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things; write this line after the end of every subgraph'));

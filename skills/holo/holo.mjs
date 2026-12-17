@@ -269,7 +269,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /**
-   * An arrow from `from` to `to`, through the points of `bends` in order; its label beside the middle of its longest stretch
+   * An arrow from `from` to `to`, through the points of `bends` in order, its `stroke` solid, dotted or thick and what stands at its
+   * `start` and its `end`: null, 'arrow' or 'cross' (a head at its end and none at its start, by default); its label beside the middle of its longest stretch
    * (`labelPlace`), its box kept with the arrow as `labelBox`.
    * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.

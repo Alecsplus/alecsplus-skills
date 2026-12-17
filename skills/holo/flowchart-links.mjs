@@ -27,5 +27,5 @@ export const ANY_LINK = '[<xo]?(?:-{2,}|={2,}|~{3,}|-\\.+-)[>xo]?';
 export const LINK_READS = Object.fromEntries(Object.keys(LINKS).map((written) => [`link ${written}`, new RegExp(`^[A-Za-z0-9_]+\\s*${escaped(written)}`)]));
 
 /** The problem to say of a link holo does not read: the link as written, and the ones it reads with their names in Mermaid. */
-export const refusedLink = (written) => `holo does not read the link "${written}": it reads `
+export const problemOfUnreadLink = (written) => `holo does not read the link "${written}": it reads `
   + Object.entries(LINKS).map(([link, { mermaid }]) => `"${link}" (${mermaid})`).join(', ').replace(/, ([^,]*)$/, ' and $1');
