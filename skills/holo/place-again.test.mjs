@@ -292,3 +292,20 @@ test('drawn again, a card that changes shape stays where it stood and grows to t
     assert.ok(stayed.some(({ name, size }) => name === 'A' && size.height === now.height), `${shape} is said to have stayed, taller`);
   }
 });
+
+// The things of a state diagram block with the lines `block`.
+const stateOf = (...block) => {
+  const read = readHoloText(`Says: one row\n\nSources:\n- db/schema.sql:42\n\n\`\`\`mermaid\nstateDiagram-v2\n${block.join('\n')}\n\`\`\`\n`);
+  assert.deepEqual(read.problems, []);
+  return read.blocks[0].diagram;
+};
+
+test('a new state is placed where no arrow passes over the start of the state diagram, as where none passes over a card', () => {
+  const old = stateOf('[*] --> P', 'P --> Q');
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  // The start stands where the arrow from N to Q, drawn from below P, passes: N goes above P instead.
+  const before = drawnBefore(old, { boxes: new Map([at('P', 0, 0), at('Q', 900, 0), at('root_start', 433, 40)]), legends: [] });
+  const { places } = placeAgain(stateOf('[*] --> P', 'P --> Q', 'N --> P', 'N --> Q'), before);
+  assert.ok(places.boxes.get('N').y < places.boxes.get('P').y, JSON.stringify(places.boxes.get('N')));
+});

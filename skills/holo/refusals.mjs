@@ -39,6 +39,10 @@ const LANDINGS = {
   fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
   lifeline: reachesArea, dot: reachesArea, bullseye: reachesArea,
 };
+// The start and the end of a state are a dot and a bullseye on the page; whoever reads the text calls them start and end,
+// and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. Any other mark keeps its kind.
+const THING_KIND_OF_MARK = { dot: 'start', bullseye: 'end' };
+const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
 function missingSentence({ says, sources }) {
@@ -67,12 +71,12 @@ function overlappingBars({ marks }) {
   const solid = ofKind(marks, ...SOLID_KINDS);
   return solid.flatMap((mark, index) => solid.slice(index + 1)
     .filter((other) => (mark.kind === 'bar' || other.kind === 'bar') && overlaps(mark.box, other.box))
-    .map((other) => ({ problem: `${mark.kind} "${mark.name}" and ${other.kind} "${other.name}" overlap`, marks: [mark, other] })));
+    .map((other) => ({ problem: `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [mark, other] })));
 }
 
 function outsideTheirRoom({ marks }) {
   return marks.filter(({ box, room }) => room !== undefined && !contains(room, box))
-    .map((mark) => ({ problem: `${mark.kind} "${mark.name}" stands outside its room`, marks: [mark] }));
+    .map((mark) => ({ problem: `${kindSaid(mark)} "${mark.name}" stands outside its room`, marks: [mark] }));
 }
 
 function tracesOverWords({ marks }) {
@@ -112,7 +116,7 @@ function coveredTitles({ marks }) {
   const passesOver = (title) => (arrow) => passingOver(arrow.line)(title.box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, title.box));
   return titles.flatMap((title, index) => [
     ...[...titles.slice(index + 1), ...boxed].filter((other) => overlaps(title.box, other.box))
-      .map((other) => ({ problem: `title "${title.name}" and ${other.kind} "${other.name}" overlap`, marks: [title, other] })),
+      .map((other) => ({ problem: `title "${title.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [title, other] })),
     ...arrows.filter(passesOver(title)).map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title] })),
   ]);
 }
@@ -138,7 +142,7 @@ const OVERS = {
 // The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
 // each thing drawn filled or written is a thing.
 const OVER_OF_DRAWN = {
-  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', dot: 'thing', bullseye: 'thing',
+  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', start: 'thing', end: 'thing',
   fence: 'border', label: 'label', 'fence name': 'fence name',
 };
 // A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
@@ -166,7 +170,7 @@ export const crossingNamed = ({ arrow, part, over }) => {
 function crossingMarks(marks) {
   const markOf = (name) => marks.find(({ thing }) => thing?.name === name);
   const things = marks.filter(({ thing }) => thing !== undefined)
-    .map((mark) => ({ name: mark.thing.name, kind: mark.kind, fence: mark.thing.fence, box: mark.box, nameBox: mark.nameBox, mark }));
+    .map((mark) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box: mark.box, nameBox: mark.nameBox, mark }));
   const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined)
     .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, line: mark.line, labelBox: mark.labelBox, mark }));
   return crossingsAmong(things, arrows).map((crossing) => ({
@@ -201,7 +205,7 @@ export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => na
 // A line over a thing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
 function arrowsOverThings({ marks, seen }) {
   return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossing(named)))
-    .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${thing.kind} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
+    .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${kindSaid(thing)} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
 }
 
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
