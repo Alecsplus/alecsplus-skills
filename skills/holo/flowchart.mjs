@@ -18,7 +18,7 @@ import { ORIGIN, bounds, legendFootprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
-import { crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
+import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
 // The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
@@ -82,10 +82,7 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
 // the last to say winning; a thing a hand placed has for who the `--move` that placed it.
 const placersOf = (...lists) => new Map(lists.flatMap(([who, ones]) => ones.map((one) => [one, who])));
 
-const bendsOf = (arrow, arrows) => {
-  const { from, to, label } = nameOfArrow(arrow, arrows);
-  return `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;
-};
+const bendsOf = (arrow, arrows) => bendSaid(nameOfArrow(arrow, arrows));
 
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
 // --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when

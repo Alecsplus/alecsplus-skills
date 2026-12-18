@@ -213,6 +213,42 @@ test('a title covered because a --move of this launch moved things of its block 
     && error.message.startsWith(`holo did not save t.svg; fix --move "la strada.C" ${x} ${y}, not the check:\n- title "la strada" and card "one" overlap`), 'no refusal by the --move');
 });
 
+test('a thing put by a --move over the caption of a person alone is refused as over the person, by that --move', () => {
+  const markdown = textOf(['flowchart TB', 'P["padrone"]:::persona', 'F["pompiere"]', 'P --> F']);
+  const { positions } = drawn(markdown);
+  const person = boxOf(positions, 'P');
+  const [x, y] = [person.x + 40, person.y];
+  assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'F', x, y, size: [] }], bends: [] }), (error) => error instanceof Refusal
+    && new RegExp(`; fix --move F ${x} ${y}, not the check:\\n- (person "padrone" and card "pompiere"|card "pompiere" and person "padrone") overlap$`).test(error.message));
+});
+
+test('a block moved over another, its person under the title of that one, is refused by that --move, naming the person, not the text', () => {
+  const markdown = textOf(titled('quanto aspetti', 'W["one week"]'), titled('la strada', 'T["tu"]:::persona', 'C["ticket"]', 'T --> C'));
+  const { positions } = drawn(markdown);
+  const week = boxOf(positions, 'quanto aspetti.W');
+  assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'la strada', x: week.x, y: week.y - 60, size: [] }], bends: [] }), (error) => error instanceof Refusal
+    && /fix --move "la strada" [\d.]+ -?[\d.]+, not the check:\n(- [^\n]*\n)*- title "quanto aspetti" and person "tu" overlap\n/.test(error.message)
+    && !/title "quanto aspetti" and text "tu"/.test(error.message));
+});
+
+test('a title crossed by an arrow of a block moved over it is refused by that --move, not by the text', () => {
+  const markdown = textOf(['---', 'title: la strada', '---', 'flowchart LR', 'T["tu"]', 'C["ticket"]', 'T -->|goes a long way across| C'], titled('quanto aspetti', 'W["one week"]'));
+  const { positions } = drawn(markdown);
+  const [week, tu] = [boxOf(positions, 'quanto aspetti.W'), boxOf(positions, 'la strada.T')];
+  const [x, y] = [week.x - tu.width - 8, week.y - 62];
+  assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'la strada', x, y, size: [] }], bends: [] }), (error) => error instanceof Refusal
+    && /fix --move "la strada" -?[\d.]+ -?[\d.]+, not the check:\n(- [^\n]*\n)*- arrow from "la strada\.T" to "la strada\.C" labelled "goes a long way across" passes over title "quanto aspetti"/.test(error.message));
+});
+
+test('a title covered because a --bend of this launch widened its block is refused by that --bend, not by the text', () => {
+  const markdown = textOf(titled('in cima', 'A["one"]'), titled('la strada', 'C["ticket"]', 'D["piece"]', 'C --> D'));
+  const { positions } = drawn(markdown);
+  const [a, c] = ['in cima.A', 'la strada.C'].map((name) => boxOf(positions, name));
+  const bends = [{ from: 'la strada.C', to: 'la strada.D', label: undefined, points: [[a.x + 100, c.y - 100]] }];
+  assert.throws(() => drawn(markdown, positions, { moves: [], bends }), (error) => error instanceof Refusal
+    && error.message.startsWith('holo did not save t.svg; fix the bends of the arrow (--bend "la strada.C" "la strada.D" <x>,<y> ...), not the check:\n- title "la strada" and card "one" overlap'));
+});
+
 test('a refusal that comes from positions saved says the --move to give with the whole name in quotes, as it can be pasted', () => {
   const markdown = textOf(titled('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'W["one week"]'));
   const { positions } = drawn(markdown);
