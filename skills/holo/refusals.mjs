@@ -43,6 +43,9 @@ const LANDINGS = {
 // and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. Any other mark keeps its kind.
 const THING_KIND_OF_MARK = { dot: 'start', bullseye: 'end' };
 const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
+
+/** A mark of the page as the checks judge it: a thing of a text by the kind the text gives it (a start, not a dot). */
+export const markJudged = (mark) => ({ ...mark, kind: kindSaid(mark) });
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
 function missingSentence({ says, sources }) {
@@ -209,13 +212,7 @@ export const isOverThing = ({ label, over }) => label === undefined && over.kind
  * fence, box }` for the name of a fence, with where it is written; `{ kind: 'border', fence }` for the border of a fence a
  * label stands across. Two arrows between the same things passing over the same thing are one.
  */
-export const crossingsOf = (marks) => crossingsNamedAmong(thingsJudged(marks), arrowsJudged(marks));
-
-/**
- * What `arrows` pass over among `things`, as `crossingsOf` gives it: `things` and `arrows` as `crossingsAmong`
- * (strokes.mjs) takes them, an arrow also with `label`, the words of its label (none: no label).
- */
-export const crossingsNamedAmong = (things, arrows) => crossingsAmong(things, arrows).map(crossingNamed)
+export const crossingsOf = (marks) => crossingsAmong(thingsJudged(marks), arrowsJudged(marks)).map(crossingNamed)
   .filter((crossing, index, crossings) => crossings.findIndex(sameCrossing(crossing)) === index);
 
 // A line over a thing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.

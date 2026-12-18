@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crossingsPlaced, moveThing, placeAgain } from './place-again.mjs';
+import { moveThing, placeAgain } from './place-again.mjs';
 import { Refusal } from './refusals.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { COLUMN_GAP, SIDE_GAP, legendFootprint, placeThings } from './layout.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, measure } from './holo.mjs';
-import { drawText } from './flowchart.mjs';
+import { drawText } from './flowchart-page.mjs';
 
 const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
@@ -136,6 +136,15 @@ test('a card that takes lines more over an arrow passing below it is placed as a
   const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
   const before = drawnBefore(old, { boxes: new Map([at('X', 200, 20), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
   const { news, stayed, moved } = placeAgain(textOf('X["shop init<br>for<br>every<br>till"]', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'), before);
+  assert.deepEqual([news, stayed, moved], [[], [], [{ name: 'X', where: 'at the bottom' }]]);
+});
+
+test('a text that takes lines more over an arrow passing below it is placed as a new thing is, and said moved, not new', () => {
+  const old = textOf('X["shop init"]:::text', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z');
+  const first = placeThings(old);
+  const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
+  const before = drawnBefore(old, { boxes: new Map([at('X', 240, 50), at('Y', 20, 100), at('Z', 380, 100)]), legends: [] });
+  const { news, stayed, moved } = placeAgain(textOf('X["shop init<br>for<br>every<br>till"]:::text', 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'), before);
   assert.deepEqual([news, stayed, moved], [[], [], [{ name: 'X', where: 'at the bottom' }]]);
 });
 
@@ -322,17 +331,6 @@ test('a card grown beside an arrow with a long label is placed where the label a
   assert.deepEqual(drawnCrossings(grown, places), drawnCrossings(grown, placeThings(grown)));
 });
 
-test('a drawing made again puts a label where the page does, clear of the caption of a person, and says what it passes over as the page says it', () => {
-  const text = flowchartOf('LR', 'A["MySQL row"]', 'you["the cashier who counts every coin"]:::persona', 'A -->|gives a long answer back here| you', 'B["b"]', 'A --> B', 'B -->|ok| you');
-  const places = placeThings(text);
-  assert.deepEqual(crossingsPlaced(text.things, places.boxes, text.arrows), drawnCrossings(text, places));
-});
-
-test('a drawing made again says the line of an arrow over the name of a fence as the page says it', () => {
-  const text = textOf('you["you"]:::persona', 'C["the reading"]', 'S["tidied"]', 'subgraph F["the director follows every piece to the end"]', 'Q["the director lines up the pieces"]', 'T["tidy"]', 'end', 'C --> you', 'S --> you', 'C --> Q', 'S --> T');
-  const places = placeThings(text);
-  assert.deepEqual(crossingsPlaced(text.things, places.boxes, text.arrows), drawnCrossings(text, places));
-});
 
 // A card that grows along its column makes room, to the right of its left edge, for what stands beyond it on the page
 // (place-again.mjs, refit): in LR that is the next card of the column, in RL the one before it.

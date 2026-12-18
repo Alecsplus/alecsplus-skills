@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertDrawable, crossingsOf } from './refusals.mjs';
+import { assertDrawable, crossingsOf, markJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
@@ -151,10 +151,14 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
   }
 
-  /** A text; its `room`, when it has one, is the box the measure keeps its words in. */
-  function text(x, y, content, options = {}) {
+  /**
+   * A text; its `room`, when it has one, is the box the measure keeps its words in. It takes the box its words take, or
+   * `width` and `height` when whoever placed it gives them.
+   */
+  function text(x, y, content, { width, height, ...options } = {}) {
     const element = unmarkedText(x, y, content, options);
-    marks.push({ kind: 'text', name: content, box: boxOf(element), thing: options.thing, room: options.room });
+    const box = { ...boxOf(element), width: width ?? element.width, height: height ?? element.height };
+    marks.push({ kind: 'text', name: content, box, thing: options.thing, room: options.room });
     return element;
   }
 
@@ -175,11 +179,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     }
   }
 
-  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', thing } = {}) {
+  /** A card, `width` wide and as high as its words need, or `height` when whoever placed it gives one. */
+  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape }), thing } = {}) {
     const form = CARD_SHAPES[shape];
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
-    const height = cardHeight(content, { corner, size, shape });
     if (form.outline) shapedBody(x, y, width, height, form, { color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
     const room = form.inner(width, height);
@@ -317,11 +321,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
-   * drawn-line.mjs), the one `labelPlaceAmong` (strokes.mjs) takes around what is drawn on the page and the labels drawn
-   * before it, `passing` being what each line on the page passes over, its own arrow's too.
+   * drawn-line.mjs), the one `labelPlaceAmong` (strokes.mjs) takes around what is drawn on the page, as the checks judge
+   * it (`markJudged`), and the labels drawn before it, `passing` being what each line on the page passes over, its own
+   * arrow's too.
    */
   function labelPlace(path, content, passing) {
-    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marks, labels: arrowLabels(), passing });
+    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marks.map(markJudged), labels: arrowLabels(), passing });
   }
 
   /**

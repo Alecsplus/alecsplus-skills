@@ -374,6 +374,23 @@ test('the label of an arrow stands on its other side when its own covers a thing
   assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
 });
 
+test('the label of an arrow stands on its other side when its own covers the start or the end of a text, as the arrows are judged; a dot of no text stays under it', () => {
+  // The mark drawn where the label of the arrow would stand on the right.
+  const labelBeside = (mark, options) => {
+    const page = holo({ says, sources });
+    page.card(0, 0, 200, 'one row');
+    page.card(0, 300, 200, 'one document');
+    page[mark](130, 177, options);
+    page.arrow([100, 54], [100, 300], { label: 'becomes' });
+    return labelOn(page, 'becomes');
+  };
+  for (const mark of ['dot', 'bullseye']) {
+    const moved = labelBeside(mark, { name: 'S', thing: named('S') });
+    assert.ok(moved.x + moved.width <= 100, JSON.stringify({ mark, moved }));
+    assert.ok(labelBeside(mark, { name: 'a moment' }).x > 100, mark);
+  }
+});
+
 test('the label of an arrow stands on its other side when its own would stand on the name of a fence', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'one row');

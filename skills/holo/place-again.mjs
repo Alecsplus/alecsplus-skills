@@ -17,17 +17,14 @@
 //   free of arrows and labels passing over things, it stands where the fewest do;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
-// An arrow, or its label as the page would put it, passes over something as the drawing says it (crossingsOf, refusals.mjs).
+// An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
 // Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
-import { arrowPaths } from './arrow-ends.mjs';
 import { fencesAround } from './fences.mjs';
-import { drawnLine, labelBoxes } from './drawn-line.mjs';
-import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
-import { labelPlaceAmong, passingOver } from './strokes.mjs';
-import { Refusal, crossingsNamedAmong, sameCrossing } from './refusals.mjs';
+import { drawText } from './flowchart-page.mjs';
+import { holo } from './holo.mjs';
+import { Refusal, sameCrossing } from './refusals.mjs';
 import {
-  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, directionInside, footprint, headerOf, labelRoom, legendFootprint, nameBoxAt, partsAt,
-  placeThings, sideGap,
+  COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, directionInside, footprint, headerOf, labelRoom, legendFootprint, placeThings, sideGap,
 } from './layout.mjs';
 import { DIRECTIONS } from './directions.mjs';
 
@@ -80,33 +77,6 @@ function sideOf(box, anchor) {
 }
 
 const legendKey = (items) => `legend ${items[0].name}`; // a space: no name of a text has one
-
-/**
- * What the `arrows` of a flowchart (as `readFlowchart` gives them), those whose two `things` stand in `boxes` (a Map by
- * name), and their labels pass over when the page draws the things there, as the drawing judges it (`crossingsOf`,
- * refusals.mjs): the crossings by their names, as it gives them.
- */
-export function crossingsPlaced(things, boxes, arrows) {
-  const placed = things.filter(({ name }) => boxes.has(name));
-  const drawn = arrows.filter(({ from, to }) => boxes.has(from) && boxes.has(to));
-  const paths = arrowPaths(drawn, placed, boxes);
-  const parts = new Map(placed.map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
-  // A thing as the page draws it (holo.mjs): a person or Claude as its figure, a fence with the box its name is written in.
-  const judged = placed.map((thing) => ({
-    name: thing.name, kind: thing.kind, fence: thing.parent, box: parts.get(thing.name)[0], nameBox: thing.kind === 'fence' ? nameBoxAt(thing, boxes.get(thing.name)) : undefined,
-  }));
-  // The caption of a person or Claude, written beside its figure: no arrow is said to pass over it, but a label keeps clear of it.
-  const captions = placed.flatMap(({ name }) => parts.get(name).slice(1)).map((box) => ({ kind: 'text', box }));
-  const lines = paths.map(drawnLine);
-  const around = { things: [...judged, ...captions], passing: lines.map(passingOver) };
-  // Each label where the page puts it (`labelPlace`, holo.mjs): the first place clear of what is drawn and of the labels before it.
-  const labelBoxesDrawn = drawn.reduce((standing, { label }, index) => {
-    const labelBox = label === undefined ? undefined
-      : labelPlaceAmong(labelBoxes(paths[index], measure(label, ARROW_LABEL_SIZE)), { ...around, labels: standing.filter((box) => box !== undefined) });
-    return [...standing, labelBox];
-  }, []);
-  return crossingsNamedAmong(judged, drawn.map(({ from, to, label }, index) => ({ from, to, label, line: lines[index], labelBox: labelBoxesDrawn[index] })));
-}
 
 
 /**
@@ -240,9 +210,14 @@ class Sheet {
     return belowLabel && apart && fencesApart;
   }
 
-  /** What the `arrows` drawn on the sheet and their labels pass over, as `crossingsPlaced` gives it. */
+  /**
+   * What the `arrows` (as `readFlowchart` gives them) whose two things stand on the sheet, and their labels, pass over
+   * when the page draws what stands on the sheet (`drawText`), as the page says it (`crossings`, holo.mjs).
+   */
   crossings(arrows) {
-    return crossingsPlaced([...this.byName.values()], this.boxes, arrows);
+    const things = [...this.byName.values()].filter(({ name }) => this.boxes.has(name));
+    const drawn = arrows.filter(({ from, to }) => this.boxes.has(from) && this.boxes.has(to));
+    return drawText({ things, arrows: drawn }, { boxes: this.boxes, legends: [] }, holo).crossings();
   }
 
   /** How many arrows or labels pass over something on the sheet that did not on the sheet whose `crossings` were `before`. */
