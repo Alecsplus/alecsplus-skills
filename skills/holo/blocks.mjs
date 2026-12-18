@@ -21,7 +21,7 @@ import { blockTitleBox, blockTitleRoom } from './holo.mjs';
 import { namingOf, savedNamingOf } from './holo-text.mjs';
 import { ORIGIN } from './layout.mjs';
 import { lineProblem } from './positions.mjs';
-import { Refusal, moveSaid } from './refusals.mjs';
+import { Refusal, bendSaid, moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
 
 const BLOCK_GAP = 40; // between a block and the one below it
@@ -254,9 +254,9 @@ export function titleCorner(title, beneathTitle) {
   return covering.length === 0 ? { x, y } : titleCorner(title, { x, y: Math.min(...covering.map((label) => label.y)), labels });
 }
 
-/** Where a refusal says to fix the title of a block: the `--move` of the block, and every `--move` of its things, of this launch; none when the text places it. */
-const titleMovedBy = ({ block, moves }) => {
-  const hands = [block, ...moves].filter((hand) => hand !== undefined).map(moveSaid);
+/** Where a refusal says to fix the title of a block: the `--move` of the block, every `--move` of its things and every `--bend` of its arrows, of this launch; none when the text places it. */
+const titleMovedBy = ({ block, moves, bends }) => {
+  const hands = [...[block, ...moves].filter((hand) => hand !== undefined).map(moveSaid), ...bends.map(bendSaid)];
   return hands.length > 0 ? hands : undefined;
 };
 

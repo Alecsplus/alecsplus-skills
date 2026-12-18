@@ -86,6 +86,9 @@ export const blockTitleBox = (title, x, y) => ({ x, y: y - blockTitleRoom(title)
 
 const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
+// The options of the caption of a `figure` ('person' or 'claude'): when the figure is a thing of a text, its caption is the same thing,
+// said by the kind of its figure, so the checks hold the caption to what they hold the figure to (refusals.mjs).
+const captionOf = (figure, thing) => (thing === undefined ? {} : { thing, captionOf: figure });
 
 /** Where `page.person(x, y, caption)` draws, as boxes relative to (x, y): its figure, then its caption if it has one. */
 export function personParts(caption) {
@@ -153,12 +156,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * A text; its `room`, when it has one, is the box the measure keeps its words in. It takes the box its words take, or
-   * `width` and `height` when whoever placed it gives them.
+   * `width` and `height` when whoever placed it gives them. The caption of a figure has `captionOf`, the kind of its figure.
    */
   function text(x, y, content, { width, height, ...options } = {}) {
     const element = unmarkedText(x, y, content, options);
     const box = { ...boxOf(element), width: width ?? element.width, height: height ?? element.height };
-    marks.push({ kind: 'text', name: content, box, thing: options.thing, room: options.room });
+    marks.push({ kind: 'text', name: content, box, thing: options.thing, room: options.room, captionOf: options.captionOf });
     return element;
   }
 
@@ -286,7 +289,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
-  function drawPerson(x, y, caption, color = '#e6e6e6') {
+  function drawPerson(x, y, caption, color = '#e6e6e6', thing = undefined) {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -295,11 +298,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color });
+    if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color, ...captionOf('person', thing) });
   }
 
   function person(x, y, caption, { color, thing } = {}) {
-    drawPerson(x, y, caption, color);
+    drawPerson(x, y, caption, color, thing);
     const [figure] = personParts(caption);
     marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y }, thing });
   }
@@ -311,7 +314,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
       unmarkedLine([x + inner * Math.cos(angle), y + inner * Math.sin(angle)], [x + length * Math.cos(angle), y + length * Math.sin(angle)], { color, width: 5 });
     }
-    text(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' });
+    text(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right', ...captionOf('claude', thing) });
     const [burst] = claudeParts(caption);
     marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
   }

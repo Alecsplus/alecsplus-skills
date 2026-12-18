@@ -8,8 +8,10 @@
 // along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
-// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the title of a block has `placed` itself,
-// which may be a list of places: every --move of its block of this launch, since any of them can have put the block where its title stands.
+// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); the caption of a person
+// or of Claude, a text mark, has the thing of its figure and `captionOf` ('person' or 'claude'), so the checks say it by its figure
+// and judge figure and caption as one thing; the title of a block has `placed` itself,
+// which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
@@ -27,6 +29,10 @@ const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: w
 const holds = (box, [x, y]) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
 const ofKind = (marks, ...kinds) => marks.filter((mark) => kinds.includes(mark.kind));
+const distinct = (items, same) => items.filter((item, index) => items.findIndex((other) => same(item, other)) === index);
+// Whose a mark is: its own, but the caption of a person or of Claude, which is its figure's, so a figure and its caption are one owner.
+const ownerIn = (marks) => (mark) => (mark.captionOf === undefined ? mark
+  : marks.find(({ kind, thing }) => kind === mark.captionOf && thing?.name === mark.thing.name) ?? mark);
 
 // Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
 // (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
@@ -42,7 +48,7 @@ const LANDINGS = {
 // The start and the end of a state are a dot and a bullseye on the page; whoever reads the text calls them start and end,
 // and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. Any other mark keeps its kind.
 const THING_KIND_OF_MARK = { dot: 'start', bullseye: 'end' };
-const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
+const kindSaid = ({ kind, thing, captionOf }) => captionOf ?? (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
 
 /** A mark of the page as the checks judge it: a thing of a text by the kind the text gives it (a start, not a dot). */
 export const markJudged = (mark) => ({ ...mark, kind: kindSaid(mark) });
@@ -63,13 +69,17 @@ function wordsWiderThanCards({ marks }) {
 
 // What a hand places, each with a box of its own: no two may stand one over the other, whatever they are.
 const THING_KINDS = ['card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye'];
-const pairSaid = (mark, other) => (mark.kind === other.kind ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
+const pairSaid = (mark, other) => (kindSaid(mark) === kindSaid(other) ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
 
-// A text no thing of a text owns is the caption of a person or of Claude (or a script's word): the figure it belongs to stands for it.
+// A text no thing of a text owns is a script's word: left out. Two things overlap once however many of their marks do (a figure and its caption).
 function overlappingThings({ marks }) {
   const things = ofKind(marks, ...THING_KINDS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
-  return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => overlaps(thing.box, other.box))
+  const ownerOf = ownerIn(marks);
+  const overlapping = things.flatMap((thing, index) => things.slice(index + 1).filter((other) => ownerOf(thing) !== ownerOf(other) && overlaps(thing.box, other.box))
     .map((other) => ({ problem: `${pairSaid(thing, other)} overlap`, marks: [thing, other] })));
+  const sameOwners = ({ marks: [one, two] }, { marks: [other, another] }) => (ownerOf(one) === ownerOf(other) && ownerOf(two) === ownerOf(another))
+    || (ownerOf(one) === ownerOf(another) && ownerOf(two) === ownerOf(other));
+  return distinct(overlapping, sameOwners);
 }
 
 // What is drawn filled or written, which a bar may not cover and no bar may be covered by.
@@ -113,6 +123,8 @@ function arrowsPointingAtNothing({ marks }) {
 }
 
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
+// The marks of the two things an arrow of a text joins, whose hands a refusal for the arrow names.
+const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
 // a mark over a mark of another, refused as two cards that overlap. What a script drew names nothing, so its arrows are
@@ -120,12 +132,13 @@ const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"
 function coveredTitles({ marks }) {
   const titles = ofKind(marks, 'title');
   const boxed = ofKind(marks, ...SOLID_KINDS);
+  const ownerOf = ownerIn(marks);
   const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined);
   const passesOver = (title) => (arrow) => passingOver(arrow.line)(title.box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, title.box));
   return titles.flatMap((title, index) => [
-    ...[...titles.slice(index + 1), ...boxed].filter((other) => overlaps(title.box, other.box))
+    ...distinct([...titles.slice(index + 1), ...boxed].filter((other) => overlaps(title.box, other.box)), (one, other) => ownerOf(one) === ownerOf(other))
       .map((other) => ({ problem: `title "${title.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [title, other] })),
-    ...arrows.filter(passesOver(title)).map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title] })),
+    ...arrows.filter(passesOver(title)).map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title, ...joinedBy(marks, arrow)] })),
   ]);
 }
 
@@ -185,11 +198,10 @@ const arrowsJudged = (marks) => ofKind(marks, 'arrow').filter(({ joins }) => joi
 // it, by names (`crossingNamed`) and with the marks of the arrow, of the thing it passes over (none for a label) and of
 // the two things it joins.
 function crossingMarks(marks) {
-  const markOf = (name) => marks.find(({ thing }) => thing?.name === name);
-  return crossingsAmong(thingsJudged(marks), arrowsJudged(marks)).map((crossing) => ({
+  return distinct(crossingsAmong(thingsJudged(marks), arrowsJudged(marks)).map((crossing) => ({
     named: crossingNamed(crossing), arrow: crossing.arrow.mark, thing: crossing.over.mark,
-    joined: [markOf(crossing.arrow.from), markOf(crossing.arrow.to)].filter((joined) => joined !== undefined),
-  }));
+    joined: joinedBy(marks, crossing.arrow.mark),
+  })), (one, other) => sameCrossing(one.named)(other.named));
 }
 
 // Two crossings are the same when they name the same: where a label or the name of a fence stands is not a name.
@@ -212,8 +224,7 @@ export const isOverThing = ({ label, over }) => label === undefined && over.kind
  * fence, box }` for the name of a fence, with where it is written; `{ kind: 'border', fence }` for the border of a fence a
  * label stands across. Two arrows between the same things passing over the same thing are one.
  */
-export const crossingsOf = (marks) => crossingsAmong(thingsJudged(marks), arrowsJudged(marks)).map(crossingNamed)
-  .filter((crossing, index, crossings) => crossings.findIndex(sameCrossing(crossing)) === index);
+export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => named);
 
 // A line over a thing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
 function arrowsOverThings({ marks, seen }) {
@@ -227,7 +238,7 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
   const ofText = marks.filter(({ thing }) => thing !== undefined);
   const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
   const fenceOf = new Map(ofText.map(({ thing }) => [thing.name, thing.fence]));
-  return ofText.flatMap((mark) => {
+  const problems = ofText.flatMap((mark) => {
     const said = fences.get(mark.thing.fence);
     const holders = fencesAround(mark.thing.name, (name) => fenceOf.get(name));
     return [
@@ -236,6 +247,8 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
         .map((fence) => ({ problem: `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`, marks: [mark] })),
     ];
   });
+  const ownerOf = ownerIn(marks);
+  return distinct(problems, (one, other) => one.problem === other.problem && ownerOf(one.marks[0]) === ownerOf(other.marks[0]));
 }
 
 // Each check with what can cause its problems, so a refusal names where to fix them: what the drawing says
@@ -262,6 +275,9 @@ export const quoted = (name) => (/\s/.test(name) ? `"${name}"` : name);
 
 /** A `--move` as the command line gives it (`{ name, x, y, size }`, a size when it has one), for a refusal to say what to fix. */
 export const moveSaid = ({ name, x, y, size = [] }) => `--move ${[quoted(name), x, y, ...size].join(' ')}`;
+
+/** A `--bend` as the command line gives it, for a refusal to say what to fix: the arrow by the things it joins, and its label when it has one. */
+export const bendSaid = ({ from, to, label }) => `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;
 
 /** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
 export class Refusal extends Error {}

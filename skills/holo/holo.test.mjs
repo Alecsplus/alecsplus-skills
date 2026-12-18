@@ -291,6 +291,52 @@ test('an arrow that passes over a thing that is neither its start nor its end is
   });
 });
 
+// A person and Claude, drawn at (200, 100) as the thing "F", and the box of the caption each draws beside its figure.
+const FIGURES = {
+  person: { put: (page) => page.person(200, 100, 'the cashier', { thing: named('F', null, '--move F 200 100') }), parts: personParts('the cashier'), at: [200, 100] },
+  claude: { put: (page) => page.claude(200, 100, 'Claude', { thing: named('F', null, '--move F 200 100') }), parts: claudeParts('Claude'), at: [200, 100] },
+};
+
+test('the caption of a person or of Claude is part of it: a thing placed over the caption alone is refused as over the figure, once when it covers both', () => {
+  Object.entries(FIGURES).forEach(([kind, { put, parts: [figure, caption], at: [x, y] }]) => {
+    const over = (box) => {
+      const page = holo({ says, sources });
+      put(page);
+      page.card(x + box.x + 2, y + box.y + 2, 150, 'in the way', { thing: named('C', null, '--move C 0 0') });
+      return page;
+    };
+    assertRefused(over(caption), new RegExp(`fix --move F 200 100 or --move C 0 0, not the check:\\n- (${kind} "[^"]+" and card "in the way"|card "in the way" and ${kind} "[^"]+") overlap$`));
+    const both = holo({ says, sources });
+    put(both);
+    both.card(x + Math.min(figure.x, caption.x), y + Math.min(figure.y, caption.y), 300, 'in the way', { thing: named('C', null, '--move C 0 0') });
+    assertRefused(both, /^[^\n]*\n- [^\n]* overlap$/);
+  });
+});
+
+test('a text put over the caption of a person or of Claude is said a text over a person or Claude, never two of one kind', () => {
+  Object.entries(FIGURES).forEach(([kind, { put, parts: [, caption], at: [x, y] }]) => {
+    const page = holo({ says, sources });
+    put(page);
+    page.text(x + caption.x + 2, y + caption.y + 2, 'in the way', { thing: named('N', null, '--move N 0 0') });
+    assertRefused(page, new RegExp(`\\n- (${kind} "[^"]+" and text "in the way"|text "in the way" and ${kind} "[^"]+") overlap$`));
+  });
+});
+
+test('an arrow that passes over the caption of a person alone is refused as over the person, and over the figure and the caption together, once', () => {
+  const crossing = ([[ax, ay], [bx, by]], [from, to]) => {
+    const page = holo({ says, sources });
+    page.card(ax, ay, 100, 'a', { thing: named('A') });
+    page.card(bx, by, 100, 'b', { thing: named('B') });
+    page.person(200, 10, 'the cashier', { thing: named('C') });
+    page.arrow(from, to, { joins: { from: 'A', to: 'B' } });
+    return page;
+  };
+  const [, caption] = personParts('the cashier');
+  const above = 200 + caption.x + 20;
+  assertRefused(crossing([[above - 50, -200], [above - 50, 300]], [[above, -146], [above, 300]]), /- arrow from "A" to "B" passes over person "C"$/);
+  assertRefused(crossing([[0, 3], [500, 3]], [[100, 30], [500, 30]]), /^[^\n]*\n- arrow from "A" to "B" passes over person "C"$/);
+});
+
 test('an arrow that passes beside the things, or over its own start and end, or over what stands inside a fence it joins, is not refused', () => {
   const beside = holo({ says, sources });
   arrowBetweenAAndB(beside);

@@ -122,8 +122,10 @@ const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
 // How many of the 1000 generated texts have, at the first drawing, an arrow passing over a thing no detour took it around:
-// 244 before the first drawing turned arrows around things.
-const CROSSED_AT_MOST = 68;
+// 244 before the first drawing turned arrows around things; 66 before the caption of a person and of Claude was part of its figure, so
+// an arrow over a caption alone was not said: the measure that says it, on the drawings the piece before made, gives 131. The rise
+// from 66 to 81 is the measure's, which is stricter; the detours that now go round captions are what bring 131 down to 81.
+const CROSSED_AT_MOST = 81;
 // How many have a label over another, over a thing or across the border of a fence, or an arrow over a label, that
 // neither its other side nor a detour took away: 147 with labels only on their free side, before the first drawing
 // turned arrows around them; 107 before a label with no free place by the middle of its arrow went on along it; 71 when
@@ -131,8 +133,11 @@ const CROSSED_AT_MOST = 68;
 // line rather than over a name, 138 after, at the cost of 10 fewer names covered.
 const LABELS_CROSSED_AT_MOST = 138;
 // How many have the name of a fence under the line of an arrow or under a label: 210 with a line over one and 51 with a
-// label over one before the page saw the names; 103 before a label with no free place went under a line rather than over one.
-const NAMES_CROSSED_AT_MOST = 93;
+// label over one before the page saw the names; 103 before a label with no free place went under a line rather than over one;
+// 93 before the caption of a person and of Claude was part of its figure. The measure of the caption does not change this number
+// (the drawings the piece before made have 93 with it); the 99 comes from the detours, which go round captions and so pass over
+// the names of fences.
+const NAMES_CROSSED_AT_MOST = 99;
 
 // What the 1000 first drawings of the texts `textOf(seed)` have: each passes every measure (`drawn` is refused otherwise), and each fence
 // holds its own things and no other; how many have an arrow over a thing, a label covered, the name of a fence covered.
@@ -165,11 +170,12 @@ test('the drawing of a valid text passes every measure at the first go, what its
 });
 
 // The same, for 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a cylinder, a document, a
-// cloud) as a plain card: 84 have an arrow passing over a thing, 141 a label covered, 99 the name of a fence covered, against the 66, 138 and 93 of the
-// texts with plain cards only, since a shape is taller than a card.
-const CROSSED_WITH_SHAPES_AT_MOST = 84;
-const LABELS_WITH_SHAPES_AT_MOST = 141;
-const NAMES_WITH_SHAPES_AT_MOST = 99;
+// cloud) as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
+// texts with plain cards only, since a shape is taller than a card. The drawings the piece before made have 128 and 99 with the measure
+// of the caption: the arrows went from 128 to 91 by the detours, the names from 99 to 104 for the reason of the plain ones.
+const CROSSED_WITH_SHAPES_AT_MOST = 91;
+const LABELS_WITH_SHAPES_AT_MOST = 142;
+const NAMES_WITH_SHAPES_AT_MOST = 104;
 
 test('the drawing of a valid text with cards of every shape passes every measure at the first go, as the plain ones do, and crosses no more than they do', () => {
   const { crossed, labelsCrossed, namesCrossed } = firstDrawingsOf((seed) => generatedText(seed, { shapes: true }));
@@ -181,7 +187,11 @@ test('the drawing of a valid text with cards of every shape passes every measure
 // The same 1000 texts along each other direction, how many have an arrow passing over a thing, a label covered, the name
 // of a fence covered, as measured when the first drawing first laid them out along it: sideways, fewer of each than down.
 // LR was 58, 153 and 76, RL 59, 156 and 62, before the label of an arrow from what stands beside the column had its room along it.
-const ALONG_AT_MOST = { BT: [66, 137, 90], LR: [56, 139, 71], RL: [51, 128, 51] };
+// Before the caption of a person and of Claude was part of its figure they were, BT: 66, 137 and 90, LR: 56, 139 and 71, RL: 51, 128 and 51.
+// The arrows over a thing rose with the measure of the caption (the drawings the piece before made have 120, 90 and 96 with it, the
+// detours that go round captions bring them to 76, 67 and 60); the names rose, 90 to 96, 71 to 76 and 51 to 53, and the labels by 1 or 2,
+// because those detours go round captions and pass over the names of fences, not because of the measure.
+const ALONG_AT_MOST = { BT: [76, 139, 96], LR: [67, 140, 76], RL: [60, 128, 53] };
 
 test('the drawing of a valid text along BT, LR or RL passes every measure at the first go, as top to bottom does, and crosses about as much', () => {
   for (const [direction, [crossedAtMost, labelsAtMost, namesAtMost]] of Object.entries(ALONG_AT_MOST)) {
