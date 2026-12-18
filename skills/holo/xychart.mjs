@@ -1,5 +1,5 @@
 // The drawer of an xychart block of a holo text: it places the block `xychart-text.mjs` reads and draws it, by the contract
-// at the top of flowchart.mjs. It is drawn by hand with the signs of holo: the axes, a bar filled with the colour of the
+// at the top of drawers.mjs. It is drawn by hand with the signs of holo: the axes, a bar filled with the colour of the
 // cards for each category, the line through the values, the value above each bar, the category below the axis, the titles.
 //
 // A chart has no thing to name and no position to save: a bar stands where its category and its value put it, so a --move
@@ -105,7 +105,7 @@ function layOut({ title, xTitle, yTitle, categories, range, bar, line }) {
 }
 
 /**
- * The chart `read` (as `readXychart` gives it) placed on the page, by the contract at the top of flowchart.mjs: where the
+ * The chart `read` (as `readXychart` gives it) placed on the page, by the contract at the top of drawers.mjs: where the
  * drawing before stood it (`stood`, the box the page saved) as far `shift` as the page asks, else with its top left corner
  * `at`; `{ parts, offset, box, beneathTitle }`, what `layOut` gives, how far from its layout it is drawn, the box it takes on
  * the page and what the title of the block stands on: the corner of that box, with no label.
@@ -124,7 +124,7 @@ function drawXychart({ parts, offset }, page) {
   return { positions: [], saying: [], seen: [] };
 }
 
-/** The drawer of an xychart block, by the contract at the top of flowchart.mjs. */
+/** The drawer of an xychart block, by the contract at the top of drawers.mjs. */
 export const xychartDrawer = {
   reads: XYCHART_READS,
   read: readXychart,

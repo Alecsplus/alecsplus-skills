@@ -1,47 +1,5 @@
-// The drawer of a flowchart block of a holo text: it places the block `flowchart-text.mjs` reads and draws it.
-//
-// Every drawer, one for each type of block (drawers.mjs), is an object of five functions, which blocks.mjs calls in this
-// order to draw its block on the page of the text, with the other blocks, and of `reads`: what the drawer reads, by the
-// name of each construct, as the form of a line that has it (an object of regular expressions). The proof of
-// mermaid-proved.test.mjs asks each of them an example in mermaid-examples.mjs, so a construct no example proves is red.
-//   read(written, named)
-//                    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
-//                    says and its problems, each `line N: …` (problem-at.mjs) with the words as written:
-//                    `{ ...diagram, problems }`. The block is drawn only when there is none. Each name of a thing is
-//                    given as `named(name)` calls it on the page: itself with one block, `<title>.<name>` with more.
-//   names(diagram)   the names, as `read` gave them, that a --move or a --bend of draw.mjs can say in the block.
-//   readPositions(lines, named)
-//                    reads the lines of the positions it saved in the drawing before (one object each, read by the
-//                    command), each name they say called as `named` calls it now: `{ positions, problems }`. What the
-//                    lines say is the drawer's alone: `problems` says which line does not read and why,
-//                    `{ index, problem }` by its index in `lines`, and the command refuses them saying where it read
-//                    them; `positions` is what `place` takes as `before`.
-//   place(diagram, { before, stood, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
-//                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
-//                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
-//                    time with its top left corner `at`, its things said new when `anew` (a page drawn again that did
-//                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
-//                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
-//                    width, height }`, none at a first drawing) as far `shift`; then by the hands of this launch that
-//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). `movedBy`,
-//                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
-//                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
-//                    whether the launch gives a hand to another block of the page, which may spoil what the block
-//                    kept as a hand of its own does. It tries what it needs on pages of holo.mjs of its own, each a
-//                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box all it draws takes on
-//                    the page, which the page saves: the next drawing measures against it how much the block grew; and
-//                    `beneathTitle`, `{ x, y, labels }`, what the title of the block stands on: the top left corner of
-//                    its things, and the boxes of the words it writes beside its arrows, which the title rises above
-//                    only where it would stand over one.
-//   draw(placed, page)
-//                    draws what `place` gave on the page of the text `page` and gives `{ positions, saying, seen }`:
-//                    the lines of the positions for the next drawing in the form `readPositions` reads, which the
-//                    command saves (none for a drawer with no positions), each an object with no key `block` and some
-//                    key besides `x`, `y`, `width` and `height`: the page adds `block` to them, and saves the box of
-//                    the block in a line of those keys alone; `saying`, the lines of text, ready, in the
-//                    order draw.mjs prints them, one `console.log` each (`wider:`/`taller:`, `moved:`, `new:`,
-//                    `dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
-//                    draws has been told of, which the measure of the page lets stand (MEASURED: `drawingFor`).
+// The drawer of a flowchart block of a holo text: it places the block `flowchart-text.mjs` reads and draws it, by the
+// contract at the top of drawers.mjs.
 //
 // How it is drawn: the first time as layout.mjs lays it out, each arrow that passes over a thing, or then over the label
 // of another or the name of a fence, turned around it when a detour clears it (detours.mjs), its bends kept as those of
@@ -227,7 +185,7 @@ function whereItStands(text, places, newPage) {
 
 
 /**
- * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of this file: the
+ * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of drawers.mjs: the
  * first time with no `before`, its top left corner `at`, its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
  * gives them) as far `shift` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
  * them, in order; `movedBy` how a refusal says the --move of the whole block; `handsElsewhere` whether the launch gives a hand to another block of the page.
@@ -289,7 +247,7 @@ const SAYS = {
 /** The lines a flowchart says, as text: what placing again says (`said`), the bends dropped and what its arrows pass over. */
 const sayingOf = (lists) => Object.entries(SAYS).flatMap(([list, say]) => lists[list].flatMap(say));
 
-/** The flowchart placed by `placeFlowchart` drawn on `page`, by the contract at the top of this file. */
+/** The flowchart placed by `placeFlowchart` drawn on `page`, by the contract at the top of drawers.mjs. */
 function drawFlowchart(placed, page) {
   const { text, places, said, dropped } = placed;
   const { crossings, seen } = drawnOn(placed, page);
@@ -300,7 +258,7 @@ function drawFlowchart(placed, page) {
   };
 }
 
-/** The drawer of a flowchart block, by the contract at the top of this file. */
+/** The drawer of a flowchart block, by the contract at the top of drawers.mjs. */
 export const flowchartDrawer = {
   reads: FLOWCHART_READS,
   read: readFlowchart,
