@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawText, drawingOf, flowchartDrawer } from './flowchart.mjs';
+import { drawingOf, flowchartDrawer } from './flowchart.mjs';
+import { drawText } from './flowchart-page.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { holo } from './holo.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
