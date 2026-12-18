@@ -24,9 +24,10 @@
 //   leftIn(column, box)
 //                    where the left of `column` stands across now that it is as wide as the text asks, when the drawing
 //                    before put it in `box`
-//   rowOfNew(above, highest)
-//                    the row (`y`) a new column stands on, given the rows of the columns before it in the text, new ones
-//                    already placed (`above`), and `highest`, the top row of the ones saved
+//   rowOfNew({ columns, rows, index, highest })
+//                    the row (`y`) the new column `columns[index]` stands on, given `rows`, the row of each column that has
+//                    one (the ones saved, the new ones before it already placed; none for the others), and `highest`, the
+//                    top row of the ones saved
 //   roomOf(read, { columns, gaps, natural })
 //                    how near its columns may stand now, `{ least, fixed, said }`, from `columns`, as `columnsOf` gives
 //                    them each with `saved`, the box the drawing before put it in (none for a new one), `gaps`, how far
@@ -100,7 +101,8 @@ function standAgain(columnsKind, read, columns, saved) {
   const natural = gapsBetween(anchorsOf(columnsKind.naturalLefts(read, columns), columns));
   const anchors = filled(anchorsOf(lefts, columns), natural);
   const highest = Math.min(...boxes.flatMap((box) => (box === undefined ? [] : [box.y])));
-  const rows = boxes.reduce((above, box) => [...above, box?.y ?? columnsKind.rowOfNew(above, highest)], []);
+  const rows = boxes.map((box) => box?.y);
+  rows.forEach((row, index) => { rows[index] = row ?? columnsKind.rowOfNew({ columns, rows, index, highest }); });
   const gaps = gapsBetween(anchors);
   const standing = columns.map((column, index) => ({ ...column, saved: boxes[index] }));
   const { least, fixed, said } = columnsKind.roomOf(read, { columns: standing, gaps, natural });

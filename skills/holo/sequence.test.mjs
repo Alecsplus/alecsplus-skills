@@ -218,6 +218,14 @@ test('a verb grown longer widens the stretch it stands in: the lifelines on its 
   assert.deepEqual(again.drawing.elements, grown.drawing.elements);
 });
 
+test('the name and the verb on its right of one participant grown together are said once, wider, with the width of its card', () => {
+  const first = drawn(textOf(TRIO));
+  const text = textOf(TRIO.map((line) => (line === 'participant B' ? 'participant B as the service that grew a long name' : line === 'B->>C: two' ? 'B->>C: two, said now in many more words than it was before' : line)));
+  const grown = drawn(text, first.positions);
+  const [, b] = cards(grown.drawing);
+  assert.deepEqual(grown.saying, [`wider: B, ${b.width} px so its words fit`]);
+});
+
 test('a participant put by hand nearer than the words beside it ask, with no word grown, stays where the hand put it, drawn again and again, and the drawing says nothing', () => {
   const text = textOf(CROWD);
   const first = drawn(text);

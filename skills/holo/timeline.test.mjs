@@ -156,6 +156,17 @@ test('a moment new stands on the row of the moment before it in the text, one a 
   assert.equal(placeOf(ahead, 'z').y, placeOf(low, '8 ott 2026').y);
 });
 
+test('a moment new stands on the row of the saved moment nearest in its own section, the one before it, else the one after it; with none in its section, on the row of the one before it in the text', () => {
+  const first = drawn(textOf(VERSIONS));
+  const lowered = ['3 nov', '5 nov', '17 nov'].map((name) => [name, placeOf(first, name).x, 160]);
+  const low = drawn(textOf(VERSIONS), first.positions, moving(...lowered));
+  const rowOf = (lines, name) => placeOf(drawn(textOf(lines), low.positions), name).y;
+  const top = placeOf(first, '19 ott').y;
+  assert.equal(rowOf(VERSIONS.flatMap((line) => (line === 'section novembre' ? [line, '1 nov : 1.1.9'] : [line])), '1 nov'), 160);
+  assert.equal(rowOf(VERSIONS.flatMap((line) => (line === 'section novembre' ? ['20 ott : 1.0.5', line] : [line])), '20 ott'), top);
+  assert.equal(rowOf([...VERSIONS, 'section dicembre', '2 dic : 1.5.0'], '2 dic'), 160);
+});
+
 test('a moment new between two saved stands as far from the one before it as a first drawing puts them, and the ones after it move away as far as a first drawing puts them', () => {
   const first = drawn(textOf(VERSIONS));
   const text = textOf(VERSIONS.flatMap((line) => (line === '5 nov : 1.3.0' ? ['4 nov : 1.2.5', line] : [line])));

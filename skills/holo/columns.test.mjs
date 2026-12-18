@@ -13,7 +13,7 @@ const BOXES = {
   columnsOf: ({ boxes }) => boxes.map(([name, width]) => ({ name, kind: 'box', width, height: 10, anchor: width / 2 })),
   naturalLefts: (read, columns) => columns.reduce((lefts, column, index) => [...lefts, index === 0 ? 0 : lefts[index - 1] + columns[index - 1].width + 20], []),
   leftIn: (column, box) => box.x - (column.width - box.width) / 2,
-  rowOfNew: (above, highest) => above.at(-1) ?? highest,
+  rowOfNew: ({ rows, index, highest }) => rows.slice(0, index).findLast((row) => row !== undefined) ?? highest,
   roomOf: ({ room }, { columns, gaps }) => room ?? { least: gaps, fixed: columns.map(() => true), said: [] },
   layOut: (read, columns) => ({ columns, box: bounds(columns.map(({ x, y, width, height }) => ({ x, y, width, height }))) }),
 };
