@@ -9,8 +9,8 @@
 //
 // What a moment saves is where its column stands (`kind: 'moment'`, columns.mjs): `--move <moment> <x> <y>` puts its words,
 // its dot and its cards there, the line goes through the dot where it is, and it stays there in the drawings after. A fence
-// follows its moments, and so does the title. A moment new in the text stands beside the one before it, on its row
-// (the first of the text on the top row), as far as a first drawing puts them, said provisional, and the moments after it move away to stand as far from it as a first drawing puts
+// follows its moments, and so does the title. A moment new in the text stands beside the one before it, on the row of the nearest saved one of its section
+// (the one before it, else the one after it; with none in its section the one before it in the text, with none the top row), as far as a first drawing puts them, said provisional, and the moments after it move away to stand as far from it as a first drawing puts
 // them. Drawn again, a column whose words grew widens from its middle, its dot where it was,
 // and the moments on its two sides move away keeping the distance they had, at most the one a first drawing gives them
 // (`wider:` the moment, with its width). What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
@@ -103,6 +103,16 @@ function layOut({ title, sections, moments }, columns) {
 /** How much wider `column` is than the drawing before saved it (none for a new one). */
 const growthOf = (column) => (isNew(column) ? 0 : column.width - column.saved.width);
 
+/**
+ * The row a new moment stands on: that of the nearest moment in its own section that has one, the one before it, else the one after it;
+ * with none in its section, that of the one before it in the text; with none, `highest`.
+ */
+function rowOfNew({ columns, rows, index, highest }) {
+  const near = rows.flatMap((row, at) => (row === undefined || at === index ? [] : [{ row, at, same: columns[at].moment.section === columns[index].moment.section }]));
+  const found = near.filter(({ at, same }) => same && at < index).at(-1) ?? near.find(({ at, same }) => same && at > index) ?? near.filter(({ at }) => at < index).at(-1);
+  return found?.row ?? highest;
+}
+
 // The moments as columns (columns.mjs): each as wide as its words and its cards, its dot in its middle.
 const MOMENTS = {
   column: 'moment',
@@ -112,7 +122,7 @@ const MOMENTS = {
   columnsOf: ({ moments }) => moments.map((moment) => { const size = sizeOf(moment); return { name: moment.name, kind: 'moment', moment, ...size, anchor: size.width / 2 }; }),
   naturalLefts,
   leftIn: (column, box) => box.x - (column.width - box.width) / 2,
-  rowOfNew: (above, highest) => above.at(-1) ?? highest,
+  rowOfNew,
   roomOf: (read, { columns, gaps, natural }) => ({
     least: gaps.map((gap, index) => (isNew(columns[index]) || isNew(columns[index + 1])
       ? natural[index] : Math.min(gap + (growthOf(columns[index]) + growthOf(columns[index + 1])) / 2, natural[index]))),

@@ -191,13 +191,14 @@ const PARTICIPANTS = {
   },
   naturalLefts: (read, columns) => naturalAnchors(read, columns).map((anchor, index) => anchor - columns[index].anchor),
   leftIn: (column, box) => box.x,
-  rowOfNew: (above, highest) => highest,
+  rowOfNew: ({ highest }) => highest,
   roomOf: (read, { columns, gaps }) => {
     const reshapedBeside = (index) => reshaped(columns[index]) || reshaped(columns[index + 1]);
     const widened = widenedFor(read, gaps.map((gap, index) => (reshapedBeside(index) ? Math.max(gap, headsApart(columns[index], columns[index + 1])) : gap)));
     const least = gaps.map((gap, index) => (stretchGrew(columns[index], columns[index + 1]) ? widened[index] : gap));
-    const headSaid = (column) => (!isNew(column) && column.width > column.saved.width ? [`wider: ${column.name}, ${column.width} px so its words fit`] : []);
-    const stretchSaid = (index) => (wordsGrew(columns[index]) && least[index] > gaps[index] ? [`wider: ${columns[index].name}, ${least[index]} px so its words fit`] : []);
+    const headWider = (column) => !isNew(column) && column.width > column.saved.width;
+    const headSaid = (column) => (headWider(column) ? [`wider: ${column.name}, ${column.width} px so its words fit`] : []);
+    const stretchSaid = (index) => (wordsGrew(columns[index]) && !headWider(columns[index]) && least[index] > gaps[index] ? [`wider: ${columns[index].name}, ${least[index]} px so its words fit`] : []);
     return { least, fixed: columns.map(() => true), said: columns.flatMap((column, index) => [...headSaid(column), ...stretchSaid(index)]) };
   },
   layOut,
