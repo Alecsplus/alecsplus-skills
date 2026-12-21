@@ -6,7 +6,7 @@ import { drawnLine } from './drawn-line.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { placeThings } from './layout.mjs';
+import { ORIGIN, placeThings } from './layout.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
@@ -215,6 +215,17 @@ test('the box a placed flowchart takes holds its legend and its bends', () => {
   const hands = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
   const placed = flowchartDrawer.place(diagram, { hands, newPage });
   assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
+});
+
+test('a first drawing carried right because a label stands left of its things still has everything placed by the text: no arrow bent and no thing placed by a hand', () => {
+  const read = readHoloText(textAlong('LR', 'tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'k1["blu: lo tiene il fornitore"]:::legend', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A',
+    'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8', 'classDef legend fill:#1f4e8c'));
+  const placed = flowchartDrawer.place(read.blocks[0].diagram, { newPage: newPageOf(read) });
+  const thingsStart = Math.min(...[...placed.places.boxes.values()].map(({ x }) => x));
+  assert.ok(thingsStart > ORIGIN && placed.box.x >= ORIGIN && placed.box.x < ORIGIN + 1, `not carried: the things start at ${thingsStart}, the block at ${placed.box.x}`);
+  const { arrows } = placed.text;
+  assert.deepEqual(arrows.map((arrow) => placed.bentIn(arrow, arrows)), arrows.map(() => undefined));
+  assert.deepEqual([...placed.places.boxes.keys()].map(placed.placedIn), [...placed.places.boxes.keys()].map(() => undefined));
 });
 
 test('a text with a diamond, a cylinder, a document and a cloud draws each as its shape, with the arrows ending on their outlines and the plain cards as before', () => {
