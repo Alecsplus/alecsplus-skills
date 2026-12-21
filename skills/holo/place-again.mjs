@@ -65,8 +65,7 @@ const growing = (sideways, container) => {
   const along = sideways(container) ? SIDEWAYS : [];
   return { along, ways: AWAY.map((away) => (along.includes(away) ? keepingGap(away) : away)), into: (outer) => growing(sideways, outer) };
 };
-// Whether the width of a thing lies along the column of `direction` (directions.mjs): then it grows from its left edge.
-const widthAlong = ({ frameSize }) => frameSize({ width: 1, height: 0 }).length > 0;
+
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 
 /** Where a thing at the provisional `box` stands from `anchor`, by the first drawing: the side to try first. */
@@ -335,7 +334,7 @@ function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)
 
 /**
  * The sheet with a kept thing given the `size` its words take now, and where it went (null: where it stood). It keeps
- * its top edge, and its left edge in a column going sideways (widthAlong), else the middle of its top edge: what stands
+ * its top edge, and its left edge in a column going sideways (`goesSideways`), else the middle of its top edge: what stands
  * below it, and at its sides in a column going sideways, moves as much as it grew, its fence grows to hold it. A
  * thing that grew stays when it has room there, nothing under it, and no arrow or label passes over something anew;
  * else it is placed as a new thing is, unless it has room where it stood and no new place has fewer arrows or labels
@@ -347,7 +346,7 @@ function refit(sheet, thing, size, context) {
   const trial = sheet.copy();
   const box = trial.boxes.get(thing.name);
   const middle = was.x - (size.width - was.width) / 2;
-  const sideways = (container) => widthAlong(directionInside(container, context.byName, context.direction));
+  const sideways = (container) => directionInside(container, context.byName, context.direction).goesSideways;
   const { x, from } = sideways(thing.parent) ? { x: was.x, from: was } : { x: middle, from: { ...was, x: middle, width: size.width } };
   Object.assign(box, { x, ...size });
   trial.grow(thing.name, from, sideways);
