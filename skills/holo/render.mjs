@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
-import { isLaunchedAsCommand } from './command.mjs';
+import { isLaunchedAsCommand, processSurroundings } from './command.mjs';
 import { cssFontFamily, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 
 const MARGIN = 20;
@@ -137,8 +137,8 @@ function elementBounds(element) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }. */
-export function renderSvg(drawing) {
+/** An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }; what it skips it says on `stderr`. */
+export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const background = drawing.appState?.viewBackgroundColor || '#ffffff';
   const groups = [];
   const bounds = [];
@@ -146,7 +146,7 @@ export function renderSvg(drawing) {
     if (element.isDeleted) continue;
     const markup = shapeMarkup(element);
     if (markup === null) {
-      process.stderr.write(`render.mjs: skipped element ${element.id} of type "${element.type}" (not supported)\n`);
+      stderr(`render.mjs: skipped element ${element.id} of type "${element.type}" (not supported)\n`);
       continue;
     }
     bounds.push(elementBounds(element));
@@ -162,19 +162,19 @@ export function renderSvg(drawing) {
   const width = Math.ceil(boundsRight + MARGIN - left);
   const height = Math.ceil(boundsBottom + MARGIN - top);
   const { css, uncovered } = embeddedFonts(drawing.elements.filter((element) => !element.isDeleted && element.type === 'text'));
-  uncovered.forEach((missing) => process.stderr.write(`render.mjs: ${uncoveredSentence(missing)}\n`));
+  uncovered.forEach((missing) => stderr(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
     + `${css === '' ? '' : `<style>${css}</style>`}`
     + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}</svg>`;
   return { svg, width, height, background };
 }
 
-function findBrowser() {
-  const fromEnvironment = process.env.HOLO_BROWSER;
+function findBrowser({ environment, stderr }) {
+  const fromEnvironment = environment.HOLO_BROWSER;
   if (fromEnvironment && existsSync(fromEnvironment)) return fromEnvironment;
-  if (fromEnvironment) process.stderr.write(`render.mjs: HOLO_BROWSER="${fromEnvironment}" does not exist, looking in PATH\n`);
+  if (fromEnvironment) stderr(`render.mjs: HOLO_BROWSER="${fromEnvironment}" does not exist, looking in PATH\n`);
   for (const name of BROWSER_NAMES) {
-    for (const directory of (process.env.PATH || '').split(path.delimiter)) {
+    for (const directory of (environment.PATH || '').split(path.delimiter)) {
       if (directory && existsSync(path.join(directory, name))) return path.join(directory, name);
     }
   }
@@ -211,23 +211,29 @@ function cropPngRows(png, rows) {
   return Buffer.concat([png.subarray(0, 8), pngChunk('IHDR', header), pngChunk('IDAT', deflateSync(raw.subarray(0, rows * bytesPerRow))), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-/** Writes what renderSvg returned as a PNG at `pngPath` through a headless Chrome, and prints the path or why it did not. */
-export function writePng({ svg, width, height, background }, pngPath) {
-  const browser = findBrowser();
+/**
+ * Writes what renderSvg returned as a PNG at `pngPath` (from the directory of `surroundings`) through a headless Chrome, and says on
+ * `stdout` the path or why it did not.
+ */
+export function writePng({ svg, width, height, background }, pngPath, surroundings = processSurroundings()) {
+  const { directory, stdout } = surroundings;
+  const say = (line) => stdout(`${line}\n`);
+  const browser = findBrowser(surroundings);
   if (!browser) {
-    console.log('PNG not written: no Chrome or Chromium found (set HOLO_BROWSER to the path of one)');
+    say('PNG not written: no Chrome or Chromium found (set HOLO_BROWSER to the path of one)');
     return;
   }
+  const pngFile = path.resolve(directory, pngPath);
   const temporaryDirectory = mkdtempSync(path.join(tmpdir(), 'holo-'));
   const htmlPath = path.join(temporaryDirectory, 'page.html');
   writeFileSync(htmlPath, `<!doctype html><html><head><style>html,body{margin:0;background:${background}}svg{display:block}</style></head><body>${svg}</body></html>`);
   try {
     execFileSync(browser, ['--headless=new', '--no-sandbox', '--hide-scrollbars', `--force-device-scale-factor=${SCALE}`,
-      `--window-size=${width},${height + WINDOW_EXTRA_HEIGHT}`, `--screenshot=${pngPath}`, `file://${htmlPath}`], { stdio: 'ignore', timeout: 60000 });
-    writeFileSync(pngPath, cropPngRows(readFileSync(pngPath), height * SCALE));
-    console.log(pngPath);
+      `--window-size=${width},${height + WINDOW_EXTRA_HEIGHT}`, `--screenshot=${pngFile}`, `file://${htmlPath}`], { stdio: 'ignore', timeout: 60000 });
+    writeFileSync(pngFile, cropPngRows(readFileSync(pngFile), height * SCALE));
+    say(pngPath);
   } catch (error) {
-    console.log(`PNG not written: ${browser} failed (${error.message.split('\n')[0]})`);
+    say(`PNG not written: ${browser} failed (${error.message.split('\n')[0]})`);
   } finally {
     rmSync(temporaryDirectory, { recursive: true, force: true });
   }

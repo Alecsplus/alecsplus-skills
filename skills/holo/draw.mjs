@@ -15,43 +15,49 @@
 // A text holo does not read, a zone that does not read, a drawing that fails a measure, an SVG beside a text with no
 // zone that does not carry readable positions, or an SVG that is not the one the zone was written for (changed outside
 // holo) is refused with every problem listed; nothing is written, the SVG nor the text.
+// Imported, it gives `drawCommand`: the command run in the directory, with the environment and the two outputs it is given
+// (command.mjs), ending with the code the command ends with.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { drawPage } from './blocks.mjs';
 import { holo, spokenSentence } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { isLaunchedAsCommand } from './command.mjs';
+import { isLaunchedAsCommand, processSurroundings } from './command.mjs';
 import { launchOf } from './launches.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { Refusal, assertNoProblems } from './refusals.mjs';
 import { renderSvg, writePng } from './render.mjs';
 
-function draw({ textPath, png, excalidraw, moves, bends }) {
+function draw({ textPath, png, excalidraw, moves, bends }, surroundings) {
+  const { directory, stdout } = surroundings;
+  const at = (file) => path.resolve(directory, file);
+  const say = (line) => stdout(`${line}\n`);
   const base = textPath.slice(0, -'.holo.md'.length);
   const svgPath = `${base}.svg`;
   const writtenIn = `the text ${textPath}`;
-  const { text, zone } = readZone(readFileSync(textPath, 'utf8'), textPath);
+  const { text, zone } = readZone(readFileSync(at(textPath), 'utf8'), textPath);
   const read = readHoloText(text);
   assertNoProblems(svgPath, writtenIn, read.problems);
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
-  const svg = existsSync(svgPath) ? readFileSync(svgPath) : undefined;
+  const svg = existsSync(at(svgPath)) ? readFileSync(at(svgPath)) : undefined;
   const { before, refuseBefore, saves, opening } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
   const { drawing, positions, saying } = drawPage(read, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
-  const rendered = renderSvg(drawing);
+  const rendered = renderSvg(drawing, surroundings);
   if (saves) {
     // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, refused as changed
     // outside holo and drawn again from the zone once that SVG is moved away; the other way round, a first drawing would
     // leave an SVG with no zone, refused as drawn by another hand.
-    writeFileSync(textPath, withZone(text, rendered.svg, positions));
-    writeFileSync(svgPath, rendered.svg);
+    writeFileSync(at(textPath), withZone(text, rendered.svg, positions));
+    writeFileSync(at(svgPath), rendered.svg);
   }
-  opening.forEach((line) => console.log(line));
-  if (png) writePng(rendered, `${base}.png`);
+  opening.forEach(say);
+  if (png) writePng(rendered, `${base}.png`, surroundings);
   if (excalidraw) {
-    writeFileSync(`${base}.excalidraw`, JSON.stringify(drawing, null, 2));
-    console.log(`${base}.excalidraw`);
+    writeFileSync(at(`${base}.excalidraw`), JSON.stringify(drawing, null, 2));
+    say(`${base}.excalidraw`);
   }
-  saying.forEach((line) => console.log(line));
-  process.stdout.write(spokenSentence(read));
+  saying.forEach(say);
+  stdout(spokenSentence(read));
 }
 
 const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated)';
@@ -98,7 +104,7 @@ function sorted(args) {
 }
 
 /** What the command line asks: the text, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
-function commandOf(args) {
+function commandOf(args, directory) {
   const { loose, flags, worded } = sorted(args);
   const asked = (flag) => worded.filter((each) => each.flag === flag).map(({ words }) => WORDED[flag](words));
   const [moves, bends] = ['--move', '--bend'].map(asked);
@@ -110,33 +116,44 @@ function commandOf(args) {
     excalidraw: flags.includes('--excalidraw'),
     moves,
     bends,
-    problem: !formed ? USAGE : !existsSync(textPath) ? `file not found: ${textPath}` : undefined,
+    problem: !formed ? USAGE : !existsSync(path.resolve(directory, textPath)) ? `file not found: ${textPath}` : undefined,
   };
 }
 
-function drawFromCommandLine(args) {
-  const command = commandOf(args);
+/** The code the command ends with once it has drawn, or said why it could not: 0 or 1. */
+function drawFromCommandLine(args, surroundings) {
+  const command = commandOf(args, surroundings.directory);
   if (command.problem === undefined) {
-    draw(command);
+    draw(command, surroundings);
   } else {
-    process.stderr.write(`draw.mjs: ${command.problem}\n`);
-    process.exitCode = 1;
+    surroundings.stderr(`draw.mjs: ${command.problem}\n`);
   }
+  return command.problem === undefined ? 0 : 1;
 }
 
-function reportRefusal(error) {
+function reportRefusal(error, stderr) {
   if (error instanceof Refusal) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
+    stderr(`${error.message}\n`);
   } else {
     throw error;
   }
+  return 1;
+}
+
+/**
+ * Runs `node draw.mjs <args>` in the directory of `surroundings`, with its environment and its two outputs (command.mjs), and gives the
+ * code it ends with: 0, or 1 when the command line is wrong or a Refusal stopped the drawing. What is not a Refusal goes up as it is.
+ */
+export function drawCommand(args, surroundings) {
+  let status;
+  try {
+    status = drawFromCommandLine(args, surroundings);
+  } catch (error) {
+    status = reportRefusal(error, surroundings.stderr);
+  }
+  return status;
 }
 
 if (isLaunchedAsCommand(import.meta.url)) {
-  try {
-    drawFromCommandLine(process.argv.slice(2));
-  } catch (error) {
-    reportRefusal(error);
-  }
+  process.exitCode = drawCommand(process.argv.slice(2), processSurroundings());
 }
