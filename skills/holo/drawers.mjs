@@ -21,7 +21,7 @@
 //   place(diagram, { before, stood, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
 //                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
 //                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
-//                    time with its top left corner `at`, its things said new when `anew` (a page drawn again that did
+//                    time with its top left corner `at`, and nothing it draws left of `at.x` (a flowchart drawn by its text alone, whose label stands left of its things, is carried right: its things then start right of `at.x`; with a hand of this launch, a thing or a bend or the whole block moved, it stays as the hand says), its things said new when `anew` (a page drawn again that did
 //                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
 //                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
 //                    width, height }`, none at a first drawing) as far `shift`; then by the hands of this launch that

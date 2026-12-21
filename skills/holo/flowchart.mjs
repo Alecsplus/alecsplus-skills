@@ -131,6 +131,21 @@ function whereItStands(text, places, newPage) {
   return { box: bounds([drawn, ...labels]), beneathTitle: { x: drawn.x, y: drawn.y, labels } };
 }
 
+/**
+ * A first drawing `placed` by the text alone, with the place `where` it stands, whose labels reach left of `at`: the same drawing,
+ * carried right by whole pixels, as far as its labels need, so all it draws starts at `at.x`, less than a pixel more, and the page takes
+ * no room left of where it starts. Whole pixels, since the detours and the ends of the arrows round to the pixel (`detoursAround`, `arrowEnds`):
+ * a part of a pixel would change which of them the drawing has, and the drawing would no more be the one the labels did not move.
+ */
+function carriedInto(placed, where, at, newPage) {
+  const by = Math.ceil(at.x - where.box.x);
+  const carried = {
+    ...placed,
+    places: shiftedPlaces(placed.places, by, 0),
+    text: { ...placed.text, arrows: placed.text.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by, y]) })) },
+  };
+  return [carried, whereItStands(carried.text, carried.places, newPage)];
+}
 
 /**
  * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of drawers.mjs: the
@@ -147,7 +162,10 @@ function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, 
   const { arrows, bentNow } = bendArrows(kept, bends);
   const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, handsElsewhere });
   const handed = handsElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
-  return { ...placed, dropped, ...whereItStands(placed.text, placed.places, newPage), withoutHands: { ...read, arrows: kept }, before, handed, newPage };
+  const byText = before === undefined && movedBy === undefined && moves.length === 0 && bends.length === 0;
+  const where = whereItStands(placed.text, placed.places, newPage);
+  const [inside, whereInside] = byText && where.box.x < at.x ? carriedInto(placed, where, at, newPage) : [placed, where];
+  return { ...inside, dropped, ...whereInside, withoutHands: { ...read, arrows: kept }, before, handed, newPage };
 }
 
 /**
