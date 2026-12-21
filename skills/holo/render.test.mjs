@@ -1,7 +1,10 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { holo } from './holo.mjs';
-import { renderSvg } from './render.mjs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { renderSvg, writePng } from './render.mjs';
 
 const fontFaces = (svg) => svg.match(/@font-face \{ font-family: \w+;[^}]*\}/g) ?? [];
 const textDrawing = (text, fontFamily) => ({
@@ -61,4 +64,42 @@ test('a card with a shape renders filled with its colour, as a card does, and a 
   const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
   page.line([0, 0], [100, 0], { color: '#5e2a4b' });
   assert.equal(renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"'), false);
+});
+
+// A Chrome that is a script: it writes a 1x1 PNG where `--screenshot=` says, from where it runs, or ends with `exitCode`.
+function fakeBrowser(directory, exitCode) {
+  const browserPath = join(directory, 'fake-chrome');
+  const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const body = exitCode === 0
+    ? `require('node:fs').writeFileSync(process.argv.find((argument) => argument.startsWith('--screenshot=')).slice(13), Buffer.from('${tinyPng}', 'base64'));`
+    : `process.exit(${exitCode});`;
+  writeFileSync(browserPath, `#!${process.execPath}\n${body}\n`, { mode: 0o755 });
+  return browserPath;
+}
+
+function writePngIn(directory, browserPath, pngPath) {
+  const said = [];
+  writePng(renderSvg({ elements: [] }), pngPath, { directory, environment: { HOLO_BROWSER: browserPath, PATH: '' }, stdout: (text) => said.push(text), stderr: () => {} });
+  return said.join('');
+}
+
+test('when Chrome fails the line says the PNG as it was written on the command line, not its absolute path', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'holo-render-'));
+  try {
+    const said = writePngIn(directory, fakeBrowser(directory, 3), 'evolvo.png');
+    assert.match(said, /^PNG not written: .*fake-chrome failed \(Command failed: .*fake-chrome .* --screenshot=evolvo\.png file:\/\/\S+\)\n$/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the PNG is written in the directory the command is given, not in that of the process', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'holo-render-'));
+  try {
+    assert.equal(writePngIn(directory, fakeBrowser(directory, 0), 'evolvo.png'), 'evolvo.png\n');
+    assert.ok(existsSync(join(directory, 'evolvo.png')));
+    assert.ok(!existsSync(join(process.cwd(), 'evolvo.png')));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

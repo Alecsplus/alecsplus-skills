@@ -229,7 +229,7 @@ export function writePng({ svg, width, height, background }, pngPath, surroundin
   writeFileSync(htmlPath, `<!doctype html><html><head><style>html,body{margin:0;background:${background}}svg{display:block}</style></head><body>${svg}</body></html>`);
   try {
     execFileSync(browser, ['--headless=new', '--no-sandbox', '--hide-scrollbars', `--force-device-scale-factor=${SCALE}`,
-      `--window-size=${width},${height + WINDOW_EXTRA_HEIGHT}`, `--screenshot=${pngFile}`, `file://${htmlPath}`], { stdio: 'ignore', timeout: 60000 });
+      `--window-size=${width},${height + WINDOW_EXTRA_HEIGHT}`, `--screenshot=${pngPath}`, `file://${htmlPath}`], { cwd: directory, stdio: 'ignore', timeout: 60000 });
     writeFileSync(pngFile, cropPngRows(readFileSync(pngFile), height * SCALE));
     say(pngPath);
   } catch (error) {
