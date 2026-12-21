@@ -132,24 +132,29 @@ function whereItStands(text, places, newPage) {
 }
 
 /**
- * A first drawing `placed` by the text alone, with the place `where` it stands, whose labels reach left of `at`: the same drawing,
- * carried right by whole pixels, as far as its labels need, so all it draws starts at `at.x`, less than a pixel more, and the page takes
- * no room left of where it starts. Whole pixels, since the detours and the ends of the arrows round to the pixel (`detoursAround`, `arrowEnds`):
- * a part of a pixel would change which of them the drawing has, and the drawing would no more be the one the labels did not move.
+ * A first drawing `placed` by the text alone, with the place `where` it stands, whose labels or the bends of its detours reach left of `at`
+ * (`detoursAround` bends an arrow up to 90 px left of what it goes around): the same drawing, carried right by whole pixels, as far as they
+ * need, so all it draws starts at `at.x`, less than a pixel more, and the page takes no room left of where it starts; each arrow carried
+ * is bent by whoever bent it before. Whole pixels, since the detours and the ends of the arrows round to the pixel (`detoursAround`, `arrowEnds`):
+ * a part of a pixel would change which of them the drawing has, and the drawing would no more be the one that stood left of `at`.
  */
 function carriedInto(placed, where, at, newPage) {
   const by = Math.ceil(at.x - where.box.x);
+  const arrows = placed.text.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by, y]) }));
+  // `bentIn` knows the arrows it was made with: a carried arrow is a new one, which it would read as bent by a hand.
+  const uncarried = new Map(arrows.map((arrow, index) => [arrow, placed.text.arrows[index]]));
   const carried = {
     ...placed,
     places: shiftedPlaces(placed.places, by, 0),
-    text: { ...placed.text, arrows: placed.text.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by, y]) })) },
+    text: { ...placed.text, arrows },
+    bentIn: (arrow) => placed.bentIn(uncarried.get(arrow), placed.text.arrows),
   };
   return [carried, whereItStands(carried.text, carried.places, newPage)];
 }
 
 /**
  * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of drawers.mjs: the
- * first time with no `before`, its top left corner `at`, its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
+ * first time with no `before`, its top left corner `at` (carried right when its labels or its bends stand left of `at.x`: `carriedInto`), its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
  * gives them) as far `shift` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
  * them, in order; `movedBy` how a refusal says the --move of the whole block; `handsElsewhere` whether the launch gives a hand to another block of the page.
  * `{ text, places, said, dropped, box, ... }`: the text with the bends of its arrows, where each thing stands, what placing
