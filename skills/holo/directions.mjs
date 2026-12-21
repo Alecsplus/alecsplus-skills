@@ -1,4 +1,5 @@
-// The direction a first drawing lays its column out along (layout.mjs), each one a value with the same six functions.
+// The direction a first drawing lays its column out along (layout.mjs), each one a value with the same six functions
+// and the one word `goesSideways`.
 // A layout works in a frame: `along` the column, from its first thing to its last, and `across` it, from one side to the
 // other; a box of the frame is `{ along, across, length, breadth }`, a box of the page `{ x, y, width, height }`.
 // A direction turns the one into the other. What is written on the page is not turned: a fence keeps its name at its
@@ -7,6 +8,8 @@
 
 /** Top to bottom, as `flowchart TB` draws: the column goes down the page, and across it is left to right. */
 export const DOWN = {
+  /** Whether the column goes along the width of the page: the sheet asks it when a thing grows, to know where it grows from (place-again.mjs). */
+  goesSideways: false,
   /** The length and breadth, in the frame, of a size `{ width, height }` of the page. */
   frameSize: ({ width, height }) => ({ length: height, breadth: width }),
   /** The box of the page a box of the frame is. */
@@ -41,6 +44,7 @@ export const UP = {
 
 /** Left to right, as `flowchart LR` draws: the column goes along the page, across it is top to bottom, and labels stand below it. */
 export const RIGHT = {
+  goesSideways: true,
   frameSize: ({ width, height }) => ({ length: width, breadth: height }),
   pageBox: ({ along, across, length, breadth }) => ({ x: along, y: across, width: length, height: breadth }),
   frameSides: ({ top, right, bottom, left }) => ({ alongStart: left, alongEnd: right, acrossStart: top, acrossEnd: bottom }),
