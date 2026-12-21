@@ -22,6 +22,13 @@ test('an arrow takes the shortest detour that passes over nothing, through a ben
   assert.deepEqual(detoured(ring, boxes, judged(onTheRight))[2].bends, [[-30, 125]]);
 });
 
+test('an arrow no detour of one bend clears takes the shortest detour of two bends, along a side of what it passes over, and one bend frees it first when it can', () => {
+  const overUnless = (clears) => (arrows) => arrows.filter(({ from, to, bends }) => from === 'C' && to === 'A' && !clears(bends)).map(() => overB);
+  assert.deepEqual(detoured(ring, boxes, overUnless((bends) => bends.length === 2))[2].bends, [[130, 180], [130, 70]]);
+  // The detour of two bends is the shorter here, and still the one bend that frees the arrow comes first.
+  assert.deepEqual(detoured(ring, boxes, overUnless((bends) => bends.length === 2 || (bends.length === 1 && bends[0][0] === 190)))[2].bends, [[190, 125]]);
+});
+
 test('a detour that brings another arrow over a thing is not taken', () => {
   const another = { from: 'B', to: 'C', over: { kind: 'thing', name: 'A' } };
   const bringing = (arrows) => [...judged()(arrows), ...arrows.filter(({ from, bends }) => from === 'C' && onTheRight(bends)).map(() => another)];
