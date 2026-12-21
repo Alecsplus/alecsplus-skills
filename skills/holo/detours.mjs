@@ -1,6 +1,8 @@
 // How the first drawing (draw.mjs) turns an arrow that passes over a thing it does not join around it, as Claude would
 // with --bend: of a few detours, each a bend beside what it passes over, on its right, left, below or above, a few
-// distances out, the shortest way first, it takes the first that passes over nothing, a thing or the label of another
+// distances out, and then, when none of those is clean (what it passes over is wide, or is several things in a row, and the line to
+// a bend beside the middle still crosses it), each two bends along one of its sides, the shortest way first in each kind, it takes
+// the first that passes over nothing, a thing or the label of another
 // arrow, and brings nothing new on the page (no other arrow over anything, no label over another); when none does, the
 // arrow stays as it is and the command says what it passes over. What a detour passes over is what the page says
 // (crossingsAmong, strokes.mjs). A bend so placed is written in the drawing as one of --bend is.
@@ -22,14 +24,24 @@ const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the ben
 const centre = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + Math.hypot(point[0] - points[index][0], point[1] - points[index][1]), 0);
 
-/** The bends of each detour of an arrow from the box `from` to the box `to` around the box `around`, the shortest first. */
+/**
+ * The bends of each detour of an arrow from the box `from` to the box `to` around the box `around`: first those of one bend,
+ * beside the middle of each side, then those of two, along each side from its end nearer to `from` to the other; each kind the shortest first.
+ */
 function detoursAround(from, to, around) {
   const [x, y] = centre(around);
-  const detours = DISTANCES.flatMap((distance) => [
+  const [start, end] = [centre(from), centre(to)];
+  const withOneBend = DISTANCES.flatMap((distance) => [
     [around.x + around.width + distance, y], [around.x - distance, y], [x, around.y + around.height + distance], [x, around.y - distance],
-  ]).map((bend) => [bend.map(Math.round)]);
-  const length = (bends) => lengthOf([centre(from), ...bends, centre(to)]);
-  return detours.sort((one, other) => length(one) - length(other));
+  ]).map((bend) => [bend]);
+  const nearerToStart = (bends) => (lengthOf([start, bends[0]]) <= lengthOf([start, bends[1]]) ? bends : [bends[1], bends[0]]);
+  const withTwoBends = DISTANCES.flatMap((distance) => {
+    const [left, right, above, below] = [around.x - distance, around.x + around.width + distance, around.y - distance, around.y + around.height + distance];
+    return [[[right, above], [right, below]], [[left, above], [left, below]], [[left, below], [right, below]], [[left, above], [right, above]]];
+  }).map(nearerToStart);
+  const length = (bends) => lengthOf([start, ...bends, end]);
+  const shortestFirst = (detours) => detours.map((bends) => bends.map((bend) => bend.map(Math.round))).sort((one, other) => length(one) - length(other));
+  return [...shortestFirst(withOneBend), ...shortestFirst(withTwoBends)];
 }
 
 // What the line of `arrow` passes over, of crossings as `crossingsOf` (refusals.mjs) gives them.
