@@ -322,6 +322,15 @@ test('a text put over the caption of a person or of Claude is said a text over a
   });
 });
 
+test('a bar over the figure and the caption of a person or of Claude is said once, as over the person or Claude', () => {
+  Object.entries(FIGURES).forEach(([kind, { put, parts: [figure, caption], at: [x, y] }]) => {
+    const page = holo({ says, sources });
+    put(page);
+    page.bar(x + Math.min(figure.x, caption.x), y + Math.min(figure.y, caption.y), 300, 100, { name: 'oct' });
+    assertRefused(page, new RegExp(`:\\n- (${kind} "[^"]+" and bar "oct"|bar "oct" and ${kind} "[^"]+") overlap$`));
+  });
+});
+
 test('an arrow that passes over the caption of a person alone is refused as over the person, and over the figure and the caption together, once', () => {
   const crossing = ([[ax, ay], [bx, by]], [from, to]) => {
     const page = holo({ says, sources });
