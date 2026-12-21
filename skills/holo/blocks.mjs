@@ -233,7 +233,7 @@ function placedBlocks(page, before, hands, newPage) {
       if (hands[index].block === undefined) {
         placed[index] = place(index, { at, anew });
       } else {
-        const { x, y } = toward(index, place(index, { at, anew, hands: NO_HANDS }));
+        const { x, y } = toward(index, place(index, { at, anew, hands: NO_HANDS, ...whole(index) }));
         placed[index] = place(index, { at: { x: at.x + x, y: at.y + y }, anew, ...whole(index) });
       }
     }

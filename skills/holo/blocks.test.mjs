@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPage, titleCorner } from './blocks.mjs';
+import { ORIGIN } from './layout.mjs';
 import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';
@@ -336,6 +337,18 @@ test('--move with the title of a block puts the corner of its title and its thin
     assert.deepEqual([written.x, Math.min(...things.map(({ x }) => x))], [400, 400], `${title} ${direction}: title and things across the page`);
     assert.equal(written.y, 450, `${title} ${direction}: the title down the page`);
   }
+});
+
+test('a label that stands left of the first column, with a legend, takes no room left of the page: the block starts where the page does, as the block below it', () => {
+  const arrows = ['tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A', 'A -->|passa la palla a chi legge con calma tutto quanto| B',
+    'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
+  const withLegend = ['---', 'title: con legenda', '---', 'flowchart LR', 'k1["blu: lo tiene il fornitore"]:::legend', ...arrows, 'classDef legend fill:#1f4e8c'];
+  const { positions, drawing } = drawn(textOf(withLegend, titled('sotto', 'W["one week"]')));
+  const [above, below] = ['con legenda', 'sotto'].map((title) => placeOf(positions, title));
+  assert.equal(below.x, ORIGIN);
+  assert.ok(above.x >= ORIGIN && above.x < ORIGIN + 1, `the block starts at ${above.x}`);
+  assert.ok(Math.min(...drawing.elements.filter(({ type }) => type === 'text').map(({ x }) => x)) >= 0, 'a word left of the page');
+  assert.ok(placeOf(drawn(textOf(withLegend)).positions, 'con legenda').x >= ORIGIN, 'alone');
 });
 
 test('a block moved beside another stays beside it when it grows: the one after it in the text moves aside as much as it needs, and is not brought down', () => {
