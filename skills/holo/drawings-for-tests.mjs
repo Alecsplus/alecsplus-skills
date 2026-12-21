@@ -1,4 +1,4 @@
-// What the tests that draw a flowchart ask of its drawing: used by flowchart.test.mjs and flowchart-generated.test.mjs.
+// What the tests that draw a flowchart ask of its drawing: used by flowchart.test.mjs and generated-for-tests.mjs.
 import assert from 'node:assert/strict';
 import { drawingOf } from './flowchart.mjs';
 import { holo } from './holo.mjs';
