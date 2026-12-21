@@ -1,17 +1,17 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
-// A mark is what the helper drew, as it knows it: { kind, name, box } for cards, fences, slots, persons, Claude marks and texts,
-// a card also { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
-// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, box },
-// a bar of a chart { kind, name, box, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
+// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, fences, slots, persons, Claude marks and texts,
+// `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them.
+// A card also has { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
+// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes },
+// a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
-// a dot { kind, name, box } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere), a lifeline of a sequence { kind, name, box, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
+// a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
 // along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); a person or Claude
-// of a text also has `captionBox`, the box its caption is written in, which is part of it: every check judges where a mark stands
-// by all the boxes it is drawn in (`boxesOf`), and a caption is a word as any text is (the caption of a figure a script drew is a
-// text of its own, a word of the script); the title of a block has `placed` itself,
+// of a text is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
+// as any text is (the caption of a figure a script drew is a text of its own, a word of the script); the title of a block has `placed` itself,
 // which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
@@ -31,17 +31,19 @@ const holds = (box, [x, y]) => x >= box.x && x <= box.x + box.width && y >= box.
 const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
 const ofKind = (marks, ...kinds) => marks.filter((mark) => kinds.includes(mark.kind));
 const distinct = (items, same) => items.filter((item, index) => items.findIndex((other) => same(item, other)) === index);
-// The boxes a mark is drawn in: its box, and the box of its caption when it has one (a person or Claude of a text).
-const boxesOf = ({ box, captionBox }) => (captionBox === undefined ? [box] : [box, captionBox]);
-const marksOverlap = (one, other) => boxesOf(one).some((box) => boxesOf(other).some((otherBox) => overlaps(box, otherBox)));
-// What is written in words on the page, each as a mark with the box its words take: a text, the caption of a figure.
-const wordsAmong = (marks) => marks.flatMap((mark) => (mark.kind === 'text' ? [mark] : mark.captionBox === undefined ? [] : [{ ...mark, box: mark.captionBox }]));
+// Whether a box of the mark `one` and a box of the mark `other` stand as `relation` (`overlaps`, `crossesBorder`) says.
+const boxesMeet = (one, other, relation) => one.boxes.some((box) => other.boxes.some((otherBox) => relation(box, otherBox)));
+const marksOverlap = (one, other) => boxesMeet(one, other, overlaps);
+// Whether a box of the mark `outer` holds the box `box` wholly.
+const holdsBox = (outer, box) => outer.boxes.some((outerBox) => contains(outerBox, box));
+// What is written in words on the page, each as a mark in the boxes its words take: a text, the caption of a figure.
+const wordsAmong = (marks) => marks.flatMap((mark) => (mark.kind === 'text' ? [mark] : mark.captionBox === undefined ? [] : [{ ...mark, boxes: [mark.captionBox] }]));
 
 // Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
 // (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
 // it, on the title of a block nowhere (it names the block, not a thing an arrow joins).
-const reachesArea = (mark, point) => boxesOf(mark).some((box) => holds(grown(box, ARROW_REACH), point));
-const reachesBorder = ({ box }, point) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point);
+const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point));
+const reachesBorder = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point));
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
   card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
@@ -54,10 +56,11 @@ const THING_KIND_OF_MARK = { dot: 'start', bullseye: 'end' };
 const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
 
 /**
- * The marks of the page as the checks judge them, one for each box a mark is drawn in (`box`, `boxesOf`): a thing of a text
- * by the kind the text gives it (a start, not a dot).
+ * The marks of the page as the checks judge them, as `labelPlaceAmong` (strokes.mjs) takes them: one for each box a mark is
+ * drawn in (`box`), a thing of a text by the kind the text gives it (a start, not a dot). A line, an arrow or a trace stands
+ * in no box.
  */
-export const marksJudged = (marks) => marks.flatMap((mark) => boxesOf(mark).map((box) => ({ ...mark, kind: kindSaid(mark), box })));
+export const marksJudged = (marks) => marks.flatMap(({ boxes = [], ...mark }) => boxes.map((box) => ({ ...mark, kind: kindSaid(mark), box })));
 const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
 function missingSentence({ says, sources }) {
@@ -95,25 +98,25 @@ function overlappingBars({ marks }) {
 }
 
 function outsideTheirRoom({ marks }) {
-  return marks.filter(({ box, room }) => room !== undefined && !contains(room, box))
+  return marks.filter(({ boxes, room }) => room !== undefined && !boxes.every((box) => contains(room, box)))
     .map((mark) => ({ problem: `${kindSaid(mark)} "${mark.name}" stands outside its room`, marks: [mark] }));
 }
 
 function tracesOverWords({ marks }) {
   const words = wordsAmong(marks);
-  return ofKind(marks, 'trace').flatMap((trace) => words.filter(({ box }) => passingOver(trace.line)(box))
+  return ofKind(marks, 'trace').flatMap((trace) => words.filter(({ boxes }) => boxes.some(passingOver(trace.line)))
     .map((word) => ({ problem: `trace "${trace.name}" passes over text "${word.name}"`, marks: [trace, word] })));
 }
 
 function lifelinesOverWords({ marks }) {
   const words = wordsAmong(marks);
-  return ofKind(marks, 'lifeline').flatMap((lifeline) => words.filter(({ box }) => overlaps(lifeline.box, box))
+  return ofKind(marks, 'lifeline').flatMap((lifeline) => words.filter((word) => marksOverlap(lifeline, word))
     .map((word) => ({ problem: `lifeline "${lifeline.name}" passes over text "${word.name}"`, marks: [lifeline, word] })));
 }
 
 function cardsCrossingFences({ marks }) {
   return ofKind(marks, 'card').flatMap((card) => ofKind(marks, 'fence')
-    .filter((fence) => crossesBorder(card.box, fence.box))
+    .filter((fence) => boxesMeet(card, fence, crossesBorder))
     .map((fence) => ({ problem: `card "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
 }
 
@@ -135,7 +138,7 @@ function coveredTitles({ marks }) {
   const titles = ofKind(marks, 'title');
   const boxed = ofKind(marks, ...SOLID_KINDS);
   const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined);
-  const passesOver = (title) => (arrow) => passingOver(arrow.line)(title.box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, title.box));
+  const passesOver = (title) => (arrow) => title.boxes.some((box) => passingOver(arrow.line)(box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, box)));
   return titles.flatMap((title, index) => [
     ...[...titles.slice(index + 1), ...boxed].filter((other) => marksOverlap(title, other))
       .map((other) => ({ problem: `title "${title.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [title, other] })),
@@ -187,8 +190,8 @@ export const crossingNamed = ({ arrow, part, over }) => {
 };
 
 // The things of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its mark. What a script
-// drew names nothing, so is judged by no one.
-const thingsJudged = (marks) => marks.filter(({ thing }) => thing !== undefined).flatMap((mark) => boxesOf(mark)
+// drew names nothing, so is judged by no one. A thing drawn in more boxes is one item for each.
+const thingsJudged = (marks) => marks.filter(({ thing }) => thing !== undefined).flatMap((mark) => mark.boxes
   .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark })));
 
 // The arrows of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its label and its mark.
@@ -243,8 +246,8 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
     const said = fences.get(mark.thing.fence);
     const holders = fencesAround(mark.thing.name, (name) => fenceOf.get(name));
     return [
-      ...(said !== undefined && !boxesOf(mark).every((box) => contains(said.box, box)) ? [{ problem: `"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`, marks: [mark] }] : []),
-      ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && boxesOf(mark).some((box) => contains(fence.box, box)))
+      ...(said !== undefined && !mark.boxes.every((box) => holdsBox(said, box)) ? [{ problem: `"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`, marks: [mark] }] : []),
+      ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && mark.boxes.some((box) => holdsBox(fence, box)))
         .map((fence) => ({ problem: `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`, marks: [mark] })),
     ];
   });

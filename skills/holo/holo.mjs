@@ -158,7 +158,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function text(x, y, content, { width, height, ...options } = {}) {
     const element = unmarkedText(x, y, content, options);
     const box = { ...boxOf(element), width: width ?? element.width, height: height ?? element.height };
-    marks.push({ kind: 'text', name: content, box, thing: options.thing, room: options.room });
+    marks.push({ kind: 'text', name: content, boxes: [box], thing: options.thing, room: options.room });
     return element;
   }
 
@@ -171,6 +171,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const drawnByAScript = thing === undefined;
     const element = (drawnByAScript ? text : unmarkedText)(x, y, content, options);
     return drawnByAScript ? undefined : boxOf(element);
+  }
+
+  /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it keeps one (`figureCaption`). */
+  function markFigure(kind, caption, figure, captionBox, thing) {
+    marks.push({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
   }
 
   /** A line through `points` (from the top left corner of the box that holds them), as one element: its first point is where it starts. */
@@ -202,7 +207,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
     marks.push({
-      kind: 'card', name: content, box: { x, y, width, height }, thing,
+      kind: 'card', name: content, boxes: [{ x, y, width, height }], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -215,7 +220,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
-    marks.push({ kind: 'fence', name: label, box: { x, y, width, height }, nameBox: boxOf(written), thing });
+    marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox: boxOf(written), thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -224,7 +229,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
     const { height: textHeight } = measure(content, SLOT_SIZE);
     unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: SLOT_SIZE, color: DASHED_GRAY, align: 'center' });
-    marks.push({ kind: 'slot', name: content, box: { x, y, width, height }, thing });
+    marks.push({ kind: 'slot', name: content, boxes: [{ x, y, width, height }], thing });
   }
 
   function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0, style = 'solid' } = {}) {
@@ -246,7 +251,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function bar(x, y, width, height, { color = CARD_COLOR, name, room } = {}) {
     if (height > 0) add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-    marks.push({ kind: 'bar', name, box: { x, y, width, height }, room });
+    marks.push({ kind: 'bar', name, boxes: [{ x, y, width, height }], room });
   }
 
   /**
@@ -264,7 +269,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function lifeline(x, top, bottom, { color = DASHED_GRAY, name, placed } = {}) {
     unmarkedLine([x, top], [x, bottom], { color, width: 2, style: 'dashed' });
-    marks.push({ kind: 'lifeline', name, box: { x, y: top, width: 0, height: bottom - top }, placed });
+    marks.push({ kind: 'lifeline', name, boxes: [{ x, y: top, width: 0, height: bottom - top }], placed });
   }
 
   // The box of a circle of `radius` centred on (x, y).
@@ -282,7 +287,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    * `dot`, which an arrow lands on). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
    */
   function dot(x, y, { color = ARROW_COLOR, name, thing } = {}) {
-    marks.push({ kind: 'dot', name, box: drawDot(x, y, color), thing });
+    marks.push({ kind: 'dot', name, boxes: [drawDot(x, y, color)], thing });
   }
 
   /**
@@ -293,7 +298,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const box = circleBox(x, y, RING_RADIUS);
     add('ellipse', box.x, box.y, box.width, box.height, { strokeColor: color, strokeWidth: 2, roughness: 1 });
     drawDot(x, y, color);
-    marks.push({ kind: 'bullseye', name, box, thing });
+    marks.push({ kind: 'bullseye', name, boxes: [box], thing });
   }
 
   /**
@@ -315,7 +320,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function person(x, y, caption, { color, thing } = {}) {
     const captionBox = drawPerson(x, y, caption, color, thing);
     const [figure] = personParts(caption);
-    marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y }, captionBox, thing });
+    markFigure('person', caption, { ...figure, x: x + figure.x, y: y + figure.y }, captionBox, thing);
   }
 
   /** The Claude mark: its terracotta burst centred on (x, y), the caption to its left. One mark for the checks, as `person`. */
@@ -327,7 +332,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     }
     const captionBox = figureCaption(claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' }, thing);
     const [burst] = claudeParts(caption);
-    marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, captionBox, thing });
+    markFigure('claude', caption, { ...burst, x: x + burst.x, y: y + burst.y }, captionBox, thing);
   }
 
   /** The boxes where the labels of the arrows drawn on the page stand. */
@@ -408,7 +413,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function blockTitle(x, y, title, { placed } = {}) {
     const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
-    marks.push({ kind: 'title', name: title, box: boxOf(written), placed });
+    marks.push({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
     return written;
   }
 
