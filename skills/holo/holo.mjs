@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertDrawable, crossingsOf, markJudged } from './refusals.mjs';
+import { assertDrawable, crossingsOf, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
@@ -86,9 +86,6 @@ export const blockTitleBox = (title, x, y) => ({ x, y: y - blockTitleRoom(title)
 
 const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
-// The options of the caption of a `figure` ('person' or 'claude'): when the figure is a thing of a text, its caption is the same thing,
-// said by the kind of its figure, so the checks hold the caption to what they hold the figure to (refusals.mjs).
-const captionOf = (figure, thing) => (thing === undefined ? {} : { thing, captionOf: figure });
 
 /** Where `page.person(x, y, caption)` draws, as boxes relative to (x, y): its figure, then its caption if it has one. */
 export function personParts(caption) {
@@ -156,13 +153,29 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * A text; its `room`, when it has one, is the box the measure keeps its words in. It takes the box its words take, or
-   * `width` and `height` when whoever placed it gives them. The caption of a figure has `captionOf`, the kind of its figure.
+   * `width` and `height` when whoever placed it gives them.
    */
   function text(x, y, content, { width, height, ...options } = {}) {
     const element = unmarkedText(x, y, content, options);
     const box = { ...boxOf(element), width: width ?? element.width, height: height ?? element.height };
-    marks.push({ kind: 'text', name: content, box, thing: options.thing, room: options.room, captionOf: options.captionOf });
+    marks.push({ kind: 'text', name: content, boxes: [box], thing: options.thing, room: options.room });
     return element;
+  }
+
+  /**
+   * Writes the caption of a figure from `at` and gives the box its figure's mark keeps for it (`captionBox`) when the figure
+   * is a thing of a text, so the checks judge figure and caption as one thing (refusals.mjs). The caption of a figure a script
+   * drew, which has no thing, is a word of the script: a text of its own, and the figure keeps no box for it.
+   */
+  function figureCaption([x, y], content, options, thing) {
+    const drawnByAScript = thing === undefined;
+    const element = (drawnByAScript ? text : unmarkedText)(x, y, content, options);
+    return drawnByAScript ? undefined : boxOf(element);
+  }
+
+  /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it keeps one (`figureCaption`). */
+  function markFigure(kind, caption, figure, captionBox, thing) {
+    marks.push({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
   }
 
   /** A line through `points` (from the top left corner of the box that holds them), as one element: its first point is where it starts. */
@@ -194,7 +207,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
     marks.push({
-      kind: 'card', name: content, box: { x, y, width, height }, thing,
+      kind: 'card', name: content, boxes: [{ x, y, width, height }], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -207,7 +220,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
-    marks.push({ kind: 'fence', name: label, box: { x, y, width, height }, nameBox: boxOf(written), thing });
+    marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox: boxOf(written), thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -216,7 +229,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
     const { height: textHeight } = measure(content, SLOT_SIZE);
     unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: SLOT_SIZE, color: DASHED_GRAY, align: 'center' });
-    marks.push({ kind: 'slot', name: content, box: { x, y, width, height }, thing });
+    marks.push({ kind: 'slot', name: content, boxes: [{ x, y, width, height }], thing });
   }
 
   function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0, style = 'solid' } = {}) {
@@ -238,7 +251,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function bar(x, y, width, height, { color = CARD_COLOR, name, room } = {}) {
     if (height > 0) add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-    marks.push({ kind: 'bar', name, box: { x, y, width, height }, room });
+    marks.push({ kind: 'bar', name, boxes: [{ x, y, width, height }], room });
   }
 
   /**
@@ -256,7 +269,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function lifeline(x, top, bottom, { color = DASHED_GRAY, name, placed } = {}) {
     unmarkedLine([x, top], [x, bottom], { color, width: 2, style: 'dashed' });
-    marks.push({ kind: 'lifeline', name, box: { x, y: top, width: 0, height: bottom - top }, placed });
+    marks.push({ kind: 'lifeline', name, boxes: [{ x, y: top, width: 0, height: bottom - top }], placed });
   }
 
   // The box of a circle of `radius` centred on (x, y).
@@ -274,7 +287,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    * `dot`, which an arrow lands on). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
    */
   function dot(x, y, { color = ARROW_COLOR, name, thing } = {}) {
-    marks.push({ kind: 'dot', name, box: drawDot(x, y, color), thing });
+    marks.push({ kind: 'dot', name, boxes: [drawDot(x, y, color)], thing });
   }
 
   /**
@@ -285,10 +298,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const box = circleBox(x, y, RING_RADIUS);
     add('ellipse', box.x, box.y, box.width, box.height, { strokeColor: color, strokeWidth: 2, roughness: 1 });
     drawDot(x, y, color);
-    marks.push({ kind: 'bullseye', name, box, thing });
+    marks.push({ kind: 'bullseye', name, boxes: [box], thing });
   }
 
-  /** The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one). */
+  /**
+   * The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one).
+   * It gives the box of its caption as `figureCaption` does.
+   */
   function drawPerson(x, y, caption, color = '#e6e6e6', thing = undefined) {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
@@ -298,13 +314,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    if (caption) text(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color, ...captionOf('person', thing) });
+    return caption ? figureCaption(personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color }, thing) : undefined;
   }
 
   function person(x, y, caption, { color, thing } = {}) {
-    drawPerson(x, y, caption, color, thing);
+    const captionBox = drawPerson(x, y, caption, color, thing);
     const [figure] = personParts(caption);
-    marks.push({ kind: 'person', name: caption, box: { ...figure, x: x + figure.x, y: y + figure.y }, thing });
+    markFigure('person', caption, { ...figure, x: x + figure.x, y: y + figure.y }, captionBox, thing);
   }
 
   /** The Claude mark: its terracotta burst centred on (x, y), the caption to its left. One mark for the checks, as `person`. */
@@ -314,9 +330,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
       unmarkedLine([x + inner * Math.cos(angle), y + inner * Math.sin(angle)], [x + length * Math.cos(angle), y + length * Math.sin(angle)], { color, width: 5 });
     }
-    text(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right', ...captionOf('claude', thing) });
+    const captionBox = figureCaption(claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' }, thing);
     const [burst] = claudeParts(caption);
-    marks.push({ kind: 'claude', name: caption, box: { ...burst, x: x + burst.x, y: y + burst.y }, thing });
+    markFigure('claude', caption, { ...burst, x: x + burst.x, y: y + burst.y }, captionBox, thing);
   }
 
   /** The boxes where the labels of the arrows drawn on the page stand. */
@@ -325,11 +341,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   /**
    * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
    * drawn-line.mjs), the one `labelPlaceAmong` (strokes.mjs) takes around what is drawn on the page, as the checks judge
-   * it (`markJudged`), and the labels drawn before it, `passing` being what each line on the page passes over, its own
+   * it (`marksJudged`), and the labels drawn before it, `passing` being what each line on the page passes over, its own
    * arrow's too.
    */
   function labelPlace(path, content, passing) {
-    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marks.map(markJudged), labels: arrowLabels(), passing });
+    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marksJudged(marks), labels: arrowLabels(), passing });
   }
 
   /**
@@ -397,7 +413,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function blockTitle(x, y, title, { placed } = {}) {
     const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
-    marks.push({ kind: 'title', name: title, box: boxOf(written), placed });
+    marks.push({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
     return written;
   }
 
