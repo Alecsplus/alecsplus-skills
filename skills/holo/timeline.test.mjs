@@ -277,6 +277,28 @@ test('the moments that move because a fence reaches further with no name grown a
   assert.deepEqual(saidOf([first], 'x'), []);
 });
 
+test('a moment new in the section after one a moment was taken away from is said new and not moved, though the fence moves it away too', () => {
+  const block = (held, next) => textOf(['timeline', 'section la prima versione', ...held, 'section novembre', '3 nov : esce', ...next]);
+  const { positions } = drawn(block(['8 ott : prima bozza', '19 ott : x'], []));
+  const later = drawn(block(['19 ott : x'], ['5 nov : y']), positions);
+  assert.deepEqual(later.saying, ['moved: 3 nov, in a provisional place beside 19 ott', 'new: 5 nov, in a provisional place beside 3 nov']);
+});
+
+test('a moment moved by hand in the drawing that would say it moved is not said in a provisional place; the others are', () => {
+  const block = (...held) => textOf(['timeline', 'section la prima versione', ...held, 'section novembre', '3 nov : esce', '5 nov : y']);
+  const { positions } = drawn(block('8 ott : prima bozza', '19 ott : x'));
+  const sayingOf = (...moves) => drawn(block('19 ott : x'), positions, moving(...moves)).saying;
+  assert.deepEqual(sayingOf(['3 nov', 480, 67], ['5 nov', 600, 67]), []);
+  assert.deepEqual(sayingOf(['5 nov', 700, 67]), ['moved: 3 nov, in a provisional place beside 19 ott']);
+});
+
+test('a new moment moved by hand in the same drawing is not said in a provisional place; another new one is', () => {
+  const { positions } = drawn(textOf(['timeline', 'a : one']));
+  const later = drawn(textOf(['timeline', 'a : one', 'b : two', 'c : three']), positions, moving(['c', 460, 67]));
+  assert.equal(placeOf(later, 'c').x, 460);
+  assert.deepEqual(later.saying, ['new: b, in a provisional place beside a']);
+});
+
 test('the moments a hand set apart come nearer when the section after theirs grows, while their fence stays wider than its name; where the name would then be wider they move away together, so the fence does not reach it', () => {
   const block = (name, event) => textOf(['timeline', `section ${name}`, 'a : one', 'b : two', 'section next', `c : ${event}`]);
   // How far past the place where the fence ended `b` goes: the fence is then as wide as its moments, but only a little wider than the long name.

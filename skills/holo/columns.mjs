@@ -7,7 +7,7 @@
 // neighbour, as far from it as a first drawing puts them, on the row its kind says, said provisional; then, where a
 // column is new or the words of a column or between two grew since, the neighbours that now stand nearer than they need
 // move away, as far as needed, and the drawing says which grew (`wider:`), and which moved for a reason no `wider:` says
-// (`moved:`, provisional too); then each --move of the hands puts a column where it says.
+// (`moved:`, provisional too); then each --move of the hands puts a column where it says, and no line says that one provisional.
 //
 // A kind of columns, one for each drawer of columns (PARTICIPANTS in sequence.mjs, MOMENTS in timeline.mjs), is an object
 // that says what is its own:
@@ -103,11 +103,18 @@ function standFirst(columnsKind, read, columns, corner) {
   return local.map((column) => ({ ...column, x: column.x + corner.x - box.x, y: column.y + corner.y - box.y }));
 }
 
-/** Where the column `index` of `columns` was put by this drawing, as it is said: beside the one before it, the first beside the one after. */
-const provisional = (columns, index) => `in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`;
+/**
+ * The lines that say provisional, as `what` they are ('new', 'moved'), the `columns` that `are` so, given each with its index: beside the
+ * one before it, the first beside the one after. Nothing of a column one of the `moves` puts: the hand gives its place.
+ */
+const provisionalSaid = (what, columns, are, moves) => columns.flatMap((column, index) => (are(column, index) && !moves.some(({ name }) => name === column.name)
+  ? [`${what}: ${column.name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`] : []));
 
-/** The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`. */
-function standAgain(columnsKind, read, columns, saved) {
+/**
+ * The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`.
+ * `moves` are the ones the hands give after: they change what is said, not where the columns stand here.
+ */
+function standAgain(columnsKind, read, columns, saved, moves) {
   const boxes = columns.map(({ name }) => saved.get(name));
   const lefts = boxes.map((box, index) => box && columnsKind.leftIn(columns[index], box));
   const natural = gapsBetween(anchorsOf(columnsKind.naturalLefts(read, columns), columns));
@@ -121,8 +128,9 @@ function standAgain(columnsKind, read, columns, saved) {
   const shifts = spread(gaps, least, fixed);
   const shiftsSaid = spread(gaps, leastSaid, fixed);
   const movedUnsaid = (index) => [0, shiftsSaid[index]].every((shift) => Math.abs(shifts[index] - shift) > SAME);
-  const moved = standing.flatMap((column, index) => (!isNew(column) && movedUnsaid(index) ? [`moved: ${column.name}, ${provisional(standing, index)}`] : []));
-  return { columns: standing.map((column, index) => ({ ...column, x: (lefts[index] ?? anchors[index] - column.anchor) + shifts[index], y: rows[index] })), said: [...said, ...moved] };
+  const moved = provisionalSaid('moved', standing, (column, index) => !isNew(column) && movedUnsaid(index), moves);
+  const news = provisionalSaid('new', standing, isNew, moves);
+  return { columns: standing.map((column, index) => ({ ...column, x: (lefts[index] ?? anchors[index] - column.anchor) + shifts[index], y: rows[index] })), said: [...said, ...moved, ...news] };
 }
 
 /** The boxes `boxes` (by name) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */
@@ -141,14 +149,12 @@ export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHI
   const saved = before === undefined ? undefined : shifted(before, shift);
   const again = saved !== undefined && columns.some(({ name }) => saved.has(name));
   const corner = stood === undefined ? at : { x: stood.x + shift.x, y: stood.y + shift.y };
-  const start = again ? standAgain(columnsKind, read, columns, saved) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
+  const start = again ? standAgain(columnsKind, read, columns, saved, moves) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
   const handed = handsElsewhere || movedBy !== undefined || moves.length > 0;
   const placed = moves.reduce((laid, { name, x, y }) => laid.map((column) => (column.name === name ? { ...column, x, y } : column)), start.columns)
     .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, handed, saved: column.saved }) }));
-  const news = again ? placed.flatMap(({ name, saved: kept }, index) => (kept ? []
-    : [`new: ${name}, ${provisional(placed, index)}`])) : [];
   const laid = columnsKind.layOut(read, placed);
-  return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said: [...start.said, ...news] };
+  return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said: start.said };
 }
 
 /** What `column` remembers besides its box: those of `REMEMBERED_KEYS` it has. */

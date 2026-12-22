@@ -57,6 +57,15 @@ test('where two neighbours stand nearer than they need, the left one moves away 
   assert.deepEqual(placesOf(right).map(([, x]) => x), [0, 40, 100, 160, 220]);
 });
 
+test('a column is said moved when it moves for more than the lines of what grew tell, not when it stays where those lines alone would move it', () => {
+  const boxes = [['a', 20], ['b', 20], ['c', 20]];
+  const before = savedAt(['a', 0, 0, 20], ['b', 40, 0, 20], ['c', 80, 0, 20]);
+  const room = { least: [40, 50], leastSaid: [30, 50], fixed: [true, false, true], said: [] };
+  const again = placeColumns(BOXES, { boxes, room }, { before, hands: NO_HANDS });
+  assert.deepEqual(placesOf(again).map(([, x]) => x), [0, 40, 90]);
+  assert.deepEqual(again.said, ['moved: c, in a provisional place beside b']);
+});
+
 test('a column that grew stands from where the drawing before put it as its columns say: a box from its middle', () => {
   const again = placeColumns(BOXES, { boxes: [['a', 40]] }, { before: savedAt(['a', 100, 0, 20]), hands: NO_HANDS });
   assert.deepEqual(placesOf(again), [['a', 90, 0]]);

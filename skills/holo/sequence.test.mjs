@@ -166,6 +166,15 @@ test('a participant that is new stands beside the one before it in the text, and
   assert.deepEqual(later.saying, ['new: C, in a provisional place beside B']);
 });
 
+test('a new participant moved by hand in the same drawing is not said in a provisional place', () => {
+  const placeOfC = ({ positions }) => positions.find(({ name }) => name === 'C');
+  const first = drawn(textOf(['sequenceDiagram', 'A->>B: one']));
+  const { x, y } = placeOfC(drawn(textOf(TRIO), first.positions));
+  const later = drawn(textOf(TRIO), first.positions, moving(['C', x + 40, y]));
+  assert.equal(placeOfC(later).x, x + 40);
+  assert.deepEqual(later.saying, []);
+});
+
 test('a participant new between two saved stands beside the one before it and the ones after it move away as far as its head and their words ask', () => {
   const first = drawn(textOf(['sequenceDiagram', 'participant A', 'participant B', 'A->>B: one']));
   const later = drawn(textOf(['sequenceDiagram', 'participant A', 'actor P', 'participant B', 'A->>B: one']), first.positions);
