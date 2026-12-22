@@ -1,6 +1,6 @@
 // The page of a holo text: its blocks (holo-text.mjs) one below the other in the order of the text, each placed and
 // drawn by the drawer of its type (by the contract at the top of drawers.mjs), on one page measured once
-// (MEASURED). With more than one block, each is named by its title, written small above it, and every name the command
+// (MEASURED). With more than one block, each is named by its title, written above it, and every name the command
 // reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a hand that says a
 // name alone is given the block that alone has it.
 // The lines of the positions of a block with a title, alone or not, each carry the key `block`, its title, which the

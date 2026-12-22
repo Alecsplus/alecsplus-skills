@@ -29,7 +29,7 @@ export const COLUMN_GAP = 60;      // between two things of the column: the arro
 export const LANE_GAP = 24;        // between two things one above the other beside the column
 export const SIDE_GAP = 80;        // between the column and what stands beside it, if no label asks for more
 export const FENCE_MARGIN = 24;    // between the border of a fence and what it holds
-const BELOW_LABEL = 14;     // between the label of a fence and what it holds
+export const BELOW_LABEL = 14;     // between the label of a fence and what it holds
 const LABEL_CLEARANCE = 20; // between the label of a fence and the column that comes down through it
 const SCENE_GAP = 40;
 const HEAD = -1;            // the anchor of what stands before the column: titles, the legend, what nothing ties
@@ -84,9 +84,11 @@ export function partsAt(thing, box) {
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
 export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
 
-/** How far below the top of a fence what it holds starts, below its label. */
-export const headerOf = (fence) => { const label = fenceLabelBox(fence.text); return label.y + label.height + BELOW_LABEL; };
-/** The narrowest a fence can be and still hold its label. */
+/** How far below the top of a fence what it holds starts, `gap` below its label. */
+export const headerOf = (fence, gap = BELOW_LABEL) => { const label = fenceLabelBox(fence.text); return label.y + label.height + gap; };
+/** Whether a fence `width` wide holds its label: it ends within the right border. */
+export const labelFits = (fence, width) => { const label = fenceLabelBox(fence.text); return label.x + label.width <= width; };
+/** How wide a fence is laid out to hold its label, with a margin after it. */
 export const labelRoom = (fence) => { const label = fenceLabelBox(fence.text); return label.x + label.width + 14; };
 
 /** The page in which a layout works: the things by name, the children of each fence (null: the top), the arrows, the order. */

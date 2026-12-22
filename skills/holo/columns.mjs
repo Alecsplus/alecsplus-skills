@@ -6,8 +6,8 @@
 // alone puts them. Drawn again, each stands where the drawing before put it, and one new in the text beside its
 // neighbour, as far from it as a first drawing puts them, on the row its kind says, said provisional; then, where a
 // column is new or the words of a column or between two grew since, the neighbours that now stand nearer than they need
-// move away, as far as needed, and the drawing says which grew (`wider:`); then each --move of the hands puts a column
-// where it says.
+// move away, as far as needed, and the drawing says which grew (`wider:`), and which moved for a reason no `wider:` says
+// (`moved:`, provisional too); then each --move of the hands puts a column where it says.
 //
 // A kind of columns, one for each drawer of columns (PARTICIPANTS in sequence.mjs, MOMENTS in timeline.mjs), is an object
 // that says what is its own:
@@ -29,16 +29,18 @@
 //                    one (the ones saved, the new ones before it already placed; none for the others), and `highest`, the
 //                    top row of the ones saved
 //   roomOf(read, { columns, gaps, natural })
-//                    how near its columns may stand now, `{ least, fixed, said }`, from `columns`, as `columnsOf` gives
+//                    how near its columns may stand now, `{ least, fixed, said, leastSaid }`, from `columns`, as `columnsOf` gives
 //                    them each with `saved`, the box the drawing before put it in (none for a new one), `gaps`, how far
 //                    apart the anchors of each two neighbours stand as the drawing before put them, and `natural`, as the
 //                    text alone puts them:
 //                    `least` how far apart the anchors of each two neighbours stand at least, `fixed` whether each column
 //                    keeps its place when its neighbour on the right stands too near (else it moves away to the left),
-//                    and `said` the lines that say what grew
+//                    `said` the lines that say what grew, and `leastSaid`, when they do not tell all that `least` asks,
+//                    `least` as they alone tell it: a column that moves for the rest is said moved
 //   layOut(read, columns)
 //                    what the drawer draws of the columns placed, each with `x` and `y`, the top left corner of its box,
-//                    and `placed` (`placedBy`), with `box`, the box all of it takes
+//                    and `placed` (`placedBy`), with `box`, the box all of it takes; a column in a fence also with
+//                    `fenceLeft` and `fenceRight`, how far the fence goes on the two sides of its box, which its line saves
 // A new drawer of columns gives these and draws what `layOut` gave; nothing here changes.
 
 import { ORIGIN } from './layout.mjs';
@@ -47,6 +49,13 @@ import { Refusal, moveSaid, quoted } from './refusals.mjs';
 const ALONE = { x: ORIGIN, y: ORIGIN };
 const NOT_SHIFTED = { x: 0, y: 0 };
 const BOX_KEYS = ['x', 'y', 'width', 'height'];
+/** What the line of a column saves besides its box, when the column has it. */
+const REMEMBERED_KEYS = ['asks', 'fenceLeft', 'fenceRight'];
+/**
+ * How much two distances may differ and be the same: the distances between columns drawn again are taken from the places
+ * saved, with the error of the sums that put them there.
+ */
+export const SAME = 1e-6;
 
 /** What a refusal says to fix a column's place: the --move that put it, the --move of its block, the saved place unless a hand spoils it. */
 function placedBy(name, { moves, movedBy, handed, saved }) {
@@ -94,6 +103,9 @@ function standFirst(columnsKind, read, columns, corner) {
   return local.map((column) => ({ ...column, x: column.x + corner.x - box.x, y: column.y + corner.y - box.y }));
 }
 
+/** Where the column `index` of `columns` was put by this drawing, as it is said: beside the one before it, the first beside the one after. */
+const provisional = (columns, index) => `in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`;
+
 /** The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`. */
 function standAgain(columnsKind, read, columns, saved) {
   const boxes = columns.map(({ name }) => saved.get(name));
@@ -105,9 +117,12 @@ function standAgain(columnsKind, read, columns, saved) {
   rows.forEach((row, index) => { rows[index] = row ?? columnsKind.rowOfNew({ columns, rows, index, highest }); });
   const gaps = gapsBetween(anchors);
   const standing = columns.map((column, index) => ({ ...column, saved: boxes[index] }));
-  const { least, fixed, said } = columnsKind.roomOf(read, { columns: standing, gaps, natural });
+  const { least, fixed, said, leastSaid = least } = columnsKind.roomOf(read, { columns: standing, gaps, natural });
   const shifts = spread(gaps, least, fixed);
-  return { columns: standing.map((column, index) => ({ ...column, x: (lefts[index] ?? anchors[index] - column.anchor) + shifts[index], y: rows[index] })), said };
+  const shiftsSaid = spread(gaps, leastSaid, fixed);
+  const movedUnsaid = (index) => [0, shiftsSaid[index]].every((shift) => Math.abs(shifts[index] - shift) > SAME);
+  const moved = standing.flatMap((column, index) => (!isNew(column) && movedUnsaid(index) ? [`moved: ${column.name}, ${provisional(standing, index)}`] : []));
+  return { columns: standing.map((column, index) => ({ ...column, x: (lefts[index] ?? anchors[index] - column.anchor) + shifts[index], y: rows[index] })), said: [...said, ...moved] };
 }
 
 /** The boxes `boxes` (by name) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */
@@ -131,13 +146,13 @@ export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHI
   const placed = moves.reduce((laid, { name, x, y }) => laid.map((column) => (column.name === name ? { ...column, x, y } : column)), start.columns)
     .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, handed, saved: column.saved }) }));
   const news = again ? placed.flatMap(({ name, saved: kept }, index) => (kept ? []
-    : [`new: ${name}, in a provisional place beside ${(placed[index - 1] ?? placed[index + 1]).name}`])) : [];
+    : [`new: ${name}, ${provisional(placed, index)}`])) : [];
   const laid = columnsKind.layOut(read, placed);
   return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said: [...start.said, ...news] };
 }
 
-/** What a column remembers besides its box: `asks`, when its words ask anything. */
-const remembered = ({ asks }) => (asks === undefined ? {} : { asks });
+/** What `column` remembers besides its box: those of `REMEMBERED_KEYS` it has. */
+const remembered = (column) => Object.fromEntries(REMEMBERED_KEYS.filter((key) => column[key] !== undefined).map((key) => [key, column[key]]));
 
 /** The lines of the positions of the columns placed, one each, in the form `readColumnLines` reads. */
 export const columnLines = (columns) => columns.map((column) => {
@@ -148,7 +163,7 @@ export const columnLines = (columns) => columns.map((column) => {
 /**
  * The positions saved by `columnLines`, in `lines` (each line of JSON already read, as the command gives them), each name
  * called as `named` calls it now: `{ positions, problems }`. `positions` is a Map from name to `{ kind, x, y, width, height }`
- * and `asks` when the line has it,
+ * and those of `REMEMBERED_KEYS` the line has,
  * undefined when a line does not read; `problems` says which do not, `{ index, problem }` by their index in `lines`: one
  * whose kind is none of the `kinds` of the columns says `saves`, what they save.
  */
@@ -156,7 +171,7 @@ export function readColumnLines(lines, named = (name) => name, { kinds, saves })
   const needs = [
     [(line) => kinds.includes(line?.kind) && typeof line.name === 'string' && line.name !== '', saves],
     [(line) => BOX_KEYS.every((key) => Number.isFinite(line[key])), 'it needs "x", "y", "width" and "height" as numbers'],
-    [(line) => line.asks === undefined || Number.isFinite(line.asks), 'its "asks" is a number'],
+    ...REMEMBERED_KEYS.map((key) => [(line) => line[key] === undefined || Number.isFinite(line[key]), `its "${key}" is a number`]),
   ];
   const problems = lines.map((line, index) => ({ index, problem: needs.find(([holds]) => !holds(line))?.[1] })).filter(({ problem }) => problem !== undefined);
   const positions = problems.length === 0

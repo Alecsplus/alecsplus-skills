@@ -81,6 +81,11 @@ test('a message has its words above its line, numbered when autonumber is there,
   });
 });
 
+test('the words of a message have the colour of the words of a card: they are the words of the drawing, not a label beside an arrow', () => {
+  const { drawing } = drawn(textOf(ROAD));
+  assert.equal(wordNamed(drawing, '2. leggi il codice').strokeColor, wordNamed(drawing, 'la lettura').strokeColor);
+});
+
 test('a reply is dotted, and a message has a filled head, but the one written -) an open one', () => {
   const { drawing } = drawn(textOf(ROAD));
   assert.deepEqual(arrows(drawing).map(({ strokeStyle, endArrowhead }) => [strokeStyle, endArrowhead]), [

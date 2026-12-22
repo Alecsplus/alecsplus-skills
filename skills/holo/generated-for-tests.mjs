@@ -50,6 +50,19 @@ export function generatedText(seed, { shapes = false, direction = 'TB' } = {}) {
   return textAlong(direction, ...lines);
 }
 
+// That in the `boxes` of the things of `text` each fence holds its own things and no other; `where` says which drawing.
+export function assertFencesHoldTheirs(text, boxes, where) {
+  const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
+  const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
+  const placed = text.things.filter(({ kind }) => kind !== 'legend');
+  for (const fence of placed.filter(({ kind }) => kind === 'fence')) {
+    for (const thing of placed.filter(({ name }) => name !== fence.name && !under(fence.name, name))) {
+      const [outer, inner] = [boxes.get(fence.name), boxes.get(thing.name)];
+      assert.ok(under(thing.name, fence.name) ? holds(outer, inner) : apart(outer, inner), `${where}: ${fence.name} and ${thing.name}`);
+    }
+  }
+}
+
 // What the 1000 first drawings of the texts `textOf(seed)` have: each passes every measure (`drawn` is refused otherwise), and each fence
 // holds its own things and no other; how many have an arrow over a thing, a label covered, the name of a fence covered.
 export function firstDrawingsOf(textOfSeed) {
@@ -60,15 +73,7 @@ export function firstDrawingsOf(textOfSeed) {
     counts.crossed += crossings.some(isOverThing) ? 1 : 0;
     counts.labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
     counts.namesCrossed += crossings.some(overName) ? 1 : 0;
-    const parentOf = new Map(text.things.map(({ name, parent }) => [name, parent]));
-    const under = (name, fence) => parentOf.get(name) === fence || (parentOf.get(name) !== null && parentOf.get(name) !== undefined && under(parentOf.get(name), fence));
-    const placed = text.things.filter(({ kind }) => kind !== 'legend');
-    for (const fence of placed.filter(({ kind }) => kind === 'fence')) {
-      for (const thing of placed.filter(({ name }) => name !== fence.name && !under(fence.name, name))) {
-        const [outer, inner] = [boxes.get(fence.name), boxes.get(thing.name)];
-        assert.ok(under(thing.name, fence.name) ? holds(outer, inner) : apart(outer, inner), `seed ${seed}: ${fence.name} and ${thing.name}`);
-      }
-    }
+    assertFencesHoldTheirs(text, boxes, `seed ${seed}`);
   }
   return counts;
 }

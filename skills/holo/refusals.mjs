@@ -1,7 +1,7 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
 // A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, fences, slots, persons, Claude marks and texts,
 // `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them.
-// A card also has { words: [{ text, width, room }] } (each text it holds and the width it leaves that text), a fence also
+// A card and a fence also have { words: [{ text, width, room }] } (each text it holds, a fence its name, and the width it leaves that text), a fence also
 // { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes },
 // a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
@@ -71,9 +71,9 @@ function missingSentence({ says, sources }) {
   ].filter(([present]) => !present).map(([, problem]) => ({ problem, marks: [] }));
 }
 
-function wordsWiderThanCards({ marks }) {
-  return ofKind(marks, 'card').flatMap((card) => card.words.filter(({ width, room }) => Math.round(width) > room)
-    .map(({ text, width, room }) => ({ problem: `card "${card.name}": "${text}" is ${Math.round(width)} px wide, the card leaves ${room} px`, marks: [card] })));
+function wordsWiderThanTheirRoom({ marks }) {
+  return ofKind(marks, 'card', 'fence').flatMap((mark) => mark.words.filter(({ width, room }) => Math.round(width) > room)
+    .map(({ text, width, room }) => ({ problem: `${mark.kind} "${mark.name}": "${text}" is ${Math.round(width)} px wide, the ${mark.kind} leaves ${room} px`, marks: [mark] })));
 }
 
 // What a hand places, each with a box of its own: no two may stand one over the other, whatever they are.
@@ -255,11 +255,11 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
 
 // Each check with what can cause its problems, so a refusal names where to fix them: what the drawing says
 // (its sentence, its words, the fence the text puts a thing in) or where its things stand, which each thing
-// says itself (`placed`); words in a card are both, as wide as their text says and as wide as the card is placed,
-// and so is a thing in a fence.
+// says itself (`placed`); words in a card, and the name of a fence, are both, as wide as their text says and as wide as the card or
+// the fence is placed, and so is a thing in a fence.
 const CHECKS = [
   [missingSentence, ['said']],
-  [wordsWiderThanCards, ['said', 'placed']],
+  [wordsWiderThanTheirRoom, ['said', 'placed']],
   [overlappingThings, ['placed']],
   [overlappingBars, ['placed']],
   [outsideTheirRoom, ['said']],

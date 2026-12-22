@@ -33,7 +33,7 @@ const thingsOf = (positions) => positions.filter(({ kind }) => kind !== undefine
 const bottom = ({ y, height }) => y + height;
 const textNamed = (drawing, words) => drawing.elements.find(({ type, text }) => type === 'text' && text === words);
 
-test('a page of two blocks draws them one below the other in the order of the text, each with its title small above it, and saves each line with its block and the whole names', () => {
+test('a page of two blocks draws them one below the other in the order of the text, each with its title above it, and saves each line with its block and the whole names', () => {
   const { drawing, positions, saying } = drawn(textOf(titled('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'A["one week"]')));
   const [first, second] = [boxOf(positions, 'la strada.A'), boxOf(positions, 'quanto aspetti.A')];
   assert.deepEqual(positions.map(({ block, name }) => [block, name]), [
@@ -45,8 +45,14 @@ test('a page of two blocks draws them one below the other in the order of the te
   assert.equal(first.y, 20 + blockTitleRoom('la strada'));
   assert.ok(second.y - blockTitleRoom('quanto aspetti') > bottom(boxOf(positions, 'la strada.B')), JSON.stringify(positions));
   const [strada, aspetti] = ['la strada', 'quanto aspetti'].map((words) => textNamed(drawing, words));
-  assert.ok(bottom(strada) <= first.y && bottom(aspetti) <= second.y && strada.fontSize < 18);
+  assert.ok(bottom(strada) <= first.y && bottom(aspetti) <= second.y);
   assert.deepEqual(saying, []);
+});
+
+test('the title of a block is written larger than the name of a fence, and that larger than the words of a card', () => {
+  const { drawing } = drawn(textOf(titled('la strada', 'subgraph prima["1. prima"]', 'A["ticket"]', 'end'), titled('quanto aspetti', 'B["one week"]')));
+  const [title, fence, card] = ['la strada', '1. prima', 'ticket'].map((words) => textNamed(drawing, words).fontSize);
+  assert.ok(title > fence && fence > card, JSON.stringify({ title, fence, card }));
 });
 
 test('a page of one block is drawn as before the blocks, its title not drawn; with a title its lines carry its block, after a line of its own that says where the block stands', () => {
@@ -236,7 +242,7 @@ test('a title crossed by an arrow of a block moved over it is refused by that --
   const markdown = textOf(['---', 'title: la strada', '---', 'flowchart LR', 'T["tu"]', 'C["ticket"]', 'T -->|goes a long way across| C'], titled('quanto aspetti', 'W["one week"]'));
   const { positions } = drawn(markdown);
   const [week, tu] = [boxOf(positions, 'quanto aspetti.W'), boxOf(positions, 'la strada.T')];
-  const [x, y] = [week.x - tu.width - 8, week.y - 62];
+  const [x, y] = [week.x - tu.width - 8, week.y - 33 - blockTitleRoom('la strada')];
   assert.throws(() => drawn(markdown, positions, { moves: [{ name: 'la strada', x, y, size: [] }], bends: [] }), (error) => error instanceof Refusal
     && /fix --move "la strada" -?[\d.]+ -?[\d.]+, not the check:\n(- [^\n]*\n)*- arrow from "la strada\.T" to "la strada\.C" labelled "goes a long way across" passes over title "quanto aspetti"/.test(error.message));
 });

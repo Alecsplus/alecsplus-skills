@@ -52,6 +52,15 @@ test('colours, opacity, corner words, sizes and dashes reach the page as the blo
   assert.deepEqual([dotted.strokeStyle, solid.strokeStyle, solid.strokeColor], ['dotted', 'solid', '#cc3333']);
 });
 
+test('the label of an arrow is grey, and its arrow is not, when the block gives the arrow no colour; it takes the colour the block gives', () => {
+  const { elements } = drawn(textOf('A["ticket"]', 'B["piece"]', 'A -->|becomes| B', 'B -->|goes back to| A', 'linkStyle 1 stroke:#cc3333'));
+  const [plain, coloured] = elements.filter(({ type }) => type === 'arrow');
+  const colourOf = (words) => textNamed(elements, words).strokeColor;
+  assert.deepEqual([colourOf('becomes'), plain.strokeColor], ['#a8b0bc', '#f2f2f2']);
+
+  assert.deepEqual([colourOf('goes back to'), coloured.strokeColor], ['#cc3333', '#cc3333']);
+});
+
 test('the four new links reach the page as their heads, their cross and their stroke, each end on the card it joins, the others as they were', () => {
   const { elements } = drawn(textOf(
     'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'E["Log"]',

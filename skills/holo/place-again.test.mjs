@@ -5,7 +5,7 @@ import { Refusal } from './refusals.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { readZone, withZone } from './zone.mjs';
-import { COLUMN_GAP, SIDE_GAP, legendFootprint, placeThings } from './layout.mjs';
+import { COLUMN_GAP, SIDE_GAP, headerOf, labelRoom, legendFootprint, placeThings } from './layout.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, measure } from './holo.mjs';
 import { drawText } from './flowchart-page.mjs';
 
@@ -160,6 +160,66 @@ test('a card grown where an arrow crosses it goes to the bottom of its fence, an
   assert.deepEqual([stayed, moved], [[], [{ name: 'K', where: 'at the bottom of F' }]]);
   assert.ok(holds(fence, card), JSON.stringify({ fence, card }));
   assert.deepEqual([beside.y, beside.x - rightOf(fence)], [64, 80]);
+});
+
+test('a card that stood nearer the name of its fence than a first drawing puts it stays there when its words grow, as in a drawing made when names were written smaller; one that stood on the name is placed as a new thing', () => {
+  const [old, grown] = ['MySQL row', 'MySQL row of every night shift'].map((words) => textOf('subgraph F["the store keeps"]', `K["${words}"]`, 'end'));
+  const nameEnd = headerOf(grown.things.find(({ name }) => name === 'F'), 0);
+  const againFrom = (y) => placeAgain(grown, placedBefore(old, { F: { x: 20, y: 20, width: 400, height: 160 }, K: { x: 60, y: 20 + y, width: 200 } }));
+  assert.deepEqual([againFrom(nameEnd).stayed.map(({ name }) => name), againFrom(nameEnd).moved], [['K'], []]);
+  assert.deepEqual([againFrom(nameEnd - 1).stayed, againFrom(nameEnd - 1).moved.map(({ name }) => name)], [[], ['K']]);
+});
+
+// A fence follows its name when it no longer fits, as a card follows its words (place-again.mjs, widenFence).
+const renamedFence = 'the store keeps every night';
+const nameRoomOf = (text, name) => labelRoom(text.things.find((thing) => thing.name === name));
+
+test('a fence whose name no longer fits in it is made from its middle as wide as its name needs: what it holds stays, what stands at its sides moves aside, and it is said to have stayed, wider', () => {
+  const block = (name) => ['Q["q"]', `subgraph F["${name}"]`, 'K["row"]', 'end', 'R["r"]', 'B["two prices"]'];
+  const was = { Q: { x: 0, y: 40, width: 80 }, F: { x: 100, y: 20, width: 150, height: 130 }, K: { x: 125, y: 70, width: 100 }, R: { x: 290, y: 40, width: 80 }, B: { x: 100, y: 200, width: 150 } };
+  const text = textOf(...block(renamedFence));
+  const width = nameRoomOf(text, 'F');
+  const { places: { boxes }, news, stayed, moved, kept } = placeAgain(text, placedBefore(textOf(...block('shop')), was));
+  const grew = width - 150;
+  assert.ok(grew > 0, 'the name asks for more');
+  assert.deepEqual(boxes.get('F'), { x: 100 - grew / 2, y: 20, width, height: 130 });
+  assert.deepEqual(['Q', 'K', 'R', 'B'].map((name) => boxes.get(name).x - was[name].x), [-grew / 2, 0, grew / 2, 0]);
+  assert.deepEqual([news, moved, stayed], [[], [], [{ name: 'F', was: { width: 150, height: 130 }, size: { width, height: 130 } }]]);
+  assert.deepEqual(kept, ['Q', 'F', 'K', 'R', 'B']);
+});
+
+test('drawn again in LR, a fence whose name no longer fits in it keeps its left edge, and what stands after it in the column keeps the gap it had', () => {
+  const block = (name) => ['A["a"]', `subgraph F["${name}"]`, 'direction TB', 'K["row"]', 'end', 'C["shop init"]', 'A --> F', 'F -->|copied every night to the shop| C'];
+  const [before, after] = ['shop', renamedFence].map((name) => flowchartOf('LR', ...block(name)));
+  const first = placeThings(before);
+  const { places: { boxes }, stayed } = placeAgain(after, drawnBefore(before, first));
+  const grew = nameRoomOf(after, 'F') - first.boxes.get('F').width;
+  assert.ok(grew > 0, 'the name asks for more');
+  assert.deepEqual(['A', 'F', 'K', 'C'].map((name) => boxes.get(name).x - first.boxes.get(name).x), [0, 0, 0, grew]);
+  assert.deepEqual(stayed.map(({ name }) => name), ['F']);
+});
+
+test('a fence made wider by its name widens the fence it stands in, whose own name fits then and is not said', () => {
+  const block = (outer, inner) => [`subgraph O["${outer}"]`, `subgraph F["${inner}"]`, 'K["row"]', 'end', 'end'];
+  const before = placedBefore(textOf(...block('shop', 'shop')), { O: { x: 0, y: 0, width: 200, height: 240 }, F: { x: 25, y: 60, width: 150, height: 130 }, K: { x: 50, y: 110, width: 100 } });
+  const text = textOf(...block('the store keeps a night', renamedFence));
+  const { places: { boxes }, stayed } = placeAgain(text, before);
+  assert.ok(holds(boxes.get('O'), boxes.get('F')));
+  assert.ok(nameRoomOf(text, 'O') > 200 && boxes.get('O').width >= nameRoomOf(text, 'O'), 'the outer name needed more, and has it');
+  assert.deepEqual(stayed.map(({ name }) => name), ['F']);
+});
+
+test('a fence whose name reaches its border and no further does not change; one a hair narrower is made as wide as a first drawing makes it', () => {
+  const text = textOf(`subgraph F["${renamedFence}"]`, 'K["row"]', 'end', 'R["r"]');
+  const nameEnd = nameRoomOf(text, 'F') - 14;
+  const againFrom = (width) => {
+    const before = placedBefore(text, { F: { x: 0, y: 0, width, height: 130 }, K: { x: 30, y: 50, width: 100 }, R: { x: 400, y: 0, width: 80 } });
+    return { before: before.boxes, again: placeAgain(text, before) };
+  };
+  const [fits, narrow] = [againFrom(nameEnd), againFrom(nameEnd - 1)];
+  assert.deepEqual(fits.again.stayed, []);
+  assert.deepEqual([...fits.again.places.boxes].map(([name, { x, y, width, height }]) => [name, x, y, width, height]), [...fits.before].map(([name, { x, y, width, height }]) => [name, x, y, width, height]));
+  assert.equal(narrow.again.places.boxes.get('F').width, nameRoomOf(text, 'F'));
 });
 
 test('a card grown from its centre whose fence grows over what stands at its left stays where it stood, and that thing moves aside', () => {
@@ -401,7 +461,7 @@ test('drawn again in TB, a card in a fence going sideways whose words need more 
   const block = (words) => ['A["MySQL row"]', 'subgraph F["the store keeps"]', 'direction LR', `B["${words}"]`, 'G["cache"]', 'end', 'C["shop init"]', 'Q["q"]', 'A --> F', 'B --> G', 'F --> C', 'F -->|a very very very long label of words standing here| Q'];
   const before = textOf(...block('Mongo document'));
   const first = placeThings(before);
-  const after = textOf(...block('Mongo document of every night shift'));
+  const after = textOf(...block('Mongo document of every night shift, kept'));
   const again = placeAgain(after, drawnBefore(before, first));
   const gap = ({ boxes }) => boxes.get('Q').x - boxes.get('F').x - boxes.get('F').width;
   assert.ok(again.places.boxes.get('F').width > first.boxes.get('F').width, 'F is wider');

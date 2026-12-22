@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawnLine } from './drawn-line.mjs';
 import { strokesOf, crosses, overlaps, passingOver } from './strokes.mjs';
-import { holo, cardHeight, cardWidth, personParts, claudeParts, legendSize } from './holo.mjs';
+import { holo, cardHeight, cardWidth, fenceLabelBox, personParts, claudeParts, legendSize } from './holo.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
 const says = 'the Patatine are one row in MySQL';
@@ -78,6 +78,17 @@ test('a text exactly as wide as the room its card leaves is saved; one pixel les
   const tight = holo({ says, sources });
   tight.card(0, 0, 141, 'abcdefghij', { size: 20 });
   assertRefused(tight, /the card leaves 109 px/);
+});
+
+test('the name of a fence that goes past its right border is refused, naming the fence, as a text wider than its card is; one that reaches it is saved', () => {
+  const { x, width } = fenceLabelBox('the store keeps');
+  const room = Math.ceil(width);
+  const fits = holo({ says, sources });
+  fits.fence(0, 0, x + room, 100, 'the store keeps');
+  assertSaved(fits);
+  const tight = holo({ says, sources });
+  tight.fence(0, 0, x + room - 2, 100, 'the store keeps');
+  assertRefused(tight, new RegExp(`fence "the store keeps": "the store keeps" is ${Math.round(width)} px wide, the fence leaves ${room - 2} px`));
 });
 
 test('a multi-line text is measured by its longest line', () => {
@@ -517,7 +528,7 @@ test('the label of an arrow with no free place stands across the border of a fen
   // right, which the border of a fence crosses.
   page.slot(-100, 60, 190, 100, 'above');
   page.slot(-100, 210, 190, 85, 'below');
-  page.fence(20, 162, 70, 40, 'the store keeps');
+  page.fence(-95, 162, 185, 40, 'the store keeps');
   page.fence(150, 100, 200, 160, 'the other store');
   page.arrow([100, 54], [100, 300], { label: 'becomes' });
   const moved = labelOn(page, 'becomes');
@@ -532,7 +543,7 @@ test('the label of an arrow with no free place and none across only a line stand
   page.slot(110, 60, 120, 235, 'right');
   page.slot(-100, 60, 190, 100, 'above');
   page.slot(-100, 210, 190, 85, 'below');
-  page.fence(20, 162, 70, 40, 'the store keeps');
+  page.fence(-95, 162, 185, 40, 'the store keeps');
   page.arrow([100, 54], [100, 300], { label: 'becomes' });
   const moved = labelOn(page, 'becomes');
   assert.ok(moved.x >= 100 && moved.y + moved.height / 2 === 177, JSON.stringify(moved));

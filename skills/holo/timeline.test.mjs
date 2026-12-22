@@ -173,7 +173,7 @@ test('a moment new between two saved stands as far from the one before it as a f
   const later = drawn(text, first.positions);
   const fresh = drawn(text);
   assert.deepEqual(later.saying, ['new: 4 nov, in a provisional place beside 3 nov']);
-  assert.deepEqual(placeOf(later, '3 nov'), placeOf(first, '3 nov'));
+  assert.deepEqual(boxOf(placeOf(later, '3 nov')), boxOf(placeOf(first, '3 nov')));
   const gap = (drawing, one, other) => placeOf(drawing, other).x - (placeOf(drawing, one).x + placeOf(drawing, one).width);
   [['3 nov', '4 nov'], ['4 nov', '5 nov'], ['5 nov', '17 nov']].forEach(([one, other]) => assert.ok(Math.abs(gap(later, one, other) - gap(fresh, one, other)) < 1e-9, `${one} and ${other}`));
 });
@@ -206,8 +206,162 @@ test('an event grown longer widens its moment from the middle: its dot stays, th
   const [far, farther] = [placeOf(first, '5 nov'), placeOf(first, '17 nov')];
   const apart = drawn(textOf(VERSIONS), first.positions, moving(['5 nov', far.x + 400, far.y], ['17 nov', farther.x + 400, farther.y]));
   const away = drawn(text, apart.positions);
-  assert.deepEqual(placeOf(away, '5 nov'), placeOf(apart, '5 nov'), 'a moment far away does not move');
+  assert.deepEqual(boxOf(placeOf(away, '5 nov')), boxOf(placeOf(apart, '5 nov')), 'a moment far away does not move');
   assert.ok(Math.abs(gap(away, '19 ott', '3 nov') - gap(first, '19 ott', '3 nov')) < 1e-9);
+});
+
+// How far the fence of each section stands from the one before it, left to right.
+const fencesApart = (drawing) => fences(drawing).slice(1).map((fence, index) => fence.x - (fences(drawing)[index].x + fences(drawing)[index].width));
+const WIDE_NAME = 'a section with a name much wider than the moment under it';
+
+test('a timeline saved when the name of a section took less room is drawn again: the section is as wide as its name, its moments stay, the sections after it move away as far as a first drawing puts them, the drawing says the section is wider, and drawn again nothing moves', () => {
+  const text = textOf(['timeline', `section ${WIDE_NAME}`, 'a : b', 'section next', 'c : d', 'section last', 'e : f']);
+  // As draw.mjs saved them when the names of the sections were written at 16 px.
+  const saved = [['a', 38], ['c', 603.6], ['e', 734.6]].map(([name, x]) => ({ name, kind: 'moment', x, y: 62, width: 41, height: 112 }));
+  const { drawing, positions, saying } = drawn(text, saved);
+  const width = fences(drawing)[0].width;
+  assert.ok(width >= wordNamed(drawing, WIDE_NAME).width + 28);
+  assert.deepEqual(saying, [`wider: ${WIDE_NAME}, ${width} px so its words fit`]);
+  assert.equal(placeOf({ positions }, 'a').x, 38);
+  fencesApart(drawing).forEach((apart) => assert.ok(Math.abs(apart - 36) < 1e-9, `${apart}`));
+  const again = drawn(text, positions);
+  assert.deepEqual([again.saying, again.drawing.elements], [[], drawing.elements]);
+});
+
+test('the name of a section written longer widens the section, the last one too, which has nothing after it to move away, and what is after it keeps the distance it had, at most the usual one; while the moments leave the name room, nothing is said and nothing moves', () => {
+  const block = (first, last) => ['timeline', `section ${first}`, 'a : one', 'b : two', 'section next', 'c : three', `section ${last}`, 'd : four'];
+  const start = drawn(textOf(block('first', 'last')));
+  const next = placeOf(start, 'c');
+  const near = drawn(textOf(block('first', 'last')), start.positions, moving(['c', next.x - 20, next.y]));
+  const fitting = drawn(textOf(block('first one', 'last')), near.positions);
+  assert.deepEqual([fitting.saying, fitting.positions.map(({ x }) => x)], [[], near.positions.map(({ x }) => x)]);
+  const grown = drawn(textOf(block(WIDE_NAME, WIDE_NAME.replace('a section', 'the last'))), near.positions);
+  const [first, , last] = fences(grown.drawing);
+  assert.deepEqual(grown.saying, [`wider: ${WIDE_NAME}, ${first.width} px so its words fit`, `wider: ${WIDE_NAME.replace('a section', 'the last')}, ${last.width} px so its words fit`]);
+  assert.deepEqual(['a', 'b'].map((name) => placeOf(grown, name).x), ['a', 'b'].map((name) => placeOf(start, name).x));
+  fencesApart(grown.drawing).forEach((apart, index) => assert.ok(Math.abs(apart - [16, 36][index]) < 1e-9, `${apart}`));
+});
+
+// The text `text` drawn, with the moment `name` then carried `by` to the right by a hand.
+const drawnWithHand = (text, name, by) => { const first = drawn(text); const { x, y } = placeOf(first, name); return drawn(text, first.positions, moving([name, x + by, y])); };
+
+test('a section whose moments grew wider than its name, itself written longer, is not said wider, and what is after it keeps the distance its fence had, nearer than the usual one too', () => {
+  const block = (name, event) => textOf(['timeline', `section ${name}`, `a : ${event}`, 'section next', 'c : d']);
+  const near = drawnWithHand(block('a name of some words', 'b'), 'c', -20);
+  const grown = drawn(block('a name of some more words', 'an event said now in many more words, so many that the moment is far wider than the name'), near.positions);
+  assert.deepEqual(grown.saying, [`wider: a, ${placeOf(grown, 'a').width} px so its words fit`]);
+  assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 16) < 1e-9, `${fencesApart(grown.drawing)}`);
+});
+
+test('a moment taken away from a section as wide as its name: the ones left stay, what is after the section keeps the distance its fence had, nearer than the usual one too, and is said moved, nothing wider', () => {
+  const block = (...held) => textOf(['timeline', 'section la prima versione', ...held, 'section novembre', '3 nov : esce']);
+  const [first, last] = ['8 ott : prima bozza', '19 ott : x'];
+  for (const [by, distance] of [[0, 36], [-20, 16]]) {
+    const start = drawnWithHand(block(first, last), '3 nov', by);
+    const without = drawn(block(last), start.positions);
+    assert.deepEqual([without.saying, placeOf(without, '19 ott').x], [['moved: 3 nov, in a provisional place beside 19 ott'], placeOf(start, '19 ott').x]);
+    assert.ok(Math.abs(fencesApart(without.drawing)[0] - distance) < 1e-9, `${fencesApart(without.drawing)}`);
+  }
+});
+
+test('the moments that move because a fence reaches further with no name grown are said moved, also when another moment is said wider: not those that only the wider one moves, nor those that stay', () => {
+  const block = (held, event) => textOf(['timeline', 'section la prima versione', ...held, 'section novembre', '3 nov : esce', '5 nov : x', 'section dicembre', `1 dic : ${event}`, '2 dic : x']);
+  const [first, last] = ['8 ott : prima bozza', '19 ott : x'];
+  const LONGER = 'an event said now in many more words';
+  const { positions } = drawn(block([first, last], 'x'));
+  const saidOf = (held, event) => drawn(block(held, event), positions).saying.map((line) => line.split(',')[0]);
+  const moved = ['moved: 3 nov', 'moved: 5 nov', 'moved: 1 dic', 'moved: 2 dic'];
+  assert.deepEqual(saidOf([last], 'x'), moved);
+  assert.deepEqual(saidOf([last], LONGER), ['wider: 1 dic', ...moved]);
+  assert.deepEqual(saidOf([first, last], LONGER), ['wider: 1 dic']);
+  assert.deepEqual(saidOf([first], 'x'), []);
+});
+
+test('the moments a hand set apart come nearer when the section after theirs grows, while their fence stays wider than its name; where the name would then be wider they move away together, so the fence does not reach it', () => {
+  const block = (name, event) => textOf(['timeline', `section ${name}`, 'a : one', 'b : two', 'section next', `c : ${event}`]);
+  // How far past the place where the fence ended `b` goes: the fence is then as wide as its moments, but only a little wider than the long name.
+  for (const [name, past, together] of [['first', 200, false], [WIDE_NAME, 10, true]]) {
+    const start = drawn(block(name, 'x'));
+    const [a, b, c] = ['a', 'b', 'c'].map((moment) => placeOf(start, moment));
+    const [fence] = fences(start.drawing);
+    const apart = drawn(block(name, 'x'), start.positions, moving(['b', fence.x + fence.width + past - b.width, b.y], ['c', c.x + past + 18, c.y]));
+    const grown = drawn(block(name, 'an event said now in many more words, so many'), apart.positions);
+    assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 36) < 1e-9, `${name}: ${fencesApart(grown.drawing)}`);
+    assert.equal(placeOf(grown, 'a').x < a.x, together, name);
+  }
+});
+
+test('a section after one as wide as its name grows from the middle of its moment, that stays, wherever a hand had put the two: the error of the sums is no growth of the one before', () => {
+  const block = (event) => textOf(['timeline', `section ${WIDE_NAME}`, 'a : an event of some words', 'b : x', 'section next', `c : ${event}`]);
+  const first = drawn(block('x'));
+  const [a, b, c] = ['a', 'b', 'c'].map((name) => placeOf(first, name));
+  for (let step = 1; step <= 20; step += 1) {
+    const carried = drawn(block('x'), first.positions, moving(['a', a.x + step / 7, a.y], ['b', b.x + step / 7, b.y], ['c', c.x - step / 10, c.y]));
+    const grown = drawn(block('an event said now in many more words, so many'), carried.positions);
+    assert.ok(Math.abs(centre(placeOf(grown, 'c')) - centre(placeOf(carried, 'c'))) < 1e-9, `step ${step}`);
+  }
+});
+
+test('a section that grows after one whose moments a hand set apart, itself carried farther than usual, keeps the usual distance from its fence and no more', () => {
+  const block = (event) => textOf(['timeline', `section ${WIDE_NAME}`, 'a : one', 'b : two', 'section next', `c : ${event}`]);
+  const start = drawn(block('x'));
+  const [b, c] = ['b', 'c'].map((name) => placeOf(start, name));
+  const apart = drawn(block('x'), start.positions, moving(['b', b.x + 100, b.y], ['c', c.x + 20, c.y]));
+  const grown = drawn(block('an event said now in many more words, so many'), apart.positions);
+  assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 36) < 1e-9, `${fencesApart(grown.drawing)}`);
+});
+
+test('the moments of a section as wide as its name move away together when the section after it grows, so the fence does not reach it: none comes nearer the one before it, though its words are shorter now', () => {
+  const block = (first, next) => ['timeline', `section ${WIDE_NAME}`, `a : ${first}`, 'b : x', 'section next', `c : ${next}`];
+  const start = drawn(textOf(block('an event of some words', 'x')));
+  const grown = drawn(textOf(block('x', 'an event said now in many more words, so many')), start.positions);
+  assert.deepEqual(grown.saying, [`wider: c, ${placeOf(grown, 'c').width} px so its words fit`, 'moved: c, in a provisional place beside b']);
+  assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 36) < 1e-9, `${fencesApart(grown.drawing)}`);
+});
+
+// A timeline from a seed, two to four sections of one to three moments; `changed`, the same with the name of one section and the event of one moment written anew,
+// and `shorter`, the same with one moment taken away from a section that has more.
+function generatedTimelines(seed) {
+  let state = seed * 7919;
+  const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const names = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
+  const events = ['x', 'one event', 'an event said in many more words'];
+  const sections = Array.from({ length: 2 + Math.floor(random() * 3) }, () => ({ name: pick(names), events: Array.from({ length: 1 + Math.floor(random() * 3) }, () => pick(events)) }));
+  const block = (written) => ['timeline', ...written.flatMap(({ name, events: held }, index) => [`section ${name} ${index}`, ...held.map((event, at) => `m${index}${at} : ${event}`)])];
+  const [renamed, told] = [pick(sections), pick(sections)];
+  const changed = sections.map((section) => ({ name: section === renamed ? pick(names) : section.name, events: section === told ? [...section.events.slice(0, -1), pick(events)] : section.events }));
+  const lines = block(sections);
+  const removable = lines.filter((line, index) => index > 1 && [index - 1, index + 1].some((beside) => lines[beside]?.startsWith('m')) && line.startsWith('m'));
+  const removed = pick(removable);
+  return { text: textOf(lines), changed: textOf(block(changed)), shorter: textOf(lines.filter((line) => line !== removed)) };
+}
+
+// What `again`, drawn from the positions `saved`, says wrong of the moments that stand elsewhere: one said neither moved nor by a `wider:` of the drawing, one said moved that stays.
+function saidWrong(saved, { positions, saying }) {
+  const elsewhere = positions.filter((line) => Math.abs(centre(line) - centre(placeOf({ positions: saved }, line.name))) > 1e-6).map(({ name }) => name);
+  const moved = saying.filter((line) => line.startsWith('moved: ')).map((line) => line.slice('moved: '.length).split(',')[0]);
+  const grew = saying.some((line) => line.startsWith('wider: '));
+  return [...elsewhere.filter((name) => !grew && !moved.includes(name)).map((name) => `${name} moved, not said`),
+    ...moved.filter((name) => !elsewhere.includes(name)).map((name) => `${name} said moved, stays`)];
+}
+
+test('timelines generated from a seed, drawn again as they were, with the name of a section and an event written anew, or with a moment taken away, are never refused, from the positions saved now, from those a hand left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew, and drawn again nothing moves', () => {
+  const wrong = [];
+  for (let seed = 1; seed <= 50; seed += 1) {
+    const { text, changed, shorter } = generatedTimelines(seed);
+    const { positions } = drawn(text);
+    const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
+    for (const written of [text, changed, shorter]) {
+      for (const saved of [positions, nearer, positions.map(({ fenceLeft, fenceRight, ...line }) => line)]) {
+        const again = drawn(written, saved);
+        const still = drawn(written, again.positions);
+        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
+        wrong.push(...saidWrong(saved, again).map((problem) => `seed ${seed}: ${problem}`));
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
 });
 
 test('a timeline saves where each moment stands, and a line of another kind, or one that is not a moment, is refused with its number', () => {
@@ -244,7 +398,7 @@ test('a timeline on a page of more blocks is named by its title, goes below the 
   const [before, after] = [first, moved].map((result) => placeOf(result, 'le versioni.19 ott'));
   assert.deepEqual([after.x - before.x, after.y - before.y], [place(moved).x - place(first).x, place(moved).y - place(first).y]);
   assert.deepEqual(drawn(textOf(road, versions), moved.positions).drawing.elements, moved.drawing.elements);
-  assert.deepEqual(['3 nov', 'le versioni.3 nov'].map((name) => placeOf(drawn(textOf(road, versions), first.positions, moving([name, 700, 50])), 'le versioni.3 nov').x), [700, 700]);
+  assert.deepEqual(['3 nov', 'le versioni.3 nov'].map((name) => placeOf(drawn(textOf(road, versions), first.positions, moving([name, 700, placeOf(first, 'le versioni.3 nov').y])), 'le versioni.3 nov').x), [700, 700]);
 });
 
 test('the command draws a page of a timeline and a chart in one SVG, a --move of a moment stays in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {

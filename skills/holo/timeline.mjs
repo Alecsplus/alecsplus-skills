@@ -13,12 +13,14 @@
 // (the one before it, else the one after it; with none in its section the one before it in the text, with none the top row), as far as a first drawing puts them, said provisional, and the moments after it move away to stand as far from it as a first drawing puts
 // them. Drawn again, a column whose words grew widens from its middle, its dot where it was,
 // and the moments on its two sides move away keeping the distance they had, at most the one a first drawing gives them
-// (`wider:` the moment, with its width). What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
+// (`wider:` the moment, with its width); a section whose name no longer fits widens on the right, `wider:` too, and the moments after
+// it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`. What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
 // over another or across a fence, a card in a fence that is not its section's.
 
-import { columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
+import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, fenceLabelBox, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
+import { FENCE_SIDE, fenceBeside, nameRoom, naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
 const SIZES = { title: 18, moment: 16, event: 16 };
@@ -28,9 +30,6 @@ const TITLE_GAP = 20;
 const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
-const COLUMN_GAP = 24;
-const SECTION_GAP = 36;
-const FENCE_SIDE = 18;
 const FENCE_TOP_GAP = 12;
 const FENCE_BOTTOM = 16;
 const LINE_BEFORE = 24;
@@ -49,9 +48,6 @@ function sizeOf({ text, events }) {
   return { width, height: cards.at(-1).top + cards.at(-1).height, wordsWidth: words.width, wordsHeight: words.height, dotAt, cards };
 }
 
-/** The room a fence needs for its name: how far its left edge is from its right edge at least. */
-const nameRoom = (text) => { const { x, width } = fenceLabelBox(text); return x + width + x; };
-
 /** The fence round the columns `held` (each `{ x, y, width, height }`) of the section `{ name, text }`, wide enough for its words. */
 function fenceOf({ name, text }, held) {
   const { y, height } = fenceLabelBox(text);
@@ -60,33 +56,10 @@ function fenceOf({ name, text }, held) {
   return { name, text, x: around.x - FENCE_SIDE, y: top, width: Math.max(around.width + 2 * FENCE_SIDE, nameRoom(text)), height: around.y + around.height + FENCE_BOTTOM - top };
 }
 
-/** The runs of moments of one section, each `[from, to)` by index, in the order of the text. */
-const runsOf = (moments) => moments.reduce((runs, { section }, index) => (index > 0 && moments[index - 1].section === section
-  ? [...runs.slice(0, -1), [runs.at(-1)[0], index + 1]] : [...runs, [index, index + 1]]), []);
-
-/** Where across the text alone puts the left of the `columns`, one for each moment in the order of the text: a gap apart, the sections each with room for its fence. */
-function naturalLefts({ moments, sections }, columns) {
-  const lefts = [];
-  let cursor = 0;
-  for (const [from, to] of runsOf(moments)) {
-    const { section } = moments[from];
-    const left = cursor + (section === undefined ? 0 : FENCE_SIDE);
-    cursor = left;
-    for (let index = from; index < to; index += 1) {
-      lefts[index] = cursor;
-      cursor += columns[index].width + COLUMN_GAP;
-    }
-    const right = cursor - COLUMN_GAP;
-    const needed = section === undefined ? 0 : nameRoom(sections.find(({ name }) => name === section).text);
-    cursor = (section === undefined ? right : Math.max(right + FENCE_SIDE, left - FENCE_SIDE + needed)) + SECTION_GAP;
-  }
-  return lefts;
-}
-
 /**
  * The block laid out from the `columns` (`{ moment, x, y, placed, ... }` and its size, where each stands): `{ columns, fences, line, title, box }`:
- * a fence for each section round its columns, the points the line passes through (a dot in each column and a stretch before and after),
- * the title above the highest thing, and the box the block takes.
+ * the columns, each with how far the fence of its section goes beside it (`fenceBeside`), a fence for each section round its columns,
+ * the points the line passes through (a dot in each column and a stretch before and after), the title above the highest thing, and the box the block takes.
  */
 function layOut({ title, sections, moments }, columns) {
   const boxes = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
@@ -96,12 +69,9 @@ function layOut({ title, sections, moments }, columns) {
   const around = bounds([...boxes, ...fences]);
   const written = title === undefined ? undefined : { text: title, x: around.x, y: around.y - TITLE_GAP - measure(title, SIZES.title).height, ...measure(title, SIZES.title) };
   const box = bounds([...boxes, ...fences, ...(written ? [written] : []), ...line.map(([x, y]) => ({ x, y, width: 0, height: 0 }))]);
-  return { columns, fences, line, title: written, box };
+  const fenced = columns.map((column, index) => ({ ...column, ...fenceBeside(column, fences.find(({ name }) => name === moments[index].section)) }));
+  return { columns: fenced, fences, line, title: written, box };
 }
-
-
-/** How much wider `column` is than the drawing before saved it (none for a new one). */
-const growthOf = (column) => (isNew(column) ? 0 : column.width - column.saved.width);
 
 /**
  * The row a new moment stands on: that of the nearest moment in its own section that has one, the one before it, else the one after it;
@@ -123,12 +93,7 @@ const MOMENTS = {
   naturalLefts,
   leftIn: (column, box) => box.x - (column.width - box.width) / 2,
   rowOfNew,
-  roomOf: (read, { columns, gaps, natural }) => ({
-    least: gaps.map((gap, index) => (isNew(columns[index]) || isNew(columns[index + 1])
-      ? natural[index] : Math.min(gap + (growthOf(columns[index]) + growthOf(columns[index + 1])) / 2, natural[index]))),
-    fixed: columns.map((column) => isNew(column) || growthOf(column) > 0),
-    said: columns.flatMap((column) => (growthOf(column) > 0 ? [`wider: ${column.name}, ${column.width} px so its words fit`] : [])),
-  }),
+  roomOf,
   layOut,
 };
 

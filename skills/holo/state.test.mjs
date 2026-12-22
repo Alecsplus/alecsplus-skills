@@ -53,6 +53,8 @@ test('a state diagram is drawn as a flowchart: each state a card with its words,
   assert.equal(cards(drawing).length, 5);
   assert.deepEqual(["aperto, nessuno l'ha letto", 'waiting', 'ready', 'done', 'closed', 'la lettura ha domande', 'unito', 'pubblicato'].filter((text) => !words(drawing).includes(text)), []);
   assert.equal(arrows(drawing).length, 7);
+  const colourOf = (content) => drawing.elements.find(({ type, text }) => type === 'text' && text === content).strokeColor;
+  assert.equal(colourOf('unito'), '#a8b0bc', 'the label of a transition is grey, as the one of an arrow of a flowchart');
   const [start, ring, end] = circles(drawing);
   assert.deepEqual([start.backgroundColor === start.strokeColor, ring.backgroundColor, centreOf(ring), end.backgroundColor === end.strokeColor], [true, 'transparent', centreOf(end), true]);
   const [first, opened, closed, last] = ['root_start', 'new', 'closed', 'root_end'].map((name) => placeOf(page, name));

@@ -22,7 +22,7 @@
 // distance; a stretch none of that changed stays as the drawing
 // before left it, as near as a hand put it; what a --move spoils the page refuses (refusals.mjs: a lifeline over a word).
 
-import { columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
+import { SAME, columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';
 import { bounds, footprint } from './layout.mjs';
 import { SEQUENCE_READS, readSequence } from './sequence-text.mjs';
@@ -36,9 +36,6 @@ const NOTE_SIZE = 18;
 const NOTE_PAD = 8;
 const NOTE_GAP = 12;
 const TAIL = 28;
-// How much two distances may differ and be the same: the distances between lifelines drawn again are taken from the places
-// saved, with the error of the sums that put them there.
-const SAME = 1e-6;
 
 // How each arrow of a message is drawn: its line and what stands at its end.
 const LOOKS = {

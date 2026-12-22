@@ -22,13 +22,18 @@ export const DOT_SIZE = 2 * DOT_RADIUS;
 export const BULLSEYE_SIZE = 2 * RING_RADIUS;
 const CAPTION_SIZE = 15;
 const SLOT_SIZE = 14;
-const FENCE_LABEL_SIZE = 16;
-const BLOCK_TITLE_SIZE = 15;
+/** Titles are written larger than the words of a card (18), the title of a block the largest. */
+const FENCE_LABEL_SIZE = 20;
+const BLOCK_TITLE_SIZE = 24;
 const BLOCK_TITLE_GAP = 10;
 /** The colour of a card, and of a bar of a chart, when the drawing does not choose one. */
 export const CARD_COLOR = '#2b3340';
-/** The colour of an arrow, and of its label, when the drawing does not choose one; and the size of that label. */
+/**
+ * The colour of an arrow and that of its label, when the drawing does not choose one for both, and the size of that label: greyer than
+ * the words of a card, to be told from them, and lighter than `DASHED_GRAY`, to be read inside a grey fence too.
+ */
 const ARROW_COLOR = '#f2f2f2';
+const ARROW_LABEL_COLOR = '#a8b0bc';
 export const ARROW_LABEL_SIZE = 14;
 /** How the stroke of an arrow is drawn, by its name: its dash and its width. */
 const ARROW_STROKES = { solid: { style: 'solid', width: 2 }, dotted: { style: 'dotted', width: 2 }, thick: { style: 'solid', width: 4 } };
@@ -220,7 +225,8 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
-    marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox: boxOf(written), thing });
+    const nameBox = boxOf(written);
+    marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox, words: [{ text: label, width: nameBox.width, room: x + width - nameBox.x }], thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -368,24 +374,25 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   const arrow = (from, to, options = {}) => arrows([{ from, to, ...options }]);
 
   // An arrow as `arrow` draws it, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
-  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color = ARROW_COLOR, label, bends = [], joins }, pageLine, passing) {
+  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [], joins }, pageLine, passing) {
+    const strokeColor = color ?? ARROW_COLOR;
     const path = [from, ...bends, to];
     const drawn = handDrawnPoints(path);
     const [left, top] = [0, 1].map((axis) => Math.min(...drawn.map((point) => point[axis])));
     const [right, bottom] = [0, 1].map((axis) => Math.max(...drawn.map((point) => point[axis])));
     add('arrow', from[0], from[1], right - left, bottom - top, {
-      points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor: color, strokeWidth: ARROW_STROKES[stroke].width,
+      points: drawn.map(([x, y]) => [x - from[0], y - from[1]]), strokeColor, strokeWidth: ARROW_STROKES[stroke].width,
       strokeStyle: ARROW_STROKES[stroke].style, roughness: 1, roundness: { type: 2 },
       startArrowhead: ARROWHEADS[start] ?? null, endArrowhead: ARROWHEADS[end] ?? null,
     });
     // Excalidraw has no head that is a cross: it is two strokes, crossing where the arrow ends.
     for (const point of [[start, from], [end, to]].filter(([kind]) => kind === 'cross').map(([, place]) => place)) {
       for (const slope of [1, -1]) {
-        unmarkedLine([point[0] - CROSS_REACH, point[1] - slope * CROSS_REACH], [point[0] + CROSS_REACH, point[1] + slope * CROSS_REACH], { color, width: ARROW_STROKES[stroke].width });
+        unmarkedLine([point[0] - CROSS_REACH, point[1] - slope * CROSS_REACH], [point[0] + CROSS_REACH, point[1] + slope * CROSS_REACH], { color: strokeColor, width: ARROW_STROKES[stroke].width });
       }
     }
     const labelBox = label ? labelPlace(path, label, passing) : undefined;
-    if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color });
+    if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
     marks.push({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });
   }
 
@@ -407,7 +414,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   }
 
   /**
-   * The title of a block of a page of more blocks, written small above the block, whose top left corner is (x, y): it
+   * The title of a block of a page of more blocks, written above the block, whose top left corner is (x, y): it
    * takes `blockTitleRoom(title)` there. Marked as `title`, so the measure sees what of another block stands over it;
    * `placed` is where its place is fixed when that is not the text's (the --move of the block, or of its things: a place, or a list of them), as for a thing.
    */

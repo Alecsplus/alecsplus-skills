@@ -97,9 +97,12 @@ test('the lines of the columns read back as they were written, each name as the 
   });
 });
 
-test('what the words of a column ask is saved with its box and read back, and a line where it is not a number is a problem', () => {
-  const lines = columnLines([{ name: 'a', kind: 'box', x: 1, y: 2, width: 3, height: 4, anchor: 1.5, asks: 76 }, { name: 'b', kind: 'box', x: 9, y: 2, width: 3, height: 4, anchor: 1.5 }]);
-  assert.deepEqual(lines.map(({ asks }) => asks), [76, undefined]);
-  assert.deepEqual(readColumnLines(lines, undefined, BOXES).positions.get('a'), { kind: 'box', x: 1, y: 2, width: 3, height: 4, asks: 76 });
-  assert.deepEqual(readColumnLines([{ ...lines[0], asks: 'far' }], undefined, BOXES).problems, [{ index: 0, problem: 'its "asks" is a number' }]);
+test('what the words of a column ask, and how far a fence goes on its two sides, are saved with its box and read back, and a line where one is not a number is a problem', () => {
+  const remembered = { asks: 76, fenceLeft: 18, fenceRight: 40 };
+  const lines = columnLines([{ name: 'a', kind: 'box', x: 1, y: 2, width: 3, height: 4, anchor: 1.5, ...remembered }, { name: 'b', kind: 'box', x: 9, y: 2, width: 3, height: 4, anchor: 1.5 }]);
+  assert.deepEqual(lines[1], { name: 'b', kind: 'box', x: 9, y: 2, width: 3, height: 4 });
+  assert.deepEqual(readColumnLines(lines, undefined, BOXES).positions.get('a'), { kind: 'box', x: 1, y: 2, width: 3, height: 4, ...remembered });
+  for (const key of Object.keys(remembered)) {
+    assert.deepEqual(readColumnLines([{ ...lines[0], [key]: 'far' }], undefined, BOXES).problems, [{ index: 0, problem: `its "${key}" is a number` }]);
+  }
 });

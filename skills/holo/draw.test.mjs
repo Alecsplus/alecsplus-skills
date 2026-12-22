@@ -171,6 +171,19 @@ test('drawn again, a card whose words no longer fit is drawn wider, and the comm
   });
 });
 
+test('drawn again, a fence whose name no longer fits is drawn wider, said by name as a card is; a --move that makes it too narrow for its name is refused by that --move, as one of a card is', () => {
+  inDirectory((directory, write) => {
+    write('store', 'subgraph F["shop"]', 'A["row"]', 'end');
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    write('store', 'subgraph F["the store keeps every night"]', 'A["row"]', 'end');
+    const again = drawIn(directory, 'store.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\nwider: F, [\d.]+ px so its words fit\nsays: /);
+    const refused = drawIn(directory, 'store.holo.md', '--move', 'F', '0', '0', '200', '200', '--no-png');
+    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or --move F 0 0 200 200, not the check:\n- fence "the store keeps every night": "the store keeps every night" is \d+ px wide, the fence leaves 186 px\n$/);
+  });
+});
+
 test('drawn again, a card that takes lines more and stays where it stood is drawn taller, and the command says it by name', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
@@ -757,7 +770,7 @@ test('an arrow the text adds between things that were there, passing over cards,
     const again = drawIn(directory, 'evolvo.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     const said = [...again.output.matchAll(/^crosses: arrow padrone → journal over (\S+)$/gm)].map(([, over]) => over);
-    assert.deepEqual(said.sort(), ['personaggio', 'porta']);
+    assert.deepEqual(said.sort(), ['motore', 'personaggio', 'porta']);
   });
 });
 
