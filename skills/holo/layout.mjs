@@ -86,6 +86,8 @@ export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].out
 
 /** How far below the top of a fence what it holds starts, `gap` below its label. */
 export const headerOf = (fence, gap = BELOW_LABEL) => { const label = fenceLabelBox(fence.text); return label.y + label.height + gap; };
+/** The box the label of a fence that stands in `box` is written in, on the page. */
+export const nameBoxAt = (fence, box) => shifted(fenceLabelBox(fence.text), box.x, box.y);
 /** Whether a fence `width` wide holds its label: it ends within the right border. */
 export const labelFits = (fence, width) => { const label = fenceLabelBox(fence.text); return label.x + label.width <= width; };
 /** How wide a fence is laid out to hold its label, with a margin after it. */

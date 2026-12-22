@@ -91,6 +91,35 @@ test('the name of a fence that goes past its right border is refused, naming the
   assertRefused(tight, new RegExp(`fence "the store keeps": "the store keeps" is ${Math.round(width)} px wide, the fence leaves ${room - 2} px`));
 });
 
+test('what stands over another block of the page is a clash of the two, with the boxes of each by its title: a card in a fence, an arrow or its label over a title; what a block has over its own is none', () => {
+  const page = holo({ says, sources });
+  const thing = (name) => ({ thing: { name, fence: null } });
+  page.blockTitle(0, 0, 'one');
+  page.fence(0, 0, 400, 300, 'shop', thing('F'));
+  page.card(600, 0, 100, 'from', { height: 40, ...thing('P') });
+  page.card(600, 400, 100, 'to', { height: 40, ...thing('Q') });
+  page.card(610, 10, 50, 'x', { height: 10, ...thing('X') });
+  page.arrow([650, 40], [650, 400], { joins: { from: 'P', to: 'Q' } });
+  page.blockTitle(630, 240, 'two');
+  page.card(100, 100, 80, 'in', { height: 40, ...thing('C') });
+  const clashes = page.clashes([]);
+  assert.deepEqual(clashes.map(({ problem }) => problem), ['arrow from "P" to "Q" passes over title "two"', '"C" stands inside fence "F", where the text does not put it']);
+  const [ofArrow, ofFence] = clashes.map(({ taken }) => Object.fromEntries(taken));
+  assert.deepEqual([Math.min(...ofArrow.one.map(({ y }) => y)), ofArrow.two.length], [0, 1]);
+  assert.ok(ofArrow.one.some(({ x, y, width }) => x > 640 && y > 100 && y < 300 && width === 0), 'the points the arrow passes');
+  assert.deepEqual(ofFence, { one: [{ x: 0, y: 0, width: 400, height: 300 }], two: [{ x: 100, y: 100, width: 80, height: 40 }] });
+});
+
+test('a clash takes the box of the label of an arrow, which can stand over a title its line does not touch', () => {
+  const page = holo({ says, sources });
+  page.blockTitle(0, 0, 'one');
+  page.arrow([0, 0], [0, 400], { label: 'a long way across', joins: { from: 'P', to: 'Q', label: 'a long way across' } });
+  const [label] = page.arrowLabels();
+  page.blockTitle(label.x + label.width - 5, label.y + label.height + 20, 'two');
+  const [{ taken }] = page.clashes([]);
+  assert.deepEqual(taken.get('one').at(-1), label);
+});
+
 test('a multi-line text is measured by its longest line', () => {
   const page = holo({ says, sources });
   const height = page.card(0, 0, 150, 'one row\nin MySQL');

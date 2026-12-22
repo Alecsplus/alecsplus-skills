@@ -255,3 +255,15 @@ test('a text with a diamond, a cylinder, a document and a cloud draws each as it
     assert.ok(distanceToOutline(outline(to), end) < 2, `${to}: the arrow arrives ${end}`);
   }
 });
+
+test('an arrow that passes over a thing only because the room for the name of a fence brought it there is said, not refused, also when the room is asked by a --move', () => {
+  const read = readHoloText(textOf('subgraph F["the store keeps<br>every night"]', 'A["row"]', 'B["row"]', 'end', 'C["row"]', 'X["row"]', 'Y["row"]', 'X --> Y'));
+  const card = (x, y) => ({ kind: 'card', x, y, width: 120, height: 54.5 });
+  const before = savedAndReadBack({
+    boxes: new Map([['F', { kind: 'fence', x: 20, y: 20, width: 260, height: 220 }], ['A', card(44, 94)], ['B', card(44, 160)], ['C', card(60, 300)], ['X', card(320, 360)], ['Y', card(-200, 360)]]),
+    legends: [], arrows: [], crossings: [],
+  });
+  const { crossings, changes } = drawingOf(read.blocks[0].diagram, before, { moves: [{ name: 'A', x: 44, y: 40, size: [] }] }, 'topic.svg', newPageOf(read));
+  assert.deepEqual(crossings.map(({ from, to, over }) => [from, to, over.name]), [['X', 'Y', 'C']]);
+  assert.deepEqual(changes.moved.map(({ name }) => name), ['A', 'B', 'C']);
+});

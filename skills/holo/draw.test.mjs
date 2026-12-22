@@ -45,7 +45,7 @@ function writeKeepingZone(directory, name, ...block) {
 function inDirectory(use) {
   const directory = mkdtempSync(join(tmpdir(), 'holo-draw-'));
   try {
-    use(directory, (name, ...block) => writeKeepingZone(directory, name, ...block));
+    return use(directory, (name, ...block) => writeKeepingZone(directory, name, ...block));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -136,7 +136,7 @@ test('a text with no sentence, drawn with a move, is refused by naming the text 
   });
 });
 
-test('drawn again, a card that takes lines more with no room where it stood is said moved by name; moved by hand, it stands where the move puts it and nothing is said of it', () => {
+test('drawn again, a card that takes lines more with no room where it stood is said taller and moved by name; moved by hand, it stands where the move puts it and only its size is said', () => {
   inDirectory((directory, write) => {
     const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
     write('store', ...lines('shop init'));
@@ -148,13 +148,13 @@ test('drawn again, a card that takes lines more with no room where it stood is s
     write('store', ...lines('shop init<br>for<br>every<br>till'));
     const again = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^store\.svg\nmoved: X, in a provisional place at the bottom\nsays: /);
+    assert.match(again.output, /^store\.svg\ntaller: X, 122 px so its words fit\nmoved: X, in a provisional place at the bottom\nsays: /);
     const textPath = join(directory, 'store.holo.md');
     const { text } = readZone(readFileSync(textPath, 'utf8'), textPath);
     writeFileSync(textPath, withZone(text, readFileSync(join(directory, 'store.svg'), 'utf8'), positionLines(positionsOf(before, old.things))));
     const moved = drawIn(directory, 'store.holo.md', '--move', 'X', '600', '160', '--no-png');
     assert.equal(moved.status, 0, moved.output);
-    assert.match(moved.output, /^store\.svg\nsays: /);
+    assert.match(moved.output, /^store\.svg\ntaller: X, 122 px so its words fit\nsays: /);
     const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('X');
     assert.deepEqual([x, y], [600, 160]);
   });
@@ -171,7 +171,7 @@ test('drawn again, a card whose words no longer fit is drawn wider, and the comm
   });
 });
 
-test('drawn again, a fence whose name no longer fits is drawn wider, said by name as a card is; a --move that makes it too narrow for its name is refused by that --move, as one of a card is', () => {
+test('drawn again, a fence whose name no longer fits is drawn wider, said by name as a card is; one a --move makes too narrow for its name is drawn from that place as wide as the name needs, said the same way', () => {
   inDirectory((directory, write) => {
     write('store', 'subgraph F["shop"]', 'A["row"]', 'end');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
@@ -179,19 +179,65 @@ test('drawn again, a fence whose name no longer fits is drawn wider, said by nam
     const again = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\nwider: F, [\d.]+ px so its words fit\nsays: /);
-    const refused = drawIn(directory, 'store.holo.md', '--move', 'F', '0', '0', '200', '200', '--no-png');
-    assert.match(refused.output, /^holo did not save store\.svg; fix the text store\.holo\.md or --move F 0 0 200 200, not the check:\n- fence "the store keeps every night": "the store keeps every night" is \d+ px wide, the fence leaves 186 px\n$/);
+    const { width } = placesIn(join(directory, 'store.svg')).boxes.get('F');
+    const narrow = drawIn(directory, 'store.holo.md', '--move', 'F', '0', '0', '200', '200', '--no-png');
+    assert.equal(narrow.status, 0, narrow.output);
+    assert.match(narrow.output, new RegExp(`^store\\.svg\nwider: F, ${width} px so its words fit\nsays: `));
+    assert.deepEqual(placesIn(join(directory, 'store.svg')).boxes.get('F'), { kind: 'fence', x: 0, y: 0, width, height: 200 });
   });
 });
 
-test('drawn again, a card that takes lines more and stays where it stood is drawn taller, and the command says it by name', () => {
+test('drawn again from a drawing whose fence has a card under its name, the card comes down below the name, said moved with the fence taller, also when the command gives the card its place under the name', () => {
+  const block = ['subgraph F["the store keeps<br>every night"]', 'A["row"]', 'end', 'B["Mongo document"]', 'F --> B'];
+  const saved = [
+    { name: 'F', kind: 'fence', x: 20, y: 20, width: 260, height: 122 }, { name: 'A', kind: 'card', x: 44, y: 64, width: 100, height: 54.5 }, { name: 'B', kind: 'card', x: 20, y: 400, width: 200, height: 54.5 },
+  ];
+  const againWith = (...move) => inDirectory((directory, write) => {
+    write('store', ...block);
+    const textPath = join(directory, 'store.holo.md');
+    writeFileSync(textPath, withZone(readFileSync(textPath, 'utf8'), '<svg/>', saved));
+    const again = drawIn(directory, 'store.holo.md', '--move', ...move, '--no-png');
+    assert.equal(again.status, 0, again.output);
+    return again.output.slice(0, again.output.indexOf('says: '));
+  });
+  const roomSaid = /taller: F, [\d.]+ px so what it holds fits\nmoved: A, in a provisional place so the name of F has room\n$/;
+  assert.match(againWith('B', '20', '420'), roomSaid);
+  assert.match(againWith('A', '44', '60'), roomSaid);
+});
+
+test('a text the zone was written for is drawn again, written and said when holo now draws it otherwise: a card under the name of its fence, a fence narrower than its name, a participant narrower than its words; the launch after is unchanged', () => {
+  const fence = (width) => ({ name: 'F', kind: 'fence', x: 20, y: 20, width, height: 122 });
+  const card = (y) => ({ name: 'A', kind: 'card', x: 44, y, width: 100, height: 54.5 });
+  const scenes = [
+    [textOf('subgraph F["the store keeps<br>every night"]', 'A["row"]', 'end'), [fence(260), card(64)], /^store\.svg\ntaller: F, [\d.]+ px so what it holds fits\nmoved: A, in a provisional place so the name of F has room\nsays: /],
+    [textOf('subgraph F["the store keeps every night"]', 'A["row"]', 'end'), [fence(160), card(69)], /^store\.svg\nwider: F, [\d.]+ px so its words fit\nsays: /],
+    [textOf('X').replace(/flowchart TB\nX/, 'sequenceDiagram\nparticipant A as the cashier of the night'), [{ name: 'A', kind: 'card', x: 20, y: 20, width: 60, height: 54.5 }], /^store\.svg\nwider: A, [\d.]+ px so its words fit\nsays: /],
+    [textOf('subgraph F["the store keeps<br>every night"]', 'A["row"]', 'end', 'X["row"]', 'Y["row"]', 'X --> Y'), [
+      fence(260), card(64), ...[['X', 320], ['Y', -200]].map(([name, x]) => ({ ...card(64), name, x })),
+    ], /\nmoved: A, .*\ncrosses: arrow X → Y over A\nsays: /, /^unchanged: store\.svg\ncrosses: arrow X → Y over A\nsays: /],
+  ];
+  for (const [text, saved, said, next = /^unchanged: store\.svg\nsays: /] of scenes) {
+    inDirectory((directory) => {
+      const [textPath, svgPath] = ['store.holo.md', 'store.svg'].map((file) => join(directory, file));
+      writeFileSync(svgPath, '<svg/>');
+      writeFileSync(textPath, withZone(text, '<svg/>', saved));
+      assert.match(drawIn(directory, 'store.holo.md', '--no-png').output, said);
+      const written = [textPath, svgPath].map((file) => readFileSync(file, 'utf8'));
+      assert.notEqual(written[1], '<svg/>');
+      assert.match(drawIn(directory, 'store.holo.md', '--no-png').output, next);
+      assert.deepEqual([textPath, svgPath].map((file) => readFileSync(file, 'utf8')), written);
+    });
+  }
+});
+
+test('drawn again, a card that takes lines more and stays where it stood is drawn taller, and the command says it by name, and the card below that made room for it', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
     write('store', 'A["MySQL row<br>one<br>two"]', 'B["Mongo document"]', 'A --> B');
     const again = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\ntaller: A, [\d.]+ px so its words fit\nsays: /);
+    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\ntaller: A, [\d.]+ px so its words fit\nmoved: B, in a provisional place so what is new or grew has room\nsays: /);
   });
 });
 
@@ -635,14 +681,14 @@ test('two --bend in one launch are applied in order, and a refusal names the --b
   });
 });
 
-test('the command says nothing of any thing moved by hand in this launch, not only of one', () => {
+test('of the things moved by hand in this launch, not only of one, the command says no place, only the size their words gave them', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
     write('store', 'A["MySQL row of every night shift"]', 'B["Mongo document of every night shift"]', 'A --> B');
     const moved = drawIn(directory, 'store.holo.md', '--move', 'A', '20', '20', '--move', 'B', '20', '400', '--no-png');
     assert.equal(moved.status, 0, moved.output);
-    assert.doesNotMatch(moved.output, /^(wider|taller|moved|new):/m);
+    assert.match(moved.output, /\nstore\.svg\nwider: A, [\d.]+ px so its words fit\nwider: B, [\d.]+ px so its words fit\nsays: /);
   });
 });
 

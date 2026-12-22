@@ -16,7 +16,8 @@
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
-// A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each.
+// A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each; what stands in a
+// fence not its own gives that fence too, `inside`, which is no place to fix it.
 
 import assert from 'node:assert/strict';
 import { fencesAround } from './fences.mjs';
@@ -71,6 +72,7 @@ function missingSentence({ says, sources }) {
   ].filter(([present]) => !present).map(([, problem]) => ({ problem, marks: [] }));
 }
 
+// The name of a fence too: a drawing of a text makes room for each (fence-names.mjs), and this is what says so if one day it does not.
 function wordsWiderThanTheirRoom({ marks }) {
   return ofKind(marks, 'card', 'fence').flatMap((mark) => mark.words.filter(({ width, room }) => Math.round(width) > room)
     .map(({ text, width, room }) => ({ problem: `${mark.kind} "${mark.name}": "${text}" is ${Math.round(width)} px wide, the ${mark.kind} leaves ${room} px`, marks: [mark] })));
@@ -248,7 +250,7 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
     return [
       ...(said !== undefined && !mark.boxes.every((box) => holdsBox(said, box)) ? [{ problem: `"${mark.thing.name}" is in fence "${said.thing.name}" in the text, and stands outside it`, marks: [mark] }] : []),
       ...[...fences.values()].filter((fence) => fence !== mark && !holders.includes(fence.thing.name) && mark.boxes.some((box) => holdsBox(fence, box)))
-        .map((fence) => ({ problem: `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`, marks: [mark] })),
+        .map((fence) => ({ problem: `"${mark.thing.name}" stands inside fence "${fence.thing.name}", where the text does not put it`, marks: [mark], inside: fence })),
     ];
   });
 }
@@ -272,11 +274,44 @@ const CHECKS = [
   [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
 ];
 
+// The title of the block each mark is of, on a page of more blocks: each block draws its title before the rest of it.
+function titlesOver(marks) {
+  const titles = new Map();
+  marks.reduce((over, mark) => {
+    const title = mark.kind === 'title' ? mark.name : over;
+    titles.set(mark, title);
+    return title;
+  }, undefined);
+  return titles;
+}
+
+// The boxes a mark takes on the page; what is a line, an arrow or a trace, takes the points it passes and the box of its label.
+const boxesTaken = ({ boxes, line = [], labelBox }) => [...(boxes ?? line.map(pointBox)), ...(labelBox === undefined ? [] : [labelBox])];
+
+/**
+ * What the checks refuse because a block of the page stands over another: `[{ problem, taken }]`, `taken` the boxes of the marks the
+ * problem is about, a Map by the title of their block. `drawing` is as `assertDrawable` takes it.
+ */
+export function clashesOf(drawing) {
+  const titles = titlesOver(drawing.marks);
+  return CHECKS.flatMap(([check]) => check(drawing)).map(({ problem, marks, inside }) => {
+    const taken = new Map();
+    [...marks, ...(inside === undefined ? [] : [inside])].forEach((mark) => taken.set(titles.get(mark), [...(taken.get(titles.get(mark)) ?? []), ...boxesTaken(mark)]));
+    return { problem, taken };
+  }).filter(({ taken }) => taken.size > 1);
+}
+
 /** A name as the command line takes it when a refusal says a command to paste: in quotes when it has a space. */
 export const quoted = (name) => (/\s/.test(name) ? `"${name}"` : name);
 
-/** A `--move` as the command line gives it (`{ name, x, y, size }`, a size when it has one), for a refusal to say what to fix. */
-export const moveSaid = ({ name, x, y, size = [] }) => `--move ${[quoted(name), x, y, ...size].join(' ')}`;
+/**
+ * A `--move` as the command line gives it (`{ name, x, y, size }`, a size when it has one), for a refusal to say what to fix: one that a block
+ * took along (block-places.mjs) says where the command put the thing, `asGiven`, the words to change.
+ */
+export const moveSaid = ({ asGiven, ...move }) => {
+  const { name, x, y, size = [] } = asGiven ?? move;
+  return `--move ${[quoted(name), x, y, ...size].join(' ')}`;
+};
 
 /** A `--bend` as the command line gives it, for a refusal to say what to fix: the arrow by the things it joins, and its label when it has one. */
 export const bendSaid = ({ from, to, label }) => `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;

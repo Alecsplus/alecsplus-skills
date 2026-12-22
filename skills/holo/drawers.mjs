@@ -25,7 +25,8 @@
 //                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
 //                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
 //                    width, height }`, none at a first drawing) as far `shift`; then by the hands of this launch that
-//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order). `movedBy`,
+//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order; a --move the page took
+//                    along with the block that makes room says in `asGiven` how the command gave it). `movedBy`,
 //                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
 //                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
 //                    whether the launch gives a hand to another block of the page, which may spoil what the block
@@ -34,15 +35,20 @@
 //                    the page, which the page saves: the next drawing measures against it how much the block grew; and
 //                    `beneathTitle`, `{ x, y, labels }`, what the title of the block stands on: the top left corner of
 //                    its things, and the boxes of the words it writes beside its arrows, which the title rises above
-//                    only where it would stand over one.
+//                    only where it would stand over one; and, of a drawer whose fences have names that may take room
+//                    (fence-names.mjs), `beforeRoom`, the block as `place` would give it before they did (undefined when none did), by
+//                    which the page knows how far the blocks after it make room, also when the command asked it.
 //   draw(placed, page)
-//                    draws what `place` gave on the page of the text `page` and gives `{ positions, saying, seen }`:
+//                    draws what `place` gave on the page of the text `page`, or, to see what of a block stands over another before
+//                    the page is made, on a blank one, and gives `{ positions, saying, sayingOfArrows, seen }`:
 //                    the lines of the positions for the next drawing in the form `readPositions` reads, which the
 //                    command saves (none for a drawer with no positions), each an object with no key `block` and some
 //                    key besides `x`, `y`, `width` and `height`: the page adds `block` to them, and saves the box of
 //                    the block in a line of those keys alone; `saying`, the lines of text, ready, in the
-//                    order draw.mjs says them, one line each (`wider:`/`taller:`, `moved:`, `new:`,
-//                    `dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
+//                    order draw.mjs says them, one line each, of what does not stand as the drawing before had it (`wider:`/`taller:`,
+//                    `moved:`, `new:` in a flowchart): with one, the drawing is written also when the text did not change;
+//                    `sayingOfArrows`, none when left out, the lines said after those at each launch, whether anything changed or not
+//                    (`dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
 //                    draws has been told of, which the measure of the page lets stand (MEASURED: `drawingFor`).
 
 import { flowchartDrawer } from './flowchart.mjs';

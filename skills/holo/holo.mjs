@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertDrawable, crossingsOf, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsOf, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
@@ -427,6 +427,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
+  /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */
+  const clashes = (seen) => clashesOf({ says, sources, marks, seen });
+
   /**
    * The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing.
    * The arrows of a holo text may pass over what `seen` has, as `crossings` gives it: whoever draws has been told of it.
@@ -446,5 +449,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, arrowLabels, drawingFor, save };
+  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor, save };
 }

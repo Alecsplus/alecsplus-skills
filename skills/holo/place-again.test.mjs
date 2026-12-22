@@ -170,21 +170,24 @@ test('a card that stood nearer the name of its fence than a first drawing puts i
   assert.deepEqual([againFrom(nameEnd - 1).stayed, againFrom(nameEnd - 1).moved.map(({ name }) => name)], [[], ['K']]);
 });
 
-// A fence follows its name when it no longer fits, as a card follows its words (place-again.mjs, widenFence).
+// A fence follows its name when it no longer fits, as a card follows its words (fence-names.mjs, widenedForNames).
 const renamedFence = 'the store keeps every night';
 const nameRoomOf = (text, name) => labelRoom(text.things.find((thing) => thing.name === name));
 
-test('a fence whose name no longer fits in it is made from its middle as wide as its name needs: what it holds stays, what stands at its sides moves aside, and it is said to have stayed, wider', () => {
+test('a fence whose name no longer fits in it is made from its middle as wide as its name needs: what it holds stays, what stands at its sides moves aside for its name', () => {
   const block = (name) => ['Q["q"]', `subgraph F["${name}"]`, 'K["row"]', 'end', 'R["r"]', 'B["two prices"]'];
   const was = { Q: { x: 0, y: 40, width: 80 }, F: { x: 100, y: 20, width: 150, height: 130 }, K: { x: 125, y: 70, width: 100 }, R: { x: 290, y: 40, width: 80 }, B: { x: 100, y: 200, width: 150 } };
   const text = textOf(...block(renamedFence));
   const width = nameRoomOf(text, 'F');
-  const { places: { boxes }, news, stayed, moved, kept } = placeAgain(text, placedBefore(textOf(...block('shop')), was));
+  const { places, news, stayed, moved, steps, widened, kept } = placeAgain(text, placedBefore(textOf(...block('shop')), was));
+  const { boxes } = places;
   const grew = width - 150;
   assert.ok(grew > 0, 'the name asks for more');
   assert.deepEqual(boxes.get('F'), { x: 100 - grew / 2, y: 20, width, height: 130 });
   assert.deepEqual(['Q', 'K', 'R', 'B'].map((name) => boxes.get(name).x - was[name].x), [-grew / 2, 0, grew / 2, 0]);
-  assert.deepEqual([news, moved, stayed], [[], [], [{ name: 'F', was: { width: 150, height: 130 }, size: { width, height: 130 } }]]);
+  assert.deepEqual([news, moved, stayed], [[], [], []]);
+  assert.deepEqual(steps.map(({ fence, places: { boxes: then } }) => [fence, then.get('Q').x, then.get('R').x]), [[undefined, 0, 290], ['F', boxes.get('Q').x, boxes.get('R').x], [undefined, boxes.get('Q').x, boxes.get('R').x]]);
+  assert.deepEqual(widened, ['F']);
   assert.deepEqual(kept, ['Q', 'F', 'K', 'R', 'B']);
 });
 
@@ -192,21 +195,30 @@ test('drawn again in LR, a fence whose name no longer fits in it keeps its left 
   const block = (name) => ['A["a"]', `subgraph F["${name}"]`, 'direction TB', 'K["row"]', 'end', 'C["shop init"]', 'A --> F', 'F -->|copied every night to the shop| C'];
   const [before, after] = ['shop', renamedFence].map((name) => flowchartOf('LR', ...block(name)));
   const first = placeThings(before);
-  const { places: { boxes }, stayed } = placeAgain(after, drawnBefore(before, first));
+  const { places: { boxes }, widened } = placeAgain(after, drawnBefore(before, first));
   const grew = nameRoomOf(after, 'F') - first.boxes.get('F').width;
   assert.ok(grew > 0, 'the name asks for more');
   assert.deepEqual(['A', 'F', 'K', 'C'].map((name) => boxes.get(name).x - first.boxes.get(name).x), [0, 0, 0, grew]);
-  assert.deepEqual(stayed.map(({ name }) => name), ['F']);
+  assert.deepEqual(widened, ['F']);
 });
 
-test('a fence made wider by its name widens the fence it stands in, whose own name fits then and is not said', () => {
+test('a fence made wider by its name widens the fence it stands in, whose own name fits then', () => {
   const block = (outer, inner) => [`subgraph O["${outer}"]`, `subgraph F["${inner}"]`, 'K["row"]', 'end', 'end'];
   const before = placedBefore(textOf(...block('shop', 'shop')), { O: { x: 0, y: 0, width: 200, height: 240 }, F: { x: 25, y: 60, width: 150, height: 130 }, K: { x: 50, y: 110, width: 100 } });
   const text = textOf(...block('the store keeps a night', renamedFence));
-  const { places: { boxes }, stayed } = placeAgain(text, before);
+  const { places: { boxes }, widened } = placeAgain(text, before);
   assert.ok(holds(boxes.get('O'), boxes.get('F')));
   assert.ok(nameRoomOf(text, 'O') > 200 && boxes.get('O').width >= nameRoomOf(text, 'O'), 'the outer name needed more, and has it');
-  assert.deepEqual(stayed.map(({ name }) => name), ['F']);
+  assert.deepEqual(widened, ['F']);
+});
+
+test('a fence narrower than its name that the command places keeps its width, to grow from where it is put, and what stands beside it makes room as for any other', () => {
+  const text = textOf(`subgraph F["${renamedFence}"]`, 'K["row"]', 'end', 'R["r"]');
+  const before = placedBefore(text, { F: { x: 0, y: 0, width: 150, height: 130 }, K: { x: 30, y: 50, width: 100 }, R: { x: 200, y: 0, width: 80 } });
+  const [given, any] = [new Set(['F']), new Set()].map((names) => placeAgain(text, before, names));
+  assert.deepEqual([given, any].map(({ places: { boxes } }) => boxes.get('F').width), [150, nameRoomOf(text, 'F')]);
+  assert.ok(given.places.boxes.get('R').x > 200);
+  assert.deepEqual([given.places.boxes.get('R'), given.widened], [any.places.boxes.get('R'), any.widened]);
 });
 
 test('a fence whose name reaches its border and no further does not change; one a hair narrower is made as wide as a first drawing makes it', () => {
@@ -217,7 +229,7 @@ test('a fence whose name reaches its border and no further does not change; one 
     return { before: before.boxes, again: placeAgain(text, before) };
   };
   const [fits, narrow] = [againFrom(nameEnd), againFrom(nameEnd - 1)];
-  assert.deepEqual(fits.again.stayed, []);
+  assert.deepEqual([fits.again.stayed, fits.again.widened], [[], []]);
   assert.deepEqual([...fits.again.places.boxes].map(([name, { x, y, width, height }]) => [name, x, y, width, height]), [...fits.before].map(([name, { x, y, width, height }]) => [name, x, y, width, height]));
   assert.equal(narrow.again.places.boxes.get('F').width, nameRoomOf(text, 'F'));
 });

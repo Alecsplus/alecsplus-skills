@@ -8,8 +8,8 @@
 // block by its title puts the whole block, with what it holds (blocks.mjs). Then it writes in the text its zone
 // (zone.mjs), with the lines of the positions the drawer gives, beside the text `<name>.svg`, only the drawing,
 // `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
-// left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there and no hand
-// is given, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
+// left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there, no hand
+// is given and the drawing has no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
 // block after block (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
 // and its sources.
 // A text holo does not read, a zone that does not read, a drawing that fails a measure, an SVG beside a text with no
@@ -40,8 +40,9 @@ function draw({ textPath, png, excalidraw, moves, bends }, surroundings) {
   assertNoProblems(svgPath, writtenIn, read.problems);
   const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn });
   const svg = existsSync(at(svgPath)) ? readFileSync(at(svgPath)) : undefined;
-  const { before, refuseBefore, saves, opening } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
-  const { drawing, positions, saying } = drawPage(read, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
+  const { before, refuseBefore, ending } = launchOf({ zone, svg, svgPath, textPath, text, hands: moves.length + bends.length > 0 });
+  const { drawing, positions, saying, isChanged } = drawPage(read, { newPage, before, refuseBefore, hands: { moves, bends }, svgPath });
+  const { saves, opening } = ending(isChanged);
   const rendered = renderSvg(drawing, surroundings);
   if (saves) {
     // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, refused as changed
