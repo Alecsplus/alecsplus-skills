@@ -9,5 +9,6 @@
   "product_code": {
     "include": ["skills/**/*.mjs"],
     "exclude": ["skills/**/*.test.mjs", "skills/holo/vendor/**"]
-  }
+  },
+  "time_limit_minutes": 1.5
 }
