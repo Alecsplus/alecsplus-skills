@@ -1,6 +1,7 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
-// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, fences, slots, persons, Claude marks and texts,
-// `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them.
+// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, segments, fences, slots, persons, Claude marks and texts,
+// `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them, and a
+// box by the `outline` drawn in it when it has one (strokes.mjs).
 // A card and a fence also have { words: [{ text, width, room }] } (each text it holds, a fence its name, and the width it leaves that text), a fence also
 // { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes },
 // a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
@@ -24,6 +25,7 @@ import { fencesAround } from './fences.mjs';
 import { contains, crossesBorder, crossingsAmong, overlaps, passingOver } from './strokes.mjs';
 
 const ARROW_REACH = 12;
+const UNSEEN = 0.01; // how far, in px, a thing reaches over another without anyone seeing it
 
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
 
@@ -35,6 +37,8 @@ const distinct = (items, same) => items.filter((item, index) => items.findIndex(
 // Whether a box of the mark `one` and a box of the mark `other` stand as `relation` (`overlaps`, `crossesBorder`) says.
 const boxesMeet = (one, other, relation) => one.boxes.some((box) => other.boxes.some((otherBox) => relation(box, otherBox)));
 const marksOverlap = (one, other) => boxesMeet(one, other, overlaps);
+// Whether two marks overlap by enough to be seen: two that touch do not, whatever the decimals of their places and sizes add up to.
+const overlapSeen = (one, other) => boxesMeet(one, other, (box, otherBox) => overlaps({ ...box, ...grown(box, -UNSEEN) }, otherBox));
 // Whether a box of the mark `outer` holds the box `box` wholly.
 const holdsBox = (outer, box) => outer.boxes.some((outerBox) => contains(outerBox, box));
 // What is written in words on the page, each as a mark in the boxes its words take: a text, the caption of a figure.
@@ -43,11 +47,12 @@ const wordsAmong = (marks) => marks.flatMap((mark) => (mark.kind === 'text' ? [m
 // Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
 // (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
 // it, on the title of a block nowhere (it names the block, not a thing an arrow joins).
-const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point));
+const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point)
+  && (box.outline === undefined || overlaps(grown(pointBox(point), ARROW_REACH), box)));
 const reachesBorder = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point));
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
-  card: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
+  card: reachesArea, segment: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
   fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
   lifeline: reachesArea, dot: reachesArea, bullseye: reachesArea,
 };
@@ -78,14 +83,20 @@ function wordsWiderThanTheirRoom({ marks }) {
     .map(({ text, width, room }) => ({ problem: `${mark.kind} "${mark.name}": "${text}" is ${Math.round(width)} px wide, the ${mark.kind} leaves ${room} px`, marks: [mark] })));
 }
 
+// The size of a segment is what the command gives it: it has no words to ask for more, as those of a card do.
+function segmentsNotSeen({ marks }) {
+  return ofKind(marks, 'segment').filter(({ boxes }) => boxes.some(({ width, height }) => width <= 0 || height <= 0))
+    .map((mark) => ({ problem: `segment "${mark.name}" is ${mark.boxes[0].width} by ${mark.boxes[0].height} px: nothing of it is seen`, marks: [mark] }));
+}
+
 // What a hand places, each with a box of its own: no two may stand one over the other, whatever they are.
-const THING_KINDS = ['card', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye'];
+const THING_KINDS = ['card', 'segment', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye'];
 const pairSaid = (mark, other) => (kindSaid(mark) === kindSaid(other) ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
 
 // A text no thing of a text owns is a script's word: left out.
 function overlappingThings({ marks }) {
   const things = ofKind(marks, ...THING_KINDS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
-  return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => marksOverlap(thing, other))
+  return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => overlapSeen(thing, other))
     .map((other) => ({ problem: `${pairSaid(thing, other)} overlap`, marks: [thing, other] })));
 }
 
@@ -117,9 +128,9 @@ function lifelinesOverWords({ marks }) {
 }
 
 function cardsCrossingFences({ marks }) {
-  return ofKind(marks, 'card').flatMap((card) => ofKind(marks, 'fence')
+  return ofKind(marks, 'card', 'segment').flatMap((card) => ofKind(marks, 'fence')
     .filter((fence) => boxesMeet(card, fence, crossesBorder))
-    .map((fence) => ({ problem: `card "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
+    .map((fence) => ({ problem: `${card.kind} "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
 }
 
 function arrowsPointingAtNothing({ marks }) {
@@ -169,7 +180,7 @@ const OVERS = {
 // The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
 // each thing drawn filled or written is a thing.
 const OVER_OF_DRAWN = {
-  card: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', start: 'thing', end: 'thing',
+  card: 'thing', segment: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', start: 'thing', end: 'thing',
   fence: 'border', label: 'label', 'fence name': 'fence name',
 };
 // A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
@@ -262,6 +273,7 @@ function thingsWhereTheTextDoesNotPutThem({ marks }) {
 const CHECKS = [
   [missingSentence, ['said']],
   [wordsWiderThanTheirRoom, ['said', 'placed']],
+  [segmentsNotSeen, ['placed']],
   [overlappingThings, ['placed']],
   [overlappingBars, ['placed']],
   [outsideTheirRoom, ['said']],

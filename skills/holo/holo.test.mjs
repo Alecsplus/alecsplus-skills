@@ -212,6 +212,40 @@ test('a card crossing a fence border is refused, naming the card and the fence',
   assertRefused(page, /card "two prices" crosses the border of fence "the store keeps"/);
 });
 
+test('a segment is drawn as a filled rectangle of the width, height, colour and opacity given, and nothing written on it', () => {
+  const page = holo({ says, sources });
+  page.segment(10, 20, 42, 14, { color: '#d8d8d8', opacity: 45, thing: named('done') });
+  const { elements } = page.drawingFor('topic.excalidraw');
+  assert.deepEqual(elements.map(({ type, x, y, width, height, backgroundColor, opacity }) => [type, x, y, width, height, backgroundColor, opacity]), [['rectangle', 10, 20, 42, 14, '#d8d8d8', 45]]);
+});
+
+test('segments in a row that touch are saved, whatever the decimals of their places add up to; one over another is refused by their names in the text', () => {
+  const inARow = (gap) => {
+    const page = holo({ says, sources });
+    page.segment(32.1, 20, 46.7, 14, { thing: named('done') }); // 32.1 + 46.7 is 78.80000000000001
+    page.segment(78.8 + gap, 20, 31.2, 14, { thing: named('todo') });
+    return page;
+  };
+  assertSaved(inARow(0));
+  assertSaved(inARow(4));
+  assertRefused(inARow(-1), /- segments "done" and "todo" overlap/);
+});
+
+test('a segment with no width or no height, which nobody would see, is refused by its name, and by where its size is given', () => {
+  for (const [width, height] of [[0, 14], [42, 0], [-42, 14]]) {
+    const page = holo({ says, sources });
+    page.segment(0, 0, width, height, { thing: { name: 'done', fence: null, placed: `--move done 0 0 ${width} ${height}` } });
+    assertRefused(page, new RegExp(`fix --move done 0 0 ${width} ${height}, not the check:\\n- segment "done" is ${width} by ${height} px: nothing of it is seen`));
+  }
+});
+
+test('a segment half in a fence is refused as a card is', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 200, 'the store keeps');
+  page.segment(380, 100, 40, 14, { thing: named('done') });
+  assertRefused(page, /segment "done" crosses the border of fence "the store keeps"/);
+});
+
 test('a card on the inner or on the outer edge of a fence is saved', () => {
   const page = holo({ says, sources });
   page.fence(0, 0, 400, 200, 'the store keeps');
@@ -319,6 +353,7 @@ test('an arrow that passes over a thing that is neither its start nor its end is
   const things = {
     card: (page, x, y) => page.card(x, y, 100, 'in the way', { thing: named('C') }),
     slot: (page, x, y) => page.slot(x, y, 100, 40, 'in the way', { thing: named('C') }),
+    segment: (page, x, y) => page.segment(x, y, 100, 14, { thing: named('C') }),
     person: (page, x, y) => page.person(x + 40, y, 'in the way', { thing: named('C') }),
     claude: (page, x, y) => page.claude(x + 60, y + 60, 'in the way', { thing: named('C') }),
     text: (page, x, y) => page.text(x, y, 'in the way', { thing: named('C') }),
@@ -776,6 +811,40 @@ test('a card with a shape is as high and as wide as its shape needs for its word
     tight.card(0, 0, cardWidth('abcdefghij', options) - 1, 'abcdefghij', options);
     assertRefused(tight, /card "abcdefghij": "abcdefghij" is 110 px wide, the card leaves [\d.]+ px/);
   }
+});
+
+test('a diamond wider than its words need is drawn as tall as its shape asks at that width, known before drawing it; every other card keeps the height of its words', () => {
+  for (const shape of ['plain', ...SHAPES]) {
+    const options = { shape };
+    const height = holo({ says, sources }).card(0, 0, 400, 'go on?', options);
+    assert.equal(height, shape === 'diamond' ? 200 : cardHeight('go on?', options), shape);
+    assert.equal(cardHeight('go on?', { ...options, width: 400 }), height, shape);
+  }
+});
+
+test('a diamond is measured on its slanting sides, not on the box around it: what stands or passes in a corner it leaves empty is saved, what touches it is refused', () => {
+  const thing = (name) => ({ name, fence: null });
+  const pageWith = (draw) => {
+    const page = holo({ says, sources });
+    page.card(0, 0, 300, 'go on?', { shape: 'diamond', height: 150, thing: thing('ask') });
+    draw(page);
+    return page;
+  };
+  const cardAt = (x, y) => (page) => page.card(x, y, 60, 'no', { thing: thing('no') });
+  assertSaved(pageWith(cardAt(250, 120)));
+  assertRefused(pageWith(cardAt(220, 100)), /cards "go on\?" and "no" overlap/);
+  const arrowOver = (from, to) => (page) => {
+    page.card(from[0] - 100, from[1] - 20, 100, 'A', { thing: thing('A') });
+    page.card(to[0], to[1] - 20, 100, 'B', { thing: thing('B') });
+    page.arrow(from, to, { joins: { from: 'A', to: 'B' } });
+  };
+  assertSaved(pageWith(arrowOver([-20, 25], [100, -40])));
+  assertRefused(pageWith(arrowOver([-20, 75], [320, 75])), /arrow from "A" to "B" passes over card "ask"/);
+  assertSaved(pageWith((page) => {
+    page.card(40, 160, 70, 'no');
+    page.arrow([75, 160], [75, 113]);
+  }));
+  assertRefused(pageWith((page) => page.arrow([-60, 10], [5, 10])), /its end \(5, 10\) lands on no element/);
 });
 
 test('a card with a shape is drawn as one closed line filled with its colour, in the box it has, with its words in the middle', () => {

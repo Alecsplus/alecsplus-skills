@@ -1,3 +1,4 @@
+import { convexMeet } from './convex.mjs';
 import { fencesAround } from './fences.mjs';
 
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
@@ -8,11 +9,15 @@ import { fencesAround } from './fences.mjs';
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
 
+// A box may have an `outline`, the points of the convex shape drawn in it, when that leaves its corners empty (`judgedByOutline`,
+// card-shapes.mjs): then what passes over it or overlaps it is judged on the outline.
+
 /** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
 export function crosses(box, [from, to]) {
   const [enterX, leaveX] = spanAlong(box.x, box.width, from[0], to[0]);
   const [enterY, leaveY] = spanAlong(box.y, box.height, from[1], to[1]);
-  return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
+  const crossesBox = Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
+  return crossesBox && (box.outline === undefined || convexMeet(box.outline, [from, to]));
 }
 
 const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
@@ -54,9 +59,12 @@ const rectangleAround = (points) => points.reduce(({ left, right, top, bottom },
 const isApart = (box, rectangle) => box.x + box.width <= rectangle.left || box.x >= rectangle.right
   || box.y + box.height <= rectangle.top || box.y >= rectangle.bottom;
 
-/** Whether the boxes `one` and `other` share some of their inside: touching borders do not. */
-export const overlaps = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
+const boxesOverlap = (one, other) => one.x < other.x + other.width && other.x < one.x + one.width
   && one.y < other.y + other.height && other.y < one.y + one.height;
+const shapeOf = ({ x, y, width, height, outline = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]] }) => outline;
+/** Whether the boxes `one` and `other` share some of their inside: touching borders do not. */
+export const overlaps = (one, other) => boxesOverlap(one, other)
+  && ((one.outline === undefined && other.outline === undefined) || convexMeet(shapeOf(one), shapeOf(other)));
 /** Whether the box `inner` stands wholly inside the box `outer`, its border included. */
 export const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -66,7 +74,7 @@ export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(f
 
 // The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
 // so it is none: a label keeps clear of its border only.
-const OBSTACLE_KINDS = new Set(['card', 'slot', 'person', 'claude', 'text', 'start', 'end']);
+const OBSTACLE_KINDS = new Set(['card', 'segment', 'slot', 'person', 'claude', 'text', 'start', 'end']);
 
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
 

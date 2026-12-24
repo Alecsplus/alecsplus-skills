@@ -215,6 +215,22 @@ test('what a mark cannot be or have is a problem with its line', () => {
   ]);
 });
 
+test('a card with no words, corner word or shape is a segment, with its style; with a mark, a shape or a corner word it is what that says', () => {
+  const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
+    'done[" "]:::full', 'todo[ ]', 'spare[" "]:::slot', 'choice{" "}', 'when[" <small>16 Sep</small>"]', 'classDef full fill:#d8d8d8',
+  ));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things.map(({ name, kind, style }) => [name, kind, style]), [
+    ['done', 'segment', { fill: '#d8d8d8' }], ['todo', 'segment', {}], ['spare', 'slot', {}], ['choice', 'card', {}], ['when', 'card', {}],
+  ]);
+});
+
+test('a node with nothing between its brackets, which Mermaid does not read, is a problem that says how a segment is written', () => {
+  for (const written of ['A[""]', 'A[]', 'A{""}', 'A[("")]:::slot']) {
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: Mermaid does not read "${written}", with nothing between its brackets: a segment, a card with no words, is written [" "]`]);
+  }
+});
+
 test('a legend entry inside a fence is a problem naming the entry, the fence and the line; outside every fence it reads', () => {
   const block = ['subgraph store["the store"]', '  subgraph shelf[shelf]', '    key["plum: the store"]:::legend', '  end', '  A["MySQL row"]', '  B["Mongo document"]', 'end', 'key2["red: old"]:::legend', 'class B legend'];
   assert.deepEqual(problemsOf(...block), [

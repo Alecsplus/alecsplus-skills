@@ -62,6 +62,6 @@ test('an arrow to a card with a shape ends on the outline of the shape, from whi
       for (const point of [start, end]) assert.ok(distanceToOutline(outline, point) <= 1.5, `${shape}, from ${name}: ${point} is ${distanceToOutline(outline, point)} px from the outline`);
     }
   }
-  const [[, end]] = arrowEnds([arrow('A', 'S')], [{ ...card('S'), shape: 'diamond' }, card('A')], new Map([['S', { x: 100, y: 100, width: 200, height: 100 }], ['A', { x: 500, y: 100, width: 100, height: 60 }]]));
-  assert.ok(end[0] < 295, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
+  const [[, end]] = arrowEnds([arrow('A', 'S')], [{ ...card('S'), shape: 'diamond' }, card('A')], new Map([['S', { x: 100, y: 100, width: 200, height: 100 }], ['A', { x: 500, y: -100, width: 100, height: 60 }]]));
+  assert.ok(end[0] < 260 && end[1] > 110, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
 });

@@ -57,10 +57,14 @@ export function measure(text, size) {
   return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
 }
 
-/** How tall `page.card` draws a card with this text, corner word, size and shape (a key of `CARD_SHAPES`): known before drawing it. */
-export function cardHeight(content, { corner, size = 18, shape = 'plain' } = {}) {
+/**
+ * How tall `page.card` draws a card with this text, corner word, size and shape (a key of `CARD_SHAPES`), known before drawing it: as its words
+ * need, or as its shape asks at that `width` when it is taller; with no `width`, the narrowest that holds the words.
+ */
+export function cardHeight(content, { corner, size = 18, shape = 'plain', width = 0 } = {}) {
+  const { around, heightFor = () => 0 } = CARD_SHAPES[shape];
   const cornerHeight = corner ? measure(corner, CORNER_SIZE).height : 0;
-  return CARD_SHAPES[shape].around(measure(content, size)).height + cornerHeight;
+  return Math.max(around(measure(content, size)).height, heightFor(width)) + cornerHeight;
 }
 
 /** The narrowest card of that shape that holds its text and its corner word, in whole pixels. */
@@ -125,7 +129,7 @@ export function spokenSentence({ says, sources }) {
 
 /**
  * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from.
- * A drawing made from a text gives each card, fence, slot, person, Claude mark, text, dot and bullseye the option
+ * A drawing made from a text gives each card, segment, fence, slot, person, Claude mark, text, dot and bullseye the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed.
@@ -200,19 +204,20 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     }
   }
 
-  /** A card, `width` wide and as high as its words need, or `height` when whoever placed it gives one. */
-  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape }), thing } = {}) {
+  /** A card, `width` wide and as high as its words and its shape need (`cardHeight`), or `height` when whoever placed it gives one. */
+  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape, width }), thing } = {}) {
     const form = CARD_SHAPES[shape];
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
     if (form.outline) shapedBody(x, y, width, height, form, { color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    const room = form.inner(width, height);
+    const judged = form.judgedByOutline ? { outline: form.outline(width, height).map(([across, down]) => [x + across, y + down]) } : {};
+    const room = form.inner(width, height, words);
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
     marks.push({
-      kind: 'card', name: content, boxes: [{ x, y, width, height }], thing,
+      kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -227,6 +232,12 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
     const nameBox = boxOf(written);
     marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox, words: [{ text: label, width: nameBox.width, room: x + width - nameBox.x }], thing });
+  }
+
+  /** A segment, a stretch of a bar: a filled rectangle with no words, which only a drawing made from a text has, so its name is that of its `thing`. */
+  function segment(x, y, width, height, { color = CARD_COLOR, opacity = 100, thing }) {
+    add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
+    marks.push({ kind: 'segment', name: thing.name, boxes: [{ x, y, width, height }], thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -449,5 +460,5 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return path;
   }
 
-  return { measure, text, card, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor, save };
+  return { measure, text, card, segment, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor, save };
 }

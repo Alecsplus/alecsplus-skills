@@ -1,10 +1,11 @@
 // The forms a node of a flowchart block can take after its name, by the name Mermaid gives each (its source at the tag
 // mermaid@12.4.1, the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md), and what each makes of the thing:
-//   name["words"] name[words]            a card
+//   name["words"] name[words]            a card; with only spaces for words, a segment (flowchart-text.mjs)
 //   name{"words"}                        a card with the shape of a diamond: a choice
 //   name[("words")]                      a card with the shape of a cylinder: where data stands
 //   name@{ shape: <short name>, label: "words" }   the shape named: diam, cyl, doc (a document), cloud, or person and text,
 //                                        which make the thing a person and a note, as `:::persona` and `:::text` do
+// Nothing between the brackets, not even a space, is refused: Mermaid does not read it.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
 
@@ -60,6 +61,7 @@ export function nodeOf(tail, line) {
   const aliased = named !== undefined && named[0] !== shapeName;
   const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
     : refusedName !== undefined ? `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}`
-      : bracketed === undefined && named === undefined ? `holo does not read "${line}"` : undefined;
+      : bracketed === undefined && named === undefined ? `holo does not read "${line}"`
+        : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]` : undefined;
   return problem === undefined ? { words: label ?? quoted ?? plain, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }

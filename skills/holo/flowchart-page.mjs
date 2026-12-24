@@ -25,6 +25,9 @@ const DRAWN_AS = {
   card: (page, thing, box, placed) => page.card(box.x, box.y, box.width, thing.text, {
     color: thing.style.fill ?? CARD_COLOR, corner: thing.corner, shape: thing.shape, opacity: thing.style.opacity, height: box.height, thing: named(thing, placed),
   }),
+  segment: (page, thing, box, placed) => page.segment(box.x, box.y, box.width, box.height, {
+    color: thing.style.fill, opacity: thing.style.opacity, thing: named(thing, placed),
+  }),
   slot: (page, thing, box, placed) => page.slot(box.x, box.y, box.width, box.height, thing.text, { thing: named(thing, placed) }),
   text: (page, thing, box, placed) => page.text(box.x, box.y, thing.text, {
     size: thing.style.fontSize, color: thing.style.color, opacity: thing.style.opacity, width: box.width, height: box.height, thing: named(thing, placed),

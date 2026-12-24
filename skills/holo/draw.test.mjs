@@ -105,6 +105,21 @@ test('drawn again, a text keeps what was moved by hand, loses what it lost, and 
   });
 });
 
+test('segments given their width and height in the command stand in a row, touching, and drawn again from the zone keep their size', () => {
+  inDirectory((directory, write) => {
+    const block = ['name["scrivere"]:::text', 'done[" "]:::full', 'todo[" "]', 'you["tu"]:::persona', 'name --> you', 'classDef full fill:#d8d8d8'];
+    write('bar', ...block);
+    const moved = drawIn(directory, 'bar.holo.md', '--no-png', '--move', 'name', '32', '20', '--move', 'done', '32.1', '50', '46.7', '14', '--move', 'todo', '78.8', '50', '31.2', '14', '--move', 'you', '60', '140');
+    assert.equal(moved.status, 0, moved.output);
+    write('bar', ...block.map((line) => line.replace('scrivere', 'scritto')));
+    const again = drawIn(directory, 'bar.holo.md', '--no-png');
+    assert.equal(again.status, 0, again.output);
+    assert.doesNotMatch(again.output, /^(moved|new|wider|taller):/m);
+    const { boxes } = placesIn(join(directory, 'bar.svg'));
+    assert.deepEqual([boxes.get('done'), boxes.get('todo')], [{ kind: 'segment', x: 32.1, y: 50, width: 46.7, height: 14 }, { kind: 'segment', x: 78.8, y: 50, width: 31.2, height: 14 }]);
+  });
+});
+
 test('a move that puts a thing over another is refused by naming the move to fix, not the text', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
@@ -271,6 +286,27 @@ test('a text with the shapes is drawn, its --excalidraw file holds each shape as
     const back = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(back.status, 0, back.output);
     assert.match(back.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n(?:wider: ask, \d+ px so its words fit\n)?taller: ask, [\d.]+ px so its words fit\n/);
+  });
+});
+
+test('a diamond drawn again unchanged leaves the SVG and the zone byte for byte as they were, also after a --move gave it a width, which its height follows', () => {
+  inDirectory((directory, write) => {
+    const written = () => ['store.svg', 'store.holo.md'].map((name) => readFileSync(join(directory, name), 'utf8'));
+    const draw = (...moves) => {
+      const { output, status } = drawIn(directory, 'store.holo.md', ...moves, '--no-png');
+      assert.equal(status, 0, output);
+      return { output, files: written(), ask: placesIn(join(directory, 'store.svg')).boxes.get('ask') };
+    };
+    write('store', 'ask{"is the row in the store?"}', 'base["the store"]', 'ask --> base');
+    const first = draw();
+    assert.deepEqual(draw().files, first.files);
+    write('store', 'ask{"stored?"}', 'base["the store"]', 'ask --> base');
+    const shorter = draw();
+    assert.deepEqual([shorter.ask.width, shorter.ask.height], [first.ask.width, first.ask.height]);
+    const moved = draw('--move', 'ask', '600', '20', '400');
+    assert.deepEqual([moved.ask.width, moved.ask.height], [400, 200]);
+    assert.doesNotMatch(moved.output, /^(?:wider|taller):/m);
+    assert.deepEqual(draw().files, moved.files);
   });
 });
 

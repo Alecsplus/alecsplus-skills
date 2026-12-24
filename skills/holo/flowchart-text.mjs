@@ -6,7 +6,8 @@
 //
 // What the block can say, one statement per line, after `flowchart` and its direction (TB, TD, BT, LR or RL: directions.mjs):
 //   name["text"] or name[text], optionally :::kind   a thing: a card, or one of KINDS (`<br>` breaks a line;
-//                                                   a final `<small>…</small>` is a card's corner word); name{…}, name[(…)]
+//                                                   a final `<small>…</small>` is a card's corner word; with only spaces
+//                                                   for words it is a segment, a stretch of a bar); name{…}, name[(…)]
 //                                                   and name@{ shape: …, label: "…" } give it the shape the form says
 //                                                   (flowchart-nodes.mjs)
 //   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside,
@@ -186,6 +187,9 @@ function arrowsOf(statements, declared, problems) {
   });
 }
 
+/** The kind of a thing no mark gives one: a segment when it has nothing to say, no words, no corner word and no shape, else a card. */
+const unmarkedKind = ({ text, corner, shape }) => (text.trim() === '' && corner === undefined && shape === undefined ? 'segment' : 'card');
+
 /** Kinds and styles from classes and styles: classDefs in the order the classes are given, then style lines, as Mermaid does. */
 function styledThings(statements, declared, arrows, fenceDirections, problems) {
   const classDefs = new Map(statements.filter(({ kind }) => kind === 'classDef')
@@ -215,7 +219,7 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
     given.filter(([className]) => !(className in KINDS) && !classDefs.has(className))
       .forEach(([className, classLine]) => problems.push(at(classLine, `class "${className}" has no classDef`)));
     const kinds = [...new Set([madeKind, ...given.map(([className]) => KINDS[className])].filter(Boolean))];
-    const kind = fence ? 'fence' : kinds[0] ?? 'card';
+    const kind = fence ? 'fence' : kinds[0] ?? unmarkedKind({ text, corner, shape });
     if (fence && kinds.length > 0) problems.push(at(line, `"${name}" is a subgraph, a fence: it takes no ${kinds.join(' or ')} class`));
     if (!fence && kinds.length > 1) problems.push(at(line, `"${name}" is given two kinds of mark: ${kinds.join(' and ')}`));
     if (corner !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a corner word`));
@@ -233,7 +237,7 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
  * no blank line and no comment): `{ things, arrows, direction, problems }`.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
- * card, slot, person, claude, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
+ * card, segment, slot, person, claude, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
  * the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
  * also has `shape`, one of diamond, cylinder, document, cloud, and a fence that says its direction has `direction`, its
  * word (TB, BT, LR or RL); its style has the

@@ -56,9 +56,15 @@ function fromParts(parts) {
   const { x, y, width, height } = bounds(parts);
   return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
 }
+// A segment has no words to take its size from: a first drawing makes it thin, for the command to give it its size.
+const SEGMENT_SIZE = { width: 60, height: 14 };
 const FIGURE_PARTS = { person: personParts, claude: claudeParts };
 const FOOTPRINTS = {
-  card: ({ text, corner, shape }) => single(cardWidth(text, { corner, shape }), cardHeight(text, { corner, shape })),
+  card: ({ text, corner, shape }, leastWidth) => {
+    const width = Math.max(leastWidth, cardWidth(text, { corner, shape }));
+    return single(width, cardHeight(text, { corner, shape, width }));
+  },
+  segment: () => single(SEGMENT_SIZE.width, SEGMENT_SIZE.height),
   slot: ({ text }) => { const { width, height } = slotSize(text); return single(width, height); },
   text: ({ text, style }) => { const { width, height } = measure(text, style.fontSize ?? 18); return single(width, height); },
   person: ({ text }) => fromParts(FIGURE_PARTS.person(text)),
@@ -70,9 +76,10 @@ const FOOTPRINTS = {
 /**
  * The room a thing that is not a fence takes: its width and height, the parts an arrow lands on (relative to its
  * top left corner), and `at`, where the page's call puts it (for a person and Claude, the figure, not the corner).
+ * A card is at least `leastWidth` wide; the other kinds take no width.
  */
-export function footprint(thing) {
-  return FOOTPRINTS[thing.kind](thing);
+export function footprint(thing, leastWidth = 0) {
+  return FOOTPRINTS[thing.kind](thing, leastWidth);
 }
 
 /** The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. */
@@ -83,6 +90,9 @@ export function partsAt(thing, box) {
 
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
 export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
+
+/** Whether the height of a thing follows the width it is given: a card whose shape keeps a proportion. */
+export const heightFollowsWidth = (thing) => CARD_SHAPES[thing.shape ?? 'plain'].heightFor !== undefined;
 
 /** How far below the top of a fence what it holds starts, `gap` below its label. */
 export const headerOf = (fence, gap = BELOW_LABEL) => { const label = fenceLabelBox(fence.text); return label.y + label.height + gap; };

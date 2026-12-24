@@ -305,6 +305,19 @@ test('a thing moved by hand goes where it is told, with the width given, and not
   assert.deepEqual([fence.boxes.get('B'), fence.legends], [before.boxes.get('B'), before.legends]);
 });
 
+test('a segment is thin at the first drawing, takes the width and the height given, and keeps them when the text around it changes', () => {
+  const old = textOf('name["capire"]:::text', 'done[" "]', 'todo[" "]');
+  const first = placeThings(old);
+  const { width, height } = first.boxes.get('done');
+  assert.ok(height < cardHeight('x') / 2 && width > height, `${width} by ${height}`);
+  const widthOnly = moveThing(first, old.things, { name: 'done', x: 32, y: 200, size: [46.8] }, old.arrows).places;
+  assert.deepEqual(widthOnly.boxes.get('done'), { x: 32, y: 200, width: 46.8, height });
+  const given = moveThing(widthOnly, old.things, { name: 'todo', x: 78.8, y: 200, size: [31.2, 10] }, old.arrows).places;
+  const { places, news, moved } = placeAgain(textOf('name["scrivere"]:::text', 'done[" "]:::full', 'todo[" "]', 'new["Mongo document"]', 'classDef full fill:#d8d8d8'), drawnBefore(old, given));
+  assert.deepEqual([places.boxes.get('done'), places.boxes.get('todo')], [{ x: 32, y: 200, width: 46.8, height }, { x: 78.8, y: 200, width: 31.2, height: 10 }]);
+  assert.deepEqual([news.map(({ name }) => name), moved], [['new'], []]);
+});
+
 test('moving a name the text does not have, or giving a size to a thing whose words make it, is refused with the name', () => {
   const text = textOf('A["MySQL row"]', 'you["the cashier"]:::persona', 'you --> A');
   const before = placeThings(text);
@@ -376,6 +389,31 @@ test('drawn again, a card that changes shape stays where it stood and grows to t
     assert.deepEqual([now.x + now.width / 2, now.y, now.width, now.height], [was.x + was.width / 2, was.y, Math.max(was.width, cardWidth('MySQL row', { shape })), cardHeight('MySQL row', { shape })], shape);
     assert.ok(stayed.some(({ name, size }) => name === 'A' && size.height === now.height), `${shape} is said to have stayed, taller`);
   }
+});
+
+test('a diamond drawn again keeps the proportion of its shape: with its words as they were it is as it was, with fewer it keeps its size, and one kept lower than its shape has it takes its height back', () => {
+  const [long, short] = ['is the row in the store?', 'stored?'].map((words) => textOf(`A{"${words}"}`, 'B["shop init"]', 'A --> B'));
+  const first = placeThings(long);
+  const { x, y, width, height } = first.boxes.get('A');
+  for (const text of [long, short]) {
+    const { places, stayed } = placeAgain(text, drawnBefore(text, first));
+    assert.deepEqual([places.boxes, stayed], [first.boxes, []]);
+  }
+  const lowered = { ...first, boxes: new Map([...first.boxes, ['A', { x, y, width, height: height - 40 }]]) };
+  assert.deepEqual(placeAgain(short, drawnBefore(short, lowered)).places.boxes.get('A'), { x, y, width, height });
+});
+
+test('a diamond given a width by hand is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
+  const text = textOf('A{"stored?"}', 'B[("the store")]', 'C["shop init"]', 'A --> B', 'B --> C');
+  const first = placeThings(text);
+  const given = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;
+  const wide = given(first, 'A', 400);
+  assert.deepEqual(wide.boxes.get('A'), { x: 700, y: 20, width: 400, height: 200 });
+  assert.deepEqual(placeAgain(text, drawnBefore(text, wide)).places.boxes, wide.boxes);
+  assert.deepEqual(given(wide, 'A', 300).boxes.get('A'), { x: 700, y: 20, width: 300, height: 150 });
+  const { width, height } = first.boxes.get('A');
+  assert.deepEqual(given(wide, 'A', width).boxes.get('A'), { x: 700, y: 20, width, height }, 'the width of the first drawing gives its size');
+  for (const name of ['B', 'C']) assert.equal(given(first, name, 400).boxes.get(name).height, first.boxes.get(name).height, name);
 });
 
 // The things of a state diagram block with the lines `block`.

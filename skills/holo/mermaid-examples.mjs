@@ -76,6 +76,7 @@ export const EXAMPLES = {
       flowchart('plain[plain words]'),
       flowchart('card["a card<br>on two lines"]'),
       flowchart('card["a card<br><small>corner word</small>"]'),
+      flowchart('segment[" "]'),
     ],
     'link -->': [arrowBetween('-->'), arrowBetween('-->|reads|')],
     'link -.->': [arrowBetween('-.->'), arrowBetween('-.->|"reads<br>twice"|')],

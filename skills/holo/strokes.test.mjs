@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
-import { covers, coversWritten, crosses, crossingsAmong, distanceToClear, passingOver, strokesOf } from './strokes.mjs';
+import { covers, coversWritten, crosses, crossingsAmong, distanceToClear, overlaps, passingOver, strokesOf } from './strokes.mjs';
 
 const box = { x: 100, y: 100, width: 100, height: 50 };
 
@@ -17,6 +17,31 @@ test('a line crosses a box only through its inside: along the border, short of i
   assert.equal(crosses(box, [[0, 100], [300, 100]]), false);
   assert.equal(crosses(box, [[0, 125], [90, 125]]), false);
   assert.equal(crosses(box, [[210, 125], [300, 125]]), false);
+});
+
+// A box judged by the outline drawn in it, here a diamond with sharp corners; the first point comes again at the end, as `CARD_SHAPES` gives it.
+const diamondIn = ({ x, y, width, height }) => ({
+  x, y, width, height, outline: [[x + width / 2, y], [x + width, y + height / 2], [x + width / 2, y + height], [x, y + height / 2], [x + width / 2, y]],
+});
+
+test('a box with an outline is crossed only by a line through the inside of the outline: over a corner the outline leaves empty, or along its side, is not crossing', () => {
+  const diamond = diamondIn(box);
+  assert.equal(crosses(diamond, [[0, 125], [300, 125]]), true);
+  assert.equal(crosses(diamond, [[150, 120], [150, 121]]), true, 'a line wholly inside it');
+  assert.equal(crosses(diamond, [[100, 110], [115, 100]]), false);
+  assert.equal(crosses(box, [[100, 110], [115, 100]]), true, 'the same line crosses the plain box');
+  assert.equal(crosses(diamond, [[100, 125], [150, 100]]), false);
+  assert.equal(crosses(diamond, [[120, 125], [120, 125]]), true, 'a line of no length inside it');
+});
+
+test('a box with an outline overlaps another only where the outline does: a box in its empty corner, or two outlines whose boxes alone meet, do not overlap', () => {
+  const diamond = diamondIn(box);
+  const inCorner = { x: 100, y: 100, width: 20, height: 10 };
+  assert.deepEqual([overlaps(diamond, inCorner), overlaps(inCorner, diamond), overlaps(box, inCorner)], [false, false, true]);
+  assert.deepEqual([overlaps(diamond, { ...inCorner, width: 40 }), overlaps({ ...inCorner, width: 40 }, diamond)], [true, true]);
+  assert.equal(overlaps(diamond, { x: 140, y: 120, width: 5, height: 5 }), true, 'a box wholly inside it');
+  assert.equal(overlaps(diamond, diamondIn({ ...box, x: 160, y: 130 })), false);
+  assert.equal(overlaps(diamond, diamondIn({ ...box, x: 130, y: 110 })), true);
 });
 
 test('a box moved along a way clears a line where the last of its straight lines leaves its inside, behind it when the line is behind; never, if none meets it', () => {

@@ -26,7 +26,7 @@
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
-import { COLUMN_GAP, directionInside, footprint, placeThings, sideGap } from './layout.mjs';
+import { COLUMN_GAP, directionInside, footprint, heightFollowsWidth, placeThings, sideGap } from './layout.mjs';
 import { Refusal } from './refusals.mjs';
 import { Sheet, across, arrivedAt, resized } from './sheet.mjs';
 
@@ -49,13 +49,11 @@ function sideOf(box, anchor) {
   return across(box, anchor) ? vertical : horizontal;
 }
 
-// The size the words of a kept thing take now, by kind: a card keeps the width it had unless they need more. Not in the table: a slot,
-// which keeps the size it had, and a fence, whose size is that of what it holds and of its name (fence-names.mjs). `was` is the box it stands in.
-const sizeOfWords = (thing) => { const { width, height } = footprint(thing); return { width, height }; };
-const SIZE_NOW = {
-  card: (thing, was) => ({ ...sizeOfWords(thing), width: Math.max(was.width, sizeOfWords(thing).width) }),
-  person: sizeOfWords, claude: sizeOfWords, text: sizeOfWords, start: sizeOfWords, end: sizeOfWords,
-};
+// The kinds that take their size from their words when drawn again. Not among them: a slot and a segment, which keep the size they had, and a
+// fence, whose size is that of what it holds and of its name (fence-names.mjs).
+const SIZED_BY_WORDS = new Set(['card', 'person', 'claude', 'text', 'start', 'end']);
+/** The size the words of a kept thing take now, `was` being the one it had: a card keeps its width unless they need more. */
+const sizeNow = (thing, was) => { const { width, height } = footprint(thing, was.width); return { width, height }; };
 const sameSize = (one, other) => one.width === other.width && one.height === other.height;
 
 const atTheBottom = (container) => (container === null ? 'at the bottom' : `at the bottom of ${container}`);
@@ -192,10 +190,10 @@ export function placeAgain(text, before, given = new Set()) {
   const fit = (current, thing) => {
     const { width, height } = current.boxes.get(thing.name);
     const was = { width, height };
-    const size = SIZE_NOW[thing.kind](thing, was);
+    const size = sizeNow(thing, was);
     return sameSize(size, was) ? current : settled(current, thing, was, size);
   };
-  const worded = things.filter(({ name, kind }) => kind in SIZE_NOW && kept.boxes.has(name)).reduce(fit, kept);
+  const worded = things.filter(({ name, kind }) => SIZED_BY_WORDS.has(kind) && kept.boxes.has(name)).reduce(fit, kept);
   // The fences after: what they hold may have made them wide enough for their names.
   const { sheet: fitted, steps: named } = widenedForNames(worded, things.filter(({ name, kind }) => kind === 'fence' && kept.boxes.has(name)), sidewaysIn(context));
   const widened = named.map(({ fence }) => fence);
@@ -215,8 +213,17 @@ export function placeAgain(text, before, given = new Set()) {
   return { places, stood, news, stayed, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
 }
 
-// The size a thing moved by hand can be given, by kind: a card's height and the size of the rest come from their words.
-const GIVEN_SIZE = { card: ['width'], slot: ['width', 'height'], fence: ['width', 'height'] };
+// The size a thing moved by hand can be given, by kind: a card's height comes from its words and its shape, the size of the rest from their words.
+const GIVEN_SIZE = { card: ['width'], segment: ['width', 'height'], slot: ['width', 'height'], fence: ['width', 'height'] };
+
+/**
+ * The sides a hand gives a thing, from the `size` of its --move, with the height of a card whose shape makes it follow the width given. Any other
+ * card keeps the height of its box: when its words changed it, changes.mjs says so.
+ */
+function sidesGiven(thing, size) {
+  const sides = Object.fromEntries((GIVEN_SIZE[thing.kind] ?? []).map((side, index) => [side, size[index]]).filter(([, value]) => value !== undefined));
+  return sides.width !== undefined && heightFollowsWidth(thing) ? { ...sides, height: footprint(thing, sides.width).height } : sides;
+}
 
 function assertMovable(name, thing, size) {
   const takes = ['x', 'y', ...(GIVEN_SIZE[thing?.kind] ?? [])];
@@ -227,8 +234,8 @@ function assertMovable(name, thing, size) {
 
 /**
  * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner
- * to (x, y) and, in `size`, the width a card takes, or the width and height of a fence or slot; the size stays in later
- * drawings. A fence takes what it holds along, with the bends of the `arrows` that have both ends inside it, except
+ * to (x, y) and, in `size`, the width a card takes, which the height of some shapes follows, or the width and height of a fence, slot or
+ * segment; the size stays in later drawings. A fence takes what it holds along, with the bends of the `arrows` that have both ends inside it, except
  * those in `kept`, whose bends are given as they stand; a legend entry takes its legend; nothing else moves. Throws a
  * Refusal for a name the text does not have, or a size the thing does not take.
  */
@@ -240,7 +247,7 @@ export function moveThing({ boxes, legends }, things, { name, x, y, size }, arro
   const [dx, dy] = [x - moved.x, y - moved.y];
   const inside = new Set(treeOf(things).under(name).map((thing) => thing.name));
   const carried = new Set([name, ...inside]);
-  const given = Object.fromEntries((GIVEN_SIZE[thing.kind] ?? []).map((key, index) => [key, size[index]]).filter(([, value]) => value !== undefined));
+  const given = sidesGiven(thing, size);
   const along = (box) => ({ ...box, x: box.x + dx, y: box.y + dy });
   const bendsAlong = ({ from, to }) => inside.has(from) && inside.has(to);
   return {
