@@ -59,8 +59,8 @@ export const SAME = 1e-6;
 
 /** What a refusal says to fix a column's place: the --move that put it, the --move of its block, the saved place unless the command spoils it. */
 function placedBy(name, { moves, movedBy, isAnyGiven, saved }) {
-  const own = moves.findLast((move) => move.name === name);
-  return own !== undefined ? moveSaid(own) : movedBy ?? (saved && !isAnyGiven ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
+  const lastMove = moves.findLast((move) => move.name === name);
+  return lastMove !== undefined ? moveSaid(lastMove) : movedBy ?? (saved && !isAnyGiven ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
 }
 
 /** Throws the Refusal of what columns do not take from the command: a bend and a size for a column. */
