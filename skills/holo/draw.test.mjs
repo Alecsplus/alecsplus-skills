@@ -275,7 +275,7 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
     writeFileSync(join(directory, 'store.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
     const refused = drawIn(directory, 'store.holo.md');
     assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not draw over store\.svg, so nothing placed by hand is lost:\n- it carries no positions/);
+    assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions/);
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
     assert.equal(readFileSync(join(directory, 'store.holo.md'), 'utf8'), textOf('A["MySQL row"]'));
   });
@@ -288,7 +288,7 @@ test('an SVG changed by a byte after the drawing is refused with the message, an
     const svgPath = join(directory, 'store.svg');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
     writeFileSync(svgPath, `${readFileSync(svgPath, 'utf8')} `);
-    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done by hand is lost\. Move the file away \(or delete it\) and draw again\n$/;
+    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done there is lost\. Move the file away \(or delete it\) and draw again\n$/;
     const [svg, text] = [svgPath, textPath].map((path) => readFileSync(path, 'utf8'));
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
@@ -311,7 +311,7 @@ test('an SVG beside a text whose zone was taken away says so: the text has no zo
     writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not draw over store\.svg, so nothing placed by hand is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw\.mjs did not draw it/);
+    assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw\.mjs did not draw it \(render\.mjs or another program did\)/);
   });
 });
 
@@ -326,14 +326,14 @@ test('the lines of the positions that do not read, as JSON or for the flowchart,
     writeFileSync(textPath, withZone(textOf('A["MySQL row"]'), '<svg/>', [withoutHeight]).replace(/-->\n$/, `${notJson}\n-->\n`));
     const fromZone = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromZone.status, 1);
-    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n/);
+    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so no place given in the command is lost: its zone does not read:\n/);
     assert.match(fromZone.output, new RegExp(`:${unread.source}fix the zone`));
     assert.equal(existsSync(svgPath), false);
     writeFileSync(textPath, textOf('A["MySQL row"]'));
     writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n${notJson}\n</holo-places></metadata></svg>`);
     const fromSvg = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromSvg.status, 1);
-    assert.match(fromSvg.output, new RegExp(`^holo did not draw over .*store\\.svg, so nothing placed by hand is lost:${unread.source}move it away`));
+    assert.match(fromSvg.output, new RegExp(`^holo did not draw over .*store\\.svg, so no place given in the command is lost:${unread.source}move it away`));
     assert.equal(readFileSync(textPath, 'utf8'), textOf('A["MySQL row"]'));
   });
 });

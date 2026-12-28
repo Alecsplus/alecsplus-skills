@@ -41,7 +41,7 @@ export function readJsonLines(lines) {
  */
 export function assertSvgPositionsRead(svgPath, problems) {
   if (problems.length > 0) {
-    throw new Refusal(`holo did not draw over ${svgPath}, so nothing placed by hand is lost:\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`
+    throw new Refusal(`holo did not draw over ${svgPath}, so no place given in the command is lost:\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`
       + 'move it away to draw the text from nothing, or fix its positions');
   }
 }
@@ -56,7 +56,7 @@ export function readSvgPositions(svg, svgPath) {
   const found = SVG_PLACES.exec(svg);
   const known = found !== null && found[1] === SVG_VERSION;
   assertSvgPositionsRead(svgPath, [
-    ...(found === null ? ['it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw.mjs did not draw it (render.mjs or a hand did)'] : []),
+    ...(found === null ? ['it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw.mjs did not draw it (render.mjs or another program did)'] : []),
     ...(found !== null && !known ? [`its positions are of version "${found[1]}", draw.mjs reads version ${SVG_VERSION}`] : []),
   ]);
   return readJsonLines(found[2].split('\n'));
