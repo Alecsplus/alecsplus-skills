@@ -49,7 +49,6 @@ const wordsAmong = (marks) => marks.flatMap((mark) => (mark.kind === 'text' ? [m
 const marksOfKinds = (holds) => Object.values(THING_KINDS).filter(holds).map(({ mark }) => mark);
 const FILLED_MARKS = marksOfKinds(({ isFilled }) => isFilled);
 const BORDER_MARKS = marksOfKinds(({ isFilled }) => !isFilled);
-const MARKS_KEPT_OFF_BORDERS = marksOfKinds(({ isKeptOffBorders }) => isKeptOffBorders);
 
 // Where an arrow end may land, by kind of mark: on a filled thing anywhere, on a fence only at its border
 // (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
@@ -141,8 +140,11 @@ function lifelinesOverWords({ marks }) {
     .map((word) => ({ problem: `lifeline "${lifeline.name}" passes over text "${word.name}"`, marks: [lifeline, word] })));
 }
 
+// A text or a dot no thing of a text owns is the drawing's own (the title of a timeline, a message of a sequence, a number of a chart,
+// the point of a moment): the border of a fence may run through it.
 function thingsCrossingFences({ marks }) {
-  return ofKind(marks, ...MARKS_KEPT_OFF_BORDERS).flatMap((mark) => ofKind(marks, 'fence')
+  const things = ofKind(marks, ...FILLED_MARKS).filter(({ kind, thing }) => thing !== undefined || !['text', 'dot'].includes(kind));
+  return things.flatMap((mark) => ofKind(marks, 'fence')
     .filter((fence) => boxesMeet(mark, fence, crossesBorder))
     .map((fence) => ({ problem: `${kindSaid(mark)} "${mark.name}" crosses the border of fence "${fence.name}"`, marks: [mark, fence] })));
 }
