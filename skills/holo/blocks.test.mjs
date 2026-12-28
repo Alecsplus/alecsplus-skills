@@ -132,16 +132,16 @@ test('a --move that puts a thing under the name of its fence, or makes the fence
 
 test('what the command places in a block that makes room for the names above comes along with it, said by its own name, and is refused, if it must be, with the place it was given', () => {
   const near = coveredAbove(104.3, 182 + blockTitleRoom('quanto aspetti'));
-  const given = { name: 'B', x: 21, y: near.saved.at(-1).y, size: [] };
-  const { positions, saying } = drawn(near.text, near.saved, { moves: [given], bends: [] });
+  const move = { name: 'B', x: 21, y: near.saved.at(-1).y, size: [] };
+  const { positions, saying } = drawn(near.text, near.saved, { moves: [move], bends: [] });
   const [fence, card] = ['la strada.F', 'quanto aspetti.B'].map((name) => boxOf(positions, name));
   assert.equal(card.x, 21);
-  assert.ok(card.y - blockTitleRoom('quanto aspetti') >= bottom(fence) && Number.isInteger(card.y - given.y), JSON.stringify({ fence, card, given }));
+  assert.ok(card.y - blockTitleRoom('quanto aspetti') >= bottom(fence) && Number.isInteger(card.y - move.y), JSON.stringify({ fence, card, move }));
   assert.deepEqual(saying.filter((line) => line.includes('quanto')), [
     'moved: quanto aspetti, in a provisional place so the blocks before it have room', 'moved: quanto aspetti.B, in a provisional place with its block',
   ]);
   const two = [near.text.replace('B["one week"]', 'B["one week"]\nC["review"]'), [...near.saved, { ...near.saved.at(-1), name: 'quanto aspetti.C', x: 160 }]];
-  assert.throws(() => drawn(...two, { moves: [{ ...given, x: 50 }], bends: [] }), (error) => error instanceof Refusal && error.message.includes(`--move "quanto aspetti.B" 50 ${given.y},`));
+  assert.throws(() => drawn(...two, { moves: [{ ...move, x: 50 }], bends: [] }), (error) => error instanceof Refusal && error.message.includes(`--move "quanto aspetti.B" 50 ${move.y},`));
 });
 
 test('a block new on the page, below one that makes room, is said new and not moved, but for what the command places in it', () => {

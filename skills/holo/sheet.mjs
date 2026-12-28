@@ -227,13 +227,13 @@ export class Sheet {
 
   /**
    * What the fence `key` holds comes down together, as it stands, until what its name covers is as far below it as a first drawing puts it.
-   * A thing of `given`, whose place the command gives, comes down only when the name covers it or what comes down needs its room.
+   * A thing of `namesOfMoves`, whose place the command gives, comes down only when the name covers it or what comes down needs its room.
    */
-  clearName(key, given) {
+  clearName(key, namesOfMoves) {
     const start = this.copy().boxes;
     const covered = this.underName(key);
     const by = this.boxes.get(key).y + headerOf(this.byName.get(key)) - Math.min(...covered.map((held) => this.boxes.get(held).y));
-    const comingDown = this.blocksIn(key).filter((held) => covered.includes(held) || !given.has(held));
+    const comingDown = this.blocksIn(key).filter((held) => covered.includes(held) || !namesOfMoves.has(held));
     comingDown.forEach((held) => this.shift(held, 0, by));
     comingDown.forEach((held) => this.spread(held, start, COMING_DOWN));
   }

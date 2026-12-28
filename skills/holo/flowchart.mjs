@@ -62,13 +62,13 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a --move of a thing moved after);
  */
 function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, isGivenElsewhere = false } = {}) {
-  const given = new Set(moves.map(({ name }) => name));
-  const { places: again, kept, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, given);
+  const namesOfMoves = new Set(moves.map(({ name }) => name));
+  const { places: again, kept, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
   const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
     return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
   }, { places: again, arrows: text.arrows, byMove: [] });
-  const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { given, bentNow });
+  const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { namesOfMoves, bentNow });
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   const placers = {
