@@ -7,6 +7,7 @@
 import { SAME, isNew, spread } from './columns.mjs';
 import { overlaps } from './strokes.mjs';
 import { FENCE_SIDE, fenceBefore, fenceOf, isFenceOver, isFenced, isSameFence, nameRoom } from './timeline-fences.mjs';
+import { clearOfWords, nearUnderLine } from './timeline-line.mjs';
 
 const COLUMN_GAP = 24;
 const SECTION_GAP = 36;
@@ -116,11 +117,11 @@ function roomOfGrown(read, { columns, gaps, natural }) {
   };
 }
 
-/** `room` with the two neighbours at each index of `parted` as far apart as the text puts them, the first of the two kept where it stands. */
+/** `room` with the two neighbours at each index of `parted` as far apart as it says, a Map, the first of the two kept where it stands. */
 const roomParted = (room, parted) => ({
   ...room,
-  least: room.least.map((distance, index) => (parted.includes(index) ? room.usual[index] : distance)),
-  fixed: room.fixed.map((stays, index) => stays || parted.includes(index)),
+  least: room.least.map((distance, index) => parted.get(index) ?? distance),
+  fixed: room.fixed.map((stays, index) => stays || parted.has(index)),
 });
 
 /**
@@ -151,19 +152,27 @@ function endsUnderFences({ moments, sections }, columns) {
 /**
  * How near the moments may stand now, as columns.mjs asks it: as their words and names ask (`roomOfGrown`), and, where a moment changed
  * section or a section was born between two, so that a fence would stand over a moment not its own or over another fence, as far as the
- * text alone puts them. What those move no line tells. Moments moved away can bring another fence over one: it is asked again, until no
- * other is. A fence the --moves of the command take off a moment parts no one, and one that they alone bring over it is theirs, for the
- * page to refuse.
+ * text alone puts them; then, where two on rows apart come so near that the line between them would pass over the words of one, as far as it
+ * needs to pass under them (timeline-line.mjs), and no less than the text alone puts them. What those move no line tells. Moments moved away
+ * can bring another fence over one, or two others near: it is asked again, until no other is. A fence, or the line, that the --moves of the
+ * command take off a moment parts no one, and one that they alone bring over it is theirs, for the page to refuse.
  */
 export function roomOf(read, { columns, gaps, natural }) {
   const grown = roomOfGrown(read, { columns, gaps, natural });
+  const clearOfLine = grown.usual.map((usual, index) => Math.max(usual, clearOfWords(columns[index], columns[index + 1])));
   const clearWith = (parted) => {
     const room = roomParted(grown, parted);
     const shifts = spread(gaps, room.least, room.fixed);
     const standing = columns.map((column, index) => ({ ...column, x: column.x + shifts[index] }));
-    const underWithMoves = endsUnderFences(read, standing.map((column) => ({ ...column, ...column.put })));
-    const more = endsUnderFences(read, standing).filter((index) => underWithMoves.includes(index) && !parted.includes(index));
-    return more.length === 0 ? room : clearWith([...parted, ...more]);
+    const withMoves = standing.map((column) => ({ ...column, ...column.put }));
+    // The indexes `indexesOf` gives with the --moves of the command and without, parted by less than `distances` says or not at all.
+    const partedMore = (indexesOf, distances) => {
+      const underWithMoves = indexesOf(withMoves);
+      return indexesOf(standing).filter((index) => underWithMoves.includes(index) && (parted.get(index) ?? -Infinity) < distances[index]).map((index) => [index, distances[index]]);
+    };
+    const byFences = partedMore((some) => endsUnderFences(read, some), grown.usual);
+    const more = byFences.length > 0 ? byFences : partedMore(nearUnderLine, clearOfLine);
+    return more.length === 0 ? room : clearWith(new Map([...parted, ...more]));
   };
-  return clearWith([]);
+  return clearWith(new Map());
 }

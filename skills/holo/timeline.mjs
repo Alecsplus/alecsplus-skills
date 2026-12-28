@@ -16,7 +16,9 @@
 // (`wider:` the moment, with its width); a section whose name no longer fits widens on the right, `wider:` too, and the moments after
 // it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`.
 // Where a moment changed section, or a section is new between two, and a fence would then stand over a moment not its own or over
-// another fence, the moments after the end of the section move away as far as a first drawing puts them, each said `moved:`. What a
+// another fence, the moments after the end of the section move away as far as a first drawing puts them, each said `moved:`; so do the
+// ones after a moment that comes so near one on another row that the line would pass over the words of one, as far as it needs to pass
+// under them (timeline-line.mjs). What a
 // --move spoils the page refuses (refusals.mjs): the line over a word, a card over another or across a fence, a card in a fence that
 // is not its section's.
 
@@ -24,6 +26,7 @@ import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
 import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
+import { LINE_BEFORE, lineThrough } from './timeline-line.mjs';
 import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
@@ -35,8 +38,6 @@ const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
 
-const LINE_BEFORE = 24;
-const LINE_AFTER = 40;
 const FENCE_COLOR = '#1f4e8c';
 
 /** The size of a moment as a column, from its words and its events: `{ width, height, words, dotAt, cards }`, `words` and each of the `cards` a box from the top left corner of the column, `dotAt` down from its top. */
@@ -60,8 +61,7 @@ function sizeOf({ text, events }) {
 function layOut({ title, sections, moments }, columns) {
   const boxes = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
   const fences = sections.map((section) => fenceOf(section, boxes.filter((_, index) => moments[index].section === section.name)));
-  const dots = columns.map(({ x, y, anchor, dotAt }) => [x + anchor, y + dotAt]);
-  const line = [[dots[0][0] - LINE_BEFORE, dots[0][1]], ...dots, [dots.at(-1)[0] + LINE_AFTER, dots.at(-1)[1]]];
+  const line = lineThrough(columns);
   const around = bounds([...boxes, ...fences]);
   const written = title === undefined ? undefined : { text: title, x: around.x, y: around.y - TITLE_GAP - measure(title, SIZES.title).height, ...measure(title, SIZES.title) };
   const box = bounds([...boxes, ...fences, ...(written ? [written] : []), ...line.map(([x, y]) => ({ x, y, width: 0, height: 0 }))]);

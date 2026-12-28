@@ -373,6 +373,37 @@ test('the command draws again a timeline with a section line born between two mo
   });
 });
 
+test('the command draws again a timeline with a moment a --move put on another row, when a moment is born before it or a section is: the line passes under its words, and it and the ones after are said moved', () => {
+  const block = (born = [], bornBefore = []) => ['timeline', 'section ottobre', '17 ottobre : prima bozza', ...bornBefore, '20 ottobre : esce', ...born, 'section novembre', '3 novembre : correzioni', '9 novembre : seconda'];
+  const lowered = ['--move', '3 novembre', '420', '147', '--move', '9 novembre', '660', '67'];
+  const [low, last] = movedAfter([['3 novembre', '25 ottobre'], ['9 novembre', '3 novembre']]);
+  const cases = [
+    [block(['25 ottobre : prova']), ['new: 25 ottobre, in a provisional place beside 20 ottobre', low, last]],
+    [block([], ['section dal 20']), movedAfter([['20 ottobre', '17 ottobre'], ['3 novembre', '20 ottobre'], ['9 novembre', '3 novembre']])],
+  ];
+  for (const [changed, said] of cases) {
+    inDirectory((directory) => {
+      const textPath = join(directory, 'road.holo.md');
+      writeFileSync(textPath, textOf(block()));
+      printedBy(directory, textPath, '--no-png');
+      printedBy(directory, textPath, '--no-png', ...lowered);
+      writeFileSync(textPath, readFileSync(textPath, 'utf8').replace(block().join('\n'), changed.join('\n')));
+      const printed = printedBy(directory, textPath, '--no-png');
+      assert.deepEqual(printed.split('\n').filter((line) => /^(new|moved|wider): /.test(line)).sort(), [...said].sort());
+      const saved = readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line);
+      assert.equal(saved.find(({ name }) => name === '3 novembre').y, 147);
+      assert.match(printedBy(directory, textPath, '--no-png'), /^unchanged: /);
+    });
+  }
+});
+
+test('a --move of this command that brings the line over the words of a moment is refused, also when a moment is born beside it', () => {
+  const block = (...born) => textOf(['timeline', 'a moment of some words : one', ...born, 'b of some words : two']);
+  const start = drawn(block());
+  const { x, y } = placeOf(start, 'b of some words');
+  assert.throws(() => drawn(block('n : new'), start.positions, moving(['b of some words', x + 60, y + 200])), new RegExp(`fix --move "b of some words" ${x + 60} ${y + 200}, not the check:\\n- trace "timeline" passes over text "b of some words"$`));
+});
+
 test('two moments parted by a section line stay where they stood when their fences touch, whatever the error of the sums', () => {
   const block = (...born) => textOf(['timeline', 'section x', 'a : one', ...born, 'b : two']);
   const start = drawn(block());

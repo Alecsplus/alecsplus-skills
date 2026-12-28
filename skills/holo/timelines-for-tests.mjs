@@ -1,5 +1,5 @@
 // What the tests of the timeline share: the holo text they draw, the middle of a thing drawn, the timelines from a seed, what a drawing made
-// again says wrong and the checks of the moments that keep their section and of the ones that change it.
+// again says wrong and the checks of the moments that keep their section, of the ones that change it and of one on another row.
 import assert from 'node:assert/strict';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
@@ -32,14 +32,51 @@ const textOfSections = (sections) => textOf(['timeline', ...sections.filter(({ h
 
 /**
  * What a drawing made again from the positions `saved` says wrong of the moments that stand elsewhere: one said neither moved nor by a
- * `wider:` of the drawing, one said moved that stays. The `wider:` of the section `born` now, that the drawing before had not, says nothing of them.
+ * `wider:` or a `new:` of the drawing, one said moved that stays. The `wider:` of the section `born` now, that the drawing before had not,
+ * says nothing of them.
  */
 function saidWrong(saved, { positions, saying }, born) {
-  const elsewhere = positions.filter((line) => Math.abs(centre(line) - centre(placeOf({ positions: saved }, line.name))) > 1e-6).map(({ name }) => name);
+  const kept = positions.filter(({ name }) => placeOf({ positions: saved }, name) !== undefined);
+  const elsewhere = kept.filter((line) => Math.abs(centre(line) - centre(placeOf({ positions: saved }, line.name))) > 1e-6).map(({ name }) => name);
   const moved = saying.filter((line) => line.startsWith('moved: ')).map((line) => line.slice('moved: '.length).split(',')[0]);
-  const grew = saying.some((line) => line.startsWith('wider: ') && !line.startsWith(`wider: ${born},`));
-  return [...elsewhere.filter((name) => !grew && !moved.includes(name)).map((name) => `${name} moved, not said`),
+  const isTold = saying.some((line) => line.startsWith('new: ') || (line.startsWith('wider: ') && !line.startsWith(`wider: ${born},`)));
+  return [...elsewhere.filter((name) => !isTold && !moved.includes(name)).map((name) => `${name} moved, not said`),
     ...moved.filter((name) => !elsewhere.includes(name)).map((name) => `${name} said moved, stays`)];
+}
+
+/**
+ * The positions the timeline of `text` is drawn again from, each `{ saved, tellsFences }`, the lines and whether they say where the fences
+ * stood: those saved now, those a --move left with the first section nearer the ones after it, and those saved when no moment said where
+ * the fence of its section stood.
+ */
+function savesOf(text) {
+  const { positions } = drawn(text);
+  const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
+  return [
+    { saved: positions, tellsFences: true }, { saved: nearer, tellsFences: true },
+    { saved: positions.map(({ fenceLeft, fenceRight, ...line }) => line), tellsFences: false },
+  ];
+}
+
+/**
+ * Of each seed from `firstSeed` to `lastSeed`, `casesOf(seed)` gives the texts `written` anew, the `saves` each is drawn again from (as
+ * `savesOf`) and `wrongIn(save, again)`, what the drawing made again from one says wrong: none is refused, none says anything wrong, and
+ * drawn once more nothing moves and nothing is said.
+ */
+function assertDrawnAgainInSeeds(firstSeed, lastSeed, casesOf) {
+  const wrong = [];
+  for (let seed = firstSeed; seed <= lastSeed; seed += 1) {
+    const { written, saves, wrongIn } = casesOf(seed);
+    for (const text of written) {
+      for (const save of saves) {
+        const again = drawn(text, save.saved);
+        const still = drawn(text, again.positions);
+        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
+        wrong.push(...wrongIn(save, again).map((problem) => `seed ${seed}: ${problem}`));
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
 }
 
 // A timeline from a seed; `changed`, the same with the name of one section and the event of one moment written anew, and `shorter`, the
@@ -61,21 +98,10 @@ export const KEPT_SECTIONS_TITLE = 'timelines generated from a seed, drawn again
 
 /** What `KEPT_SECTIONS_TITLE` says, of the timelines of the seeds `firstSeed` to `lastSeed`. */
 export function assertKeptSectionsInSeeds(firstSeed, lastSeed) {
-  const wrong = [];
-  for (let seed = firstSeed; seed <= lastSeed; seed += 1) {
+  assertDrawnAgainInSeeds(firstSeed, lastSeed, (seed) => {
     const { text, changed, shorter } = generatedTimelines(seed);
-    const { positions } = drawn(text);
-    const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
-    for (const written of [text, changed, shorter]) {
-      for (const saved of [positions, nearer, positions.map(({ fenceLeft, fenceRight, ...line }) => line)]) {
-        const again = drawn(written, saved);
-        const still = drawn(written, again.positions);
-        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
-        wrong.push(...saidWrong(saved, again).map((problem) => `seed ${seed}: ${problem}`));
-      }
-    }
-  }
-  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
+    return { written: [text, changed, shorter], saves: savesOf(text), wrongIn: ({ saved }, again) => saidWrong(saved, again) };
+  });
 }
 
 const BORN = 'born now';
@@ -101,24 +127,46 @@ export const SECTION_CHANGES_TITLE = 'timelines generated from a seed, drawn aga
 
 /** What `SECTION_CHANGES_TITLE` says, of the timelines of the seeds `firstSeed` to `lastSeed`. */
 export function assertSectionChangesInSeeds(firstSeed, lastSeed) {
-  const wrong = [];
-  for (let seed = firstSeed; seed <= lastSeed; seed += 1) {
+  assertDrawnAgainInSeeds(firstSeed, lastSeed, (seed) => {
     const pick = pickingFrom(seed);
     const sections = generatedSections(pick);
-    const text = textOfSections(sections);
-    const { positions } = drawn(text);
-    const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
     const born = `${pick(SECTION_NAMES)} ${BORN}`;
-    for (const written of resectioned(sections, born).map(textOfSections)) {
+    return {
+      written: resectioned(sections, born).map(textOfSections),
+      saves: savesOf(textOfSections(sections)),
       // Positions with no fence do not tell a section born now from one with a name that was smaller: its `wider:` may tell of the moments.
-      for (const [saved, unexplaining] of [[positions, born], [nearer, born], [positions.map(({ fenceLeft, fenceRight, ...line }) => line), undefined]]) {
-        const again = drawn(written, saved);
-        const still = drawn(written, again.positions);
-        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
-        const covering = fencesCovering(again.drawing).map(() => 'a fence over another');
-        wrong.push(...[...saidWrong(saved, again, unexplaining), ...covering].map((problem) => `seed ${seed}: ${problem}`));
-      }
-    }
-  }
-  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
+      wrongIn: ({ saved, tellsFences }, again) => [...saidWrong(saved, again, tellsFences ? born : undefined), ...fencesCovering(again.drawing).map(() => 'a fence over another')],
+    };
+  });
+}
+
+// Every way one moment of `sections` can be `born`: before each of the ones of a section, and after its last.
+const withMomentBorn = (sections, born) => sections.flatMap(({ name, held }, index) => Array.from({ length: held.length + 1 }, (_, at) => (
+  withSections(sections, index, 1, [{ name, held: [...held.slice(0, at), born, ...held.slice(at)] }]))));
+
+/**
+ * The positions the timeline of `text` is drawn again from when a --move put the moment `picked` on a row `down` from the others, and as much
+ * farther from the ones on its two sides, that the line passes under the words of the lower ones.
+ */
+function savedOnAnotherRow(text, picked, down) {
+  const { positions } = drawn(text);
+  const from = positions.findIndex(({ name }) => name === picked);
+  const moves = positions.slice(from).map(({ name, x, y }) => (name === picked ? [name, x + Math.abs(down), y + down] : [name, x + 2 * Math.abs(down), y]));
+  return drawn(text, positions, moving(...moves)).positions;
+}
+
+export const OTHER_ROWS_TITLE = 'timelines generated from a seed with a moment a --move put on another row, drawn again with a moment born, one gone to the section beside, a section line taken away or one born, are never refused; every moment that stands elsewhere is said, moved or by what grew or is new, and drawn again nothing moves';
+
+/** What `OTHER_ROWS_TITLE` says, of the timelines of the seeds `firstSeed` to `lastSeed`. */
+export function assertOtherRowsInSeeds(firstSeed, lastSeed) {
+  assertDrawnAgainInSeeds(firstSeed, lastSeed, (seed) => {
+    const pick = pickingFrom(seed);
+    const sections = generatedSections(pick);
+    const picked = pick(sections.flatMap(({ held }) => held)).name;
+    return {
+      written: [...withMomentBorn(sections, { name: 'the one born now', event: pick(EVENTS) }), ...resectioned(sections, `${pick(SECTION_NAMES)} ${BORN}`)].map(textOfSections),
+      saves: [{ saved: savedOnAnotherRow(textOfSections(sections), picked, pick([-300, -120, 60, 120, 300])) }],
+      wrongIn: ({ saved }, again) => saidWrong(saved, again),
+    };
+  });
 }
