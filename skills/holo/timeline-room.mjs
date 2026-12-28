@@ -6,7 +6,7 @@
 
 import { SAME, isNew, spread } from './columns.mjs';
 import { overlaps } from './strokes.mjs';
-import { FENCE_SIDE, fenceBefore, fenceOf, isSameFence, nameRoom } from './timeline-fences.mjs';
+import { FENCE_SIDE, fenceBefore, fenceOf, isFenceOver, isFenced, isSameFence, nameRoom } from './timeline-fences.mjs';
 
 const COLUMN_GAP = 24;
 const SECTION_GAP = 36;
@@ -44,14 +44,14 @@ function spanOf(widths, gaps) {
   return Math.max(...sides) - Math.min(...sides);
 }
 
+/** The boxes the drawing before saved of `columns`, none of a new one. */
+const boxesOf = (columns) => columns.flatMap(({ saved }) => saved ?? []);
 
 /**
  * Whether the section that holds the `columns` `[from, to)` was not in the drawing before, as far as the boxes saved tell: the fence it
  * saved round one of them was also round a moment of another section, or it had fences and none round any of them.
  */
 function isBorn(columns, [from, to]) {
-  const boxesOf = (some) => some.flatMap(({ saved }) => saved ?? []);
-  const isFenced = ({ fenceLeft }) => fenceLeft !== undefined;
   const held = boxesOf(columns.slice(from, to));
   const others = boxesOf([...columns.slice(0, from), ...columns.slice(to)]);
   return others.some((other) => held.some((box) => isSameFence(box, other))) || (others.some(isFenced) && !held.some(isFenced));
@@ -68,7 +68,7 @@ function sectionNow({ name, asks }, columns, [from, to], { natural, least, apart
   const held = columns.slice(from, to);
   const pastAt = (distances) => Math.max(0, asks - (spanOf(held.map(({ width }) => width), distances.slice(from, to - 1)) + 2 * FENCE_SIDE));
   const past = pastAt(apart);
-  const boxes = held.flatMap(({ saved }) => saved ?? []);
+  const boxes = boxesOf(held);
   const before = boxes.length === 0 ? { width: asks, past } : fenceBefore(boxes);
   const further = past - before.past;
   return {
@@ -124,25 +124,36 @@ const roomParted = (room, parted) => ({
 });
 
 /**
- * The indexes of the last moment of each run of one section that stands between a fence and what it stands over, the words or a card of
- * a moment not its own, with the `columns` where they stand (`x`, `y`).
+ * Whether the moments of the columns `one` and those of `other` had each a fence of their own in the drawing before: no section line is
+ * new between them.
+ */
+const hadFencesApart = (one, other) => boxesOf(one).every((box) => boxesOf(other).every((beside) => isFenced(box) && isFenced(beside) && !isSameFence(box, beside)));
+
+/**
+ * The indexes of the last moment of each run of one section that stands between a fence and what it stands over, with the `columns` where
+ * they stand (`x`, `y`): the words or a card of a moment not its own, or the fence of a section after it that it had not beside it in the
+ * drawing before. Two fences that were there already stand as a --move left them, and so does one that only a moment the command puts
+ * (`put`) brings under the one before it: to part them moves the others and not that one.
  */
 function endsUnderFences({ moments, sections }, columns) {
   const runs = runsOf(moments).map(([from, to]) => {
     const held = columns.slice(from, to);
     const things = held.flatMap(({ x, y, words, cards }) => [words, ...cards].map((box) => ({ ...box, x: x + box.x, y: y + box.y })));
-    return { last: to - 1, things, fences: sections.filter(({ name }) => name === moments[from].section).map((section) => fenceOf(section, held)) };
+    const fencesRound = (some) => (some.length === 0 ? [] : sections.filter(({ name }) => name === moments[from].section).map((section) => fenceOf(section, some)));
+    return { last: to - 1, held, things, fences: fencesRound(held), fencesLeft: fencesRound(held.filter(({ put }) => put === undefined)) };
   });
   const standsOver = (one, other) => one.fences.some((fence) => other.things.some((thing) => overlaps(fence, thing)));
-  const meet = (one, other) => standsOver(one, other) || standsOver(other, one);
+  const fencesMeet = (one, after) => !hadFencesApart(one.held, after.held) && one.fences.some((fence) => after.fencesLeft.some((other) => isFenceOver(fence, other)));
+  const meet = (one, after) => standsOver(one, after) || standsOver(after, one) || fencesMeet(one, after);
   return runs.filter((_, at) => runs.slice(0, at + 1).some((one) => runs.slice(at + 1).some((other) => meet(one, other)))).map(({ last }) => last);
 }
 
 /**
  * How near the moments may stand now, as columns.mjs asks it: as their words and names ask (`roomOfGrown`), and, where a moment changed
- * section or a section was born between two, so that a fence would stand over a moment not its own, as far as the text alone puts them.
- * What those move no line tells. Moments moved away can bring another fence over one: it is asked again, until no other is. A fence the
- * --moves of the command take off a moment parts no one, and one that they alone bring over it is theirs, for the page to refuse.
+ * section or a section was born between two, so that a fence would stand over a moment not its own or over another fence, as far as the
+ * text alone puts them. What those move no line tells. Moments moved away can bring another fence over one: it is asked again, until no
+ * other is. A fence the --moves of the command take off a moment parts no one, and one that they alone bring over it is theirs, for the
+ * page to refuse.
  */
 export function roomOf(read, { columns, gaps, natural }) {
   const grown = roomOfGrown(read, { columns, gaps, natural });
