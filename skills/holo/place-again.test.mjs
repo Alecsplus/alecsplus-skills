@@ -8,6 +8,7 @@ import { readZone, withZone } from './zone.mjs';
 import { COLUMN_GAP, SIDE_GAP, headerOf, labelRoom, legendFootprint, placeThings } from './layout.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, measure } from './holo.mjs';
 import { drawText } from './flowchart-page.mjs';
+import { apart, holds } from './drawings-for-tests.mjs';
 
 const crowded = ['T["the title"]', 'K["shop init"]', 'B["MySQL row"]', 'R["Mongo document"]', 'T --> K', 'K --> B', 'K --> R'];
 
@@ -26,10 +27,6 @@ function drawnBefore(text, places = placeThings(text)) {
   return positions;
 }
 const bottom = ({ y, height }) => y + height;
-const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
-  && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
-const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
-  || one.y + one.height <= other.y || other.y + other.height <= one.y;
 
 test('a card with narrower words stays where it was with its width, what is below comes down as much as it grew taller, and a thing gone from the text is gone from the drawing', () => {
   const before = placeThings(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C'));
