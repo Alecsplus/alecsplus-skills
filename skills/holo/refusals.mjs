@@ -23,6 +23,7 @@
 import assert from 'node:assert/strict';
 import { fencesAround } from './fences.mjs';
 import { contains, crossesBorder, crossingsAmong, overlaps, passingOver } from './strokes.mjs';
+import { THING_KINDS } from './thing-kinds.mjs';
 
 const ARROW_REACH = 12;
 const UNSEEN = 0.01; // how far, in px, a thing reaches over another without anyone seeing it
@@ -44,7 +45,13 @@ const holdsBox = (outer, box) => outer.boxes.some((outerBox) => contains(outerBo
 // What is written in words on the page, each as a mark in the boxes its words take: a text, the caption of a figure.
 const wordsAmong = (marks) => marks.flatMap((mark) => (mark.kind === 'text' ? [mark] : mark.captionBox === undefined ? [] : [{ ...mark, boxes: [mark.captionBox] }]));
 
-// Where an arrow end may land, by kind of mark: on a filled shape anywhere, on a fence only at its border
+// The marks of the kinds of thing whose row (thing-kinds.mjs) holds `holds`.
+const marksOfKinds = (holds) => Object.values(THING_KINDS).filter(holds).map(({ mark }) => mark);
+const FILLED_MARKS = marksOfKinds(({ isFilled }) => isFilled);
+const BORDER_MARKS = marksOfKinds(({ isFilled }) => !isFilled);
+const MARKS_KEPT_OFF_BORDERS = marksOfKinds(({ isKeptOffBorders }) => isKeptOffBorders);
+
+// Where an arrow end may land, by kind of mark: on a filled thing anywhere, on a fence only at its border
 // (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
 // it, on the title of a block nowhere (it names the block, not a thing an arrow joins).
 const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point)
@@ -52,14 +59,23 @@ const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, A
 const reachesBorder = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point));
 const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
-  card: reachesArea, segment: reachesArea, slot: reachesArea, person: reachesArea, claude: reachesArea, text: reachesArea,
-  fence: reachesBorder, line: reachesEnd, arrow: reachesEnd, title: () => false, bar: () => false, trace: () => false,
-  lifeline: reachesArea, dot: reachesArea, bullseye: reachesArea,
+  ...Object.fromEntries(FILLED_MARKS.map((mark) => [mark, reachesArea])), ...Object.fromEntries(BORDER_MARKS.map((mark) => [mark, reachesBorder])),
+  line: reachesEnd, arrow: reachesEnd, lifeline: reachesArea, title: () => false, bar: () => false, trace: () => false,
 };
 // The start and the end of a state are a dot and a bullseye on the page; whoever reads the text calls them start and end,
-// and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. Any other mark keeps its kind.
-const THING_KIND_OF_MARK = { dot: 'start', bullseye: 'end' };
-const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : THING_KIND_OF_MARK[kind] ?? kind);
+// and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. A mark no thing owns keeps its kind.
+const KIND_OF_MARK = Object.fromEntries(Object.entries(THING_KINDS).map(([kind, { mark }]) => [mark, kind]));
+const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : KIND_OF_MARK[kind]);
+
+/**
+ * `mark` as it is, for the page to keep, once the checks know its kind: that of a mark of `THING_KINDS` when a thing of a text owns it, else
+ * any of `LANDINGS`. A kind no table has stops the program here, or the checks would pass over the mark and say nothing.
+ */
+export function knownMark(mark) {
+  const isKnown = Object.hasOwn(mark.thing === undefined ? LANDINGS : KIND_OF_MARK, mark.kind);
+  assert(isKnown, `no kind of thing has the mark "${mark.kind}": write it as the "mark" of its row (thing-kinds.mjs), or, for a mark that is no thing, in LANDINGS (refusals.mjs)`);
+  return mark;
+}
 
 /**
  * The marks of the page as the checks judge them, as `labelPlaceAmong` (strokes.mjs) takes them: one for each box a mark is
@@ -79,7 +95,7 @@ function missingSentence({ says, sources }) {
 
 // The name of a fence too: a drawing of a text makes room for each (fence-names.mjs), and this is what says so if one day it does not.
 function wordsWiderThanTheirRoom({ marks }) {
-  return ofKind(marks, 'card', 'fence').flatMap((mark) => mark.words.filter(({ width, room }) => Math.round(width) > room)
+  return marks.flatMap((mark) => (mark.words ?? []).filter(({ width, room }) => Math.round(width) > room)
     .map(({ text, width, room }) => ({ problem: `${mark.kind} "${mark.name}": "${text}" is ${Math.round(width)} px wide, the ${mark.kind} leaves ${room} px`, marks: [mark] })));
 }
 
@@ -89,19 +105,17 @@ function segmentsNotSeen({ marks }) {
     .map((mark) => ({ problem: `segment "${mark.name}" is ${mark.boxes[0].width} by ${mark.boxes[0].height} px: nothing of it is seen`, marks: [mark] }));
 }
 
-// What a hand places, each with a box of its own: no two may stand one over the other, whatever they are.
-const THING_KINDS = ['card', 'segment', 'slot', 'person', 'claude', 'text', 'dot', 'bullseye'];
 const pairSaid = (mark, other) => (kindSaid(mark) === kindSaid(other) ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
 
-// A text no thing of a text owns is a script's word: left out.
+// No two filled things may stand one over the other, whatever they are. A text no thing of a text owns is a script's word: left out.
 function overlappingThings({ marks }) {
-  const things = ofKind(marks, ...THING_KINDS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
+  const things = ofKind(marks, ...FILLED_MARKS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
   return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => overlapSeen(thing, other))
     .map((other) => ({ problem: `${pairSaid(thing, other)} overlap`, marks: [thing, other] })));
 }
 
-// What is drawn filled or written, which a bar may not cover and no bar may be covered by.
-const SOLID_KINDS = ['bar', ...THING_KINDS, 'fence'];
+// What a bar may not cover and no bar may be covered by.
+const SOLID_KINDS = ['bar', ...FILLED_MARKS, ...BORDER_MARKS];
 
 function overlappingBars({ marks }) {
   const solid = ofKind(marks, ...SOLID_KINDS);
@@ -127,10 +141,10 @@ function lifelinesOverWords({ marks }) {
     .map((word) => ({ problem: `lifeline "${lifeline.name}" passes over text "${word.name}"`, marks: [lifeline, word] })));
 }
 
-function cardsCrossingFences({ marks }) {
-  return ofKind(marks, 'card', 'segment').flatMap((card) => ofKind(marks, 'fence')
-    .filter((fence) => boxesMeet(card, fence, crossesBorder))
-    .map((fence) => ({ problem: `${card.kind} "${card.name}" crosses the border of fence "${fence.name}"`, marks: [card, fence] })));
+function thingsCrossingFences({ marks }) {
+  return ofKind(marks, ...MARKS_KEPT_OFF_BORDERS).flatMap((mark) => ofKind(marks, 'fence')
+    .filter((fence) => boxesMeet(mark, fence, crossesBorder))
+    .map((fence) => ({ problem: `${kindSaid(mark)} "${mark.name}" crosses the border of fence "${fence.name}"`, marks: [mark, fence] })));
 }
 
 function arrowsPointingAtNothing({ marks }) {
@@ -180,8 +194,8 @@ const OVERS = {
 // The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
 // each thing drawn filled or written is a thing.
 const OVER_OF_DRAWN = {
-  card: 'thing', segment: 'thing', slot: 'thing', person: 'thing', claude: 'thing', text: 'thing', start: 'thing', end: 'thing',
-  fence: 'border', label: 'label', 'fence name': 'fence name',
+  ...Object.fromEntries(Object.entries(THING_KINDS).map(([kind, { isFilled }]) => [kind, isFilled ? 'thing' : 'border'])),
+  label: 'label', 'fence name': 'fence name',
 };
 // A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
 const overKind = ({ kind }) => {
@@ -279,7 +293,7 @@ const CHECKS = [
   [outsideTheirRoom, ['said']],
   [tracesOverWords, ['placed']],
   [lifelinesOverWords, ['said', 'placed']],
-  [cardsCrossingFences, ['placed']],
+  [thingsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
   [arrowsOverThings, ['said', 'placed']],
   [coveredTitles, ['placed']],

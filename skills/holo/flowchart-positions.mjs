@@ -13,8 +13,9 @@
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendFootprint } from './layout.mjs';
 import { isOverThing } from './refusals.mjs';
+import { THING_KINDS } from './thing-kinds.mjs';
 
-const BOXED = new Set(['card', 'segment', 'slot', 'fence', 'person', 'claude', 'text', 'start', 'end']);
+const BOXED = new Set(Object.keys(THING_KINDS));
 
 /**
  * The positions of a drawing, in the form `readPositionLines` gives them: the box of every thing of a flowchart block (as

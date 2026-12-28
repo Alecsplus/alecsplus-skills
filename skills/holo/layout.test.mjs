@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { footprint, outlineAt, placeThings } from './layout.mjs';
+import { THING_KINDS } from './thing-kinds.mjs';
 
 const placedAlong = (header, ...block) => placeThings(readHoloText(['```mermaid', header, ...block, '```'].join('\n')).blocks[0].diagram);
 const place = (...block) => placedAlong('flowchart TB', ...block).boxes;
@@ -39,6 +40,25 @@ test('a thing tied to the column stands beside it at its height: a person and wh
   assert.ok(note.x > b.x + b.width);
   assert.equal(ask.y, b.y);
   assert.ok(ask.x + ask.width < b.x);
+});
+
+test('it is the row of its kind that stands a thing beside the column, and what goes to it on that side: a slot that says so does, a person that does not heads the column', () => {
+  const block = (kind) => [`one["one"]:::${THING_KINDS[kind].className}`, 'A["MySQL row"]', 'B["Mongo document"]', 'asks["a question"]', 'one --> A', 'A --> B', 'asks --> one'];
+  const placedWith = (kind, isBesideColumn) => {
+    const row = THING_KINDS[kind];
+    const said = row.isBesideColumn;
+    row.isBesideColumn = isBesideColumn;
+    try {
+      return place(...block(kind));
+    } finally {
+      row.isBesideColumn = said;
+    }
+  };
+  for (const [kind, isBesideColumn] of [['slot', true], ['person', false]]) {
+    const [one, a, asks] = ['one', 'A', 'asks'].map((name) => placedWith(kind, isBesideColumn).get(name));
+    const isOnTheLeft = (box) => box.x + box.width < a.x;
+    assert.deepEqual([middle(one) === middle(a), isOnTheLeft(one), isOnTheLeft(asks)], [!isBesideColumn, isBesideColumn, isBesideColumn], kind);
+  }
 });
 
 test('a thing tied to nothing stands beside the last column thing declared before it; one declared before the column stands above it', () => {

@@ -3,31 +3,20 @@
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertDrawable, clashesOf, crossingsOf, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import {
+  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
+  blockTitleRoom, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, legendRowHeight, measure, personCaptionAt, personParts,
+} from './sizes.mjs';
+import { CARD_COLOR } from './thing-kinds.mjs';
 
-const CHARACTER_WIDTH = 0.55;
-const LINE_HEIGHT = 1.25;
-const CORNER_INSET = 12;
-const CORNER_SIZE = 13;
-const FIGURE = { head: 16, arms: 22, armsFrom: -4, armsTo: 20, hips: 34, feet: 46 };
-const BURST = { rays: 12, outer: 26, inner: 7, shortBy: 6, color: '#d97757' };
+export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts } from './sizes.mjs';
+export { CARD_COLOR };
+
 const DASHED_GRAY = '#9a9a9a';
-const DOT_RADIUS = 7;
-const RING_RADIUS = 11;
-/** How wide and tall `page.dot` and `page.bullseye` draw their mark: known before drawing it. */
-export const DOT_SIZE = 2 * DOT_RADIUS;
-export const BULLSEYE_SIZE = 2 * RING_RADIUS;
-const CAPTION_SIZE = 15;
-const SLOT_SIZE = 14;
-/** Titles are written larger than the words of a card (18), the title of a block the largest. */
-const FENCE_LABEL_SIZE = 20;
-const BLOCK_TITLE_SIZE = 24;
-const BLOCK_TITLE_GAP = 10;
-/** The colour of a card, and of a bar of a chart, when the drawing does not choose one. */
-export const CARD_COLOR = '#2b3340';
 /**
  * The colour of an arrow and that of its label, when the drawing does not choose one for both, and the size of that label: greyer than
  * the words of a card, to be told from them, and lighter than `DASHED_GRAY`, to be read inside a grey fence too.
@@ -50,78 +39,6 @@ function lightTint(color) {
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
-/** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
-export function measure(text, size) {
-  const lines = text.split('\n');
-  const longest = Math.max(...lines.map((line) => line.length));
-  return { width: CHARACTER_WIDTH * size * longest, height: LINE_HEIGHT * size * lines.length };
-}
-
-/**
- * How tall `page.card` draws a card with this text, corner word, size and shape (a key of `CARD_SHAPES`), known before drawing it: as its words
- * need, or as its shape asks at that `width` when it is taller; with no `width`, the narrowest that holds the words.
- */
-export function cardHeight(content, { corner, size = 18, shape = 'plain', width = 0 } = {}) {
-  const { around, heightFor = () => 0 } = CARD_SHAPES[shape];
-  const cornerHeight = corner ? measure(corner, CORNER_SIZE).height : 0;
-  return Math.max(around(measure(content, size)).height, heightFor(width)) + cornerHeight;
-}
-
-/** The narrowest card of that shape that holds its text and its corner word, in whole pixels. */
-export function cardWidth(content, { corner, size = 18, shape = 'plain' } = {}) {
-  const forText = CARD_SHAPES[shape].around(measure(content, size)).width;
-  return corner ? Math.max(forText, Math.ceil(measure(corner, CORNER_SIZE).width) + PADDING + CORNER_INSET) : forText;
-}
-
-/** The smallest dashed box `page.slot` needs for its words, padded as a card. */
-export function slotSize(content) {
-  const { width, height } = measure(content, SLOT_SIZE);
-  return { width: Math.ceil(width) + 2 * PADDING, height: Math.ceil(height) + 2 * PADDING };
-}
-
-const fenceLabelAt = (x, y) => [x + 14, y + 10];
-
-/** Where `page.fence` writes its label, as a box relative to the fence's top left corner. */
-export function fenceLabelBox(label) {
-  const [x, y] = fenceLabelAt(0, 0);
-  return { x, y, ...measure(label, FENCE_LABEL_SIZE) };
-}
-
-/** The room `page.blockTitle` takes above a block for its `title`: as tall as its words, and the gap below them. */
-export const blockTitleRoom = (title) => measure(title, BLOCK_TITLE_SIZE).height + BLOCK_TITLE_GAP;
-
-/** The box of the room `page.blockTitle` takes for its `title` above a block whose top left corner is (x, y). */
-export const blockTitleBox = (title, x, y) => ({ x, y: y - blockTitleRoom(title), width: measure(title, BLOCK_TITLE_SIZE).width, height: blockTitleRoom(title) });
-
-const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
-const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
-
-/** Where `page.person(x, y, caption)` draws, as boxes relative to (x, y): its figure, then its caption if it has one. */
-export function personParts(caption) {
-  const { head, armsFrom, armsTo, feet } = FIGURE;
-  const figure = { x: armsFrom, y: 0, width: armsTo - armsFrom, height: feet };
-  if (!caption) return [figure];
-  const [left, top] = personCaptionAt(0, 0, caption);
-  return [figure, { x: left, y: top, ...measure(caption, CAPTION_SIZE) }];
-}
-
-/** Where `page.claude(x, y, caption)` draws, as boxes relative to (x, y): its burst, then its caption. */
-export function claudeParts(caption) {
-  const { outer } = BURST;
-  const [right, top] = claudeCaptionEnd(0, 0);
-  const words = measure(caption, CAPTION_SIZE);
-  return [{ x: -outer, y: -outer, width: 2 * outer, height: 2 * outer }, { x: right - words.width, y: top, ...words }];
-}
-
-const legendRowHeight = (sample) => (sample === 'person' ? FIGURE.feet : 26);
-
-/** The width and height `page.legend` takes for these items. */
-export function legendSize(items) {
-  const width = 76 + Math.max(...items.map(({ text: label }) => measure(label, 16).width));
-  const height = items.reduce((total, { sample }) => total + legendRowHeight(sample) + 12, 0) - 12;
-  return { width, height };
-}
-
 /** What a saved drawing prints, for Claude to hand over word for word: the sentence it says, then each source, a line each. */
 export function spokenSentence({ says, sources }) {
   return [`says: ${says}`, ...sources.map((source) => `source: ${source}`)].join('\n').concat('\n');
@@ -137,6 +54,7 @@ export function spokenSentence({ says, sources }) {
 export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
   const elements = [];
   const marks = [];
+  const keep = (mark) => marks.push(knownMark(mark));
   let counter = 0;
 
   function add(type, x, y, width, height, fields) {
@@ -167,7 +85,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   function text(x, y, content, { width, height, ...options } = {}) {
     const element = unmarkedText(x, y, content, options);
     const box = { ...boxOf(element), width: width ?? element.width, height: height ?? element.height };
-    marks.push({ kind: 'text', name: content, boxes: [box], thing: options.thing, room: options.room });
+    keep({ kind: 'text', name: content, boxes: [box], thing: options.thing, room: options.room });
     return element;
   }
 
@@ -184,7 +102,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it keeps one (`figureCaption`). */
   function markFigure(kind, caption, figure, captionBox, thing) {
-    marks.push({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
+    keep({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
   }
 
   /** A line through `points` (from the top left corner of the box that holds them), as one element: its first point is where it starts. */
@@ -216,7 +134,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
-    marks.push({
+    keep({
       kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
       words: [
         { text: content, width: words.width, room: room.width },
@@ -231,13 +149,13 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
     const nameBox = boxOf(written);
-    marks.push({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox, words: [{ text: label, width: nameBox.width, room: x + width - nameBox.x }], thing });
+    keep({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox, words: [{ text: label, width: nameBox.width, room: x + width - nameBox.x }], thing });
   }
 
   /** A segment, a stretch of a bar: a filled rectangle with no words, which only a drawing made from a text has, so its name is that of its `thing`. */
   function segment(x, y, width, height, { color = CARD_COLOR, opacity = 100, thing }) {
     add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    marks.push({ kind: 'segment', name: thing.name, boxes: [{ x, y, width, height }], thing });
+    keep({ kind: 'segment', name: thing.name, boxes: [{ x, y, width, height }], thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -246,7 +164,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     });
     const { height: textHeight } = measure(content, SLOT_SIZE);
     unmarkedText(x + width / 2, y + (height - textHeight) / 2, content, { size: SLOT_SIZE, color: DASHED_GRAY, align: 'center' });
-    marks.push({ kind: 'slot', name: content, boxes: [{ x, y, width, height }], thing });
+    keep({ kind: 'slot', name: content, boxes: [{ x, y, width, height }], thing });
   }
 
   function unmarkedLine(from, to, { color = '#6f6f6f', width = 3, opacity = 100, roughness = 0, style = 'solid' } = {}) {
@@ -258,7 +176,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   function line(from, to, options) {
     const element = unmarkedLine(from, to, options);
-    marks.push({ kind: 'line', from, to });
+    keep({ kind: 'line', from, to });
     return element;
   }
 
@@ -268,7 +186,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function bar(x, y, width, height, { color = CARD_COLOR, name, room } = {}) {
     if (height > 0) add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-    marks.push({ kind: 'bar', name, boxes: [{ x, y, width, height }], room });
+    keep({ kind: 'bar', name, boxes: [{ x, y, width, height }], room });
   }
 
   /**
@@ -277,7 +195,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function trace(points, { color = ARROW_COLOR, width = 3, name, placed } = {}) {
     path(0, 0, points, { strokeColor: color, strokeWidth: width, roughness: 1 });
-    marks.push({ kind: 'trace', name, line: points, placed });
+    keep({ kind: 'trace', name, line: points, placed });
   }
 
   /**
@@ -286,7 +204,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function lifeline(x, top, bottom, { color = DASHED_GRAY, name, placed } = {}) {
     unmarkedLine([x, top], [x, bottom], { color, width: 2, style: 'dashed' });
-    marks.push({ kind: 'lifeline', name, boxes: [{ x, y: top, width: 0, height: bottom - top }], placed });
+    keep({ kind: 'lifeline', name, boxes: [{ x, y: top, width: 0, height: bottom - top }], placed });
   }
 
   // The box of a circle of `radius` centred on (x, y).
@@ -304,7 +222,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    * `dot`, which an arrow lands on). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
    */
   function dot(x, y, { color = ARROW_COLOR, name, thing } = {}) {
-    marks.push({ kind: 'dot', name, boxes: [drawDot(x, y, color)], thing });
+    keep({ kind: 'dot', name, boxes: [drawDot(x, y, color)], thing });
   }
 
   /**
@@ -315,7 +233,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     const box = circleBox(x, y, RING_RADIUS);
     add('ellipse', box.x, box.y, box.width, box.height, { strokeColor: color, strokeWidth: 2, roughness: 1 });
     drawDot(x, y, color);
-    marks.push({ kind: 'bullseye', name, boxes: [box], thing });
+    keep({ kind: 'bullseye', name, boxes: [box], thing });
   }
 
   /**
@@ -404,7 +322,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     }
     const labelBox = label ? labelPlace(path, label, passing) : undefined;
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
-    marks.push({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });
+    keep({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });
   }
 
   function legend(x, y, items) {
@@ -431,7 +349,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
    */
   function blockTitle(x, y, title, { placed } = {}) {
     const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
-    marks.push({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
+    keep({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
     return written;
   }
 

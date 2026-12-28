@@ -17,11 +17,10 @@
 // (detours.mjs), and draw.mjs says by name the ones no detour clears, for Claude to retouch with --move or --bend.
 import { DIRECTIONS, DOWN } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
-import {
-  ARROW_LABEL_SIZE, BULLSEYE_SIZE, DOT_SIZE, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts, slotSize,
-} from './holo.mjs';
+import { ARROW_LABEL_SIZE, fenceLabelBox, legendSize, measure } from './holo.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
+import { kindNamed } from './thing-kinds.mjs';
 
 /** The room the first drawing leaves, which a drawing made again keeps for what it adds. */
 export const ORIGIN = 20;
@@ -51,40 +50,20 @@ function boundsOn(axes, boxes) {
 export const bounds = (boxes) => boundsOn(PAGE_AXES, boxes);
 const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
 
-const single = (width, height) => ({ width, height, parts: [{ x: 0, y: 0, width, height }], at: [0, 0] });
-function fromParts(parts) {
-  const { x, y, width, height } = bounds(parts);
-  return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
-}
-// A segment has no words to take its size from: a first drawing makes it thin, for the command to give it its size.
-const SEGMENT_SIZE = { width: 60, height: 14 };
-const FIGURE_PARTS = { person: personParts, claude: claudeParts };
-const FOOTPRINTS = {
-  card: ({ text, corner, shape }, leastWidth) => {
-    const width = Math.max(leastWidth, cardWidth(text, { corner, shape }));
-    return single(width, cardHeight(text, { corner, shape, width }));
-  },
-  segment: () => single(SEGMENT_SIZE.width, SEGMENT_SIZE.height),
-  slot: ({ text }) => { const { width, height } = slotSize(text); return single(width, height); },
-  text: ({ text, style }) => { const { width, height } = measure(text, style.fontSize ?? 18); return single(width, height); },
-  person: ({ text }) => fromParts(FIGURE_PARTS.person(text)),
-  claude: ({ text }) => fromParts(FIGURE_PARTS.claude(text)),
-  start: () => single(DOT_SIZE, DOT_SIZE),
-  end: () => single(BULLSEYE_SIZE, BULLSEYE_SIZE),
-};
-
 /**
  * The room a thing that is not a fence takes: its width and height, the parts an arrow lands on (relative to its
  * top left corner), and `at`, where the page's call puts it (for a person and Claude, the figure, not the corner).
  * A card is at least `leastWidth` wide; the other kinds take no width.
  */
 export function footprint(thing, leastWidth = 0) {
-  return FOOTPRINTS[thing.kind](thing, leastWidth);
+  const parts = kindNamed(thing.kind).parts(thing, leastWidth);
+  const { x, y, width, height } = bounds(parts);
+  return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
 }
 
 /** The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. */
 export function partsAt(thing, box) {
-  return thing.kind in FIGURE_PARTS ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
+  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
 }
 
 
@@ -187,9 +166,12 @@ const fenceRoom = (fence, direction) => ({
   least: direction.frameSize({ width: labelRoom(fence), height: 0 }),
 });
 
-/** The first chain of the arrows: from the first that starts or ends on a thing that is not a person, the longest of the shortest roads. */
+/** Whether a thing stands beside the column of the arrows, never in it, as its kind says. */
+const isBesideColumn = (thing) => kindNamed(thing.kind).isBesideColumn;
+
+/** The first chain of the arrows: from the first that starts or ends on a thing that can stand in the column, the longest of the shortest roads. */
 function chainOf(links, context) {
-  const walks = (name) => context.byName.get(name).kind !== 'person';
+  const walks = (name) => !isBesideColumn(context.byName.get(name));
   const start = links.map(({ from, to }) => [from, to].find(walks)).find(Boolean);
   const distance = new Map(start === undefined ? [] : [[start, 0]]);
   const previous = new Map();
@@ -299,11 +281,11 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround, direction },
     return side.container === null ? anchor : Math.min(Math.max(anchor, range[0]), range.at(-1));
   };
   return sides.map((side) => {
-    const toPerson = side.crossing.some(({ other, outward }) => outward && context.byName.get(other).kind === 'person');
+    const toBesideColumn = side.crossing.some(({ other, outward }) => outward && isBesideColumn(context.byName.get(other)));
     return {
       ...side,
       anchor: withinContainer(side, anchors.get(side) ?? declaredBefore(side)),
-      side: side.thing.kind === 'person' || toPerson ? 'acrossStart' : 'acrossEnd',
+      side: isBesideColumn(side.thing) || toBesideColumn ? 'acrossStart' : 'acrossEnd',
       gap: sideGap(side.crossing, direction),
       labelsAlong: side.crossing.filter(({ label }) => label)
         .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),

@@ -22,8 +22,13 @@ import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
+import { THING_KINDS } from './thing-kinds.mjs';
 
-const KINDS = { slot: 'slot', persona: 'person', claude: 'claude', text: 'text', legend: 'legend' };
+// The kind each class of holo gives a thing.
+const KINDS = {
+  ...Object.fromEntries(Object.entries(THING_KINDS).filter(([, { className }]) => className !== null).map(([kind, { className }]) => [className, kind])),
+  legend: 'legend',
+};
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups

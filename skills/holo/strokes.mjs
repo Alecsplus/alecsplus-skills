@@ -1,5 +1,6 @@
 import { convexMeet } from './convex.mjs';
 import { fencesAround } from './fences.mjs';
+import { FILLED_KINDS } from './thing-kinds.mjs';
 
 // What an arrow passes over on the page, judged on the line the page draws for it (drawn-line.mjs): one judgment of
 // what an arrow of a text may not pass over for the place chosen for a thing (place-again.mjs), the drawing refused
@@ -72,17 +73,13 @@ export const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer
 /** Whether `box` stands across the border of the box `fence`: on part of it and not wholly inside it. */
 export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(fence, box);
 
-// The kinds of thing an arrow of a holo text must not pass over: what is drawn filled or written. A fence holds things,
-// so it is none: a label keeps clear of its border only.
-const OBSTACLE_KINDS = new Set(['card', 'segment', 'slot', 'person', 'claude', 'text', 'start', 'end']);
-
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
 
-// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `OBSTACLE_KINDS`, then
+// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `FILLED_KINDS`, then
 // `labels`, then the name of each fence of `things` that gives the box it is written in (`nameBox`), as
 // `{ kind: 'fence name', name, box }` with the name of its fence.
 const writtenAmong = (things, labels) => [
-  ...things.filter(({ kind }) => OBSTACLE_KINDS.has(kind)),
+  ...things.filter(({ kind }) => FILLED_KINDS.has(kind)),
   ...labels,
   ...fencesAmong(things).filter(({ nameBox }) => nameBox !== undefined).map((fence) => ({ ...fence, kind: 'fence name', box: fence.nameBox })),
 ];
@@ -147,7 +144,7 @@ export function crossingsAmong(things, arrows) {
   const lines = arrows.flatMap((arrow) => {
     const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => holder === arrow.from || holder === arrow.to);
     const passesOver = passingOver(arrow.line);
-    const excused = (over) => OBSTACLE_KINDS.has(over.kind) && joinsThing(over.name);
+    const excused = (over) => FILLED_KINDS.has(over.kind) && joinsThing(over.name);
     return obstacles.filter((over) => !excused(over) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
   });
   const fences = fencesAmong(things);
