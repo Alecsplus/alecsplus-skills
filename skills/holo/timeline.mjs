@@ -16,7 +16,9 @@
 // (`wider:` the moment, with its width); a section whose name no longer fits widens on the right, `wider:` too, and the moments after
 // it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`.
 // Where a moment changed section, or a section is new between two, and a fence would then stand over a moment not its own or over
-// another fence, the moments after the end of the section move away as far as a first drawing puts them, each said `moved:`. What a
+// another fence, the moments after the end of the section move away as far as a first drawing puts them, each said `moved:`; so do the
+// ones after a moment that comes so near one on another row that the line would pass over the words of one, as far as it needs to pass
+// under them (timeline-line.mjs). What a
 // --move spoils the page refuses (refusals.mjs): the line over a word, a card over another or across a fence, a card in a fence that
 // is not its section's.
 
