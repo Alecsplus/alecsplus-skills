@@ -1,5 +1,5 @@
 // What the tests of the timeline share: the holo text they draw, the middle of a thing drawn, the timelines from a seed, what a drawing made
-// again says wrong and the check of the moments that change section.
+// again says wrong and the checks of the moments that keep their section and of the ones that change it.
 import assert from 'node:assert/strict';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 
@@ -7,35 +7,71 @@ import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 export const textOf = (...blocks) => ['Says: the plugin went out in two months', '', 'Sources:', '- .claude-plugin/plugin.json:3', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 export const centre = ({ x, width }) => x + width / 2;
 
-export const SECTION_NAMES = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
-export const EVENTS = ['x', 'one event', 'an event said in many more words'];
+const SECTION_NAMES = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
+const EVENTS = ['x', 'one event', 'an event said in many more words'];
 
 /** What takes one of a list, always the same ones from the same `seed`. */
-export function pickingFrom(seed) {
+function pickingFrom(seed) {
   let state = seed * 7919;
   const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
   return (list) => list[Math.floor(random() * list.length)];
 }
 
 /** The sections of a timeline, two to four of one to three moments, as `pick` takes them: each `{ name, held }`, its moments `{ name, event }`. */
-export const generatedSections = (pick) => Array.from({ length: pick([2, 3, 4]) }, (_, index) => ({
+const generatedSections = (pick) => Array.from({ length: pick([2, 3, 4]) }, (_, index) => ({
   name: `${pick(SECTION_NAMES)} ${index}`, held: Array.from({ length: pick([1, 2, 3]) }, (__, at) => ({ name: `m${index}${at}`, event: pick(EVENTS) })),
 }));
 
 /** The holo text of the timeline of `sections`; one with no moment left is not written. */
-export const textOfSections = (sections) => textOf(['timeline', ...sections.filter(({ held }) => held.length > 0)
+const textOfSections = (sections) => textOf(['timeline', ...sections.filter(({ held }) => held.length > 0)
   .flatMap(({ name, held }) => [`section ${name}`, ...held.map((moment) => `${moment.name} : ${moment.event}`)])]);
 
 /**
  * What a drawing made again from the positions `saved` says wrong of the moments that stand elsewhere: one said neither moved nor by a
  * `wider:` of the drawing, one said moved that stays. The `wider:` of the section `born` now, that the drawing before had not, says nothing of them.
  */
-export function saidWrong(saved, { positions, saying }, born) {
+function saidWrong(saved, { positions, saying }, born) {
   const elsewhere = positions.filter((line) => Math.abs(centre(line) - centre(placeOf({ positions: saved }, line.name))) > 1e-6).map(({ name }) => name);
   const moved = saying.filter((line) => line.startsWith('moved: ')).map((line) => line.slice('moved: '.length).split(',')[0]);
   const grew = saying.some((line) => line.startsWith('wider: ') && !line.startsWith(`wider: ${born},`));
   return [...elsewhere.filter((name) => !grew && !moved.includes(name)).map((name) => `${name} moved, not said`),
     ...moved.filter((name) => !elsewhere.includes(name)).map((name) => `${name} said moved, stays`)];
+}
+
+// A timeline from a seed; `changed`, the same with the name of one section and the event of one moment written anew, and `shorter`, the
+// same with one moment taken away from a section that has more.
+function generatedTimelines(seed) {
+  const pick = pickingFrom(seed);
+  const sections = generatedSections(pick);
+  const [renamed, told] = [pick(sections), pick(sections)];
+  const changed = sections.map((section, index) => ({
+    name: section === renamed ? `${pick(SECTION_NAMES)} ${index}` : section.name,
+    held: section === told ? [...section.held.slice(0, -1), { ...section.held.at(-1), event: pick(EVENTS) }] : section.held,
+  }));
+  const removed = pick(sections.filter(({ held }) => held.length > 1).flatMap(({ held }) => held));
+  const shorter = sections.map(({ name, held }) => ({ name, held: held.filter((moment) => moment !== removed) }));
+  return { text: textOfSections(sections), changed: textOfSections(changed), shorter: textOfSections(shorter) };
+}
+
+export const KEPT_SECTIONS_TITLE = 'timelines generated from a seed, drawn again as they were, with the name of a section and an event written anew, or with a moment taken away, are never refused, from the positions saved now, from those a --move left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew, and drawn again nothing moves';
+
+/** What `KEPT_SECTIONS_TITLE` says, of the timelines of the seeds `firstSeed` to `lastSeed`. */
+export function assertKeptSectionsInSeeds(firstSeed, lastSeed) {
+  const wrong = [];
+  for (let seed = firstSeed; seed <= lastSeed; seed += 1) {
+    const { text, changed, shorter } = generatedTimelines(seed);
+    const { positions } = drawn(text);
+    const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
+    for (const written of [text, changed, shorter]) {
+      for (const saved of [positions, nearer, positions.map(({ fenceLeft, fenceRight, ...line }) => line)]) {
+        const again = drawn(written, saved);
+        const still = drawn(written, again.positions);
+        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
+        wrong.push(...saidWrong(saved, again).map((problem) => `seed ${seed}: ${problem}`));
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
 }
 
 const BORN = 'born now';
