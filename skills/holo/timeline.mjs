@@ -18,9 +18,10 @@
 // over another or across a fence, a card in a fence that is not its section's.
 
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
-import { CARD_COLOR, cardHeight, cardWidth, fenceLabelBox, measure } from './holo.mjs';
+import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
-import { FENCE_SIDE, fenceBeside, nameRoom, naturalLefts, roomOf } from './timeline-room.mjs';
+import { fenceBeside, fenceOf } from './timeline-fences.mjs';
+import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
 const SIZES = { title: 18, moment: 16, event: 16 };
@@ -30,8 +31,7 @@ const TITLE_GAP = 20;
 const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
-const FENCE_TOP_GAP = 12;
-const FENCE_BOTTOM = 16;
+
 const LINE_BEFORE = 24;
 const LINE_AFTER = 40;
 const FENCE_COLOR = '#1f4e8c';
@@ -48,13 +48,6 @@ function sizeOf({ text, events }) {
   return { width, height: cards.at(-1).top + cards.at(-1).height, wordsWidth: words.width, wordsHeight: words.height, dotAt, cards };
 }
 
-/** The fence round the columns `held` (each `{ x, y, width, height }`) of the section `{ name, text }`, wide enough for its words. */
-function fenceOf({ name, text }, held) {
-  const { y, height } = fenceLabelBox(text);
-  const around = bounds(held);
-  const top = around.y - (y + height + FENCE_TOP_GAP);
-  return { name, text, x: around.x - FENCE_SIDE, y: top, width: Math.max(around.width + 2 * FENCE_SIDE, nameRoom(text)), height: around.y + around.height + FENCE_BOTTOM - top };
-}
 
 /**
  * The block laid out from the `columns` (`{ moment, x, y, placed, ... }` and its size, where each stands): `{ columns, fences, line, title, box }`:

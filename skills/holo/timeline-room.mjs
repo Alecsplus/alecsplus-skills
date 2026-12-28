@@ -1,20 +1,13 @@
 // Where the moments of a timeline stand across, as columns.mjs asks it of a kind of columns: `naturalLefts`, where the text alone
 // puts them, and `roomOf`, how near they may stand drawn again, now that their words, or the names of their sections, grew.
 //
-// A section takes the room of its moments, or of its name when that is wider: its fence then goes past them on the right, and the
-// moments after it stand clear of the fence. Each moment of a section saves how far the fence goes on its two sides (`fenceLeft`,
-// `fenceRight`), so the drawing after knows where the fence stood, whichever moments the text still has.
+// A section takes the room of its fence (timeline-fences.mjs), and the moments after it stand clear of the fence.
 
 import { SAME, isNew } from './columns.mjs';
-import { fenceLabelBox } from './holo.mjs';
+import { FENCE_SIDE, fenceBefore, nameRoom } from './timeline-fences.mjs';
 
 const COLUMN_GAP = 24;
 const SECTION_GAP = 36;
-/** How far the side of the fence of a section stands from the moments it holds. */
-export const FENCE_SIDE = 18;
-
-/** The room a fence needs for its name: how far its left edge is from its right edge at least. */
-export const nameRoom = (text) => { const { x, width } = fenceLabelBox(text); return x + width + x; };
 
 /** The runs of moments of one section, each `[from, to)` by index, in the order of the text. */
 const runsOf = (moments) => moments.reduce((runs, { section }, index) => (index > 0 && moments[index - 1].section === section
@@ -49,19 +42,6 @@ function spanOf(widths, gaps) {
   return Math.max(...sides) - Math.min(...sides);
 }
 
-/** What the line of a moment that takes `box` saves of the `fence` of its section: how far it goes on the two sides of the box; nothing with no fence. */
-export const fenceBeside = (box, fence) => (fence === undefined ? {}
-  : { fenceLeft: box.x - fence.x, fenceRight: fence.x + fence.width - (box.x + box.width) });
-
-/**
- * The fence of a section in the drawing before, from the boxes saved of the moments it still holds: how wide it was, and how far `past`
- * them it went for its name or for a moment taken away since. A drawing that saved no fence had smaller names: it counts as wide as its moments.
- */
-function fenceBefore(boxes) {
-  const left = Math.min(...boxes.map(({ x, fenceLeft = FENCE_SIDE }) => x - fenceLeft));
-  const right = Math.max(...boxes.map(({ x, width, fenceRight = FENCE_SIDE }) => x + width + fenceRight));
-  return { width: right - left, past: right - FENCE_SIDE - Math.max(...boxes.map(({ x, width }) => x + width)) };
-}
 
 /**
  * What the name of a section, that asks its fence to be `asks` wide, takes past the moments it holds, the `columns` `[from, to)`: how much
