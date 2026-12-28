@@ -155,7 +155,7 @@ function arrowsPointingAtNothing({ marks }) {
 }
 
 const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
-// The marks of the two things an arrow of a text joins, whose hands a refusal for the arrow names.
+// The marks of the two things an arrow of a text joins, whose --move a refusal for the arrow names.
 const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,

@@ -14,7 +14,7 @@ import { moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
 
 const BLOCK_GAP = 40; // between a block and the one below it
-const NO_HANDS = { moves: [], bends: [] };
+const NOTHING_GIVEN = { moves: [], bends: [] };
 
 /** The box `box` a placed block takes on the page with the room of its title above it. */
 const roomOf = (box, { titleRoom }) => ({ ...box, y: box.y - titleRoom, height: box.height + titleRoom });
@@ -74,10 +74,10 @@ class BoxesSoFar {
   }
 }
 
-/** Whether the command gives a block anything in its `hands`: a thing of it moved, an arrow bent, the block put somewhere. */
+/** Whether the command gives a block anything, in what is `given` to it: a thing of it moved, an arrow bent, the block put somewhere. */
 const isGivenSomething = ({ moves, bends, block }) => moves.length + bends.length > 0 || block !== undefined;
 
-/** The `hands` of a block, `{ moves, bends }`, `by`, `{ x, y }`, further than the command gives them, each move with how it was given (`asGiven`). */
+/** What is given to a block, `{ moves, bends }`, `by`, `{ x, y }`, further than the command gives it, each move with how it was given (`asGiven`). */
 const takenAlong = ({ moves, bends }, by) => ({
   moves: moves.map((move) => ({ ...move, x: move.x + by.x, y: move.y + by.y, asGiven: move })),
   bends: bends.map((bend) => ({ ...bend, points: bend.points.map(([x, y]) => [x + by.x, y + by.y]) })),
@@ -90,37 +90,37 @@ const takenAlong = ({ moves, bends }, by) => ({
  * `standsBy(by)` the block placed as far `by`, `{ x, y }`, with all it holds, what the command places in it too.
  * First those the drawing before had, in the order of the text, where it put them, each as much further on
  * its way (`BoxesSoFar`) as it needs more now than it needed then to clear those before it in the text, as the text alone
- * places them: as much as they grew over it (a hand does not push a block: what it brings over another, the measure of
+ * places them: as much as they grew over it (a --move does not push a block: what it brings over another, the measure of
  * the page refuses; and what stood over another in the drawing before, the measure passed); then those it did not have,
  * each below the lowest. A block a `--move` names stands with the top left corner of its title and its things, where the
  * move says, whichever of these places it would have had.
  */
-function standingBlocks(page, before, hands, newPage) {
+function standingBlocks(page, before, given, newPage) {
   const standing = [];
-  const place = (index, { shift, at, hands: asked = hands[index], ...options }, by = NOWHERE) => page[index].drawer.place(page[index].diagram, {
-    ...options, shift: shift && sum([shift, by]), at: at && sum([at, by]), hands: goesSomewhere(by) ? takenAlong(asked, by) : { moves: asked.moves, bends: asked.bends },
+  const place = (index, { shift, at, given: asked = given[index], ...options }, by = NOWHERE) => page[index].drawer.place(page[index].diagram, {
+    ...options, shift: shift && sum([shift, by]), at: at && sum([at, by]), given: goesSomewhere(by) ? takenAlong(asked, by) : { moves: asked.moves, bends: asked.bends },
     // A block placed as the text alone places it, without what the command gives it, is of a launch that gives something all the same.
-    handsElsewhere: hands.some((each, other) => isGivenSomething(each) && (other !== index || asked !== each)), stood: before?.[index]?.place, newPage,
+    isGivenElsewhere: given.some((each, other) => isGivenSomething(each) && (other !== index || asked !== each)), stood: before?.[index]?.place, newPage,
   });
   const stand = (index, options, { placed = place(index, options), gone = NOWHERE } = {}) => {
     standing.push({ index, placed, gone, standsBy: (by) => (goesSomewhere(by) ? place(index, options, by) : placed) });
   };
   // The place of the block `index` that puts the top left corner of its title and its things (`beneathTitle`, the title's room above it) where its --move says, given the block `byText` as it stands now: how much further from where it stands.
-  const toward = (index, { beneathTitle }) => ({ x: hands[index].block.x - beneathTitle.x, y: hands[index].block.y + page[index].titleRoom - beneathTitle.y });
-  const whole = (index) => (hands[index].block === undefined ? {} : { movedBy: moveSaid(hands[index].block) });
+  const toward = (index, { beneathTitle }) => ({ x: given[index].block.x - beneathTitle.x, y: given[index].block.y + page[index].titleRoom - beneathTitle.y });
+  const whole = (index) => (given[index].block === undefined ? {} : { movedBy: moveSaid(given[index].block) });
   const isKept = (index) => before?.[index] !== undefined;
   const soFar = new BoxesSoFar();
   page.forEach((block, index) => {
     if (isKept(index)) {
       const saved = before[index];
-      const byText = place(index, { before: saved.positions, hands: NO_HANDS });
+      const byText = place(index, { before: saved.positions, given: NOTHING_GIVEN });
       const now = roomOf(beforeRoomOf(byText).box, block);
       // With no box saved, as on a page of one block with no title, the block is taken as grown by nothing.
       const grown = { now, before: saved.place === undefined ? now : roomOf(saved.place, block) };
       const push = soFar.pushOn(grown);
       soFar.stand(grown, push);
-      const [shift, gone] = hands[index].block === undefined ? [push, push] : [toward(index, byText), NOWHERE];
-      const asByText = !isGivenSomething(hands[index]) && !goesSomewhere(shift);
+      const [shift, gone] = given[index].block === undefined ? [push, push] : [toward(index, byText), NOWHERE];
+      const asByText = !isGivenSomething(given[index]) && !goesSomewhere(shift);
       stand(index, { before: saved.positions, shift, ...whole(index) }, { placed: asByText ? byText : undefined, gone });
     }
   });
@@ -129,7 +129,7 @@ function standingBlocks(page, before, hands, newPage) {
       const lowest = Math.max(...standing.map(({ index: other, placed }) => bottomOf(roomOf(placed.box, page[other])) + BLOCK_GAP), ORIGIN);
       const at = { x: ORIGIN, y: lowest + block.titleRoom };
       const anew = before !== undefined;
-      const by = hands[index].block === undefined ? NOWHERE : toward(index, place(index, { at, anew, hands: NO_HANDS, ...whole(index) }));
+      const by = given[index].block === undefined ? NOWHERE : toward(index, place(index, { at, anew, given: NOTHING_GIVEN, ...whole(index) }));
       stand(index, { at: sum([at, by]), anew, ...whole(index) });
     }
   });
@@ -137,17 +137,17 @@ function standingBlocks(page, before, hands, newPage) {
 }
 
 /**
- * The problems of the clashes the command brings, each as the page says it: those the blocks have with its `hands`, before the names of the
+ * The problems of the clashes the command brings, each as the page says it: those the blocks have with what it has `given`, before the names of the
  * fences take room, and not as the text alone places them. What the command places does not push a block: the page refuses it there.
  */
-function clashesBrought(page, before, hands, { newPage, clashesAmong }) {
-  const problemsWith = (given) => {
+function clashesBrought(page, before, given, { newPage, clashesAmong }) {
+  const problemsWith = (asked) => {
     const placed = page.map(() => undefined);
-    standingBlocks(page, before, given, newPage).forEach((standing) => { placed[standing.index] = beforeRoomOf(standing.placed); });
-    return clashesAmong(placed, given).map(({ problem }) => problem);
+    standingBlocks(page, before, asked, newPage).forEach((standing) => { placed[standing.index] = beforeRoomOf(standing.placed); });
+    return clashesAmong(placed, asked).map(({ problem }) => problem);
   };
-  const ofText = problemsWith(page.map(() => NO_HANDS));
-  return problemsWith(hands).filter((problem) => !ofText.includes(problem));
+  const ofText = problemsWith(page.map(() => NOTHING_GIVEN));
+  return problemsWith(given).filter((problem) => !ofText.includes(problem));
 }
 
 /** How far down a block goes to clear the `clashes` it has with others, with the gap between two blocks: `title` is its own. */
@@ -163,29 +163,29 @@ function depthOf(clashes, title) {
 /**
  * Each block of the `page` (as blocks.mjs makes it) placed by its drawer: `{ placed, isMoved }` in the order of the text, `placed` what the drawer gives and `isMoved` whether the block
  * stands elsewhere than the drawing before had it, or than the command put it or what it places in it. `before` is what the drawing before says of each block, undefined at a first
- * drawing; `hands`, what the command gives each; `newPage()` gives a blank page; `clashesAmong(placed, hands)`, what the page refuses of the blocks `placed` (by index, one not placed
+ * drawing; `given`, what the command gives each; `newPage()` gives a blank page; `clashesAmong(placed, given)`, what the page refuses of the blocks `placed` (by index, one not placed
  * yet undefined) because one stands over another, as `clashesOf` (refusals.mjs) gives it.
  * Each stands where `standingBlocks` puts it, but one that the names of the fences of the blocks placed before it, or its own, bring over one of them moves away as much as that room
  * asks, along its way (`BoxesSoFar`), then further down as long as a thing of it stands over a thing of theirs, but for what the command brought there (`clashesBrought`);
  * with all it holds, what the command places too, else it would stand over what came along.
  */
-export function placedBlocks(page, before, hands, { newPage, clashesAmong }) {
+export function placedBlocks(page, before, given, { newPage, clashesAmong }) {
   const blocks = page.map(() => undefined);
   const soFar = new BoxesSoFar();
-  const clashesOfBlock = (index, placed) => clashesAmong(blocks.map((block, other) => (other === index ? placed : block?.placed)), hands)
+  const clashesOfBlock = (index, placed) => clashesAmong(blocks.map((block, other) => (other === index ? placed : block?.placed)), given)
     .filter(({ taken }) => taken.has(page[index].title));
   const cleared = (index, standsBy, by) => {
     const placed = standsBy(by);
     const clashes = clashesOfBlock(index, placed);
-    const brought = clashes.length === 0 ? [] : clashesBrought(page, before, hands, { newPage, clashesAmong });
+    const brought = clashes.length === 0 ? [] : clashesBrought(page, before, given, { newPage, clashesAmong });
     const down = depthOf(clashes.filter(({ problem }) => !brought.includes(problem)), page[index].title);
     return down === 0 ? { placed, by } : cleared(index, standsBy, sum([by, byWholePixels({ x: 0, y: down })]));
   };
-  for (const { index, placed: standing, gone, standsBy } of standingBlocks(page, before, hands, newPage)) {
+  for (const { index, placed: standing, gone, standsBy } of standingBlocks(page, before, given, newPage)) {
     const boxes = { now: roomOf(standing.box, page[index]), before: roomOf(beforeRoomOf(standing).box, page[index]) };
     const { placed, by } = cleared(index, standsBy, byWholePixels(soFar.pushOn(boxes)));
     soFar.stand(boxes, by);
-    const hadPlace = before?.[index] !== undefined || isGivenSomething(hands[index]);
+    const hadPlace = before?.[index] !== undefined || isGivenSomething(given[index]);
     blocks[index] = { placed, isMoved: goesSomewhere(gone) || (hadPlace && goesSomewhere(by)) };
   }
   return blocks;

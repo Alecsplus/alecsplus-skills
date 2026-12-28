@@ -8,8 +8,8 @@
 // (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in
 // later drawings (bends.mjs); then the name of each fence takes the room it needs (fence-names.mjs). Then it is drawn on the
 // page as flowchart-page.mjs says. An arrow passing over a thing is a measure a first drawing does not fail, since Claude looks
-// at it whole and retouches it: a drawing made again fails it only anew, and only when a hand brings it (a --move or a --bend
-// given): what the same drawing made with no hand has too, whether the text brings it (a thing, a line, a word, an arrow) or
+// at it whole and retouches it: a drawing made again fails it only anew, and only when the command brings it (a --move or a --bend
+// given): what the same drawing made with nothing given has too, whether the text brings it (a thing, a line, a word, an arrow) or
 // placing things again puts it, passes, said, and so does what the room for the name of a fence brings.
 
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
@@ -47,7 +47,7 @@ const firstPlaces = (text, at, anew) => ({
 
 /**
  * The arrows of `text` of a first drawing, each one that passes over a thing it does not join turned around it (detours.mjs) where
- * the things stand in `places`, but for those any `--bend` bent (`bentNow`), which the hand places.
+ * the things stand in `places`, but for those any `--bend` bent (`bentNow`), which the command places.
  */
 const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, (arrows) => drawText({ ...text, arrows }, places, newPage).crossings(), bentNow);
 
@@ -58,23 +58,23 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  * `changes` is what the drawing says of where they stand (changes.mjs).
  * `beforeRoom`, `{ text, places }`, is the drawing before the names of the fences took the room they needed once every thing was moved (`roomForNames`), undefined when none did.
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`);
- * `handsElsewhere`, whether a hand of this launch is given to another block of the page, which may spoil what this one kept;
- * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a hand of a thing moved after);
+ * `isGivenElsewhere`, whether this launch gives something to another block of the page, which may spoil what this one kept;
+ * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a --move of a thing moved after);
  */
-function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, handsElsewhere = false } = {}) {
+function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, isGivenElsewhere = false } = {}) {
   const given = new Set(moves.map(({ name }) => name));
   const { places: again, kept, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, given);
-  const { places: asGiven, arrows: moved, byHand } = moves.reduce((placed, move) => {
+  const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
-    return { places: next.places, arrows: next.arrows, byHand: [...placed.byHand, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
-  }, { places: again, arrows: text.arrows, byHand: [] });
+    return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
+  }, { places: again, arrows: text.arrows, byMove: [] });
   const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { given, bentNow });
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byHand),
-    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ...wholeBlock(carried.filter(({ bends }) => bends.length > 0)), ['hand', bentNow]),
-    handed: handsElsewhere || movedBy !== undefined || byHand.some(([, names]) => names.length > 0) || bentNow.length > 0,
+    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byMove),
+    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ...wholeBlock(carried.filter(({ bends }) => bends.length > 0)), ['command', bentNow]),
+    isAnyGiven: isGivenElsewhere || movedBy !== undefined || byMove.some(([, names]) => names.length > 0) || bentNow.length > 0,
     movedBy,
   };
   return {
@@ -87,19 +87,19 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
 }
 
 // Who placed each one: every one is `layout`'s (laid out now: the text's) until a later `[who, ones]` says it was placed by another,
-// the last to say winning; a thing a hand placed has for who the `--move` that placed it.
+// the last to say winning; a thing the command moved has for who the `--move` that placed it.
 const placersOf = (...lists) => new Map(lists.flatMap(([who, ones]) => ones.map((one) => [one, who])));
 
 const bendsOf = (arrow, arrows) => bendSaid(nameOfArrow(arrow, arrows));
 
-// What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `hand`, what the hand gave (the
+// What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `command`, what the command gave (the
 // --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
-// no hand of this drawing placed anything, since what a drawing before kept passed, and the hand is what spoils it; `block`, the --move
+// this drawing is given nothing, since what a drawing before kept passed, and what the command gives is what spoils it; `block`, the --move
 // of the whole block (`movedBy`), which put all it holds; `layout`: nothing, the text places it.
-function fixedIn({ thing, bend, handed, movedBy }) {
-  const say = (says, who, ...args) => (who === 'saved' && handed ? undefined : says[typeof who === 'string' ? who : 'hand']?.(...args));
-  const thingSays = { hand: (name) => moveSaid(thing.get(name)), saved: (name) => `the position of ${name} (--move ${quoted(name)} <x> <y>)`, block: () => movedBy };
-  const bendSays = { hand: bendsOf, saved: bendsOf, block: () => movedBy };
+function fixedIn({ thing, bend, isAnyGiven, movedBy }) {
+  const say = (says, who, ...args) => (who === 'saved' && isAnyGiven ? undefined : says[typeof who === 'string' ? who : 'command']?.(...args));
+  const thingSays = { command: (name) => moveSaid(thing.get(name)), saved: (name) => `the position of ${name} (--move ${quoted(name)} <x> <y>)`, block: () => movedBy };
+  const bendSays = { command: bendsOf, saved: bendsOf, block: () => movedBy };
   return {
     placedIn: (name) => say(thingSays, thing.get(name), name),
     bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
@@ -107,10 +107,10 @@ function fixedIn({ thing, bend, handed, movedBy }) {
 }
 
 /**
- * What the arrows of `read` pass over in the drawing of it with no hand of this launch (no --move, no --bend): where placing
- * things again puts each thing (`placeAgain`), the bends as the drawing before kept them. It is the measure of what the hands have broken.
+ * What the arrows of `read` pass over in the drawing of it with nothing given by this launch (no --move, no --bend): where placing
+ * things again puts each thing (`placeAgain`), the bends as the drawing before kept them. It is the measure of what the command has broken.
  */
-function crossingsWithoutHands(read, before, newPage) {
+function crossingsWithNothingGiven(read, before, newPage) {
   const { text, places } = placesFor(read, before, [], [], newPage);
   return drawText(text, places, newPage).crossings();
 }
@@ -119,11 +119,11 @@ function crossingsWithoutHands(read, before, newPage) {
  * What the arrows passing over things in `crossings` (as `crossingsOf` gives them) the measure of the page lets stand.
  * Claude looks at a first drawing (no `before`) whole, so all it passes over stands, said; a drawing made again from
  * `before` (as `readPositionLines` gives it) keeps what that one passed over, says what passes over anew when the drawing
- * with no hand of this launch has it too (`unhanded`, as `crossingsWithoutHands` gives it) or the one before the names of the
- * fences took their room has it not (`roomless`), and the measure refuses the rest, which a hand brings there now.
+ * with nothing given by this launch has it too (`ungiven`, as `crossingsWithNothingGiven` gives it) or the one before the names of the
+ * fences took their room has it not (`roomless`), and the measure refuses the rest, which the command brings there now.
  */
-const seenOf = (before, crossings, unhanded, roomless) => (before === undefined ? crossings
-  : [...before.crossings, ...crossings.filter((crossing) => unhanded.some(sameCrossing(crossing)) || !roomless.some(sameCrossing(crossing)))]);
+const seenOf = (before, crossings, ungiven, roomless) => (before === undefined ? crossings
+  : [...before.crossings, ...crossings.filter((crossing) => ungiven.some(sameCrossing(crossing)) || !roomless.some(sameCrossing(crossing)))]);
 
 /**
  * Where a flowchart `text` stands on the page, its things where `places` puts them (a Map of boxes by name and the legends):
@@ -149,7 +149,7 @@ function whereItStands(text, places, newPage) {
 function carriedInto(placed, where, at, newPage) {
   const by = Math.ceil(at.x - where.box.x);
   const arrows = placed.text.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by, y]) }));
-  // `bentIn` knows the arrows it was made with: a carried arrow is a new one, which it would read as bent by a hand.
+  // `bentIn` knows the arrows it was made with: a carried arrow is a new one, which it would read as bent by a --bend.
   const uncarried = new Map(arrows.map((arrow, index) => [arrow, placed.text.arrows[index]]));
   const carried = {
     ...placed,
@@ -164,21 +164,21 @@ function carriedInto(placed, where, at, newPage) {
  * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of drawers.mjs: the
  * first time with no `before`, its top left corner `at` (carried right when its labels or its bends stand left of `at.x`: `carriedInto`), its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
  * gives them) as far `shift` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
- * them, in order; `movedBy` how a refusal says the --move of the whole block; `handsElsewhere` whether the launch gives a hand to another block of the page.
+ * them, in order; `movedBy` how a refusal says the --move of the whole block; `isGivenElsewhere` whether the launch gives something to another block of the page.
  * `{ text, places, changes, dropped, box, beforeRoom, ... }`: the text with the bends of its arrows, where each thing stands, what the drawing
  * says of it (`placesFor`), the bends kept in `before` that no arrow of the text took, the box it takes, the same block as it stood before the names
  * of its fences took room (undefined when none did), and what `drawFlowchart` needs to draw it.
  */
-function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, anew = false, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false, newPage }) {
+function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, anew = false, given: { moves = [], bends = [] } = {}, movedBy, isGivenElsewhere = false, newPage }) {
   const before = saved === undefined ? undefined : positionsShifted(saved, shift);
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bendArrows(kept, bends);
-  const handed = handsElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
-  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, handsElsewhere });
+  const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
+  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, isGivenElsewhere });
   const byText = before === undefined && movedBy === undefined && moves.length === 0 && bends.length === 0;
   const where = whereItStands(placed.text, placed.places, newPage);
   const [inside, whereInside] = byText && where.box.x < at.x ? carriedInto(placed, where, at, newPage) : [placed, where];
-  const block = { ...inside, dropped, ...whereInside, withoutHands: { ...read, arrows: kept }, before, handed, newPage };
+  const block = { ...inside, dropped, ...whereInside, withNothingGiven: { ...read, arrows: kept }, before, isAnyGiven, newPage };
   const { beforeRoom } = placed;
   return { ...block, beforeRoom: beforeRoom && { ...block, ...beforeRoom, ...whereItStands(beforeRoom.text, beforeRoom.places, newPage), beforeRoom: undefined } };
 }
@@ -188,24 +188,24 @@ function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, 
  * it the measure of the page lets stand (`seenOf`). The page may hold other blocks: of what passes over, only what its
  * own arrows do is its.
  */
-function drawnOn({ text, places, placedIn, bentIn, withoutHands, before, handed, beforeRoom, newPage }, page) {
+function drawnOn({ text, places, placedIn, bentIn, withNothingGiven, before, isAnyGiven, beforeRoom, newPage }, page) {
   drawText(text, places, () => page, placedIn, bentIn);
   const own = new Set(text.things.map(({ name }) => name));
   const crossings = page.crossings().filter(({ from }) => own.has(from));
-  // Only a drawing made again compares with the one with no hand: a first drawing says all it passes over.
-  const compared = before !== undefined && handed;
-  const unhanded = compared ? crossingsWithoutHands(withoutHands, before, newPage) : crossings;
+  // Only a drawing made again compares with the one with nothing given: a first drawing says all it passes over.
+  const compared = before !== undefined && isAnyGiven;
+  const ungiven = compared ? crossingsWithNothingGiven(withNothingGiven, before, newPage) : crossings;
   const roomless = compared && beforeRoom !== undefined ? drawText(beforeRoom.text, beforeRoom.places, newPage).crossings() : crossings;
-  return { crossings, seen: seenOf(before, crossings, unhanded, roomless) };
+  return { crossings, seen: seenOf(before, crossings, ungiven, roomless) };
 }
 
 /**
  * The drawing of the flowchart `read` (as `readFlowchart` gives it) alone on a page `newPage()` gives, for `svgPath`, placed
- * as `placeFlowchart` places it from `before` with the hands `{ moves, bends }`; checked, so a Refusal is thrown when it
+ * as `placeFlowchart` places it from `before` with what is `given`, `{ moves, bends }`; checked, so a Refusal is thrown when it
  * fails a measure. `{ text, places, changes, dropped, drawing, crossings }`: what `placeFlowchart` gives, the drawing and what its arrows pass over.
  */
-export function drawingOf(read, before, hands, svgPath, newPage) {
-  const placed = placeFlowchart(read, { before, hands, newPage });
+export function drawingOf(read, before, given, svgPath, newPage) {
+  const placed = placeFlowchart(read, { before, given, newPage });
   const page = newPage();
   const { crossings, seen } = drawnOn(placed, page);
   const { text, places, changes, dropped } = placed;

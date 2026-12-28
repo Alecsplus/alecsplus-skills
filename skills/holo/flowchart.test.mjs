@@ -194,7 +194,7 @@ test('a first drawing turns an arrow from a thing on the left of the column to o
   assert.ok(text.arrows.find(({ from, to }) => from === 'P' && to === 'R').bends.length > 0);
 });
 
-// A thing moved by hand takes what it holds along, the bends of the arrows between what it holds too (place-again.mjs, moveThing).
+// A thing moved with --move takes what it holds along, the bends of the arrows between what it holds too (place-again.mjs, moveThing).
 const bentWithin = (...lines) => {
   const read = readHoloText(textOf(...lines));
   const { text, places, crossings } = drawingOf(read.blocks[0].diagram, undefined, {}, 'topic.svg', newPageOf(read));
@@ -208,7 +208,7 @@ const movedBy = ({ read, before, boxes }, name, [dx, dy]) => {
 };
 const bendsBetween = (arrows, from, to) => arrows.find((arrow) => arrow.from === from && arrow.to === to).bends;
 
-test('a fence moved by hand takes along the bends of the arrows with both ends in it, at any depth; an arrow with one end in it keeps its bends', () => {
+test('a fence moved with --move takes along the bends of the arrows with both ends in it, at any depth; an arrow with one end in it keeps its bends', () => {
   const flat = bentWithin('subgraph F["the store keeps"]', 'A["MySQL row"]', 'B["Mongo document"]', 'end', 'C["Cache"]', 'A --> B', 'C --> A');
   assert.deepEqual(bendsBetween(movedBy(flat, 'F', [280, 280]), 'A', 'B'), [[680, 340]]);
   assert.deepEqual(bendsBetween(movedBy(flat, 'F', [280, 280]), 'C', 'A'), [[400, 60]]);
@@ -221,12 +221,12 @@ test('the box a placed flowchart takes holds its legend and its bends', () => {
   const read = readHoloText(textOf('A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'q["peach: the shop"]:::legend', 'A --> B'));
   const { diagram } = read.blocks[0];
   const newPage = newPageOf(read);
-  const hands = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
-  const placed = flowchartDrawer.place(diagram, { hands, newPage });
+  const given = { moves: [{ name: 'k', x: 20, y: 400, size: [] }], bends: [{ from: 'A', to: 'B', label: undefined, points: [[520, 60]] }] };
+  const placed = flowchartDrawer.place(diagram, { given, newPage });
   assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
 });
 
-test('a first drawing carried right because a label stands left of its things still has everything placed by the text: no arrow bent and no thing placed by a hand', () => {
+test('a first drawing carried right because a label stands left of its things still has everything placed by the text: no arrow bent and no thing placed by the command', () => {
   const read = readHoloText(textAlong('LR', 'tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'k1["blu: lo tiene il fornitore"]:::legend', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A',
     'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8', 'classDef legend fill:#1f4e8c'));
   const placed = flowchartDrawer.place(read.blocks[0].diagram, { newPage: newPageOf(read) });

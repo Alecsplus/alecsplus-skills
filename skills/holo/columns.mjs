@@ -7,7 +7,7 @@
 // neighbour, as far from it as a first drawing puts them, on the row its kind says, said provisional; then, where a
 // column is new or the words of a column or between two grew since, the neighbours that now stand nearer than they need
 // move away, as far as needed, and the drawing says which grew (`wider:`), and which moved for a reason no `wider:` says
-// (`moved:`, provisional too); then each --move of the hands puts a column where it says, and no line says that one provisional.
+// (`moved:`, provisional too); then each --move of the command puts a column where it says, and no line says that one provisional.
 //
 // A kind of columns, one for each drawer of columns (PARTICIPANTS in sequence.mjs, MOMENTS in timeline.mjs), is an object
 // that says what is its own:
@@ -57,14 +57,14 @@ const REMEMBERED_KEYS = ['asks', 'fenceLeft', 'fenceRight'];
  */
 export const SAME = 1e-6;
 
-/** What a refusal says to fix a column's place: the --move that put it, the --move of its block, the saved place unless a hand spoils it. */
-function placedBy(name, { moves, movedBy, handed, saved }) {
-  const hand = moves.findLast((move) => move.name === name);
-  return hand !== undefined ? moveSaid(hand) : movedBy ?? (saved && !handed ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
+/** What a refusal says to fix a column's place: the --move that put it, the --move of its block, the saved place unless the command spoils it. */
+function placedBy(name, { moves, movedBy, isAnyGiven, saved }) {
+  const own = moves.findLast((move) => move.name === name);
+  return own !== undefined ? moveSaid(own) : movedBy ?? (saved && !isAnyGiven ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
 }
 
-/** Throws the Refusal of a hand columns do not take: a bend and a size for a column. */
-function assertHandsTaken({ column, unbent }, { moves, bends }) {
+/** Throws the Refusal of what columns do not take from the command: a bend and a size for a column. */
+function assertGivenTaken({ column, unbent }, { moves, bends }) {
   const sized = moves.find(({ size }) => size.length > 0);
   if (bends.length > 0) throw new Refusal(`draw.mjs did not bend anything: ${unbent}`);
   if (sized !== undefined) throw new Refusal(`draw.mjs did not move anything: "${sized.name}" is a ${column}: it takes x and y`);
@@ -105,14 +105,14 @@ function standFirst(columnsKind, read, columns, corner) {
 
 /**
  * The lines that say provisional, as `what` they are ('new', 'moved'), the `columns` that `are` so, given each with its index: beside the
- * one before it, the first beside the one after. Nothing of a column one of the `moves` puts: the hand gives its place.
+ * one before it, the first beside the one after. Nothing of a column one of the `moves` puts: the command gives its place.
  */
 const provisionalSaid = (what, columns, are, moves) => columns.flatMap((column, index) => (are(column, index) && !moves.some(({ name }) => name === column.name)
   ? [`${what}: ${column.name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`] : []));
 
 /**
  * The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`.
- * `moves` are the ones the hands give after: they change what is said, not where the columns stand here.
+ * `moves` are the ones the command gives, applied after: they change what is said, not where the columns stand here.
  */
 function standAgain(columnsKind, read, columns, saved, moves) {
   const boxes = columns.map(({ name }) => saved.get(name));
@@ -141,18 +141,18 @@ const shifted = (boxes, by) => new Map([...boxes].map(([name, box]) => [name, { 
  * the columns where the drawing before (`before`, as `readColumnLines` gives it) put them as far `shift` as the page asks,
  * the new ones beside their neighbour, moved apart where they grew; else, with no column saved, as the text puts them with
  * the top left corner of the block where the page saw it (`stood`) or at `at`; then moved by each of the `moves` of the
- * hands, in order. What `layOut` gives, with `beneathTitle`, the corner of its box with no label, and `said`.
+ * command, in order. What `layOut` gives, with `beneathTitle`, the corner of its box with no label, and `said`.
  */
-export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHIFTED, at = ALONE, hands: { moves = [], bends = [] } = {}, movedBy, handsElsewhere = false }) {
-  assertHandsTaken(columnsKind, { moves, bends });
+export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHIFTED, at = ALONE, given: { moves = [], bends = [] } = {}, movedBy, isGivenElsewhere = false }) {
+  assertGivenTaken(columnsKind, { moves, bends });
   const columns = columnsKind.columnsOf(read);
   const saved = before === undefined ? undefined : shifted(before, shift);
   const again = saved !== undefined && columns.some(({ name }) => saved.has(name));
   const corner = stood === undefined ? at : { x: stood.x + shift.x, y: stood.y + shift.y };
   const start = again ? standAgain(columnsKind, read, columns, saved, moves) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
-  const handed = handsElsewhere || movedBy !== undefined || moves.length > 0;
+  const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0;
   const placed = moves.reduce((laid, { name, x, y }) => laid.map((column) => (column.name === name ? { ...column, x, y } : column)), start.columns)
-    .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, handed, saved: column.saved }) }));
+    .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, isAnyGiven, saved: column.saved }) }));
   const laid = columnsKind.layOut(read, placed);
   return { ...laid, beneathTitle: { x: laid.box.x, y: laid.box.y, labels: [] }, said: start.said };
 }

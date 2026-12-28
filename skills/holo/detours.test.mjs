@@ -12,7 +12,7 @@ const judged = (alsoOver = () => false) => (arrows) => arrows
   .flatMap(({ bends }) => (bends.length === 0 || bends.some(([x]) => x >= 0 && x <= 100) || alsoOver(bends) ? [overB] : []));
 const onTheRight = (bends) => bends.length > 0 && bends.every(([x]) => x > 100);
 
-test('an arrow no detour clears, or one a hand bent, stays as it is', () => {
+test('an arrow no detour clears, or one a --bend bent, stays as it is', () => {
   assert.deepEqual(detoured(ring, boxes, judged(() => true)), ring);
   assert.deepEqual(detoured(ring, boxes, judged(), [ring[2]]), ring);
 });

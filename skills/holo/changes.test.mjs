@@ -20,7 +20,7 @@ function drawnAgain(lines, { legends = [], ...saved }, ...moves) {
   const before = positionLines(savedAndReadBack({ boxes: new Map(Object.entries(saved)), legends, arrows: [], crossings: [] }));
   const { positions, saying } = drawPage(read, {
     newPage: newPageOf(read), before: { lines: before.map((line, index) => ({ line, number: index + 1 })), problems: [] }, refuseBefore: (problems) => assert.deepEqual(problems, []),
-    hands: { moves: moves.map(([name, x, y, ...size]) => ({ name, x, y, size })), bends: [] }, svgPath: 't.svg',
+    given: { moves: moves.map(([name, x, y, ...size]) => ({ name, x, y, size })), bends: [] }, svgPath: 't.svg',
   });
   const said = saying.filter((line) => !line.startsWith('crosses:')).map((line) => line.replace(/, [\d.]+ px/, '').replace(', in a provisional place', ''));
   return { said, crossing: saying.filter((line) => line.startsWith('crosses:')), boxes: new Map(positions.filter(({ kind }) => kind !== undefined).map((line) => [line.name, line])) };

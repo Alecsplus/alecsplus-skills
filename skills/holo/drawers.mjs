@@ -18,19 +18,19 @@
 //                    lines say is the drawer's alone: `problems` says which line does not read and why,
 //                    `{ index, problem }` by its index in `lines`, and the command refuses them saying where it read
 //                    them; `positions` is what `place` takes as `before`.
-//   place(diagram, { before, stood, shift, at, anew, hands, movedBy, handsElsewhere, newPage })
+//   place(diagram, { before, stood, shift, at, anew, given, movedBy, isGivenElsewhere, newPage })
 //                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
 //                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
-//                    time with its top left corner `at`, and nothing it draws left of `at.x` (a flowchart drawn by its text alone whose labels or bends stand left of `at.x` is carried right, by whole pixels, as far as they need: its things then start right of `at.x`; with a hand of this launch, a thing or a bend or the whole block moved, it stays as the hand says), its things said new when `anew` (a page drawn again that did
+//                    time with its top left corner `at`, and nothing it draws left of `at.x` (a flowchart drawn by its text alone whose labels or bends stand left of `at.x` is carried right, by whole pixels, as far as they need: its things then start right of `at.x`; with something given by this launch, a thing or a bend or the whole block moved, it stays as the command says), its things said new when `anew` (a page drawn again that did
 //                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
 //                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
-//                    width, height }`, none at a first drawing) as far `shift`; then by the hands of this launch that
-//                    name its things (`hands`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order; a --move the page took
+//                    width, height }`, none at a first drawing) as far `shift`; then by what this launch gives that
+//                    names its things (`given`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order; a --move the page took
 //                    along with the block that makes room says in `asGiven` how the command gave it). `movedBy`,
 //                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
-//                    says it to fix: nothing of the block was placed by the text or by a drawing before. `handsElsewhere` says
-//                    whether the launch gives a hand to another block of the page, which may spoil what the block
-//                    kept as a hand of its own does. It tries what it needs on pages of holo.mjs of its own, each a
+//                    says it to fix: nothing of the block was placed by the text or by a drawing before. `isGivenElsewhere` says
+//                    whether the launch gives something to another block of the page, which may spoil what the block
+//                    kept as what is given to it does. It tries what it needs on pages of holo.mjs of its own, each a
 //                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box all it draws takes on
 //                    the page, which the page saves: the next drawing measures against it how much the block grew; and
 //                    `beneathTitle`, `{ x, y, labels }`, what the title of the block stands on: the top left corner of

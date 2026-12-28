@@ -37,7 +37,7 @@ function imprintsIn(line) {
 
 /**
  * Throws the Refusal of the zone of the text at `textPath`, listing `problems`, when there is any: the text is not drawn
- * again, since what was moved by hand would be lost.
+ * again, since the places given in the command would be lost.
  */
 export function assertZoneReads(textPath, problems) {
   if (problems.length > 0) {

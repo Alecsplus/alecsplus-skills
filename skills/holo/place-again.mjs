@@ -1,5 +1,5 @@
 // Where the things of a holo text stand when the text is drawn again, from the positions its zone of holo carried
-// (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
+// (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by the command moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows as much as they need, as do a person, Claude and a text: from its centre in a
 //   column going down or up, from its left edge in one going sideways, where what stands at its right moves aside as
@@ -22,7 +22,7 @@
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
-// Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
+// Claude moves a thing with --move (moveThing) where the first drawing or a drawing made again put it badly.
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
@@ -211,11 +211,11 @@ export function placeAgain(text, before, given = new Set()) {
   return { places, stood, news, stayed, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
 }
 
-/** The sides a hand can give a thing: a legend entry takes none, its legend being as large as its entries need. */
+/** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */
 const sidesTaken = ({ kind }) => (kind === 'legend' ? [] : kindNamed(kind).givenSize);
 
 /**
- * The sides a hand gives a thing, from the `size` of its --move, with the height of a card whose shape makes it follow the width given. Any other
+ * The sides the command gives a thing, from the `size` of its --move, with the height of a card whose shape makes it follow the width given. Any other
  * card keeps the height of its box: when its words changed it, changes.mjs says so.
  */
 function sidesGiven(thing, size) {
@@ -231,7 +231,7 @@ function assertMovable(name, thing, size) {
 }
 
 /**
- * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner
+ * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by the command: its top left corner
  * to (x, y) and, in `size`, the width a card takes, which the height of some shapes follows, or the width and height of a fence, slot or
  * segment; the size stays in later drawings. A fence takes what it holds along, with the bends of the `arrows` that have both ends inside it, except
  * those in `kept`, whose bends are given as they stand; a legend entry takes its legend; nothing else moves. Throws a

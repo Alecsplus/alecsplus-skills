@@ -15,7 +15,7 @@ const ROAD = [
   'Note over S,L: una lettura sola', 'Note left of A: guarda', 'S-)P: scrivi il pezzo', 'P->>R: rileggi', 'R-->>S: va bene',
 ];
 const TRIO = ['sequenceDiagram', 'participant A', 'participant B', 'participant C', 'A->>B: one', 'B->>C: two'];
-// The words between S and C ask more room than their cards: a hand can put C nearer than they ask.
+// The words between S and C ask more room than their cards: a --move can put C nearer than they ask.
 const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant C', 'actor U', 'A->>S: one', 'S->>C: two', 'C->>U: three', 'Note over S,C: a note', 'U-->>A: back'];
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
@@ -147,7 +147,7 @@ test('a participant that is new stands beside the one before it in the text, and
   assert.deepEqual(later.saying, ['new: C, in a provisional place beside B']);
 });
 
-test('a new participant moved by hand in the same drawing is not said in a provisional place', () => {
+test('a new participant moved with --move in the same drawing is not said in a provisional place', () => {
   const placeOfC = ({ positions }) => positions.find(({ name }) => name === 'C');
   const first = drawn(textOf(['sequenceDiagram', 'A->>B: one']));
   const { x, y } = placeOfC(drawn(textOf(TRIO), first.positions));
@@ -166,7 +166,7 @@ test('a participant new between two saved stands beside the one before it and th
   assert.equal(columns(later.drawing)[0], columns(first.drawing)[0]);
 });
 
-test('a participant new stands on the row of the highest head, not on that of a head a hand put lower beside it', () => {
+test('a participant new stands on the row of the highest head, not on that of a head a --move put lower beside it', () => {
   const first = drawn(textOf(['sequenceDiagram', 'A->>B: one']));
   const [a, b] = first.positions;
   const lower = drawn(textOf(['sequenceDiagram', 'A->>B: one']), first.positions, moving(['B', b.x, a.y + 20]));
@@ -221,7 +221,7 @@ test('the name and the verb on its right of one participant grown together are s
   assert.deepEqual(grown.saying, [`wider: B, ${b.width} px so its words fit`]);
 });
 
-test('a participant put by hand nearer than the words beside it ask, with no word grown, stays where the hand put it, drawn again and again, and the drawing says nothing', () => {
+test('a participant put with --move nearer than the words beside it ask, with no word grown, stays where the --move put it, drawn again and again, and the drawing says nothing', () => {
   const text = textOf(CROWD);
   const first = drawn(text);
   const [c, u] = ['C', 'U'].map((name) => first.positions.find((line) => line.name === name));
@@ -231,7 +231,7 @@ test('a participant put by hand nearer than the words beside it ask, with no wor
   assert.deepEqual(again.positions, near.positions);
 });
 
-test('a participant put by hand beyond its neighbour stays there, its neighbour too, when a word of another message changes', () => {
+test('a participant put with --move beyond its neighbour stays there, its neighbour too, when a word of another message changes', () => {
   const first = drawn(textOf(CROWD));
   const c = first.positions.find(({ name }) => name === 'C');
   const beyond = drawn(textOf(CROWD), first.positions, moving(['C', 400, c.y]));
@@ -274,10 +274,10 @@ test('a sequence on a page of more blocks is named by its title, goes below the 
   assert.throws(() => drawn(textOf(road, talk), first.positions, moving(['Z', 1, 1])), /the text has no thing named "Z"/);
   const placeOf = (result) => result.positions.find(({ name }) => name === 'chi parla.A');
   const { y } = placeOf(first);
-  assert.deepEqual([moving(['A', 700, y]), moving(['chi parla.A', 700, y])].map((hands) => placeOf(drawn(textOf(road, talk), first.positions, hands)).x), [700, 700]);
+  assert.deepEqual([moving(['A', 700, y]), moving(['chi parla.A', 700, y])].map((given) => placeOf(drawn(textOf(road, talk), first.positions, given)).x), [700, 700]);
 });
 
-test('the command draws a page of a sequence and a chart in one SVG, a --move of a participant stays in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
+test('the command draws a page of a sequence and a chart in one SVG, a --move of a participant stays in the drawings after, and an SVG changed outside holo is refused and nothing is written', () => {
   inDirectory((directory) => {
     const textPath = join(directory, 'road.holo.md');
     writeFileSync(textPath, textOf(titled('chi parla', ...TRIO), titled('quanto aspetti', 'xychart-beta', 'x-axis ["oggi", "da costruire"]', 'y-axis "secondi" 0 --> 600', 'bar [600, 1]')));

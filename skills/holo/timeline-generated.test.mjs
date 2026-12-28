@@ -31,7 +31,7 @@ function saidWrong(saved, { positions, saying }) {
     ...moved.filter((name) => !elsewhere.includes(name)).map((name) => `${name} said moved, stays`)];
 }
 
-test('timelines generated from a seed, drawn again as they were, with the name of a section and an event written anew, or with a moment taken away, are never refused, from the positions saved now, from those a hand left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew, and drawn again nothing moves', () => {
+test('timelines generated from a seed, drawn again as they were, with the name of a section and an event written anew, or with a moment taken away, are never refused, from the positions saved now, from those a --move left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew, and drawn again nothing moves', () => {
   const wrong = [];
   for (let seed = 1; seed <= 50; seed += 1) {
     const { text, changed, shorter } = generatedTimelines(seed);

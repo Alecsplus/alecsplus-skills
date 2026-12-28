@@ -110,7 +110,7 @@ test('a new card in a fence goes inside it, and the fence grows to hold it, push
   assert.equal(report.y - bottom(fence), before.boxes.get('Z').y - bottom(before.boxes.get('F')));
 });
 
-// The positions of a drawing placed by hand: each card as high as its words, `boxes` by name.
+// The positions of a drawing as a test places it: each card as high as its words, `boxes` by name.
 const placedBefore = (text, boxes) => drawnBefore(text, {
   boxes: new Map(Object.entries(boxes).map(([name, box]) => [name, { height: cardHeight(text.things.find((thing) => thing.name === name).text), ...box }])),
   legends: [],
@@ -290,7 +290,7 @@ test('a new fence around things already drawn wraps them where they stand', () =
   assert.deepEqual([places.boxes.get('A'), places.boxes.get('B')], [before.boxes.get('A'), before.boxes.get('B')]);
 });
 
-test('a thing moved by hand goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
+test('a thing moved with --move goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
   const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'F --> B');
   const before = placeThings(text);
   const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] }, text.arrows).places;
@@ -400,7 +400,7 @@ test('a diamond drawn again keeps the proportion of its shape: with its words as
   assert.deepEqual(placeAgain(short, drawnBefore(short, lowered)).places.boxes.get('A'), { x, y, width, height });
 });
 
-test('a diamond given a width by hand is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
+test('a diamond given a width by a --move is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
   const text = textOf('A{"stored?"}', 'B[("the store")]', 'C["shop init"]', 'A --> B', 'B --> C');
   const first = placeThings(text);
   const given = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;

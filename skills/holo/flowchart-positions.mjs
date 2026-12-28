@@ -1,10 +1,10 @@
 // What the positions of a flowchart block say, one line of the zone of holo per thing, so the next drawing of the same
-// text puts every thing back where it stood, found by its name, also after Claude moved it by hand. The command carries
+// text puts every thing back where it stood, found by its name, also after Claude moved it with --move. The command carries
 // the lines without reading them (positions.mjs, zone.mjs); only the flowchart knows what they say:
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
-//   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent by hand)
+//   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent with --bend)
 //   {"kind":"crossing","from":"A","to":"B","over":"C"}      (an arrow from A to B passes over C, and draw.mjs said so)
 // The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
 // and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
@@ -100,10 +100,10 @@ const positionsIn = (lines, named) => ({
  * The positions saved as `positionLines` gives them, in `lines` (each line of JSON already read, as the command gives
  * them), each name they say called as `named` calls it now (itself, unless the block was named otherwise when they were
  * saved): `{ positions, problems }`. `positions` is `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name
- * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by hand,
+ * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by the command,
  * `[{ from, to, label, bends }]`, and `crossings` the things the arrows passed over, as `crossingsOf` (refusals.mjs) gives
  * them, `[{ from, to, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
- * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what was moved by hand would
+ * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what the command moved would
  * be lost, and the command says where it read them.
  */
 export function readPositionLines(lines, named = (name) => name) {
