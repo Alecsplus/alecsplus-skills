@@ -24,6 +24,7 @@ import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
 import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
+import { LINE_BEFORE, lineThrough } from './timeline-line.mjs';
 import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
@@ -35,8 +36,6 @@ const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
 
-const LINE_BEFORE = 24;
-const LINE_AFTER = 40;
 const FENCE_COLOR = '#1f4e8c';
 
 /** The size of a moment as a column, from its words and its events: `{ width, height, words, dotAt, cards }`, `words` and each of the `cards` a box from the top left corner of the column, `dotAt` down from its top. */
@@ -60,8 +59,7 @@ function sizeOf({ text, events }) {
 function layOut({ title, sections, moments }, columns) {
   const boxes = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
   const fences = sections.map((section) => fenceOf(section, boxes.filter((_, index) => moments[index].section === section.name)));
-  const dots = columns.map(({ x, y, anchor, dotAt }) => [x + anchor, y + dotAt]);
-  const line = [[dots[0][0] - LINE_BEFORE, dots[0][1]], ...dots, [dots.at(-1)[0] + LINE_AFTER, dots.at(-1)[1]]];
+  const line = lineThrough(columns);
   const around = bounds([...boxes, ...fences]);
   const written = title === undefined ? undefined : { text: title, x: around.x, y: around.y - TITLE_GAP - measure(title, SIZES.title).height, ...measure(title, SIZES.title) };
   const box = bounds([...boxes, ...fences, ...(written ? [written] : []), ...line.map(([x, y]) => ({ x, y, width: 0, height: 0 }))]);
