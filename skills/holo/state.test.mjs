@@ -4,13 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawPage } from './blocks.mjs';
-import { CARD_COLOR, holo } from './holo.mjs';
-import { readHoloText } from './holo-text.mjs';
-import { assertZoneReads, readZone, withZone } from './zone.mjs';
+
+import { CARD_COLOR } from './holo.mjs';
+
+import { readZone } from './zone.mjs';
+import { drawn, placeOf } from './pages-for-tests.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
-const NO_HANDS = { moves: [], bends: [] };
+
 const TICKET = [
   'state "aperto, nessuno l\'ha letto" as new',
   '[*] --> new',
@@ -26,25 +27,12 @@ const LIFE = ['stateDiagram-v2', ...TICKET];
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes from new to closed', '', 'Sources:', '- ~/.claude/CLAUDE.md, Ticket di costruzione', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 
-/** The page of the text `markdown` drawn, from the lines `saved` of the drawing before (none: a first drawing), with `hands`. */
-function drawn(markdown, saved, hands = NO_HANDS) {
-  const read = readHoloText(markdown);
-  assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
-  return drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
-    before: before && { lines: before.lines, problems: before.problems },
-    refuseBefore: (problems) => assertZoneReads('t.holo.md', problems),
-    hands,
-    svgPath: 't.svg',
-  });
-}
 
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 const circles = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
 const arrows = ({ elements }) => elements.filter(({ type }) => type === 'arrow');
 const words = ({ elements }) => elements.filter(({ type }) => type === 'text').map(({ text }) => text);
-const placeOf = ({ positions }, name) => positions.find((line) => line.name === name);
+
 const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 
 test('a state diagram is drawn as a flowchart: each state a card with its words, the start a dot, the end a dot in a ring, each transition an arrow with its label', () => {

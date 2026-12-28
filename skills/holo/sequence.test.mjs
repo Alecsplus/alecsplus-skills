@@ -4,15 +4,16 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawPage } from './blocks.mjs';
-import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
-import { readHoloText } from './holo-text.mjs';
+
+import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
+
 import { sequenceDrawer } from './sequence.mjs';
+import { drawn, moving } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
-import { assertZoneReads, readZone, withZone } from './zone.mjs';
+import { readZone } from './zone.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
-const NO_HANDS = { moves: [], bends: [] };
+
 const ROAD = [
   'sequenceDiagram', 'autonumber', 'actor A as Alessandro', 'participant S as la sessione', 'participant L as la lettura', 'participant P',
   'A->>S: /implementa-ticket 04', 'S->>L: leggi il codice', 'Note right of L: legge il codice', 'L-->>S: costo e domande',
@@ -26,20 +27,6 @@ const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
 
-/** The page of the text `markdown` drawn, from the lines `saved` of the drawing before (none: a first drawing), with `hands`. */
-function drawn(markdown, saved, hands = NO_HANDS) {
-  const read = readHoloText(markdown);
-  assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
-  return drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
-    before: before && { lines: before.lines, problems: before.problems },
-    refuseBefore: (problems) => assertZoneReads('t.holo.md', problems),
-    hands,
-    svgPath: 't.svg',
-  });
-}
-const moving = (...moves) => ({ moves: moves.map(([name, x, y, ...size]) => ({ name, x, y, size })), bends: [] });
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);

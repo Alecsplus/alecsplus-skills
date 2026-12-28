@@ -4,35 +4,23 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawPage } from './blocks.mjs';
+
 import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
-import { readHoloText } from './holo-text.mjs';
+
 import { Refusal } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
-import { assertZoneReads, readZone, withZone } from './zone.mjs';
+import { readZone } from './zone.mjs';
 import { PLOT_HEIGHT } from './xychart.mjs';
+import { drawn } from './pages-for-tests.mjs';
 
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
-const NO_HANDS = { moves: [], bends: [] };
+
 const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
 
-/** The page of the text `markdown` drawn, from the lines `saved` of the drawing before (none: a first drawing), with `hands`. */
-function drawn(markdown, saved, hands = NO_HANDS) {
-  const read = readHoloText(markdown);
-  assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
-  return drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
-    before: before && { lines: before.lines, problems: before.problems },
-    refuseBefore: (problems) => assertZoneReads('t.holo.md', problems),
-    hands,
-    svgPath: 't.svg',
-  });
-}
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const bars = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
