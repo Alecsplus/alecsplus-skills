@@ -11,7 +11,7 @@
 // has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new:
 // an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
-import { legendFootprint } from './layout.mjs';
+import { bounds, legendFootprint } from './layout.mjs';
 import { isOverThing } from './refusals.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
@@ -42,6 +42,16 @@ export const shiftedPlaces = ({ boxes, legends }, dx, dy) => ({
   boxes: new Map([...boxes].map(([name, box]) => [name, shiftedBox(box, dx, dy)])),
   legends: legends.map((legend) => shiftedBox(legend, dx, dy)),
 });
+
+/**
+ * The top left corner of a block whose things and legends stand at `places` (as `placeThings` or `readPositionLines` gives them), the bends of its `arrows` with them:
+ * what the title of the block stands on; that of `bounds` for a block with none of these.
+ */
+export function cornerOf({ boxes, legends }, arrows) {
+  const points = [...boxes.values(), ...legends, ...arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y })))];
+  const { x, y } = bounds(points.map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })));
+  return { x, y };
+}
 
 /** The positions `positions` (as `readPositionLines` gives them) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */
 export const positionsShifted = (positions, by) => ({

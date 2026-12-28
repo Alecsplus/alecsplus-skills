@@ -13,6 +13,7 @@ const BOXES = {
   columnsOf: ({ boxes }) => boxes.map(([name, width]) => ({ name, kind: 'box', width, height: 10, anchor: width / 2 })),
   naturalLefts: (read, columns) => columns.reduce((lefts, column, index) => [...lefts, index === 0 ? 0 : lefts[index - 1] + columns[index - 1].width + 20], []),
   leftIn: (column, box) => box.x - (column.width - box.width) / 2,
+  startOf: (boxes) => Math.min(...boxes.map(({ x }) => x)),
   rowOfNew: ({ rows, index, highest }) => rows.slice(0, index).findLast((row) => row !== undefined) ?? highest,
   roomOf: ({ room }, { columns, gaps }) => room ?? { least: gaps, fixed: columns.map(() => true), said: [] },
   layOut: (read, columns) => ({ columns, box: bounds(columns.map(({ x, y, width, height }) => ({ x, y, width, height }))) }),
@@ -64,6 +65,18 @@ test('a column is said moved when it moves for more than the lines of what grew 
   const again = placeColumns(BOXES, { boxes, room }, { before, given: NOTHING_GIVEN });
   assert.deepEqual(placesOf(again).map(([, x]) => x), [0, 40, 90]);
   assert.deepEqual(again.said, ['moved: c, in a provisional place beside b']);
+});
+
+test('with the corner of the whole block given, a column is said moved when it stands elsewhere than the box saved, carried with the corner of the block the page saw there, puts it: for a new one too, not for one that grew at the corner; with no block seen, only what spreads is', () => {
+  const before = savedAt(['a', 0, 0, 20], ['b', 40, 0, 20]);
+  const stood = { x: 0, y: 0, width: 60, height: 10 };
+  const saidWith = (boxes, options) => placeColumns(BOXES, { boxes }, { before, stood, given: NOTHING_GIVEN, ...options }).said;
+  const [boxes, corner] = [[['a', 20], ['b', 20]], { x: 100, y: 50 }];
+  assert.deepEqual(saidWith(boxes, { shift: corner, cornerGiven: corner }), []);
+  assert.deepEqual(saidWith(boxes, { shift: { x: 100, y: 57 }, cornerGiven: corner }), ['moved: a, in a provisional place beside b', 'moved: b, in a provisional place beside a']);
+  assert.deepEqual(saidWith([['n', 20], ...boxes], { shift: { x: 140, y: 50 }, cornerGiven: corner }), ['moved: a, in a provisional place beside n', 'moved: b, in a provisional place beside a', 'new: n, in a provisional place beside a']);
+  assert.deepEqual(saidWith([['a', 30], ['b', 20]], { shift: { x: 105, y: 50 }, cornerGiven: corner }), []);
+  assert.deepEqual(saidWith(boxes, { shift: { x: 140, y: 50 }, cornerGiven: corner, stood: undefined }), []);
 });
 
 test('how near the columns may stand is asked with where each stands before any moves away, a new one too, and where the last --move of it puts it after', () => {

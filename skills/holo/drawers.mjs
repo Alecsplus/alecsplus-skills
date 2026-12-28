@@ -18,7 +18,7 @@
 //                    lines say is the drawer's alone: `problems` says which line does not read and why,
 //                    `{ index, problem }` by its index in `lines`, and the command refuses them saying where it read
 //                    them; `positions` is what `place` takes as `before`.
-//   place(diagram, { before, stood, shift, at, anew, given, movedBy, isGivenElsewhere, newPage })
+//   place(diagram, { before, stood, shift, at, anew, given, movedBy, cornerGiven, isGivenElsewhere, newPage })
 //                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
 //                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
 //                    time with its top left corner `at`, and nothing it draws left of `at.x` (a flowchart drawn by its text alone whose labels or bends stand left of `at.x` is carried right, by whole pixels, as far as they need: its things then start right of `at.x`; with something given by this launch, a thing or a bend or the whole block moved, it stays as the command says), its things said new when `anew` (a page drawn again that did
@@ -28,7 +28,9 @@
 //                    names its things (`given`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order; a --move the page took
 //                    along with the block that makes room says in `asGiven` how the command gave it). `movedBy`,
 //                    when the page has put the whole block where a --move of the block says, is that --move as a refusal
-//                    says it to fix: nothing of the block was placed by the text or by a drawing before. `isGivenElsewhere` says
+//                    says it to fix: nothing of the block was placed by the text or by a drawing before; and `cornerGiven`, `{ x, y }`,
+//                    given with it and with `before`, is where it puts the top left corner of the things (`beneathTitle` below): `draw` says
+//                    of each thing that stands elsewhere than where what `before` had, carried rigid with its corner there, has it. `isGivenElsewhere` says
 //                    whether the launch gives something to another block of the page, which may spoil what the block
 //                    kept as what is given to it does. It tries what it needs on pages of holo.mjs of its own, each a
 //                    blank one `newPage()` gives, and gives what `draw` takes, with `box`, the box all it draws takes on
