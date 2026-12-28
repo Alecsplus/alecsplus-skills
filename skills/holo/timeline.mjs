@@ -15,9 +15,10 @@
 // and the moments on its two sides move away keeping the distance they had, at most the one a first drawing gives them
 // (`wider:` the moment, with its width); a section whose name no longer fits widens on the right, `wider:` too, and the moments after
 // it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`.
-// Where a moment changed section, or a section is new between two, and a fence would then stand over a moment not its own, the moments
-// after the end of the section move away as far as a first drawing puts them, each said `moved:`. What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
-// over another or across a fence, a card in a fence that is not its section's.
+// Where a moment changed section, or a section is new between two, and a fence would then stand over a moment not its own or over
+// another fence, the moments after the end of the section move away as far as a first drawing puts them, each said `moved:`. What a
+// --move spoils the page refuses (refusals.mjs): the line over a word, a card over another or across a fence, a card in a fence that
+// is not its section's.
 
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';

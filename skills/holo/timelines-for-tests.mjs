@@ -2,10 +2,14 @@
 // again says wrong and the checks of the moments that keep their section and of the ones that change it.
 import assert from 'node:assert/strict';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { overlaps } from './strokes.mjs';
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 export const textOf = (...blocks) => ['Says: the plugin went out in two months', '', 'Sources:', '- .claude-plugin/plugin.json:3', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 export const centre = ({ x, width }) => x + width / 2;
+export const fences = ({ elements }) => elements.filter(({ type, opacity }) => type === 'rectangle' && opacity === 18);
+/** The pairs of fences of `drawing` that stand one over the other. */
+export const fencesCovering = (drawing) => fences(drawing).flatMap((one, index, all) => all.slice(index + 1).filter((other) => overlaps(one, other)).map((other) => [one, other]));
 
 const SECTION_NAMES = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
 const EVENTS = ['x', 'one event', 'an event said in many more words'];
@@ -93,7 +97,7 @@ const resectioned = (sections, born) => sections.flatMap((section, index) => {
   return [...beside, ...parted];
 });
 
-export const SECTION_CHANGES_TITLE = 'timelines generated from a seed, drawn again with a moment gone to the section beside, a section line taken away or one born between two moments, are never refused, from the positions saved now, from those a --move left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew that the drawing before had, and drawn again nothing moves';
+export const SECTION_CHANGES_TITLE = 'timelines generated from a seed, drawn again with a moment gone to the section beside, a section line taken away or one born between two moments, are never refused, from the positions saved now, from those a --move left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; no fence stands over another, every moment that stands elsewhere is said, moved or by what grew that the drawing before had, and drawn again nothing moves';
 
 /** What `SECTION_CHANGES_TITLE` says, of the timelines of the seeds `firstSeed` to `lastSeed`. */
 export function assertSectionChangesInSeeds(firstSeed, lastSeed) {
@@ -111,7 +115,8 @@ export function assertSectionChangesInSeeds(firstSeed, lastSeed) {
         const again = drawn(written, saved);
         const still = drawn(written, again.positions);
         assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
-        wrong.push(...saidWrong(saved, again, unexplaining).map((problem) => `seed ${seed}: ${problem}`));
+        const covering = fencesCovering(again.drawing).map(() => 'a fence over another');
+        wrong.push(...[...saidWrong(saved, again, unexplaining), ...covering].map((problem) => `seed ${seed}: ${problem}`));
       }
     }
   }

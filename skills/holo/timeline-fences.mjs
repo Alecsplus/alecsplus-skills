@@ -8,6 +8,7 @@
 import { SAME } from './columns.mjs';
 import { fenceLabelBox } from './holo.mjs';
 import { bounds } from './layout.mjs';
+import { overlaps } from './strokes.mjs';
 
 /** How far the side of the fence of a section stands from the moments it holds. */
 export const FENCE_SIDE = 18;
@@ -28,6 +29,12 @@ export function fenceOf({ name, text }, held) {
 /** What the line of a moment that takes `box` saves of the `fence` of its section: how far it goes on the two sides of the box; nothing with no fence. */
 export const fenceBeside = (box, fence) => (fence === undefined ? {}
   : { fenceLeft: box.x - fence.x, fenceRight: fence.x + fence.width - (box.x + box.width) });
+
+/** Whether the fences `one` and `other` stand one over the other: two that touch, but for the error of the sums, do not. */
+export const isFenceOver = (one, other) => overlaps(one, { x: other.x + SAME, y: other.y + SAME, width: other.width - 2 * SAME, height: other.height - 2 * SAME });
+
+/** Whether a moment, from its box saved, had a fence round it in the drawing before. */
+export const isFenced = ({ fenceLeft }) => fenceLeft !== undefined;
 
 /** Whether two moments, from their boxes saved, had the same fence round them in the drawing before. */
 export const isSameFence = (one, other) => [({ x, fenceLeft }) => x - fenceLeft, ({ x, width, fenceRight }) => x + width + fenceRight]

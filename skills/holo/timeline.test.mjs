@@ -7,7 +7,7 @@ import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
 import { timelineDrawer } from './timeline.mjs';
-import { centre, textOf } from './timelines-for-tests.mjs';
+import { centre, fences, fencesCovering, textOf } from './timelines-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
 const VERSIONS = [
@@ -20,7 +20,6 @@ const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
-const fences = ({ elements }) => elements.filter(({ type, opacity }) => type === 'rectangle' && opacity === 18);
 const dots = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
 const lines = ({ elements }) => elements.filter(({ type }) => type === 'line');
 const words = ({ elements }) => elements.filter(({ type }) => type === 'text');
@@ -352,11 +351,59 @@ test('the name of a section just born is said wider, and says nothing of the mom
 test('two moments parted by a section line stay where they stood when their fences have room: far enough across, or on rows apart', () => {
   const start = drawn(OCTOBER);
   const [, b, c, d] = start.positions;
-  for (const moves of [[b, c, d].map(({ name, x, y }) => [name, x + 20, y]), [['b', b.x, b.y + 300], ['c', c.x, c.y + 300]]]) {
+  for (const moves of [[b, c, d].map(({ name, x, y }) => [name, x + 22, y]), [['b', b.x, b.y + 300], ['c', c.x, c.y + 300]]]) {
     const saved = drawn(OCTOBER, start.positions, moving(...moves)).positions;
     const parted = drawn(NOVEMBER, saved);
     assert.deepEqual([parted.saying, parted.positions.map(({ x, y }) => [x, y])], [[], saved.map(({ x, y }) => [x, y])]);
   }
+});
+
+test('the command draws again a timeline with a section line born between two moments whose names are short: no fence stands over another, and the moments that made room are said moved', () => {
+  inDirectory((directory) => {
+    const textPath = join(directory, 'road.holo.md');
+    const block = (...born) => ['timeline', 'section ottobre', '17 ottobre : one event', ...born, '20 ottobre : one event', 'section novembre', '3 novembre : another'];
+    writeFileSync(textPath, textOf(block()));
+    printedBy(directory, textPath, '--no-png');
+    writeFileSync(textPath, readFileSync(textPath, 'utf8').replace(block().join('\n'), block('section fine').join('\n')));
+    const printed = printedBy(directory, textPath, '--no-png');
+    const [october, end, november] = readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).filter(({ kind }) => kind === 'moment');
+    const apart = (one, other) => other.x - other.fenceLeft - (one.x + one.width + one.fenceRight);
+    assert.deepEqual([apart(october, end), apart(end, november)], [36, 36]);
+    assert.deepEqual(printed.split('\n').filter((line) => line.startsWith('moved: ')), movedAfter([['20 ottobre', '17 ottobre'], ['3 novembre', '20 ottobre']]));
+  });
+});
+
+test('two moments parted by a section line stay where they stood when their fences touch, whatever the error of the sums', () => {
+  const block = (...born) => textOf(['timeline', 'section x', 'a : one', ...born, 'b : two']);
+  const start = drawn(block());
+  const [a, b] = start.positions;
+  for (const across of [0, 0.1, 0.7, 33.3]) {
+    const saved = drawn(block(), start.positions, moving(['a', a.x + across, a.y], ['b', a.x + across + a.width + 36, b.y])).positions;
+    const parted = drawn(block('section y'), saved);
+    assert.deepEqual([parted.saying, parted.positions.map(({ x }) => x)], [[], saved.map(({ x }) => x)]);
+  }
+});
+
+test('two fences that a --move brought one over the other stay so in the drawings after, also when a section line is born beside them, that parts only its own moments', () => {
+  const block = (...born) => textOf(['timeline', 'section x', 'a : one', 'section y', 'b : two', ...born, 'c : three']);
+  const start = drawn(block());
+  const [, b, c] = start.positions;
+  const near = drawn(block(), start.positions, moving(['b', b.x - 50, b.y], ['c', c.x - 50, c.y]));
+  assert.equal(fencesCovering(near.drawing).length, 1);
+  const again = drawn(block(), near.positions);
+  assert.deepEqual([again.saying, again.positions], [[], near.positions]);
+  const parted = drawn(block('section z'), near.positions);
+  assert.deepEqual([parted.saying, placeOf(parted, 'b').x, fencesCovering(parted.drawing).length], [movedAfter([['c', 'b']]), b.x - 50, 1]);
+});
+
+test('a --move that puts the first moment of a section just born near the fence before it moves no other, and one of another moment leaves the fences to be parted', () => {
+  const block = (...born) => textOf(['timeline', 'section x', 'a : one', ...born, 'b : two', 'c : three']);
+  const start = drawn(block());
+  const [a, b, c] = start.positions;
+  const near = drawn(block('section y'), start.positions, moving(['b', b.x + 2, b.y]));
+  assert.deepEqual([near.saying, near.positions.map(({ x }) => x)], [[], [a.x, b.x + 2, c.x]]);
+  const parted = drawn(block('section y'), start.positions, moving(['c', c.x + 200, c.y]));
+  assert.deepEqual([parted.saying, fencesCovering(parted.drawing)], [movedAfter([['b', 'a']]), []]);
 });
 
 test('a moment that a --move puts clear of the fence it left moves no other', () => {
