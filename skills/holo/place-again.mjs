@@ -143,18 +143,16 @@ function refit(sheet, thing, size, context) {
 
 /**
  * Where the things of a flowchart block (as `readFlowchart` gives them) stand when it is drawn again from the positions `before`
- * (as `readPositionLines` gives them): `{ places, stood, news, stayed, moved, steps, widened, kept }`, with `places` as `placeThings` gives them, for
+ * (as `readPositionLines` gives them): `{ places, stood, news, moved, steps, widened, kept }`, with `places` as `placeThings` gives them, for
  * `drawText`, `stood` the places of what the drawing before had, where it had it, and why what stands elsewhere does:
  * `news` the things the drawing before did not have, `{ name, where }`, in the order they were placed;
- * `stayed` the things the drawing before had whose words changed their size and that stand where they stood,
- * `{ name, was, size }`, the `{ width, height }` they had and the one they have;
  * `moved` the things the drawing before had whose words changed their size and that were placed as new things are,
  * `{ name, where }`;
  * `steps` `{ places }`, the places from `stood` to these, one thing at a time that moved them: the words of the things, the name of each fence narrower than
  * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `namesOfMoves`, the names of the things
  * a --move of the launch places, take their width back, to grow again from where it puts them (`roomForNames`);
- * and `kept` the names of the things that stand where the drawing before put them (those of `stayed` among them).
- * What the drawing says of all this changes.mjs decides, from the places: it needs no `stayed`.
+ * and `kept` the names of the things that stand where the drawing before put them, those whose words changed their size there among them.
+ * What the drawing says of all this changes.mjs decides, from the places.
  */
 export function placeAgain(text, before, namesOfMoves = new Set()) {
   const { things, arrows } = text;
@@ -177,19 +175,17 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
     kept.wrap(fence);
     news.push({ name: fence.name, where: 'around its things' });
   });
-  const stayed = [];
   const moved = [];
-  const settled = (current, thing, was, size) => {
+  const settled = (current, thing, size) => {
     const { sheet: next, where } = refit(current, thing, size, context);
-    if (where === null) stayed.push({ name: thing.name, was, size });
-    else moved.push({ name: thing.name, where });
+    if (where !== null) moved.push({ name: thing.name, where });
     return next;
   };
   const fit = (current, thing) => {
     const { width, height } = current.boxes.get(thing.name);
     const was = { width, height };
     const size = sizeNow(thing, was);
-    return sameSize(size, was) ? current : settled(current, thing, was, size);
+    return sameSize(size, was) ? current : settled(current, thing, size);
   };
   const worded = things.filter(({ name, kind }) => kept.boxes.has(name) && kindNamed(kind).isSizedByWords).reduce(fit, kept);
   // The fences after: what they hold may have made them wide enough for their names.
@@ -208,7 +204,7 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
   const placedNow = new Set(moved.map(({ name }) => name));
   const places = sheet.places();
   const steps = [{ places: worded.places() }, ...named, { places }];
-  return { places, stood, news, stayed, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
+  return { places, stood, news, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
 }
 
 /** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */
