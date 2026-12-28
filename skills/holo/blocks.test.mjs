@@ -6,26 +6,12 @@ import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';
 import { assertZoneReads, readZone, withZone } from './zone.mjs';
+import { NO_HANDS, drawn } from './pages-for-tests.mjs';
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 // A flowchart block titled `title`, of the lines `lines`.
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', 'flowchart TB', ...lines];
-const NO_HANDS = { moves: [], bends: [] };
-
-/** The page of the text `markdown` drawn, from the lines `saved` of the drawing before (none: a first drawing), with `hands`. */
-function drawn(markdown, saved, hands = NO_HANDS) {
-  const read = readHoloText(markdown);
-  assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
-  return drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
-    before: before && { lines: before.lines, problems: before.problems },
-    refuseBefore: (problems) => assertZoneReads('t.holo.md', problems),
-    hands,
-    svgPath: 't.svg',
-  });
-}
 
 const boxOf = (positions, name) => positions.find((line) => line.name === name);
 // The lines of the things of a drawing, without the line of the place of each block, which carries no kind.

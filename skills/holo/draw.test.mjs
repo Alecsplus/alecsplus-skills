@@ -1,91 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { drawCommand } from './draw.mjs';
 import { blockTitleRoom } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
-import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
+import { positionLines, positionsOf } from './flowchart-positions.mjs';
 import { crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
 import { EVOLVO, textOf } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
+import { drawIn, inDirectory, placesIn } from './command-for-tests.mjs';
 
-const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
-const renderPath = new URL('./render.mjs', import.meta.url).pathname;
-
-// Launches draw.mjs, or another script beside it, as a command in `directory` with no browser on the PATH: what it printed, and how it ended.
-// Only what the command is as a command is tried this way; the drawing is tried by `drawIn`, which is much faster.
-function run(directory, script, ...args) {
-  try {
-    return { output: execFileSync(process.execPath, [script, ...args], { cwd: directory, encoding: 'utf8', env: { PATH: '' }, stdio: 'pipe' }), status: 0 };
-  } catch (error) {
-    return { output: error.stderr, status: error.status };
-  }
-}
-
-// Runs the command of draw.mjs in `directory` in this process, with no browser on the PATH: what it printed (what it said on stderr when it
-// ended with a code other than 0), and how it ended.
-function drawIn(directory, ...args) {
-  const [stdout, stderr] = [[], []];
-  const status = drawCommand(args, { directory, environment: { PATH: '' }, stdout: (text) => stdout.push(text), stderr: (text) => stderr.push(text) });
-  return { output: (status === 0 ? stdout : stderr).join(''), status };
-}
-
-// Writes the text `name` with the lines `block`, keeping its zone of holo as Claude does when it changes a block.
-function writeKeepingZone(directory, name, ...block) {
-  const textPath = join(directory, `${name}.holo.md`);
-  const written = existsSync(textPath) ? readFileSync(textPath, 'utf8') : '';
-  writeFileSync(textPath, `${textOf(...block)}${written.slice(readZone(written, textPath).text.length)}`);
-}
-
-function inDirectory(use) {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-draw-'));
-  try {
-    return use(directory, (name, ...block) => writeKeepingZone(directory, name, ...block));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-const textBeside = (svgPath) => svgPath.replace(/\.svg$/, '.holo.md');
-// The positions the zone of the text beside the SVG at `svgPath` carries, as the flowchart reads them.
-function placesIn(svgPath) {
-  const { positions, problems } = readPositionLines(readZone(readFileSync(textBeside(svgPath), 'utf8'), textBeside(svgPath)).zone.lines.map(({ line }) => line));
-  assert.deepEqual(problems, []);
-  return positions;
-}
 // An SVG as draw.mjs wrote it before the zone, carrying the positions `positions` in its metadata.
 const svgBeforeTheZone = (positions) => `<svg><metadata><holo-places version="1">\n${positionLines(positions).map((line) => `${JSON.stringify(line)}\n`).join('')}</holo-places></metadata></svg>`;
-
-test('draw.mjs draws a text as an SVG beside it and prints its sentence; a text it cannot read is refused with the line, and nothing is written', () => {
-  inDirectory((directory, write) => {
-    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A -->|becomes| B');
-    const drawnText = run(directory, drawPath, 'store.holo.md');
-    assert.equal(drawnText.status, 0, drawnText.output);
-    assert.match(drawnText.output, /^store\.svg\nPNG not written: no Chrome .*\nsays: the Patatine are one row in MySQL\nsource: db\/schema\.sql:42\n$/);
-    assert.ok(readFileSync(join(directory, 'store.svg'), 'utf8').includes('>MySQL row</text>'));
-    assert.deepEqual([...placesIn(join(directory, 'store.svg')).boxes.keys()], ['A', 'B']);
-    assert.equal(existsSync(join(directory, 'store.excalidraw')), false);
-    write('broken', 'A["MySQL row"]', 'A --> C');
-    const refused = run(directory, drawPath, 'broken.holo.md');
-    assert.equal(refused.status, 1);
-    assert.match(refused.output, /holo did not save broken\.svg; fix the text broken\.holo\.md, not the check:\n- line 9: the arrow names "C", which no thing declares/);
-    assert.equal(existsSync(join(directory, 'broken.svg')), false);
-  });
-});
-
-test('draw.mjs launched as a command with a wrong command line, or a text that is not there, says why on stderr and ends with 1', () => {
-  inDirectory((directory) => {
-    const wrong = run(directory, drawPath, 'store.holo.md', '--nope');
-    assert.equal(wrong.status, 1);
-    assert.match(wrong.output, /^draw\.mjs: usage: node draw\.mjs /);
-    assert.deepEqual(run(directory, drawPath, 'store.holo.md'), { output: 'draw.mjs: file not found: store.holo.md\n', status: 1 });
-  });
-});
 
 test('drawn again, a text keeps what was moved by hand, loses what it lost, and says where the new card went', () => {
   inDirectory((directory, write) => {
@@ -253,39 +181,6 @@ test('drawn again, a card that takes lines more and stays where it stood is draw
     const again = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\ntaller: A, [\d.]+ px so its words fit\nmoved: B, in a provisional place so what is new or grew has room\nsays: /);
-  });
-});
-
-test('with --excalidraw the drawing is also written for Excalidraw, with the same boxes: render.mjs draws the same SVG from it', () => {
-  inDirectory((directory, write) => {
-    write('store', 'subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'you["the cashier"]:::persona', 'you -->|reads| A');
-    const drawn = drawIn(directory, 'store.holo.md', '--excalidraw', '--no-png');
-    assert.equal(drawn.status, 0, drawn.output);
-    assert.match(drawn.output, /^store\.svg\nstore\.excalidraw\nsays: /);
-    writeFileSync(join(directory, 'copy.excalidraw'), readFileSync(join(directory, 'store.excalidraw')));
-    assert.equal(run(directory, renderPath, 'copy.excalidraw', '--no-png').status, 0);
-    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), readFileSync(join(directory, 'copy.svg'), 'utf8'));
-  });
-});
-
-test('a text with the shapes is drawn, its --excalidraw file holds each shape as closed lines Excalidraw has, render.mjs draws the same SVG from it, and a card that changes shape stays and says it grew', () => {
-  inDirectory((directory, write) => {
-    write('store', 'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
-    const drawn = drawIn(directory, 'store.holo.md', '--excalidraw', '--no-png');
-    assert.equal(drawn.status, 0, drawn.output);
-    const elements = JSON.parse(readFileSync(join(directory, 'store.excalidraw'), 'utf8')).elements;
-    assert.deepEqual(elements.filter(({ type, polygon }) => type === 'line' && polygon).map(({ backgroundColor }) => backgroundColor), Array(4).fill('#2b3340'));
-    writeFileSync(join(directory, 'copy.excalidraw'), readFileSync(join(directory, 'store.excalidraw')));
-    assert.equal(run(directory, renderPath, 'copy.excalidraw', '--no-png').status, 0);
-    assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), readFileSync(join(directory, 'copy.svg'), 'utf8'));
-    write('store', 'ask["go on?"]', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
-    const again = drawIn(directory, 'store.holo.md', '--no-png');
-    assert.equal(again.status, 0, again.output);
-    assert.match(again.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n/);
-    write('store', 'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'ask --> base', 'base --> paper', 'paper --> sky');
-    const back = drawIn(directory, 'store.holo.md', '--no-png');
-    assert.equal(back.status, 0, back.output);
-    assert.match(back.output, /^the text had changed since store\.svg was drawn: drawn again\nstore\.svg\n(?:wider: ask, \d+ px so its words fit\n)?taller: ask, [\d.]+ px so its words fit\n/);
   });
 });
 

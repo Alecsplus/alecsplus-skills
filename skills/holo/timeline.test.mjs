@@ -1,42 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { drawPage } from './blocks.mjs';
-import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
-import { readHoloText } from './holo-text.mjs';
+import { inDirectory, printedBy } from './command-for-tests.mjs';
+import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
+import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
 import { timelineDrawer } from './timeline.mjs';
-import { assertZoneReads, readZone, withZone } from './zone.mjs';
+import { centre, textOf } from './timelines-for-tests.mjs';
+import { readZone } from './zone.mjs';
 
-const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
-const NO_HANDS = { moves: [], bends: [] };
 const VERSIONS = [
   'timeline', 'title le versioni del plugin', 'section ottobre', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0', ': 1.0.1',
   'section novembre', '3 nov : 1.2.0', '5 nov : 1.3.0', '17 nov : 1.4.1',
 ];
 const FLAT = ['timeline', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0 : 1.0.1', '3 nov : 1.2.0'];
 
-// A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
-const textOf = (...blocks) => ['Says: the plugin went out in two months', '', 'Sources:', '- .claude-plugin/plugin.json:3', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
-/** The page of the text `markdown` drawn, from the lines `saved` of the drawing before (none: a first drawing), with `hands`. */
-function drawn(markdown, saved, hands = NO_HANDS) {
-  const read = readHoloText(markdown);
-  assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
-  return drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
-    before: before && { lines: before.lines, problems: before.problems },
-    refuseBefore: (problems) => assertZoneReads('t.holo.md', problems),
-    hands,
-    svgPath: 't.svg',
-  });
-}
-const moving = (...moves) => ({ moves: moves.map(([name, x, y, ...size]) => ({ name, x, y, size })), bends: [] });
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
@@ -45,8 +25,8 @@ const dots = ({ elements }) => elements.filter(({ type }) => type === 'ellipse')
 const lines = ({ elements }) => elements.filter(({ type }) => type === 'line');
 const words = ({ elements }) => elements.filter(({ type }) => type === 'text');
 const wordNamed = (drawing, content) => words(drawing).find(({ text }) => text === content);
-const centre = ({ x, width }) => x + width / 2;
-const placeOf = ({ positions }, name) => positions.find((line) => line.name === name);
+
+
 
 const holding = (drawing, content) => { const word = wordNamed(drawing, content); return cards(drawing).find((card) => overlaps(boxOf(card), boxOf(word))); };
 
@@ -341,50 +321,6 @@ test('the moments of a section as wide as its name move away together when the s
   assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 36) < 1e-9, `${fencesApart(grown.drawing)}`);
 });
 
-// A timeline from a seed, two to four sections of one to three moments; `changed`, the same with the name of one section and the event of one moment written anew,
-// and `shorter`, the same with one moment taken away from a section that has more.
-function generatedTimelines(seed) {
-  let state = seed * 7919;
-  const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
-  const pick = (list) => list[Math.floor(random() * list.length)];
-  const names = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
-  const events = ['x', 'one event', 'an event said in many more words'];
-  const sections = Array.from({ length: 2 + Math.floor(random() * 3) }, () => ({ name: pick(names), events: Array.from({ length: 1 + Math.floor(random() * 3) }, () => pick(events)) }));
-  const block = (written) => ['timeline', ...written.flatMap(({ name, events: held }, index) => [`section ${name} ${index}`, ...held.map((event, at) => `m${index}${at} : ${event}`)])];
-  const [renamed, told] = [pick(sections), pick(sections)];
-  const changed = sections.map((section) => ({ name: section === renamed ? pick(names) : section.name, events: section === told ? [...section.events.slice(0, -1), pick(events)] : section.events }));
-  const lines = block(sections);
-  const removable = lines.filter((line, index) => index > 1 && [index - 1, index + 1].some((beside) => lines[beside]?.startsWith('m')) && line.startsWith('m'));
-  const removed = pick(removable);
-  return { text: textOf(lines), changed: textOf(block(changed)), shorter: textOf(lines.filter((line) => line !== removed)) };
-}
-
-// What `again`, drawn from the positions `saved`, says wrong of the moments that stand elsewhere: one said neither moved nor by a `wider:` of the drawing, one said moved that stays.
-function saidWrong(saved, { positions, saying }) {
-  const elsewhere = positions.filter((line) => Math.abs(centre(line) - centre(placeOf({ positions: saved }, line.name))) > 1e-6).map(({ name }) => name);
-  const moved = saying.filter((line) => line.startsWith('moved: ')).map((line) => line.slice('moved: '.length).split(',')[0]);
-  const grew = saying.some((line) => line.startsWith('wider: '));
-  return [...elsewhere.filter((name) => !grew && !moved.includes(name)).map((name) => `${name} moved, not said`),
-    ...moved.filter((name) => !elsewhere.includes(name)).map((name) => `${name} said moved, stays`)];
-}
-
-test('timelines generated from a seed, drawn again as they were, with the name of a section and an event written anew, or with a moment taken away, are never refused, from the positions saved now, from those a hand left with the first section nearer the ones after it, and from those saved when no moment said where the fence of its section stood; every moment that stands elsewhere is said, moved or by what grew, and drawn again nothing moves', () => {
-  const wrong = [];
-  for (let seed = 1; seed <= 50; seed += 1) {
-    const { text, changed, shorter } = generatedTimelines(seed);
-    const { positions } = drawn(text);
-    const nearer = drawn(text, positions, moving(...positions.filter(({ name }) => !name.startsWith('m0')).map(({ name, x, y }) => [name, x - 20.3, y]))).positions;
-    for (const written of [text, changed, shorter]) {
-      for (const saved of [positions, nearer, positions.map(({ fenceLeft, fenceRight, ...line }) => line)]) {
-        const again = drawn(written, saved);
-        const still = drawn(written, again.positions);
-        assert.deepEqual([still.saying, still.positions], [[], again.positions], `seed ${seed}`);
-        wrong.push(...saidWrong(saved, again).map((problem) => `seed ${seed}: ${problem}`));
-      }
-    }
-  }
-  assert.equal(wrong.length, 0, `${wrong.length} wrong: ${wrong.slice(0, 5).join('; ')}`);
-});
 
 test('a timeline saves where each moment stands, and a line of another kind, or one that is not a moment, is refused with its number', () => {
   const { positions } = drawn(textOf(VERSIONS));
@@ -424,11 +360,10 @@ test('a timeline on a page of more blocks is named by its title, goes below the 
 });
 
 test('the command draws a page of a timeline and a chart in one SVG, a --move of a moment stays in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-timeline-'));
-  try {
+  inDirectory((directory) => {
     const textPath = join(directory, 'road.holo.md');
     writeFileSync(textPath, textOf(titled('le versioni', ...VERSIONS), titled('quanto aspetti', 'xychart-beta', 'x-axis ["oggi", "da costruire"]', 'y-axis "secondi" 0 --> 600', 'bar [600, 1]')));
-    const run = (...args) => execFileSync(process.execPath, [drawPath, textPath, '--no-png', ...args], { encoding: 'utf8', env: { PATH: '' } });
+    const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
     assert.match(run(), /^.*road\.svg\nsays: the plugin went out in two months\nsource: \.claude-plugin\/plugin\.json:3\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />1\.4\.1<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
@@ -442,9 +377,7 @@ test('the command draws a page of a timeline and a chart in one SVG, a --move of
     const svg = readFileSync(join(directory, 'road.svg'), 'utf8');
     const before = readFileSync(textPath, 'utf8');
     writeFileSync(join(directory, 'road.svg'), `${svg}\n<!-- touched -->`);
-    assert.throws(() => execFileSync(process.execPath, [drawPath, textPath, '--no-png', '--move', '17 nov', '1', '1'], { encoding: 'utf8', stdio: 'pipe' }), /changed outside holo/);
+    assert.throws(() => run('--move', '17 nov', '1', '1'), /changed outside holo/);
     assert.equal(readFileSync(textPath, 'utf8'), before);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
