@@ -235,6 +235,7 @@ test('a first drawing carried right because a label stands left of its things st
   const { arrows } = placed.text;
   assert.deepEqual(arrows.map((arrow) => placed.bentIn(arrow, arrows)), arrows.map(() => undefined));
   assert.deepEqual([...placed.places.boxes.keys()].map(placed.placedIn), [...placed.places.boxes.keys()].map(() => undefined));
+  assert.throws(() => placed.bentIn({ from: 'A', to: 'nobody', bends: [] }, arrows), { name: 'AssertionError', message: /who placed .*"to":"nobody"/ });
 });
 
 test('a text with a diamond, a cylinder, a document and a cloud draws each as its shape, with the arrows ending on their outlines and the plain cards as before', () => {
@@ -266,4 +267,28 @@ test('an arrow that passes over a thing only because the room for the name of a 
   const { crossings, changes } = drawingOf(read.blocks[0].diagram, before, { moves: [{ name: 'A', x: 44, y: 40, size: [] }] }, 'topic.svg', newPageOf(read));
   assert.deepEqual(crossings.map(({ from, to, over }) => [from, to, over.name]), [['X', 'Y', 'C']]);
   assert.deepEqual(changes.moved.map(({ name }) => name), ['A', 'B', 'C']);
+});
+
+const answersOf = ({ text: { things, arrows }, placedIn, bentIn }) => ({ things: things.map(({ name }) => placedIn(name)), arrows: arrows.map((arrow) => bentIn(arrow, arrows)) });
+
+test('the drawing before the names of the fences took room says who placed each thing and bent each arrow as the drawing does', () => {
+  const read = readHoloText(textOf('subgraph F["the store keeps<br>every night"]', 'A["row"]', 'B["row"]', 'end', 'C["row"]', 'A --> B', 'C --> A'));
+  const card = (x, y) => ({ kind: 'card', x, y, width: 120, height: 54.5 });
+  const before = savedAndReadBack({
+    boxes: new Map([['F', { kind: 'fence', x: 20, y: 20, width: 400, height: 300 }], ['A', card(44, 60)], ['B', card(44, 200)], ['C', card(600, 60)]]),
+    legends: [], arrows: [{ from: 'A', to: 'B', label: undefined, bends: [[300, 150]] }], crossings: [],
+  });
+  const given = { moves: [{ name: 'C', x: 620, y: 60, size: [] }], bends: [{ from: 'C', to: 'A', label: undefined, points: [[500, 150]] }] };
+  const placed = flowchartDrawer.place(read.blocks[0].diagram, { before, given, newPage: newPageOf(read) });
+  const [saved, commanded] = answersOf(placed.beforeRoom).arrows;
+  assert.equal(saved, undefined);
+  assert.match(commanded, /--bend C A /);
+  assert.deepEqual(answersOf(placed.beforeRoom), answersOf(placed));
+});
+
+test('a thing or an arrow the drawing does not have stops holo by its name, and is not said placed by the command', () => {
+  const read = readHoloText(textOf('A["row"]', 'B["row"]', 'A --> B'));
+  const placed = flowchartDrawer.place(read.blocks[0].diagram, { newPage: newPageOf(read) });
+  assert.throws(() => placed.placedIn('nobody'), { name: 'AssertionError', message: /who placed "nobody"/ });
+  assert.throws(() => placed.bentIn({ from: 'B', to: 'nobody', bends: [] }, placed.text.arrows), { name: 'AssertionError', message: /who placed .*"to":"nobody"/ });
 });

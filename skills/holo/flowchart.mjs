@@ -12,6 +12,7 @@
 // given): what the same drawing made with nothing given has too, whether the text brings it (a thing, a line, a word, an arrow) or
 // placing things again puts it, passes, said, and so does what the room for the name of a fence brings.
 
+import assert from 'node:assert/strict';
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { changesOf } from './changes.mjs';
 import { detoured } from './detours.mjs';
@@ -56,8 +57,8 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
  * `text` is the text as placed: a first drawing turns its arrows around what they pass over once the things stand where they stand moved.
  * `changes` is what the drawing says of where they stand (changes.mjs).
- * `beforeRoom`, `{ text, places }`, is the drawing before the names of the fences took the room they needed once every thing was moved (`roomForNames`), undefined when none did.
- * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow, by who placed it (`fixedIn`);
+ * `beforeRoom`, `{ text, places, placedIn, bentIn }`, is the drawing before the names of the fences took the room they needed once every thing was moved (`roomForNames`), undefined when none did.
+ * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow of their own drawing, by who placed it (`fixedIn`);
  * `isGivenElsewhere`, whether this launch gives something to another block of the page, which may spoil what this one kept;
  * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a --move of a thing moved after);
  */
@@ -71,18 +72,21 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
   const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { namesOfMoves, bentNow });
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
-  const placers = {
-    thing: placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byMove),
-    bend: placersOf(['layout', arrows], ['saved', carried.filter(({ bends }) => bends.length > 0)], ...wholeBlock(carried.filter(({ bends }) => bends.length > 0)), ['command', bentNow]),
-    isAnyGiven: isGivenElsewhere || movedBy !== undefined || byMove.some(([, names]) => names.length > 0) || bentNow.length > 0,
-    movedBy,
+  // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
+  const thing = placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byMove);
+  const isAnyGiven = isGivenElsewhere || movedBy !== undefined || byMove.some(([, names]) => names.length > 0) || bentNow.length > 0;
+  // `fixedIn` of the drawing whose arrows are `drawn`; `beforeDetours` are the same before any detour, bent only by the drawing before or the command.
+  const fixedInDrawing = (beforeDetours, drawn = beforeDetours) => {
+    const bent = beforeDetours.filter(({ bends }) => bends.length > 0);
+    const bend = placersOf(['layout', drawn], ['saved', bent], ...wholeBlock(bent), ['command', bentNow]);
+    return fixedIn({ thing, bend, isAnyGiven, movedBy });
   };
   return {
     text: { ...text, arrows },
     places,
-    beforeRoom: places === asGiven ? undefined : { text: { ...text, arrows: moved }, places: asGiven },
+    beforeRoom: places === asGiven ? undefined : { text: { ...text, arrows: moved }, places: asGiven, ...fixedInDrawing(moved) },
     changes: changesOf(text.things, places, { ...why, placed: again, moves, steps: { before: steps, after: room.steps }, widened: [...widened, ...room.widened] }),
-    ...fixedIn(placers),
+    ...fixedInDrawing(carried, arrows),
   };
 }
 
@@ -95,14 +99,19 @@ const bendsOf = (arrow, arrows) => bendSaid(nameOfArrow(arrow, arrows));
 // What a refusal says to fix, by who placed a thing (`placedIn`) or the bends of an arrow (`bentIn`): `command`, what the command gave (the
 // --move that placed the thing, the --bend of the arrow); `saved`, the --move that would put the thing elsewhere, or the --bend that would bend the arrow again, but only when
 // this drawing is given nothing, since what a drawing before kept passed, and what the command gives is what spoils it; `block`, the --move
-// of the whole block (`movedBy`), which put all it holds; `layout`: nothing, the text places it.
+// of the whole block (`movedBy`), which put all it holds; `layout`: nothing, the text places it. A thing or an arrow that `thing` or
+// `bend` does not have is not of this drawing: nobody can say who placed it.
 function fixedIn({ thing, bend, isAnyGiven, movedBy }) {
-  const say = (says, who, ...args) => (who === 'saved' && isAnyGiven ? undefined : says[typeof who === 'string' ? who : 'command']?.(...args));
+  const say = (says, placers, one, ...args) => {
+    assert(placers.has(one), `holo does not know who placed ${JSON.stringify(one)}`);
+    const who = placers.get(one);
+    return who === 'saved' && isAnyGiven ? undefined : says[typeof who === 'string' ? who : 'command']?.(one, ...args);
+  };
   const thingSays = { command: (name) => moveSaid(thing.get(name)), saved: (name) => `the position of ${name} (--move ${quoted(name)} <x> <y>)`, block: () => movedBy };
   const bendSays = { command: bendsOf, saved: bendsOf, block: () => movedBy };
   return {
-    placedIn: (name) => say(thingSays, thing.get(name), name),
-    bentIn: (arrow, arrows) => say(bendSays, bend.get(arrow), arrow, arrows),
+    placedIn: (name) => say(thingSays, thing, name),
+    bentIn: (arrow, arrows) => say(bendSays, bend, arrow, arrows),
   };
 }
 
@@ -149,13 +158,13 @@ function whereItStands(text, places, newPage) {
 function carriedInto(placed, where, at, newPage) {
   const by = Math.ceil(at.x - where.box.x);
   const arrows = placed.text.arrows.map((arrow) => ({ ...arrow, bends: arrow.bends.map(([x, y]) => [x + by, y]) }));
-  // `bentIn` knows the arrows it was made with: a carried arrow is a new one, which it would read as bent by a --bend.
+  // `bentIn` knows the arrows it was made with, and a carried arrow is a new one; any other goes as it is, for `bentIn` to stop on it by name.
   const uncarried = new Map(arrows.map((arrow, index) => [arrow, placed.text.arrows[index]]));
   const carried = {
     ...placed,
     places: shiftedPlaces(placed.places, by, 0),
     text: { ...placed.text, arrows },
-    bentIn: (arrow) => placed.bentIn(uncarried.get(arrow), placed.text.arrows),
+    bentIn: (arrow) => placed.bentIn(uncarried.get(arrow) ?? arrow, placed.text.arrows),
   };
   return [carried, whereItStands(carried.text, carried.places, newPage)];
 }
