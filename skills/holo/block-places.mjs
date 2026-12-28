@@ -97,16 +97,18 @@ const takenAlong = ({ moves, bends }, by) => ({
  */
 function standingBlocks(page, before, given, newPage) {
   const standing = [];
-  const place = (index, { shift, at, given: asked = given[index], ...options }, by = NOWHERE) => page[index].drawer.place(page[index].diagram, {
-    ...options, shift: shift && sum([shift, by]), at: at && sum([at, by]), given: goesSomewhere(by) ? takenAlong(asked, by) : { moves: asked.moves, bends: asked.bends },
+  const place = (index, { shift, at, cornerGiven, given: asked = given[index], ...options }, by = NOWHERE) => page[index].drawer.place(page[index].diagram, {
+    ...options, shift: shift && sum([shift, by]), at: at && sum([at, by]), cornerGiven: cornerGiven && sum([cornerGiven, by]), given: goesSomewhere(by) ? takenAlong(asked, by) : { moves: asked.moves, bends: asked.bends },
     // A block placed as the text alone places it, without what the command gives it, is of a launch that gives something all the same.
     isGivenElsewhere: given.some((each, other) => isGivenSomething(each) && (other !== index || asked !== each)), stood: before?.[index]?.place, newPage,
   });
   const stand = (index, options, { placed = place(index, options), gone = NOWHERE } = {}) => {
     standing.push({ index, placed, gone, standsBy: (by) => (goesSomewhere(by) ? place(index, options, by) : placed) });
   };
-  // The place of the block `index` that puts the top left corner of its title and its things (`beneathTitle`, the title's room above it) where its --move says, given the block `byText` as it stands now: how much further from where it stands.
-  const toward = (index, { beneathTitle }) => ({ x: given[index].block.x - beneathTitle.x, y: given[index].block.y + page[index].titleRoom - beneathTitle.y });
+  // Where the --move of the block `index` puts the top left corner of its things, its title's room below that of its title.
+  const cornerGivenTo = (index) => ({ x: given[index].block.x, y: given[index].block.y + page[index].titleRoom });
+  // How much further from where the block `index` stands, `byText`, its --move puts it.
+  const toward = (index, { beneathTitle }) => ({ x: cornerGivenTo(index).x - beneathTitle.x, y: cornerGivenTo(index).y - beneathTitle.y });
   const whole = (index) => (given[index].block === undefined ? {} : { movedBy: moveSaid(given[index].block) });
   const isKept = (index) => before?.[index] !== undefined;
   const soFar = new BoxesSoFar();
@@ -119,9 +121,9 @@ function standingBlocks(page, before, given, newPage) {
       const grown = { now, before: saved.place === undefined ? now : roomOf(saved.place, block) };
       const push = soFar.pushOn(grown);
       soFar.stand(grown, push);
-      const [shift, gone] = given[index].block === undefined ? [push, push] : [toward(index, byText), NOWHERE];
+      const [shift, gone, cornerGiven] = given[index].block === undefined ? [push, push] : [toward(index, byText), NOWHERE, cornerGivenTo(index)];
       const asByText = !isGivenSomething(given[index]) && !goesSomewhere(shift);
-      stand(index, { before: saved.positions, shift, ...whole(index) }, { placed: asByText ? byText : undefined, gone });
+      stand(index, { before: saved.positions, shift, cornerGiven, ...whole(index) }, { placed: asByText ? byText : undefined, gone });
     }
   });
   page.forEach((block, index) => {

@@ -19,7 +19,7 @@
 // whose words grew, or a head on its sides, new or of other words, and is now narrower than its words and its heads ask,
 // widens and the lifelines on its right move away; the drawing says `wider:` the participant whose head grew, with the width
 // of its head, though no lifeline moves, and the participant on the left of a stretch whose words grew, with the new
-// distance; a stretch none of that changed stays as the drawing
+// distance, and `moved:` who goes for a stretch neither tells of, as one whose head narrowed and brought its lifeline too near; a stretch none of that changed stays as the drawing
 // before left it, as near as a --move put it; what a --move spoils the page refuses (refusals.mjs: a lifeline over a word).
 
 import { SAME, columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
@@ -188,6 +188,7 @@ const PARTICIPANTS = {
   },
   naturalLefts: (read, columns) => naturalAnchors(read, columns).map((anchor, index) => anchor - columns[index].anchor),
   leftIn: (column, box) => box.x,
+  startOf: (boxes) => Math.min(...boxes.map(({ x }) => x)),
   rowOfNew: ({ highest }) => highest,
   roomOf: (read, { columns, gaps }) => {
     const reshapedBeside = (index) => reshaped(columns[index]) || reshaped(columns[index + 1]);
@@ -196,7 +197,10 @@ const PARTICIPANTS = {
     const headWider = (column) => !isNew(column) && column.width > column.saved.width;
     const headSaid = (column) => (headWider(column) ? [`wider: ${column.name}, ${column.width} px so its words fit`] : []);
     const stretchSaid = (index) => (wordsGrew(columns[index]) && !headWider(columns[index]) && least[index] > gaps[index] ? [`wider: ${columns[index].name}, ${least[index]} px so its words fit`] : []);
-    return { least, fixed: columns.map(() => true), said: columns.flatMap((column, index) => [...headSaid(column), ...stretchSaid(index)]) };
+    // A head that narrowed brings its lifeline nearer the one before, and the words between the two may ask it back: no line tells of it.
+    const isTold = (index) => wordsGrew(columns[index]) || [columns[index], columns[index + 1]].some((head) => isNew(head) || headWider(head));
+    const leastSaid = least.map((distance, index) => (isTold(index) ? distance : gaps[index]));
+    return { least, leastSaid, fixed: columns.map(() => true), said: columns.flatMap((column, index) => [...headSaid(column), ...stretchSaid(index)]) };
   },
   layOut,
 };

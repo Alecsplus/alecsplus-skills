@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inDirectory, printedBy } from './command-for-tests.mjs';
 import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
-import { drawn, moving } from './pages-for-tests.mjs';
+import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 import { sequenceDrawer } from './sequence.mjs';
 import { overlaps } from './strokes.mjs';
 import { readZone } from './zone.mjs';
@@ -219,6 +219,15 @@ test('the name and the verb on its right of one participant grown together are s
   const grown = drawn(text, first.positions);
   const [, b] = cards(grown.drawing);
   assert.deepEqual(grown.saying, [`wider: B, ${b.width} px so its words fit`]);
+});
+
+test('a head that narrowed brings its lifeline nearer than the words before it ask: it moves away with the ones on its right, each said moved, since no `wider:` tells of them', () => {
+  const lines = (words) => ['participant P as "x"', `participant Q as "${words}"`, 'participant R as "the counter"', 'P->>Q: a message of many more words than these', 'Q->>R: go'];
+  const [wide, narrow] = ['the kitchen of the shop', 'x'].map((words) => textOf(['sequenceDiagram', ...lines(words)]));
+  const first = drawn(wide);
+  const later = drawn(narrow, first.positions);
+  assert.deepEqual(['Q', 'R'].map((name) => placeOf(later, name).x > placeOf(first, name).x), [true, true]);
+  assert.deepEqual(later.saying, ['moved: Q, in a provisional place beside P', 'moved: R, in a provisional place beside Q']);
 });
 
 test('a participant put with --move nearer than the words beside it ask, with no word grown, stays where the --move put it, drawn again and again, and the drawing says nothing', () => {

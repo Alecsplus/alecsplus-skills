@@ -22,7 +22,7 @@
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
-import { fenceBeside, fenceOf } from './timeline-fences.mjs';
+import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
 import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
@@ -87,6 +87,8 @@ const MOMENTS = {
   columnsOf: ({ moments }) => moments.map((moment) => { const size = sizeOf(moment); return { name: moment.name, kind: 'moment', moment, ...size, anchor: size.width / 2 }; }),
   naturalLefts,
   leftIn: (column, box) => box.x - (column.width - box.width) / 2,
+  // The line before the first dot, a moment, or the fence round it.
+  startOf: (boxes) => Math.min(boxes[0].x + boxes[0].width / 2 - LINE_BEFORE, ...boxes.map(({ x, fenceLeft }) => (fenceLeft === undefined ? x : x - FENCE_SIDE))),
   rowOfNew,
   roomOf,
   layOut,

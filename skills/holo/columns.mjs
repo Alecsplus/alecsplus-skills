@@ -8,6 +8,8 @@
 // column is new or the words of a column or between two grew since, the neighbours that now stand nearer than they need
 // move away, as far as needed, and the drawing says which grew (`wider:`), and which moved for a reason no `wider:` says
 // (`moved:`, provisional too); then each --move of the command puts a column where it says, and no line says that one provisional.
+// When the command puts the whole block somewhere, by its corner, each column is expected where the block saved, carried rigid with its corner
+// there, would have it: what moves the corner moves the columns away from there, and only a `wider:` tells of it.
 //
 // A kind of columns, one for each drawer of columns (PARTICIPANTS in sequence.mjs, MOMENTS in timeline.mjs), is an object
 // that says what is its own:
@@ -24,6 +26,7 @@
 //   leftIn(column, box)
 //                    where the left of `column` stands across now that it is as wide as the text asks, when the drawing
 //                    before put it in `box`
+//   startOf(boxes)   where across what is drawn of columns of these `boxes`, in the form their lines save them, left to right, starts, as far as the boxes alone tell
 //   rowOfNew({ columns, rows, index, highest })
 //                    the row (`y`) the new column `columns[index]` stands on, given `rows`, the row of each column that has
 //                    one (the ones saved, the new ones before it already placed; none for the others), and `highest`, the
@@ -58,6 +61,7 @@ const REMEMBERED_KEYS = ['asks', 'fenceLeft', 'fenceRight'];
  * saved, with the error of the sums that put them there.
  */
 export const SAME = 1e-6;
+const isFar = (one, other) => Math.abs(one - other) > SAME;
 
 /** What a refusal says to fix a column's place: the --move that put it, the --move of its block, the saved place unless the command spoils it. */
 function placedBy(name, { moves, movedBy, isAnyGiven, saved }) {
@@ -110,16 +114,47 @@ function standFirst(columnsKind, read, columns, corner) {
 
 /**
  * The lines that say provisional, as `what` they are ('new', 'moved'), the `columns` that `are` so, given each with its index: beside the
- * one before it, the first beside the one after. Nothing of a column a --move puts (`put`): the command gives its place.
+ * one before it, the first beside the one after, the only one in its block. Nothing of a column a --move puts (`put`): the command gives its place.
  */
-const provisionalSaid = (what, columns, are) => columns.flatMap((column, index) => (are(column, index) && column.put === undefined
-  ? [`${what}: ${column.name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`] : []));
+const provisionalSaid = (what, columns, are) => columns.flatMap((column, index) => {
+  const beside = columns[index - 1] ?? columns[index + 1];
+  const where = beside === undefined ? 'in its block' : `beside ${beside.name}`;
+  return are(column, index) && column.put === undefined ? [`${what}: ${column.name}, in a provisional place ${where}`] : [];
+});
+
+/**
+ * How far each of the columns `standing` (as `roomOf`, at the top, is given them) goes across for what the lines that say what grew tell, by the `room` it gives: a list by index.
+ * Of `among`, the indexes of the columns told of, left to right, as if there were no other; undefined for one not among them.
+ */
+function shiftsTold(standing, { least, leastSaid = least, fixed }, among) {
+  const gaps = gapsBetween(among.map((index) => standing[index].x + standing[index].anchor));
+  const told = spread(gaps, gaps.map((gap, at) => (among[at + 1] === among[at] + 1 ? leastSaid[among[at]] : gap)), among.map((index) => fixed[index]));
+  return standing.map((_, index) => told[among.indexOf(index)]);
+}
+
+/**
+ * How far each of the columns `standing` goes across, for what the lines that say what grew tell, when the command puts the whole block by its corner: a list by index, undefined
+ * for a new one, whose line tells nothing of the others. What grew at the corner moves them all, the corner staying where it is given. A column that narrowed, told by
+ * no line, counts as wide as it was. `room` as `shiftsTold` takes it.
+ */
+function shiftsToldByCorner(columnsKind, standing, room) {
+  const kept = [...standing.keys()].filter((index) => !isNew(standing[index]));
+  const told = shiftsTold(standing, room, kept);
+  const boxesTold = kept.map((index) => {
+    const { saved, ...column } = standing[index];
+    const width = Math.max(saved.width, column.width);
+    return { ...saved, width, x: columnsKind.leftIn({ ...column, width }, saved) + told[index] };
+  });
+  const back = columnsKind.startOf(kept.map((index) => standing[index].saved)) - columnsKind.startOf(boxesTold);
+  return standing.map((column, index) => (isNew(column) ? undefined : told[index] + back));
+}
 
 /**
  * The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`.
  * `moves` are the ones the command gives, applied after: here they only tell where it puts a column (`put`).
+ * `expected` is the boxes by name where each is expected when the command puts the whole block by its corner, undefined when it does not: each is then expected where it is `saved`.
  */
-function standAgain(columnsKind, read, columns, saved, moves) {
+function standAgain(columnsKind, read, columns, { saved, expected }, moves) {
   const boxes = columns.map(({ name }) => saved.get(name));
   const lefts = boxes.map((box, index) => box && columnsKind.leftIn(columns[index], box));
   const natural = gapsBetween(anchorsOf(columnsKind.naturalLefts(read, columns), columns));
@@ -131,13 +166,17 @@ function standAgain(columnsKind, read, columns, saved, moves) {
   const standing = columns.map((column, index) => ({
     ...column, saved: boxes[index], x: lefts[index] ?? anchors[index] - column.anchor, y: rows[index], put: placeGiven(column.name, moves),
   }));
-  const { least, fixed, said, leastSaid = least } = columnsKind.roomOf(read, { columns: standing, gaps, natural });
-  const shifts = spread(gaps, least, fixed);
-  const shiftsSaid = spread(gaps, leastSaid, fixed);
-  const movedUnsaid = (index) => [0, shiftsSaid[index]].every((shift) => Math.abs(shifts[index] - shift) > SAME);
-  const moved = provisionalSaid('moved', standing, (column, index) => !isNew(column) && movedUnsaid(index));
+  const room = columnsKind.roomOf(read, { columns: standing, gaps, natural });
+  const shifts = spread(gaps, room.least, room.fixed);
+  const told = expected === undefined ? shiftsTold(standing, room, [...standing.keys()]) : shiftsToldByCorner(columnsKind, standing, room);
+  const isMovedUntold = (column, index) => {
+    const box = (expected ?? saved).get(column.name);
+    const across = column.x + shifts[index] - columnsKind.leftIn(column, box);
+    return isFar(column.y, box.y) || (isFar(across, 0) && isFar(across, told[index]));
+  };
+  const moved = provisionalSaid('moved', standing, (column, index) => !isNew(column) && isMovedUntold(column, index));
   const news = provisionalSaid('new', standing, isNew);
-  return { columns: standing.map((column, index) => ({ ...column, x: column.x + shifts[index] })), said: [...said, ...moved, ...news] };
+  return { columns: standing.map((column, index) => ({ ...column, x: column.x + shifts[index] })), said: [...room.said, ...moved, ...news] };
 }
 
 /** The boxes `boxes` (by name) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */
@@ -148,15 +187,18 @@ const shifted = (boxes, by) => new Map([...boxes].map(([name, box]) => [name, { 
  * the columns where the drawing before (`before`, as `readColumnLines` gives it) put them as far `shift` as the page asks,
  * the new ones beside their neighbour, moved apart where they grew; else, with no column saved, as the text puts them with
  * the top left corner of the block where the page saw it (`stood`) or at `at`; then moved by each of the `moves` of the
- * command, in order. What `layOut` gives, with `beneathTitle`, the corner of its box with no label, and `said`.
+ * command, in order. What `layOut` gives, with `beneathTitle`, the corner of its box with no label, and `said`: with the whole block put by the
+ * command (`cornerGiven`), against where the block the page saw, carried rigid with its corner there, would have the columns. A page of one block
+ * with no title saw no block (no `stood`): the corner is then taken as moved by nothing.
  */
-export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHIFTED, at = ALONE, given: { moves = [], bends = [] } = {}, movedBy, isGivenElsewhere = false }) {
+export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHIFTED, at = ALONE, given: { moves = [], bends = [] } = {}, movedBy, cornerGiven, isGivenElsewhere = false }) {
   assertGivenTaken(columnsKind, { moves, bends });
   const columns = columnsKind.columnsOf(read);
   const saved = before === undefined ? undefined : shifted(before, shift);
   const again = saved !== undefined && columns.some(({ name }) => saved.has(name));
   const corner = stood === undefined ? at : { x: stood.x + shift.x, y: stood.y + shift.y };
-  const start = again ? standAgain(columnsKind, read, columns, saved, moves) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
+  const expected = cornerGiven === undefined ? undefined : shifted(before, stood === undefined ? shift : { x: cornerGiven.x - stood.x, y: cornerGiven.y - stood.y });
+  const start = again ? standAgain(columnsKind, read, columns, { saved, expected }, moves) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
   const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0;
   const placed = moves.reduce((laid, { name, x, y }) => laid.map((column) => (column.name === name ? { ...column, x, y } : column)), start.columns)
     .map((column) => ({ ...column, placed: placedBy(column.name, { moves, movedBy, isAnyGiven, saved: column.saved }) }));

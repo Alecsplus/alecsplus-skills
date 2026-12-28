@@ -14,13 +14,13 @@
 
 import assert from 'node:assert/strict';
 import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
-import { changesOf } from './changes.mjs';
+import { carriedRigid, changesOf } from './changes.mjs';
 import { detoured } from './detours.mjs';
 import { roomForNames } from './fence-names.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { ORIGIN, bounds, legendFootprint, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
-import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
+import { cornerOf, positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
@@ -61,10 +61,12 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  * `placedIn` and `bentIn`, for `drawText`, say where a refusal fixes a thing and the bends of an arrow of their own drawing, by who placed it (`fixedIn`);
  * `isGivenElsewhere`, whether this launch gives something to another block of the page, which may spoil what this one kept;
  * `movedBy`, how a refusal says the --move that put the whole block where it stands (what stands so is placed by it, but for what a --move of a thing moved after);
+ * `cornerGiven`, where that --move puts the corner of a block the drawing before had, whose arrows, `keptArrows`, had then the bends it kept, before any --bend.
  */
-function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, isGivenElsewhere = false } = {}) {
+function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, cornerGiven, keptArrows, isGivenElsewhere = false } = {}) {
   const namesOfMoves = new Set(moves.map(({ name }) => name));
-  const { places: again, kept, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
+  const { places: again, kept, stood, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
+  const expected = cornerGiven === undefined ? { stood, steps } : carriedRigid({ stood, steps }, before, keptArrows, cornerGiven);
   const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
     return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
@@ -85,7 +87,7 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
     text: { ...text, arrows },
     places,
     beforeRoom: places === asGiven ? undefined : { text: { ...text, arrows: moved }, places: asGiven, ...fixedInDrawing(moved) },
-    changes: changesOf(text.things, places, { ...why, placed: again, moves, steps: { before: steps, after: room.steps }, widened: [...widened, ...room.widened] }),
+    changes: changesOf(text.things, places, { ...why, stood: expected.stood, placed: again, moves, steps: { before: expected.steps, after: room.steps }, widened: [...widened, ...room.widened] }),
     ...fixedInDrawing(carried, arrows),
   };
 }
@@ -145,7 +147,7 @@ function whereItStands(text, places, newPage) {
   const bendBoxes = text.arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y, width: 0, height: 0 })));
   const drawn = bounds([...boxes.values(), ...legendBoxes, ...bendBoxes]);
   const labels = drawText(text, places, newPage).arrowLabels();
-  return { box: bounds([drawn, ...labels]), beneathTitle: { x: drawn.x, y: drawn.y, labels } };
+  return { box: bounds([drawn, ...labels]), beneathTitle: { ...cornerOf(places, text.arrows), labels } };
 }
 
 /**
@@ -173,17 +175,17 @@ function carriedInto(placed, where, at, newPage) {
  * The flowchart `read` (as `readFlowchart` gives it) placed on the page, by the contract at the top of drawers.mjs: the
  * first time with no `before`, its top left corner `at` (carried right when its labels or its bends stand left of `at.x`: `carriedInto`), its things said new when `anew`, else again from the positions `before` (as `readPositionLines`
  * gives them) as far `shift` as asked, then moved by each of `moves` and bent by each of `bends` as the command line gives
- * them, in order; `movedBy` how a refusal says the --move of the whole block; `isGivenElsewhere` whether the launch gives something to another block of the page.
+ * them, in order; `movedBy` how a refusal says the --move of the whole block, `cornerGiven` where it puts the corner of one drawn before; `isGivenElsewhere` whether the launch gives something to another block of the page.
  * `{ text, places, changes, dropped, box, beforeRoom, ... }`: the text with the bends of its arrows, where each thing stands, what the drawing
  * says of it (`placesFor`), the bends kept in `before` that no arrow of the text took, the box it takes, the same block as it stood before the names
  * of its fences took room (undefined when none did), and what `drawFlowchart` needs to draw it.
  */
-function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, anew = false, given: { moves = [], bends = [] } = {}, movedBy, isGivenElsewhere = false, newPage }) {
+function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, anew = false, given: { moves = [], bends = [] } = {}, movedBy, cornerGiven, isGivenElsewhere = false, newPage }) {
   const before = saved === undefined ? undefined : positionsShifted(saved, shift);
   const { arrows: kept, dropped } = withBends(read.arrows, before?.arrows ?? []);
   const { arrows, bentNow } = bendArrows(kept, bends);
   const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
-  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, isGivenElsewhere });
+  const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { at, anew, movedBy, cornerGiven, keptArrows: kept, isGivenElsewhere });
   const byText = before === undefined && movedBy === undefined && moves.length === 0 && bends.length === 0;
   const where = whereItStands(placed.text, placed.places, newPage);
   const [inside, whereInside] = byText && where.box.x < at.x ? carriedInto(placed, where, at, newPage) : [placed, where];
