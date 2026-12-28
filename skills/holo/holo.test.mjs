@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { drawnLine } from './drawn-line.mjs';
 import { strokesOf, crosses, overlaps, passingOver } from './strokes.mjs';
 import { holo, cardHeight, cardWidth, fenceLabelBox, personParts, claudeParts, legendSize } from './holo.mjs';
+import { FILLED_KINDS, THING_KINDS } from './thing-kinds.mjs';
 
 const helperUrl = new URL('./holo.mjs', import.meta.url).href;
 const says = 'the Patatine are one row in MySQL';
@@ -244,6 +245,43 @@ test('a segment half in a fence is refused as a card is', () => {
   page.fence(0, 0, 400, 200, 'the store keeps');
   page.segment(380, 100, 40, 14, { thing: named('done') });
   assertRefused(page, /segment "done" crosses the border of fence "the store keeps"/);
+});
+
+// A thing of a kind, drawn from (200, 100) as a drawing of a text draws it, placed there by a --move: whatever the kind, y = 120 runs through it.
+const drawThing = (page, kind) => THING_KINDS[kind].draw(page, { name: 'ok', text: 'ok', style: {} }, { x: 200, y: 100, width: 60, height: 40 },
+  { name: 'ok', fence: null, placed: '--move ok 200 100' });
+
+for (const kind of FILLED_KINDS) {
+  test(`a thing of the kind "${kind}" half in a fence is refused by its name, the fence and its --move; wholly inside it or outside it is saved`, () => {
+    const withFenceFrom = (top) => {
+      const page = holo({ says, sources });
+      page.fence(0, top, 400, 400, 'the store keeps');
+      drawThing(page, kind);
+      return page;
+    };
+    assertRefused(withFenceFrom(-280), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"$`));
+    assertSaved(withFenceFrom(0));
+    assertSaved(withFenceFrom(400));
+  });
+}
+
+test('a person or Claude with only its caption half in a fence, its figure outside it, is refused', () => {
+  const caption = 'the one who keeps the store';
+  // The caption of a person is on its right, that of Claude on its left: the figure stands on the other side of a border of the fence.
+  for (const [kind, x] of [['person', -60], ['claude', 450]]) {
+    const page = holo({ says, sources });
+    page.fence(0, 0, 400, 300, 'the store keeps');
+    page[kind](x, 100, caption, { thing: named('owner') });
+    assertRefused(page, new RegExp(`- ${kind} "${caption}" crosses the border of fence "the store keeps"`));
+  }
+});
+
+test('a text and a dot that no thing owns, as the title of a timeline and the point of a moment, are saved across the border of a fence', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 300, 'the store keeps');
+  page.text(380, 100, 'a title');
+  page.dot(400, 200, { name: 'a moment' });
+  assertSaved(page);
 });
 
 test('a card on the inner or on the outer edge of a fence is saved', () => {

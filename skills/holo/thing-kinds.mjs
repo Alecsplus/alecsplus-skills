@@ -13,9 +13,9 @@
 //                   what goes to it on that side too; else it can be a step of the column (layout.mjs)
 //   isFigure        whether it is a figure beside its caption: the page draws it from a point of the figure, which `draw` finds in the
 //                   `x` and `y` of `box`, and an arrow lands on each of its parts; else on the box it stands in
-//   isFilled        whether what is drawn or written there takes up its box, so nothing stands over it, no arrow passes over it, and an
-//                   arrow lands on it anywhere; else it is a border around empty page, which an arrow lands on and a label keeps clear of
-//   isKeptOffBorders  whether it is refused across the border of a fence
+//   isFilled        whether what is drawn or written there takes up its box, so nothing stands over it, the border of no fence crosses it,
+//                   no arrow passes over it, and an arrow lands on it anywhere; else it is a border around empty page, which an arrow lands
+//                   on and a label keeps clear of
 //   isSizedByWords  whether a drawing made again gives it the size its words take now; else it keeps the size it had, or, a fence, the one
 //                   what it holds and its name ask for (fence-names.mjs)
 //   givenSize       the sides a --move can give it, in the order it takes them
@@ -25,6 +25,7 @@
 //   card            its shapes (card-shapes.mjs) and its corner word
 //   segment         refused when it has no width or no height (`segmentsNotSeen`, refusals.mjs)
 //   text            also the words a script writes, which are no thing (refusals.mjs)
+//   start           its mark, a dot, is also the point of a moment, which is no thing (refusals.mjs)
 // What is written to make a card, a segment, a person, a start is the grammar of the text (flowchart-nodes.mjs, flowchart-text.mjs,
 // state-text.mjs). A legend entry, `legend` where the text is read, is no kind: it stands in its legend, not in a place of its own.
 import assert from 'node:assert/strict';
@@ -70,7 +71,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: false,
-    isKeptOffBorders: false,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
   },
@@ -87,7 +87,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: true,
     isSizedByWords: true,
     givenSize: ['width'],
   },
@@ -99,7 +98,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: true,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
   },
@@ -111,7 +109,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
   },
@@ -123,7 +120,6 @@ export const THING_KINDS = complete({
     isBesideColumn: true,
     isFigure: true,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: true,
     givenSize: [],
   },
@@ -135,7 +131,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: true,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: true,
     givenSize: [],
   },
@@ -149,7 +144,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: true,
     givenSize: [],
   },
@@ -162,7 +156,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: true,
     givenSize: [],
   },
@@ -174,7 +167,6 @@ export const THING_KINDS = complete({
     isBesideColumn: false,
     isFigure: false,
     isFilled: true,
-    isKeptOffBorders: false,
     isSizedByWords: true,
     givenSize: [],
   },
