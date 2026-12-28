@@ -1,5 +1,7 @@
-// What the tests that try the command of draw.mjs ask of it: a directory of their own, the command run in their own process, what it saved.
+// What the tests that try the command of draw.mjs ask of it: a directory of their own, the command run in their own process or launched in
+// one of its own, what it saved.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +35,19 @@ export function drawIn(directory, ...args) {
   const [stdout, stderr] = [[], []];
   const status = drawCommand(args, { directory, environment: { PATH: '' }, stdout: (text) => stdout.push(text), stderr: (text) => stderr.push(text) });
   return { output: (status === 0 ? stdout : stderr).join(''), status };
+}
+
+/**
+ * Launches the script at `script`, draw.mjs or another beside it, as a command in `directory` with no browser on the PATH: what it printed
+ * (what it said on stderr when it ended with a code other than 0), and how it ended. Only what a command is as a command is tried this way;
+ * the drawing is tried by `drawIn`, which is much faster.
+ */
+export function launchIn(directory, script, ...args) {
+  try {
+    return { output: execFileSync(process.execPath, [script, ...args], { cwd: directory, encoding: 'utf8', env: { PATH: '' }, stdio: 'pipe' }), status: 0 };
+  } catch (error) {
+    return { output: error.stderr, status: error.status };
+  }
 }
 
 /** What the command of draw.mjs run by `drawIn` printed; when it ends with a code other than 0, it throws with what it said. */
