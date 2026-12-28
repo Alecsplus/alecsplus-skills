@@ -51,6 +51,15 @@ test('with a block moved, what takes the corner of a thing gone from the text is
   assert.deepEqual(saidOfUno(movedAfter(all, flow())), []);
 });
 
+test('with a block and a fence of it moved, what stands elsewhere only since a new thing takes the corner of the block when the fence is not moved is said moved for what is new', () => {
+  const flow = (name, ...more) => pageOf('flowchart TB', `subgraph F["${name}"]`, 'A["row"]', 'B["row"]', 'end', 'K["kept"]', 'L["low"]', 'A --> B', ...more);
+  // K leaves the new thing no room at the right of F, but when F, moved, takes its width back; L stands left of F, right of where the new thing goes else.
+  const { positions } = drawn(flow('s'), drawn(flow('s')).positions, moving(['uno.K', 190, 80], ['uno.L', -210, 460]));
+  const drawing = drawn(flow('the store that keeps every ticket of every night', 'N["new"]', 'A --> N'), positions, moving(['uno', X, Y], ['uno.F', 540, 1000, 700, 300]));
+  const forName = 'in a provisional place so the name of uno.F has room';
+  assert.deepEqual(saidOfUno(drawing).filter((line) => line.startsWith('moved:')), [`moved: uno.A, ${forName}`, `moved: uno.B, ${forName}`, `moved: uno.K, ${forName}`, `moved: uno.L, ${WITH_ROOM}`]);
+});
+
 test('with a block moved, the bends of its arrows are of the corner: one that stands left of every card, and stays, says nothing of them', () => {
   const flow = pageOf('flowchart TB', 'A["row"]', 'B["row"]', 'A --> B');
   const { positions } = drawn(flow, drawn(flow).positions, { moves: [], bends: [{ from: 'uno.A', to: 'uno.B', label: undefined, points: [[-90, 120]] }] });

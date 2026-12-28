@@ -66,12 +66,13 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
 function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, cornerGiven, keptArrows, isGivenElsewhere = false } = {}) {
   const namesOfMoves = new Set(moves.map(({ name }) => name));
   const { places: again, kept, stood, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
-  const expected = cornerGiven === undefined ? { stood, steps } : carriedRigid({ stood, steps }, before, keptArrows, cornerGiven);
   const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
     return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
   }, { places: again, arrows: text.arrows, byMove: [] });
   const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { namesOfMoves, bentNow });
+  const byRules = { stood, steps: { before: steps, after: room.steps } };
+  const expected = cornerGiven === undefined ? byRules : carriedRigid(byRules, before, keptArrows, cornerGiven);
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
@@ -87,7 +88,7 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
     text: { ...text, arrows },
     places,
     beforeRoom: places === asGiven ? undefined : { text: { ...text, arrows: moved }, places: asGiven, ...fixedInDrawing(moved) },
-    changes: changesOf(text.things, places, { ...why, stood: expected.stood, placed: again, moves, steps: { before: expected.steps, after: room.steps }, widened: [...widened, ...room.widened] }),
+    changes: changesOf(text.things, places, { ...why, ...expected, placed: again, moves, widened: [...widened, ...room.widened] }),
     ...fixedInDrawing(carried, arrows),
   };
 }
