@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { apart, holds } from './drawings-for-tests.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { footprint, outlineAt, placeThings } from './layout.mjs';
@@ -9,10 +10,6 @@ const placedAlong = (header, ...block) => placeThings(readHoloText(['```mermaid'
 const place = (...block) => placedAlong('flowchart TB', ...block).boxes;
 const middle = ({ x, width }) => x + width / 2;
 const level = ({ y, height }) => y + height / 2;
-const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
-  && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
-const apart = (one, other) => one.x + one.width <= other.x || other.x + other.width <= one.x
-  || one.y + one.height <= other.y || other.y + other.height <= one.y;
 
 test('the chain of the arrows goes down one column, in the order the block writes it', () => {
   const boxes = place('A["MySQL row"]', 'B["two Mongo documents"]', 'C["two prices"]', 'A --> B', 'B --> C');
