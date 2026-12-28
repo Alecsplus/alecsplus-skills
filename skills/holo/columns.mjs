@@ -30,9 +30,11 @@
 //                    top row of the ones saved
 //   roomOf(read, { columns, gaps, natural })
 //                    how near its columns may stand now, `{ least, fixed, said, leastSaid }`, from `columns`, as `columnsOf` gives
-//                    them each with `saved`, the box the drawing before put it in (none for a new one), `gaps`, how far
-//                    apart the anchors of each two neighbours stand as the drawing before put them, and `natural`, as the
-//                    text alone puts them:
+//                    them each with `saved`, the box the drawing before put it in (none for a new one), `x` and `y`, where it
+//                    stands before any moves away, and `put`, `{ x, y }`, where the --move of the command puts it after (none
+//                    with no --move of it);
+//                    `gaps`, how far apart the anchors of each two neighbours stand as the drawing before put them, and
+//                    `natural`, as the text alone puts them:
 //                    `least` how far apart the anchors of each two neighbours stand at least, `fixed` whether each column
 //                    keeps its place when its neighbour on the right stands too near (else it moves away to the left),
 //                    `said` the lines that say what grew, and `leastSaid`, when they do not tell all that `least` asks,
@@ -63,6 +65,9 @@ function placedBy(name, { moves, movedBy, isAnyGiven, saved }) {
   return lastMove !== undefined ? moveSaid(lastMove) : movedBy ?? (saved && !isAnyGiven ? `the position of ${name} (--move ${quoted(name)} <x> <y>)` : undefined);
 }
 
+/** Where the `moves` of the command put the column `name`, `{ x, y }`: the last of its own; undefined with none. */
+const placeGiven = (name, moves) => moves.filter((move) => move.name === name).map(({ x, y }) => ({ x, y })).at(-1);
+
 /** Throws the Refusal of what columns do not take from the command: a bend and a size for a column. */
 function assertGivenTaken({ column, unbent }, { moves, bends }) {
   const sized = moves.find(({ size }) => size.length > 0);
@@ -89,7 +94,7 @@ function filled(known, steps) {
  * How far each column moves across so each two neighbours, `gaps` apart, stand `least` apart at least: of two that stand
  * nearer, the left one moves left unless it is `fixed`, else the right one moves right, each pushing the ones beyond it.
  */
-function spread(gaps, least, fixed) {
+export function spread(gaps, least, fixed) {
   const slack = gaps.map((gap, index) => gap - least[index]);
   const leftward = fixed.reduceRight((shifts, stays, index) => [index === gaps.length || stays ? 0 : Math.min(0, shifts[0] + slack[index]), ...shifts], []);
   return leftward.reduce((shifts, shift, index) => [...shifts, index === 0 ? shift : Math.max(shift, shifts[index - 1] - slack[index - 1])], []);
@@ -105,14 +110,14 @@ function standFirst(columnsKind, read, columns, corner) {
 
 /**
  * The lines that say provisional, as `what` they are ('new', 'moved'), the `columns` that `are` so, given each with its index: beside the
- * one before it, the first beside the one after. Nothing of a column one of the `moves` puts: the command gives its place.
+ * one before it, the first beside the one after. Nothing of a column a --move puts (`put`): the command gives its place.
  */
-const provisionalSaid = (what, columns, are, moves) => columns.flatMap((column, index) => (are(column, index) && !moves.some(({ name }) => name === column.name)
+const provisionalSaid = (what, columns, are) => columns.flatMap((column, index) => (are(column, index) && column.put === undefined
   ? [`${what}: ${column.name}, in a provisional place beside ${(columns[index - 1] ?? columns[index + 1]).name}`] : []));
 
 /**
  * The columns where the drawing before put them (`saved`, the boxes by name, already shifted), each new one beside its neighbour on the row its kind says, then moved apart where they grew: `{ columns, said }`.
- * `moves` are the ones the command gives, applied after: they change what is said, not where the columns stand here.
+ * `moves` are the ones the command gives, applied after: here they only tell where it puts a column (`put`).
  */
 function standAgain(columnsKind, read, columns, saved, moves) {
   const boxes = columns.map(({ name }) => saved.get(name));
@@ -123,14 +128,16 @@ function standAgain(columnsKind, read, columns, saved, moves) {
   const rows = boxes.map((box) => box?.y);
   rows.forEach((row, index) => { rows[index] = row ?? columnsKind.rowOfNew({ columns, rows, index, highest }); });
   const gaps = gapsBetween(anchors);
-  const standing = columns.map((column, index) => ({ ...column, saved: boxes[index] }));
+  const standing = columns.map((column, index) => ({
+    ...column, saved: boxes[index], x: lefts[index] ?? anchors[index] - column.anchor, y: rows[index], put: placeGiven(column.name, moves),
+  }));
   const { least, fixed, said, leastSaid = least } = columnsKind.roomOf(read, { columns: standing, gaps, natural });
   const shifts = spread(gaps, least, fixed);
   const shiftsSaid = spread(gaps, leastSaid, fixed);
   const movedUnsaid = (index) => [0, shiftsSaid[index]].every((shift) => Math.abs(shifts[index] - shift) > SAME);
-  const moved = provisionalSaid('moved', standing, (column, index) => !isNew(column) && movedUnsaid(index), moves);
-  const news = provisionalSaid('new', standing, isNew, moves);
-  return { columns: standing.map((column, index) => ({ ...column, x: (lefts[index] ?? anchors[index] - column.anchor) + shifts[index], y: rows[index] })), said: [...said, ...moved, ...news] };
+  const moved = provisionalSaid('moved', standing, (column, index) => !isNew(column) && movedUnsaid(index));
+  const news = provisionalSaid('new', standing, isNew);
+  return { columns: standing.map((column, index) => ({ ...column, x: column.x + shifts[index] })), said: [...said, ...moved, ...news] };
 }
 
 /** The boxes `boxes` (by name) of a block that stands `by`, `{ x, y }`, further across and down on the page than they put it. */

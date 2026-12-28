@@ -14,13 +14,16 @@
 // them. Drawn again, a column whose words grew widens from its middle, its dot where it was,
 // and the moments on its two sides move away keeping the distance they had, at most the one a first drawing gives them
 // (`wider:` the moment, with its width); a section whose name no longer fits widens on the right, `wider:` too, and the moments after
-// it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`. What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
+// it move away the same way (timeline-room.mjs); one that moves because a fence reaches further with no name grown is said `moved:`.
+// Where a moment changed section, or a section is new between two, and a fence would then stand over a moment not its own, the moments
+// after the end of the section move away as far as a first drawing puts them, each said `moved:`. What a --move spoils the page refuses (refusals.mjs): the line over a word, a card
 // over another or across a fence, a card in a fence that is not its section's.
 
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
-import { CARD_COLOR, cardHeight, cardWidth, fenceLabelBox, measure } from './holo.mjs';
+import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
 import { bounds } from './layout.mjs';
-import { FENCE_SIDE, fenceBeside, nameRoom, naturalLefts, roomOf } from './timeline-room.mjs';
+import { fenceBeside, fenceOf } from './timeline-fences.mjs';
+import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
 const SIZES = { title: 18, moment: 16, event: 16 };
@@ -30,31 +33,23 @@ const TITLE_GAP = 20;
 const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
-const FENCE_TOP_GAP = 12;
-const FENCE_BOTTOM = 16;
+
 const LINE_BEFORE = 24;
 const LINE_AFTER = 40;
 const FENCE_COLOR = '#1f4e8c';
 
-/** The size of a moment as a column, from its words and its events: `{ width, height, wordsWidth, dotAt, cards }`, `dotAt` and each card's `top` down from the top of the column. */
+/** The size of a moment as a column, from its words and its events: `{ width, height, words, dotAt, cards }`, `words` and each of the `cards` a box from the top left corner of the column, `dotAt` down from its top. */
 function sizeOf({ text, events }) {
   const words = measure(text, SIZES.moment);
   const width = Math.max(words.width, ...events.map((event) => cardWidth(event, { size: SIZES.event })));
   const dotAt = words.height + WORDS_GAP;
   const cards = events.reduce((laid, event) => {
-    const top = laid.length === 0 ? dotAt + EVENT_GAP : laid.at(-1).top + laid.at(-1).height + CARD_GAP;
-    return [...laid, { event, top, height: cardHeight(event, { size: SIZES.event }) }];
+    const y = laid.length === 0 ? dotAt + EVENT_GAP : laid.at(-1).y + laid.at(-1).height + CARD_GAP;
+    return [...laid, { event, x: 0, y, width, height: cardHeight(event, { size: SIZES.event }) }];
   }, []);
-  return { width, height: cards.at(-1).top + cards.at(-1).height, wordsWidth: words.width, wordsHeight: words.height, dotAt, cards };
+  return { width, height: cards.at(-1).y + cards.at(-1).height, words: { x: (width - words.width) / 2, y: 0, ...words }, dotAt, cards };
 }
 
-/** The fence round the columns `held` (each `{ x, y, width, height }`) of the section `{ name, text }`, wide enough for its words. */
-function fenceOf({ name, text }, held) {
-  const { y, height } = fenceLabelBox(text);
-  const around = bounds(held);
-  const top = around.y - (y + height + FENCE_TOP_GAP);
-  return { name, text, x: around.x - FENCE_SIDE, y: top, width: Math.max(around.width + 2 * FENCE_SIDE, nameRoom(text)), height: around.y + around.height + FENCE_BOTTOM - top };
-}
 
 /**
  * The block laid out from the `columns` (`{ moment, x, y, placed, ... }` and its size, where each stands): `{ columns, fences, line, title, box }`:
@@ -101,11 +96,11 @@ const MOMENTS = {
 const drawFence = (page, { name, text, x, y, width, height }) => page.fence(x, y, width, height, text, { color: FENCE_COLOR, thing: { name, fence: null, placed: undefined } });
 
 /** The column `column` drawn on `page`: its words, its dot, each of its events in a card. */
-function drawColumn(page, { moment, width, wordsWidth, dotAt, cards, x, y, placed }) {
+function drawColumn(page, { moment, width, words, dotAt, cards, x, y, placed }) {
   const thing = { name: moment.name, fence: moment.section, placed };
-  page.text(x + (width - wordsWidth) / 2, y, moment.text, { size: SIZES.moment, color: GRAY, thing });
+  page.text(x + words.x, y + words.y, moment.text, { size: SIZES.moment, color: GRAY, thing });
   page.dot(x + width / 2, y + dotAt, { name: moment.name });
-  cards.forEach(({ event, top }) => page.card(x, y + top, width, event, { color: CARD_COLOR, size: SIZES.event, thing }));
+  cards.forEach((card) => page.card(x + card.x, y + card.y, card.width, card.event, { color: CARD_COLOR, size: SIZES.event, thing }));
 }
 
 /** The timeline placed by `placeColumns` drawn on `page`: the positions of its moments, what it says, and no crossing it has been told of. */

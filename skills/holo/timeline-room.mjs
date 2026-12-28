@@ -1,20 +1,15 @@
 // Where the moments of a timeline stand across, as columns.mjs asks it of a kind of columns: `naturalLefts`, where the text alone
-// puts them, and `roomOf`, how near they may stand drawn again, now that their words, or the names of their sections, grew.
+// puts them, and `roomOf`, how near they may stand drawn again, now that their words, or the names of their sections, grew, or that a
+// moment stands in another section than it did.
 //
-// A section takes the room of its moments, or of its name when that is wider: its fence then goes past them on the right, and the
-// moments after it stand clear of the fence. Each moment of a section saves how far the fence goes on its two sides (`fenceLeft`,
-// `fenceRight`), so the drawing after knows where the fence stood, whichever moments the text still has.
+// A section takes the room of its fence (timeline-fences.mjs), and the moments after it stand clear of the fence.
 
-import { SAME, isNew } from './columns.mjs';
-import { fenceLabelBox } from './holo.mjs';
+import { SAME, isNew, spread } from './columns.mjs';
+import { overlaps } from './strokes.mjs';
+import { FENCE_SIDE, fenceBefore, fenceOf, isSameFence, nameRoom } from './timeline-fences.mjs';
 
 const COLUMN_GAP = 24;
 const SECTION_GAP = 36;
-/** How far the side of the fence of a section stands from the moments it holds. */
-export const FENCE_SIDE = 18;
-
-/** The room a fence needs for its name: how far its left edge is from its right edge at least. */
-export const nameRoom = (text) => { const { x, width } = fenceLabelBox(text); return x + width + x; };
 
 /** The runs of moments of one section, each `[from, to)` by index, in the order of the text. */
 const runsOf = (moments) => moments.reduce((runs, { section }, index) => (index > 0 && moments[index - 1].section === section
@@ -49,26 +44,25 @@ function spanOf(widths, gaps) {
   return Math.max(...sides) - Math.min(...sides);
 }
 
-/** What the line of a moment that takes `box` saves of the `fence` of its section: how far it goes on the two sides of the box; nothing with no fence. */
-export const fenceBeside = (box, fence) => (fence === undefined ? {}
-  : { fenceLeft: box.x - fence.x, fenceRight: fence.x + fence.width - (box.x + box.width) });
 
 /**
- * The fence of a section in the drawing before, from the boxes saved of the moments it still holds: how wide it was, and how far `past`
- * them it went for its name or for a moment taken away since. A drawing that saved no fence had smaller names: it counts as wide as its moments.
+ * Whether the section that holds the `columns` `[from, to)` was not in the drawing before, as far as the boxes saved tell: the fence it
+ * saved round one of them was also round a moment of another section, or it had fences and none round any of them.
  */
-function fenceBefore(boxes) {
-  const left = Math.min(...boxes.map(({ x, fenceLeft = FENCE_SIDE }) => x - fenceLeft));
-  const right = Math.max(...boxes.map(({ x, width, fenceRight = FENCE_SIDE }) => x + width + fenceRight));
-  return { width: right - left, past: right - FENCE_SIDE - Math.max(...boxes.map(({ x, width }) => x + width)) };
+function isBorn(columns, [from, to]) {
+  const boxesOf = (some) => some.flatMap(({ saved }) => saved ?? []);
+  const isFenced = ({ fenceLeft }) => fenceLeft !== undefined;
+  const held = boxesOf(columns.slice(from, to));
+  const others = boxesOf([...columns.slice(0, from), ...columns.slice(to)]);
+  return others.some((other) => held.some((box) => isSameFence(box, other))) || (others.some(isFenced) && !held.some(isFenced));
 }
 
 /**
  * What the name of a section, that asks its fence to be `asks` wide, takes past the moments it holds, the `columns` `[from, to)`: how much
  * `further` past them the fence goes than in the drawing before, and how much `beyondNatural`, than where the text alone puts them; with
- * `grew`, whether the name made the fence wider than it was, and `holds`, whether the fence is too narrow for the name if its moments
- * come nearer. The distances between the moments are `natural` as the text alone puts them, `least` as near as they may come and `apart`
- * as far as they stand if none comes nearer.
+ * `grew`, whether the name made the fence wider than it was, `isBorn`, whether the drawing before had no such section, and `holds`,
+ * whether the fence is too narrow for the name if its moments come nearer. The distances between the moments are `natural` as the text
+ * alone puts them, `least` as near as they may come and `apart` as far as they stand if none comes nearer.
  */
 function sectionNow({ name, asks }, columns, [from, to], { natural, least, apart }) {
   const held = columns.slice(from, to);
@@ -82,6 +76,7 @@ function sectionNow({ name, asks }, columns, [from, to], { natural, least, apart
     further: Math.abs(further) < SAME ? 0 : further,
     beyondNatural: past - pastAt(natural),
     grew: past > 0 && asks > before.width + SAME,
+    isBorn: isBorn(columns, [from, to]),
     holds: pastAt(least) > 0,
   };
 }
@@ -89,16 +84,18 @@ function sectionNow({ name, asks }, columns, [from, to], { natural, least, apart
 const NO_NAME = { further: 0, beyondNatural: 0 };
 
 /**
- * How near the moments may stand now, as columns.mjs asks it: two neighbours as far apart as they were and as much more as they grew, or
- * as the fence of the section that ends between them goes further past its moments, at most as far as the text alone puts them; a new one
- * as the text alone puts it. A moment that grew, or a section whose fence goes further, stays; what grew is said wider, and `leastSaid`
- * leaves out how much further the other fences go, which no line of `said` tells.
+ * How near the moments may stand for what grew, words and names: two neighbours as far apart as they were and as much more as they grew,
+ * or as the fence of the section that ends between them goes further past its moments, at most as far as the text alone puts them; a new
+ * one as the text alone puts it. A moment that grew, or a section whose fence goes further, stays; what grew is said wider, and
+ * `leastSaid` leaves out how much further the other fences go, which no line of `said` tells, and the fence of a section just born, whose
+ * line tells nothing to who never saw it narrower. `usual` is how far apart the text alone puts each two, past the fence as it stands now.
  */
-export function roomOf(read, { columns, gaps, natural }) {
-  const nearest = (index, { further, beyondNatural }) => {
+function roomOfGrown(read, { columns, gaps, natural }) {
+  const usualPast = (index, { beyondNatural }) => natural[index] + beyondNatural;
+  const nearest = (index, name) => {
     const [one, other] = [columns[index], columns[index + 1]];
-    const usual = natural[index] + beyondNatural;
-    return isNew(one) || isNew(other) ? usual : Math.min(gaps[index] + (growthOf(one) + growthOf(other)) / 2 + further, usual);
+    const usual = usualPast(index, name);
+    return isNew(one) || isNew(other) ? usual : Math.min(gaps[index] + (growthOf(one) + growthOf(other)) / 2 + name.further, usual);
   };
   const least = gaps.map((_, index) => nearest(index, NO_NAME));
   const apart = gaps.map((gap, index) => Math.max(gap, least[index]));
@@ -112,8 +109,50 @@ export function roomOf(read, { columns, gaps, natural }) {
   const wider = [...columns.filter((column) => growthOf(column) > 0), ...sections.filter(({ grew }) => grew).map(({ name, asks }) => ({ name, width: asks }))];
   return {
     least: leastWith(sections),
-    leastSaid: leastWith(sections.map((section) => (section.grew ? section : { ...section, further: Math.min(0, section.further) }))),
+    leastSaid: leastWith(sections.map((section) => (section.grew && !section.isBorn ? section : { ...section, further: Math.min(0, section.further) }))),
+    usual: gaps.map((_, index) => usualPast(index, endingAt(index) ?? NO_NAME)),
     fixed: columns.map((column, index) => isNew(column) || growthOf(column) > 0 || endingAt(index)?.further > 0),
     said: wider.map(({ name, width }) => `wider: ${name}, ${width} px so its words fit`),
   };
+}
+
+/** `room` with the two neighbours at each index of `parted` as far apart as the text puts them, the first of the two kept where it stands. */
+const roomParted = (room, parted) => ({
+  ...room,
+  least: room.least.map((distance, index) => (parted.includes(index) ? room.usual[index] : distance)),
+  fixed: room.fixed.map((stays, index) => stays || parted.includes(index)),
+});
+
+/**
+ * The indexes of the last moment of each run of one section that stands between a fence and what it stands over, the words or a card of
+ * a moment not its own, with the `columns` where they stand (`x`, `y`).
+ */
+function endsUnderFences({ moments, sections }, columns) {
+  const runs = runsOf(moments).map(([from, to]) => {
+    const held = columns.slice(from, to);
+    const things = held.flatMap(({ x, y, words, cards }) => [words, ...cards].map((box) => ({ ...box, x: x + box.x, y: y + box.y })));
+    return { last: to - 1, things, fences: sections.filter(({ name }) => name === moments[from].section).map((section) => fenceOf(section, held)) };
+  });
+  const standsOver = (one, other) => one.fences.some((fence) => other.things.some((thing) => overlaps(fence, thing)));
+  const meet = (one, other) => standsOver(one, other) || standsOver(other, one);
+  return runs.filter((_, at) => runs.slice(0, at + 1).some((one) => runs.slice(at + 1).some((other) => meet(one, other)))).map(({ last }) => last);
+}
+
+/**
+ * How near the moments may stand now, as columns.mjs asks it: as their words and names ask (`roomOfGrown`), and, where a moment changed
+ * section or a section was born between two, so that a fence would stand over a moment not its own, as far as the text alone puts them.
+ * What those move no line tells. Moments moved away can bring another fence over one: it is asked again, until no other is. A fence the
+ * --moves of the command take off a moment parts no one, and one that they alone bring over it is theirs, for the page to refuse.
+ */
+export function roomOf(read, { columns, gaps, natural }) {
+  const grown = roomOfGrown(read, { columns, gaps, natural });
+  const clearWith = (parted) => {
+    const room = roomParted(grown, parted);
+    const shifts = spread(gaps, room.least, room.fixed);
+    const standing = columns.map((column, index) => ({ ...column, x: column.x + shifts[index] }));
+    const underWithMoves = endsUnderFences(read, standing.map((column) => ({ ...column, ...column.put })));
+    const more = endsUnderFences(read, standing).filter((index) => underWithMoves.includes(index) && !parted.includes(index));
+    return more.length === 0 ? room : clearWith([...parted, ...more]);
+  };
+  return clearWith([]);
 }
