@@ -3,9 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPage } from './blocks.mjs';
+import { carriedRigid, changesOf } from './changes.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
-import { positionLines } from './flowchart-positions.mjs';
+import { roomForNames } from './fence-names.mjs';
+import { cornerOf, positionLines } from './flowchart-positions.mjs';
+import { placeAgain } from './place-again.mjs';
 import { textOf } from './texts-for-tests.mjs';
 
 const TWO_LINES = 'the store keeps<br>every night';
@@ -124,6 +127,17 @@ test('what the words of a thing pushed or made larger is said, with no name that
   const { said, boxes } = drawnAgain(lines, { F: fence(20, 20, 260, 200), A: card(44, 70), B: card(44, 140), C: card(400, 94, 60) }, ['C', 420, 94]);
   assert.ok(boxes.get('B').y > 140, 'pushed by the words of A');
   assert.deepEqual(said, ['taller: F so what it holds fits', 'taller: A so its words fit', 'wider: C so its words fit', 'moved: B so what is new or grew has room']);
+});
+
+test('a thing moved by a rule that gives no step for it stops holo by its name, with the whole block put by the command too: no reason is said that is not its own', () => {
+  const text = readHoloText(textOf(...nameOfTwoLines)).blocks[0].diagram;
+  const before = { boxes: new Map(Object.entries({ F: fence(20, 20, 260, 220), A: card(44, 54), B: card(44, 160), C: card(400, 94) })), legends: [], arrows: [] };
+  const { places: placed, stood, steps, ...why } = placeAgain(text, before);
+  const { places } = roomForNames(placed, text.things, []);
+  const forgotten = { stood, steps: { before: steps, after: [] } };
+  for (const expected of [forgotten, carriedRigid(forgotten, before, [], cornerOf(before, []))]) {
+    assert.throws(() => changesOf(text.things, places, { ...why, ...expected, placed, moves: [] }), /"A" is not where it was expected, and nothing moved it/);
+  }
 });
 
 test('a fence pushed with the fences and the things it holds, one in the other, is said once, by the outermost', () => {

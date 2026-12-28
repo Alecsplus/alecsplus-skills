@@ -25,14 +25,20 @@ function asCommanded(earlier, things, { placed, moves }) {
 }
 
 /**
- * The places `stood` and the `steps` from them (as `placeAgain` gives them) of a block whose top left corner the command puts at `cornerGiven`: `{ stood, steps }`,
- * `stood` where the block the drawing before had, `before` (as `readPositionLines` gives it), would have what the text still has once carried there rigid; each step
- * with the corner the block has after it there, the bends of its `arrows` with it, after a first one, `isGone`, for the corner without what is gone from the text.
+ * The places `stood` and the `steps` from them (as `changesOf` takes them) of a block whose top left corner the command puts at `cornerGiven`: `{ stood, steps }`,
+ * `stood` where the block the drawing before had, `before` (as `readPositionLines` gives it), would have what the text still has once carried there rigid; each step before
+ * the moves with the corner the block has after it there, the bends of its `arrows` with it, after a first one, `isGone`, for the corner without what is gone from the text.
+ * The page puts there the corner the text alone gives the block, not the one it has with the things the command moves: the first name that takes room after the moves
+ * tells of what stands elsewhere for that; with none, one more step does, which carries the block, rigid, to where it was placed.
  */
 export function carriedRigid({ stood, steps }, before, arrows, cornerGiven) {
   const carried = (places, corner) => shiftedPlaces(places, cornerGiven.x - corner.x, cornerGiven.y - corner.y);
   const byItsCorner = ({ places, ...step }) => ({ ...step, places: carried(places, cornerOf(places, arrows)) });
-  return { stood: carried(stood, cornerOf(before, before.arrows)), steps: [{ isGone: true, places: stood }, ...steps].map(byItsCorner) };
+  const toWherePlaced = steps.after.length === 0 ? [{ places: steps.before.at(-1).places }] : [];
+  return {
+    stood: carried(stood, cornerOf(before, before.arrows)),
+    steps: { before: [...[{ isGone: true, places: stood }, ...steps.before].map(byItsCorner), ...toWherePlaced], after: steps.after },
+  };
 }
 
 /**
@@ -74,11 +80,9 @@ export function changesOf(things, places, { stood, placed, moves, news, moved: p
   const isSaidNew = (name) => !stood.boxes.has(name) && !namesOfMoves.has(name) && [name, ...drawn.fencesAround(name)].some(isNew);
 
   // Each step as the command leaves it: a fence made wider from its middle, then put by its left edge where the command says, moves what it holds.
-  // The last one reaches the places drawn: the page puts the block by the corner the text alone gives it, not by the one it has with the things the command moves.
   const reached = [
     ...steps.before.map(({ places: then, ...step }) => ({ ...step, to: commanded(then) })),
     ...steps.after.map(({ places: then, ...step }) => ({ ...step, to: Sheet.of(then, things) })),
-    { to: drawn },
   ].map((step, index, all) => ({ ...step, from: index === 0 ? expected : all[index - 1].to }));
   // A name comes first, what is gone last.
   const byReason = [({ fence }) => fence !== undefined, ({ fence, isGone }) => fence === undefined && !isGone, ({ isGone }) => isGone].flatMap((isOne) => reached.filter(isOne));
