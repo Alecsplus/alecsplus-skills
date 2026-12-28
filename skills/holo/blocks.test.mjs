@@ -13,7 +13,6 @@ const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sourc
 // A flowchart block titled `title`, of the lines `lines`.
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', 'flowchart TB', ...lines];
 
-
 const boxOf = (positions, name) => positions.find((line) => line.name === name);
 // The lines of the things of a drawing, without the line of the place of each block, which carries no kind.
 const thingsOf = (positions) => positions.filter(({ kind }) => kind !== undefined);

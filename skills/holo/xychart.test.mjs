@@ -1,26 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
+import { inDirectory, printedBy } from './command-for-tests.mjs';
 import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
-
+import { drawn } from './pages-for-tests.mjs';
 import { Refusal } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
-import { readZone } from './zone.mjs';
 import { PLOT_HEIGHT } from './xychart.mjs';
-import { drawn } from './pages-for-tests.mjs';
-
-const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
+import { readZone } from './zone.mjs';
 
 const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const bars = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
@@ -123,11 +117,10 @@ test('a line of the zone that is not the place of a chart is refused with its nu
 });
 
 test('the command draws a page of a flowchart and a chart in one SVG, draws nothing again when nothing changed, and a --move of the flowchart leaves the chart where it stands', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-xychart-'));
-  try {
+  inDirectory((directory) => {
     const textPath = join(directory, 'road.holo.md');
     writeFileSync(textPath, textOf(titled('la strada', 'flowchart TB', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'xychart-beta', 'x-axis ["oggi", "da costruire"]', 'y-axis "secondi" 0 --> 600', 'bar [600, 1]')));
-    const run = (...args) => execFileSync(process.execPath, [drawPath, textPath, '--no-png', ...args], { encoding: 'utf8', env: { PATH: '' } });
+    const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
     assert.match(run(), /^.*road\.svg\nsays: a ticket goes down the strada\nsource: SKILL\.md:9\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />secondi<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
@@ -136,7 +129,5 @@ test('the command draws a page of a flowchart and a chart in one SVG, draws noth
     run('--move', 'la strada', '600', '0');
     assert.deepEqual(placesOf('quanto aspetti'), chartBefore);
     assert.ok(placesOf('la strada').every(({ x }) => x >= 600), JSON.stringify(placesOf('la strada')));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

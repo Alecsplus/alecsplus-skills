@@ -1,16 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
+import { inDirectory, printedBy } from './command-for-tests.mjs';
 import { CARD_COLOR } from './holo.mjs';
-
-import { readZone } from './zone.mjs';
 import { drawn, placeOf } from './pages-for-tests.mjs';
-
-const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
+import { readZone } from './zone.mjs';
 
 const TICKET = [
   'state "aperto, nessuno l\'ha letto" as new',
@@ -27,12 +22,10 @@ const LIFE = ['stateDiagram-v2', ...TICKET];
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes from new to closed', '', 'Sources:', '- ~/.claude/CLAUDE.md, Ticket di costruzione', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 
-
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 const circles = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
 const arrows = ({ elements }) => elements.filter(({ type }) => type === 'arrow');
 const words = ({ elements }) => elements.filter(({ type }) => type === 'text').map(({ text }) => text);
-
 const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 
 test('a state diagram is drawn as a flowchart: each state a card with its words, the start a dot, the end a dot in a ring, each transition an arrow with its label', () => {
@@ -82,10 +75,9 @@ test('a --move of the start over a state is refused as two cards that overlap ar
 });
 
 test('the command draws a page of a state diagram, says by name the start and the end it draws anew, a --move and a --bend stay in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-state-'));
-  try {
+  inDirectory((directory) => {
     const textPath = join(directory, 'life.holo.md');
-    const run = (...args) => execFileSync(process.execPath, [drawPath, textPath, '--no-png', ...args], { encoding: 'utf8', env: { PATH: '' } });
+    const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
     writeFileSync(textPath, textOf(LIFE.filter((line) => !line.includes('[*]'))));
     run();
     writeFileSync(textPath, readFileSync(textPath, 'utf8').replace('stateDiagram-v2\n', 'stateDiagram-v2\n[*] --> new\nclosed --> [*]\n'));
@@ -101,9 +93,7 @@ test('the command draws a page of a state diagram, says by name the start and th
     const svgPath = join(directory, 'life.svg');
     const before = readFileSync(textPath, 'utf8');
     writeFileSync(svgPath, `${readFileSync(svgPath, 'utf8')}\n<!-- touched -->`);
-    assert.throws(() => execFileSync(process.execPath, [drawPath, textPath, '--no-png', '--move', 'root_end', '1', '1'], { encoding: 'utf8', stdio: 'pipe' }), /changed outside holo/);
+    assert.throws(() => run('--move', 'root_end', '1', '1'), /changed outside holo/);
     assert.equal(readFileSync(textPath, 'utf8'), before);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

@@ -21,7 +21,7 @@ export function drawn(markdown, saved, hands = NO_HANDS) {
   });
 }
 
-/** The hands that move each thing of `moves`, `[name, x, y, width, height]`, as `--move` does. */
+/** The hands that move each thing of `moves`, `[name, x, y, width, height]`, width and height only when given, as `--move` does. */
 export const moving = (...moves) => ({ moves: moves.map(([name, x, y, ...size]) => ({ name, x, y, size })), bends: [] });
 
 /** The line the drawn page saves for the thing `name`. */

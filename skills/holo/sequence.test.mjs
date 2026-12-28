@@ -1,18 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
+import { inDirectory, printedBy } from './command-for-tests.mjs';
 import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
-
-import { sequenceDrawer } from './sequence.mjs';
 import { drawn, moving } from './pages-for-tests.mjs';
+import { sequenceDrawer } from './sequence.mjs';
 import { overlaps } from './strokes.mjs';
 import { readZone } from './zone.mjs';
-
-const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
 
 const ROAD = [
   'sequenceDiagram', 'autonumber', 'actor A as Alessandro', 'participant S as la sessione', 'participant L as la lettura', 'participant P',
@@ -26,7 +21,6 @@ const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
 const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
 
 const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
@@ -284,11 +278,10 @@ test('a sequence on a page of more blocks is named by its title, goes below the 
 });
 
 test('the command draws a page of a sequence and a chart in one SVG, a --move of a participant stays in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-sequence-'));
-  try {
+  inDirectory((directory) => {
     const textPath = join(directory, 'road.holo.md');
     writeFileSync(textPath, textOf(titled('chi parla', ...TRIO), titled('quanto aspetti', 'xychart-beta', 'x-axis ["oggi", "da costruire"]', 'y-axis "secondi" 0 --> 600', 'bar [600, 1]')));
-    const run = (...args) => execFileSync(process.execPath, [drawPath, textPath, '--no-png', ...args], { encoding: 'utf8', env: { PATH: '' } });
+    const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
     assert.match(run(), /^.*road\.svg\nsays: a ticket goes down the strada\nsource: SKILL\.md:9\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />one<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
@@ -301,9 +294,7 @@ test('the command draws a page of a sequence and a chart in one SVG, a --move of
     const svg = readFileSync(join(directory, 'road.svg'), 'utf8');
     const before = readFileSync(textPath, 'utf8');
     writeFileSync(join(directory, 'road.svg'), `${svg}\n<!-- touched -->`);
-    assert.throws(() => execFileSync(process.execPath, [drawPath, textPath, '--no-png', '--move', 'C', '1', '1'], { encoding: 'utf8', stdio: 'pipe' }), /changed outside holo/);
+    assert.throws(() => run('--move', 'C', '1', '1'), /changed outside holo/);
     assert.equal(readFileSync(textPath, 'utf8'), before);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
