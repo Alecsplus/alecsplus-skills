@@ -5,6 +5,7 @@
 // a section saves how far the fence goes on its two sides (`fenceLeft`, `fenceRight`), so the drawing after knows where the fence
 // stood, whichever moments the text still has.
 
+import { SAME } from './columns.mjs';
 import { fenceLabelBox } from './holo.mjs';
 import { bounds } from './layout.mjs';
 
@@ -27,6 +28,10 @@ export function fenceOf({ name, text }, held) {
 /** What the line of a moment that takes `box` saves of the `fence` of its section: how far it goes on the two sides of the box; nothing with no fence. */
 export const fenceBeside = (box, fence) => (fence === undefined ? {}
   : { fenceLeft: box.x - fence.x, fenceRight: fence.x + fence.width - (box.x + box.width) });
+
+/** Whether two moments, from their boxes saved, had the same fence round them in the drawing before. */
+export const isSameFence = (one, other) => [({ x, fenceLeft }) => x - fenceLeft, ({ x, width, fenceRight }) => x + width + fenceRight]
+  .every((side) => Math.abs(side(one) - side(other)) < SAME);
 
 /**
  * The fence of a section in the drawing before, from the boxes saved of the moments it still holds: how wide it was, and how far `past`

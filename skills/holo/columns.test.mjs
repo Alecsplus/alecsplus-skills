@@ -66,6 +66,14 @@ test('a column is said moved when it moves for more than the lines of what grew 
   assert.deepEqual(again.said, ['moved: c, in a provisional place beside b']);
 });
 
+test('how near the columns may stand is asked with where each stands before any moves away, a new one too, and where the last --move of it puts it after', () => {
+  const asked = [];
+  const kind = { ...BOXES, roomOf: (read, { columns, gaps }) => { asked.push(...columns.map(({ name, x, y, put }) => [name, x, y, put])); return { least: gaps.map(() => 70), fixed: columns.map(() => true), said: [] }; } };
+  const moves = [[1, 2], [300, 5]].map(([x, y]) => ({ name: 'b', x, y, size: [] }));
+  placeColumns(kind, { boxes: [['a', 20], ['b', 20], ['c', 20]] }, { before: savedAt(['a', 0, 7, 20], ['b', 50, 9, 20]), given: { moves, bends: [] } });
+  assert.deepEqual(asked, [['a', 0, 7, undefined], ['b', 50, 9, { x: 300, y: 5 }], ['c', 90, 9, undefined]]);
+});
+
 test('a column that grew stands from where the drawing before put it as its columns say: a box from its middle', () => {
   const again = placeColumns(BOXES, { boxes: [['a', 40]] }, { before: savedAt(['a', 100, 0, 20]), given: NOTHING_GIVEN });
   assert.deepEqual(placesOf(again), [['a', 90, 0]]);

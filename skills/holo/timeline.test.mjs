@@ -321,6 +321,63 @@ test('the moments of a section as wide as its name move away together when the s
   assert.ok(Math.abs(fencesApart(grown.drawing)[0] - 36) < 1e-9, `${fencesApart(grown.drawing)}`);
 });
 
+const OCTOBER = textOf(['timeline', 'section october', 'a : one', 'b : two', 'c : three', 'section december', 'd : four']);
+const NOVEMBER = textOf(['timeline', 'section october', 'a : one', 'section november', 'b : two', 'c : three', 'section december', 'd : four']);
+
+const movedAfter = (pairs) => pairs.map(([name, beside]) => `moved: ${name}, in a provisional place beside ${beside}`);
+
+test('a section line born between two moments, or a moment gone to the section beside, draws the timeline again: the moments before stay, the ones after move away until the fences stand as far apart as a first drawing puts them, each said moved, and drawn again nothing moves', () => {
+  const passing = (...held) => textOf(['timeline', ...held, 'd : four']);
+  const passed = [passing('section october', 'a : one', 'b : two', 'section december', 'c : three'), passing('section october', 'a : one', 'section december', 'b : two', 'c : three')];
+  for (const [before, after] of [[OCTOBER, NOVEMBER], passed]) {
+    const { positions } = drawn(before);
+    const parted = drawn(after, positions);
+    assert.deepEqual([parted.saying, placeOf(parted, 'a').x], [movedAfter([['b', 'a'], ['c', 'b'], ['d', 'c']]), placeOf({ positions }, 'a').x]);
+    assert.ok(Math.abs(fencesApart(parted.drawing)[0] - 36) < 1e-9, `${fencesApart(parted.drawing)}`);
+    const again = drawn(after, parted.positions);
+    assert.deepEqual([again.saying, again.positions], [[], parted.positions]);
+  }
+});
+
+test('the name of a section just born is said wider, and says nothing of the moments it moves: each is said moved, also where no moment had a section before', () => {
+  const block = (...held) => textOf(['timeline', 'section october', 'a : one', ...held, 'section december', 'd : four']);
+  const wide = (drawing, index) => `wider: ${WIDE_NAME}, ${fences(drawing)[index].width} px so its words fit`;
+  const parted = drawn(block(`section ${WIDE_NAME}`, 'b : two'), drawn(block('b : two')).positions);
+  assert.deepEqual(parted.saying, [wide(parted.drawing, 1), ...movedAfter([['b', 'a'], ['d', 'b']])]);
+  const loose = (...lines) => textOf(['timeline', ...lines, 'b : two', 'section december', 'd : four']);
+  const gathered = drawn(loose(`section ${WIDE_NAME}`), drawn(loose()).positions);
+  assert.deepEqual(gathered.saying, [wide(gathered.drawing, 0), ...movedAfter([['d', 'b']])]);
+});
+
+test('two moments parted by a section line stay where they stood when their fences have room: far enough across, or on rows apart', () => {
+  const start = drawn(OCTOBER);
+  const [, b, c, d] = start.positions;
+  for (const moves of [[b, c, d].map(({ name, x, y }) => [name, x + 20, y]), [['b', b.x, b.y + 300], ['c', c.x, c.y + 300]]]) {
+    const saved = drawn(OCTOBER, start.positions, moving(...moves)).positions;
+    const parted = drawn(NOVEMBER, saved);
+    assert.deepEqual([parted.saying, parted.positions.map(({ x, y }) => [x, y])], [[], saved.map(({ x, y }) => [x, y])]);
+  }
+});
+
+test('a moment that a --move puts clear of the fence it left moves no other', () => {
+  const text = (section) => textOf(['timeline', 'section october', 'a : one', ...section, 'b : two']);
+  const start = drawn(text([]));
+  const b = placeOf(start, 'b');
+  const put = drawn(text(['section november']), start.positions, moving(['b', b.x + 200, b.y]));
+  assert.deepEqual([put.saying, placeOf(put, 'a').x, placeOf(put, 'b').x], [[], placeOf(start, 'a').x, b.x + 200]);
+  const passed = textOf(['timeline', 'section october', 'a : one', 'section november', 'b : two', 'c : three']);
+  const { positions } = drawn(textOf(['timeline', 'section october', 'a : one', 'b : two', 'section november', 'c : three']));
+  const [, second, third] = positions;
+  const aside = drawn(passed, positions, moving(['b', second.x + 30, second.y]));
+  assert.deepEqual([aside.saying, placeOf(aside, 'c').x], [[], third.x]);
+});
+
+test('a --move that alone brings the fence of its section over a moment is refused and moves no other out of the way, though the two stood nearer than usual', () => {
+  const text = textOf(['timeline', 'section october', 'a : one', 'section november', 'b : two']);
+  const near = drawnWithMove(text, 'b', -20);
+  const a = placeOf(near, 'a');
+  assert.throws(() => drawn(text, near.positions, moving(['a', a.x + 40, a.y])), /- card "two" crosses the border of fence "october"/);
+});
 
 test('a timeline saves where each moment stands, and a line of another kind, or one that is not a moment, is refused with its number', () => {
   const { positions } = drawn(textOf(VERSIONS));
