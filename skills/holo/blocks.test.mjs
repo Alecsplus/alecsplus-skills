@@ -6,7 +6,7 @@ import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';
 import { assertZoneReads, readZone, withZone } from './zone.mjs';
-import { NO_HANDS, drawn } from './pages-for-tests.mjs';
+import { NOTHING_GIVEN, drawn } from './pages-for-tests.mjs';
 
 // A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
 const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
@@ -132,16 +132,16 @@ test('a --move that puts a thing under the name of its fence, or makes the fence
 
 test('what the command places in a block that makes room for the names above comes along with it, said by its own name, and is refused, if it must be, with the place it was given', () => {
   const near = coveredAbove(104.3, 182 + blockTitleRoom('quanto aspetti'));
-  const given = { name: 'B', x: 21, y: near.saved.at(-1).y, size: [] };
-  const { positions, saying } = drawn(near.text, near.saved, { moves: [given], bends: [] });
+  const move = { name: 'B', x: 21, y: near.saved.at(-1).y, size: [] };
+  const { positions, saying } = drawn(near.text, near.saved, { moves: [move], bends: [] });
   const [fence, card] = ['la strada.F', 'quanto aspetti.B'].map((name) => boxOf(positions, name));
   assert.equal(card.x, 21);
-  assert.ok(card.y - blockTitleRoom('quanto aspetti') >= bottom(fence) && Number.isInteger(card.y - given.y), JSON.stringify({ fence, card, given }));
+  assert.ok(card.y - blockTitleRoom('quanto aspetti') >= bottom(fence) && Number.isInteger(card.y - move.y), JSON.stringify({ fence, card, move }));
   assert.deepEqual(saying.filter((line) => line.includes('quanto')), [
     'moved: quanto aspetti, in a provisional place so the blocks before it have room', 'moved: quanto aspetti.B, in a provisional place with its block',
   ]);
   const two = [near.text.replace('B["one week"]', 'B["one week"]\nC["review"]'), [...near.saved, { ...near.saved.at(-1), name: 'quanto aspetti.C', x: 160 }]];
-  assert.throws(() => drawn(...two, { moves: [{ ...given, x: 50 }], bends: [] }), (error) => error instanceof Refusal && error.message.includes(`--move "quanto aspetti.B" 50 ${given.y},`));
+  assert.throws(() => drawn(...two, { moves: [{ ...move, x: 50 }], bends: [] }), (error) => error instanceof Refusal && error.message.includes(`--move "quanto aspetti.B" 50 ${move.y},`));
 });
 
 test('a block new on the page, below one that makes room, is said new and not moved, but for what the command places in it', () => {
@@ -265,7 +265,7 @@ test('a block grown over by the one above comes down onto the next, which comes 
   assert.deepEqual(saying.filter((line) => line.startsWith('moved:')), [ASPETTI_MOVED, ASPETTI_MOVED.replace('quanto aspetti', 'review')]);
 });
 
-test('a block whose things a hand put inside the block above, its title with them, does not come down when nothing grew, and comes down as much as the block above grew', () => {
+test('a block whose things a --move put inside the block above, its title with them, does not come down when nothing grew, and comes down as much as the block above grew', () => {
   const twoBlocks = (says, ...strada) => textOf(titled('la strada', 'A["ticket"]', 'Z["far"]', ...strada), titled('quanto aspetti', 'W["one week"]', 'C["review"]', 'W --> C'))
     .replace('Says: a ticket goes down the strada', `Says: ${says}`);
   const { positions: first } = drawn(twoBlocks('a ticket goes down the strada'));
@@ -339,7 +339,7 @@ test('a block whose title changed is a block the drawing before did not have: it
   assert.deepEqual(saying.map((line) => line.split(',')[0]), ['new: la via.A']);
 });
 
-test('a hand names a thing by its whole name, or by its name alone when one block alone has it; a name of more blocks is refused with the whole names to choose from', () => {
+test('a --move or a --bend names a thing by its whole name, or by its name alone when one block alone has it; a name of more blocks is refused with the whole names to choose from', () => {
   const markdown = textOf(titled('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titled('quanto aspetti', 'A["one week"]'));
   const { positions } = drawn(markdown);
   const moved = (name) => drawn(markdown, positions, { moves: [{ name, x: 500, y: boxOf(positions, 'la strada.B').y, size: [] }], bends: [] }).positions;
@@ -352,7 +352,7 @@ test('a hand names a thing by its whole name, or by its name alone when one bloc
   assert.throws(() => moved('Z'), (error) => error instanceof Refusal && error.message === 'draw.mjs did not move anything: the text has no thing named "Z"');
 });
 
-test('a mark of a block over a mark of another is refused as two cards that overlap, by the hand that brought it', () => {
+test('a mark of a block over a mark of another is refused as two cards that overlap, by the --move that brought it', () => {
   const markdown = textOf(titled('la strada', 'A["ticket"]'), titled('quanto aspetti', 'W["one week"]'));
   const { positions } = drawn(markdown);
   const { x, y } = boxOf(positions, 'la strada.A');
@@ -431,7 +431,7 @@ test('an arrow of a block bent over the title of another is refused, by the bend
     && /fix the bends of the arrow \(--bend "in cima\.A" "in cima\.E" [^\n]*, not the check:\n- arrow from "in cima\.A" to "in cima\.E" passes over title "la strada"/.test(error.message));
 });
 
-test('an arrow over a thing of another block, said and saved, is the same crossing the next time: a hand that leaves the page as it is, is not refused for it', () => {
+test('an arrow over a thing of another block, said and saved, is the same crossing the next time: a --move that leaves the page as it is, is not refused for it', () => {
   const markdown = textOf(titled('in cima', 'A["one"]', 'E["two"]'), titled('la strada', 'C["ticket"]', 'D["piece"]', 'C --> D'));
   const { positions } = drawn(markdown);
   const [c, d, e] = ['la strada.C', 'la strada.D', 'in cima.E'].map((name) => boxOf(positions, name));
@@ -452,7 +452,7 @@ test('lines of the positions that do not read, in more blocks and not JSON, are 
   const read = readHoloText(markdown);
   const { lines, problems } = readZone(zone, 't.holo.md').zone;
   assert.throws(() => drawPage(read, {
-    newPage: () => holo({ says: read.says, sources: read.sources }), before: { lines, problems }, refuseBefore: (all) => assertZoneReads('t.holo.md', all), hands: NO_HANDS, svgPath: 't.svg',
+    newPage: () => holo({ says: read.says, sources: read.sources }), before: { lines, problems }, refuseBefore: (all) => assertZoneReads('t.holo.md', all), given: NOTHING_GIVEN, svgPath: 't.svg',
   }), (error) => error instanceof Refusal && new RegExp([
     'its zone does not read:', '- line 5 of the positions: it is not JSON [^\\n]*',
     ...[1, 2, 3, 4].map((number) => `- line ${number} of the positions: it needs "x", "y", "width" and "height" as numbers`), 'fix the zone',

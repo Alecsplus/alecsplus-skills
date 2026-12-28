@@ -1,7 +1,7 @@
 // The page of a holo text: its blocks (holo-text.mjs) one below the other in the order of the text, each placed and
 // drawn by the drawer of its type (by the contract at the top of drawers.mjs), on one page measured once
 // (MEASURED). With more than one block, each is named by its title, written above it, and every name the command
-// reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a hand that says a
+// reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a --move or a --bend that says a
 // name alone is given the block that alone has it.
 // The lines of the positions of a block with a title, alone or not, each carry the key `block`, its title, which the
 // command adds when it saves them and takes away before the drawer reads them, after a line of its own that says where
@@ -89,10 +89,10 @@ function positionsBefore(page, before, refuseBefore) {
   return read.map((each) => each && { positions: each.positions, place: each.place?.line });
 }
 
-// The words of each kind of hand of draw.mjs that name a thing, and what the command says it did not do when one names none.
-const HANDS = { moves: { names: ['name'], did: 'move' }, bends: { names: ['from', 'to'], did: 'bend' } };
+// The words of each kind of thing draw.mjs is given that name a thing, and what the command says it did not do when one names none.
+const GIVEN_KINDS = { moves: { names: ['name'], did: 'move' }, bends: { names: ['from', 'to'], did: 'bend' } };
 
-/** Throws the Refusal of a hand that would `did` the thing `name`, when not one block has it: `found` is the blocks that do, with its whole name in each. */
+/** Throws the Refusal of a --move or a --bend that would `did` the thing `name`, when not one block has it: `found` is the blocks that do, with its whole name in each. */
 function assertOneBlockHas(name, found, did) {
   const choices = found.map(({ whole }) => `"${whole}"`).join(', ');
   const problem = found.length === 0 ? `the text has no thing named "${name}"` : `"${name}" is a thing of more blocks: name it as one of ${choices}`;
@@ -123,23 +123,23 @@ function assertBlockMovable(page, { name, size }) {
 }
 
 /**
- * The hands `{ moves, bends, block }` of draw.mjs given to the blocks they name, in order, each name whole on a page of
+ * What draw.mjs is given, `{ moves, bends }`, shared among the blocks it names, `{ moves, bends, block }` each, in order, each name whole on a page of
  * more blocks; `block` is the last `--move` that names the block by its title (`moves` have those that name its things).
  */
-function handsOfBlocks(page, hands) {
-  const given = page.map(() => ({ moves: [], bends: [], block: undefined }));
+function givenToBlocks(page, given) {
+  const ofBlocks = page.map(() => ({ moves: [], bends: [], block: undefined }));
   const titled = ({ name }) => page.findIndex(({ title }) => title === name);
-  hands.moves.filter((hand) => titled(hand) >= 0).forEach((hand) => {
-    assertBlockMovable(page, hand);
-    given[titled(hand)].block = hand;
+  given.moves.filter((move) => titled(move) >= 0).forEach((move) => {
+    assertBlockMovable(page, move);
+    ofBlocks[titled(move)].block = move;
   });
-  for (const [kind, { names, did }] of Object.entries(HANDS)) {
-    for (const hand of hands[kind].filter((each) => kind !== 'moves' || titled(each) < 0)) {
-      const wholes = page.length > 1 ? names.map((key) => wholeName(page, hand[key], did)) : names.map((key) => ({ whole: hand[key], index: 0 }));
-      given[wholes[0].index][kind].push({ ...hand, ...Object.fromEntries(names.map((key, index) => [key, wholes[index].whole])) });
+  for (const [kind, { names, did }] of Object.entries(GIVEN_KINDS)) {
+    for (const one of given[kind].filter((each) => kind !== 'moves' || titled(each) < 0)) {
+      const wholes = page.length > 1 ? names.map((key) => wholeName(page, one[key], did)) : names.map((key) => ({ whole: one[key], index: 0 }));
+      ofBlocks[wholes[0].index][kind].push({ ...one, ...Object.fromEntries(names.map((key, index) => [key, wholes[index].whole])) });
     }
   }
-  return given;
+  return ofBlocks;
 }
 
 /**
@@ -157,20 +157,20 @@ export function titleCorner(title, beneathTitle) {
 
 /** Where a refusal says to fix the title of a block: the `--move` of the block, every `--move` of its things and every `--bend` of its arrows, of this launch; none when the text places it. */
 const titleMovedBy = ({ block, moves, bends }) => {
-  const hands = [...[block, ...moves].filter((hand) => hand !== undefined).map(moveSaid), ...bends.map(bendSaid)];
-  return hands.length > 0 ? hands : undefined;
+  const said = [...[block, ...moves].filter((move) => move !== undefined).map(moveSaid), ...bends.map(bendSaid)];
+  return said.length > 0 ? said : undefined;
 };
 
 /**
  * The blocks `placed`, by their index in the page, one not placed yet undefined, drawn on one page `newPage()` gives, each under its title: `{ sheet, drawn, seen }`, the page,
  * what the drawer of each block drawn gives (`draw`, by the contract at the top of drawers.mjs), and all their arrows pass over that whoever draws has been told of.
  */
-function drawnTogether(page, placed, hands, newPage) {
+function drawnTogether(page, placed, given, newPage) {
   const sheet = newPage();
-  const drawn = page.map((block, index) => ({ block, own: placed[index], given: hands[index] })).filter(({ own }) => own !== undefined).map(({ block, own, given }) => {
+  const drawn = page.map((block, index) => ({ block, own: placed[index], asked: given[index] })).filter(({ own }) => own !== undefined).map(({ block, own, asked }) => {
     if (block.titleRoom > 0) {
       const corner = titleCorner(block.title, own.beneathTitle);
-      sheet.blockTitle(corner.x, corner.y, block.title, { placed: titleMovedBy(given) });
+      sheet.blockTitle(corner.x, corner.y, block.title, { placed: titleMovedBy(asked) });
     }
     return block.drawer.draw(own, sheet);
   });
@@ -178,8 +178,8 @@ function drawnTogether(page, placed, hands, newPage) {
 }
 
 /** What the page refuses of the blocks `placed` because one stands over another, as `clashesOf` (refusals.mjs) gives it. */
-function clashesAmong(page, placed, hands, newPage) {
-  const { sheet, seen } = drawnTogether(page, placed, hands, newPage);
+function clashesAmong(page, placed, given, newPage) {
+  const { sheet, seen } = drawnTogether(page, placed, given, newPage);
   return sheet.clashes(seen);
 }
 
@@ -187,17 +187,17 @@ function clashesAmong(page, placed, hands, newPage) {
  * The page of the text `read` (as `readHoloText` gives it, with no problem), drawn on pages `newPage()` gives, for the
  * SVG at `svgPath`, by the contract of draw.mjs: from `before`, the lines of the positions of the drawing before as the
  * command read them (`{ lines, problems }`, undefined at a first drawing), whose problems `refuseBefore` refuses, and
- * with `hands`, `{ moves, bends }` as the command line gives them. `{ drawing, positions, saying }`: the drawing,
+ * with `given`, `{ moves, bends }` as the command line gives them. `{ drawing, positions, saying }`: the drawing,
  * measured once on the whole page (a Refusal is thrown when it fails a measure), the lines of the positions to save,
  * block after block, those of a block with a title after the line of its place, and the lines to say, block after block;
  * and `isChanged`, whether any of them says that a thing or a block does not stand as the drawing before had it: what the drawers say of the arrows is said each time.
  */
-export function drawPage(read, { newPage, before, refuseBefore, hands, svgPath }) {
+export function drawPage(read, { newPage, before, refuseBefore, given, svgPath }) {
   const page = pageOf(read);
   const saved = before === undefined ? undefined : positionsBefore(page, before, refuseBefore);
-  const given = handsOfBlocks(page, hands);
-  const blocks = placedBlocks(page, saved, given, { newPage, clashesAmong: (placed, asked) => clashesAmong(page, placed, asked, newPage) });
-  const { sheet, drawn, seen } = drawnTogether(page, blocks.map(({ placed }) => placed), given, newPage);
+  const ofBlocks = givenToBlocks(page, given);
+  const blocks = placedBlocks(page, saved, ofBlocks, { newPage, clashesAmong: (placed, asked) => clashesAmong(page, placed, asked, newPage) });
+  const { sheet, drawn, seen } = drawnTogether(page, blocks.map(({ placed }) => placed), ofBlocks, newPage);
   const said = drawn.map(({ positions, saying, sayingOfArrows = [] }, index) => {
     const { title } = page[index];
     const { placed: { box: { x, y, width, height } }, isMoved } = blocks[index];

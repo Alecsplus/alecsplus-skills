@@ -1,5 +1,5 @@
 // Where the things of a holo text stand when the text is drawn again, from the positions its zone of holo carried
-// (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by hand moves:
+// (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by the command moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
 //   and when they no longer fit it grows as much as they need, as do a person, Claude and a text: from its centre in a
 //   column going down or up, from its left edge in one going sideways, where what stands at its right moves aside as
@@ -22,7 +22,7 @@
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
-// Claude moves a thing by hand (moveThing) where the first drawing or a drawing made again put it badly.
+// Claude moves a thing with --move (moveThing) where the first drawing or a drawing made again put it badly.
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
@@ -151,12 +151,12 @@ function refit(sheet, thing, size, context) {
  * `moved` the things the drawing before had whose words changed their size and that were placed as new things are,
  * `{ name, where }`;
  * `steps` `{ places }`, the places from `stood` to these, one thing at a time that moved them: the words of the things, the name of each fence narrower than
- * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `given`, the names of the things
+ * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `namesOfMoves`, the names of the things
  * a --move of the launch places, take their width back, to grow again from where it puts them (`roomForNames`);
  * and `kept` the names of the things that stand where the drawing before put them (those of `stayed` among them).
  * What the drawing says of all this changes.mjs decides, from the places: it needs no `stayed`.
  */
-export function placeAgain(text, before, given = new Set()) {
+export function placeAgain(text, before, namesOfMoves = new Set()) {
   const { things, arrows } = text;
   const byName = new Map(things.map((thing) => [thing.name, thing]));
   const tree = treeOf(things);
@@ -196,7 +196,7 @@ export function placeAgain(text, before, given = new Set()) {
   const { sheet: fitted, steps: named } = widenedForNames(worded, things.filter(({ name, kind }) => kind === 'fence' && kept.boxes.has(name)), sidewaysIn(context));
   const widened = named.map(({ fence }) => fence);
   // One the command places takes its width back, what stands beside it having made room: it grows again from where it is put.
-  widened.filter((name) => given.has(name)).forEach((name) => { fitted.boxes.get(name).width = worded.boxes.get(name).width; });
+  widened.filter((name) => namesOfMoves.has(name)).forEach((name) => { fitted.boxes.get(name).width = worded.boxes.get(name).width; });
   const roots = things.filter(({ name, kind, parent }) => kind !== 'legend' && !fitted.boxes.has(name) && (parent === null || fitted.boxes.has(parent)));
   const sheet = roots.reduce((current, root) => {
     const { sheet: next, where } = placeNew(current, root, context);
@@ -211,11 +211,11 @@ export function placeAgain(text, before, given = new Set()) {
   return { places, stood, news, stayed, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
 }
 
-/** The sides a hand can give a thing: a legend entry takes none, its legend being as large as its entries need. */
+/** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */
 const sidesTaken = ({ kind }) => (kind === 'legend' ? [] : kindNamed(kind).givenSize);
 
 /**
- * The sides a hand gives a thing, from the `size` of its --move, with the height of a card whose shape makes it follow the width given. Any other
+ * The sides the command gives a thing, from the `size` of its --move, with the height of a card whose shape makes it follow the width given. Any other
  * card keeps the height of its box: when its words changed it, changes.mjs says so.
  */
 function sidesGiven(thing, size) {
@@ -231,7 +231,7 @@ function assertMovable(name, thing, size) {
 }
 
 /**
- * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by hand: its top left corner
+ * `{ places, arrows }`: the places (as `placeAgain` gives them) with the thing `name` moved by the command: its top left corner
  * to (x, y) and, in `size`, the width a card takes, which the height of some shapes follows, or the width and height of a fence, slot or
  * segment; the size stays in later drawings. A fence takes what it holds along, with the bends of the `arrows` that have both ends inside it, except
  * those in `kept`, whose bends are given as they stand; a legend entry takes its legend; nothing else moves. Throws a
@@ -245,12 +245,12 @@ export function moveThing({ boxes, legends }, things, { name, x, y, size }, arro
   const [dx, dy] = [x - moved.x, y - moved.y];
   const inside = new Set(treeOf(things).under(name).map((thing) => thing.name));
   const carried = new Set([name, ...inside]);
-  const given = sidesGiven(thing, size);
+  const sides = sidesGiven(thing, size);
   const along = (box) => ({ ...box, x: box.x + dx, y: box.y + dy });
   const bendsAlong = ({ from, to }) => inside.has(from) && inside.has(to);
   return {
     places: {
-      boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...given } : carried.has(other) ? along(box) : box])),
+      boxes: new Map([...boxes].map(([other, box]) => [other, other === name ? { ...box, x, y, ...sides } : carried.has(other) ? along(box) : box])),
       legends: legends.map((each) => (each === legend ? along(each) : each)),
     },
     arrows: arrows.map((arrow) => (bendsAlong(arrow) && !kept.includes(arrow)

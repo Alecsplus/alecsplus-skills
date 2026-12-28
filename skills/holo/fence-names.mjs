@@ -44,16 +44,16 @@ const withBendsAlong = (arrows, bentNow, before, now) => arrows.map((arrow) => {
 
 /**
  * The `places` (as `placeAgain` and `moveThing` give them) and the `arrows` of a flowchart of `things`, once every --move is done, with room for the name of each
- * fence: `{ places, arrows, steps, widened }`, the first two the ones given when every name has it. `given` is the names of the things
+ * fence: `{ places, arrows, steps, widened }`, the first two the ones given when every name has it. `namesOfMoves` is the names of the things
  * the command places, each left where it is put when the room does not need its place; `bentNow`, the arrows it bends.
  * `steps` are the ones from the places given to these, one for the name of each fence that took room, as `roomTaken` gives them; `widened`, the
  * names of the fences made as wide as their names.
  */
-export function roomForNames(places, things, arrows, { given = new Set(), bentNow = [] } = {}) {
+export function roomForNames(places, things, arrows, { namesOfMoves = new Set(), bentNow = [] } = {}) {
   const fences = things.filter(({ kind }) => kind === 'fence');
   const start = Sheet.of(places, things);
   const { sheet: wide, steps: aside } = widenedForNames(start, fences);
-  const { sheet, steps: down } = roomTaken(wide, fences, (on, name) => on.underName(name).length > 0, (on, name) => on.clearName(name, given));
+  const { sheet, steps: down } = roomTaken(wide, fences, (on, name) => on.underName(name).length > 0, (on, name) => on.clearName(name, namesOfMoves));
   const steps = [...aside, ...down];
   const drawn = steps.length === 0 ? { places, arrows } : { places: sheet.places(), arrows: withBendsAlong(arrows, bentNow, start, sheet) };
   return { ...drawn, steps, widened: aside.map(({ fence }) => fence) };

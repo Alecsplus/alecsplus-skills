@@ -1,6 +1,6 @@
 // Where the arrows of a holo text start and end, once its things are placed: from the border of one thing to the border
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
-// points of its `bends` when the arrow has them, which Claude puts by hand.
+// points of its `bends` when the arrow has them, which Claude gives in the command (`--bend`).
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { bounds, outlineAt, partsAt } from './layout.mjs';
 

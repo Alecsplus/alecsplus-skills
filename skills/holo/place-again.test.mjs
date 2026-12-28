@@ -110,7 +110,7 @@ test('a new card in a fence goes inside it, and the fence grows to hold it, push
   assert.equal(report.y - bottom(fence), before.boxes.get('Z').y - bottom(before.boxes.get('F')));
 });
 
-// The positions of a drawing placed by hand: each card as high as its words, `boxes` by name.
+// The positions of a drawing as a test places it: each card as high as its words, `boxes` by name.
 const placedBefore = (text, boxes) => drawnBefore(text, {
   boxes: new Map(Object.entries(boxes).map(([name, box]) => [name, { height: cardHeight(text.things.find((thing) => thing.name === name).text), ...box }])),
   legends: [],
@@ -212,10 +212,10 @@ test('a fence made wider by its name widens the fence it stands in, whose own na
 test('a fence narrower than its name that the command places keeps its width, to grow from where it is put, and what stands beside it makes room as for any other', () => {
   const text = textOf(`subgraph F["${renamedFence}"]`, 'K["row"]', 'end', 'R["r"]');
   const before = placedBefore(text, { F: { x: 0, y: 0, width: 150, height: 130 }, K: { x: 30, y: 50, width: 100 }, R: { x: 200, y: 0, width: 80 } });
-  const [given, any] = [new Set(['F']), new Set()].map((names) => placeAgain(text, before, names));
-  assert.deepEqual([given, any].map(({ places: { boxes } }) => boxes.get('F').width), [150, nameRoomOf(text, 'F')]);
-  assert.ok(given.places.boxes.get('R').x > 200);
-  assert.deepEqual([given.places.boxes.get('R'), given.widened], [any.places.boxes.get('R'), any.widened]);
+  const [withMove, any] = [new Set(['F']), new Set()].map((names) => placeAgain(text, before, names));
+  assert.deepEqual([withMove, any].map(({ places: { boxes } }) => boxes.get('F').width), [150, nameRoomOf(text, 'F')]);
+  assert.ok(withMove.places.boxes.get('R').x > 200);
+  assert.deepEqual([withMove.places.boxes.get('R'), withMove.widened], [any.places.boxes.get('R'), any.widened]);
 });
 
 test('a fence whose name reaches its border and no further does not change; one a hair narrower is made as wide as a first drawing makes it', () => {
@@ -290,7 +290,7 @@ test('a new fence around things already drawn wraps them where they stand', () =
   assert.deepEqual([places.boxes.get('A'), places.boxes.get('B')], [before.boxes.get('A'), before.boxes.get('B')]);
 });
 
-test('a thing moved by hand goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
+test('a thing moved with --move goes where it is told, with the width given, and nothing else moves; a fence takes what it holds along', () => {
   const text = textOf('subgraph F["the store keeps"]', 'A["MySQL row"]', 'end', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'F --> B');
   const before = placeThings(text);
   const card = moveThing(before, text.things, { name: 'B', x: 400, y: 10, size: [340] }, text.arrows).places;
@@ -309,8 +309,8 @@ test('a segment is thin at the first drawing, takes the width and the height giv
   assert.ok(height < cardHeight('x') / 2 && width > height, `${width} by ${height}`);
   const widthOnly = moveThing(first, old.things, { name: 'done', x: 32, y: 200, size: [46.8] }, old.arrows).places;
   assert.deepEqual(widthOnly.boxes.get('done'), { x: 32, y: 200, width: 46.8, height });
-  const given = moveThing(widthOnly, old.things, { name: 'todo', x: 78.8, y: 200, size: [31.2, 10] }, old.arrows).places;
-  const { places, news, moved } = placeAgain(textOf('name["scrivere"]:::text', 'done[" "]:::full', 'todo[" "]', 'new["Mongo document"]', 'classDef full fill:#d8d8d8'), drawnBefore(old, given));
+  const sized = moveThing(widthOnly, old.things, { name: 'todo', x: 78.8, y: 200, size: [31.2, 10] }, old.arrows).places;
+  const { places, news, moved } = placeAgain(textOf('name["scrivere"]:::text', 'done[" "]:::full', 'todo[" "]', 'new["Mongo document"]', 'classDef full fill:#d8d8d8'), drawnBefore(old, sized));
   assert.deepEqual([places.boxes.get('done'), places.boxes.get('todo')], [{ x: 32, y: 200, width: 46.8, height }, { x: 78.8, y: 200, width: 31.2, height: 10 }]);
   assert.deepEqual([news.map(({ name }) => name), moved], [['new'], []]);
 });
@@ -400,17 +400,17 @@ test('a diamond drawn again keeps the proportion of its shape: with its words as
   assert.deepEqual(placeAgain(short, drawnBefore(short, lowered)).places.boxes.get('A'), { x, y, width, height });
 });
 
-test('a diamond given a width by hand is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
+test('a diamond given a width by a --move is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
   const text = textOf('A{"stored?"}', 'B[("the store")]', 'C["shop init"]', 'A --> B', 'B --> C');
   const first = placeThings(text);
-  const given = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;
-  const wide = given(first, 'A', 400);
+  const withWidth = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;
+  const wide = withWidth(first, 'A', 400);
   assert.deepEqual(wide.boxes.get('A'), { x: 700, y: 20, width: 400, height: 200 });
   assert.deepEqual(placeAgain(text, drawnBefore(text, wide)).places.boxes, wide.boxes);
-  assert.deepEqual(given(wide, 'A', 300).boxes.get('A'), { x: 700, y: 20, width: 300, height: 150 });
+  assert.deepEqual(withWidth(wide, 'A', 300).boxes.get('A'), { x: 700, y: 20, width: 300, height: 150 });
   const { width, height } = first.boxes.get('A');
-  assert.deepEqual(given(wide, 'A', width).boxes.get('A'), { x: 700, y: 20, width, height }, 'the width of the first drawing gives its size');
-  for (const name of ['B', 'C']) assert.equal(given(first, name, 400).boxes.get(name).height, first.boxes.get(name).height, name);
+  assert.deepEqual(withWidth(wide, 'A', width).boxes.get('A'), { x: 700, y: 20, width, height }, 'the width of the first drawing gives its size');
+  for (const name of ['B', 'C']) assert.equal(withWidth(first, name, 400).boxes.get(name).height, first.boxes.get(name).height, name);
 });
 
 // The things of a state diagram block with the lines `block`.

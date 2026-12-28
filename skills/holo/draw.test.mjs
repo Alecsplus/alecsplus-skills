@@ -15,7 +15,7 @@ import { drawIn, inDirectory, placesIn } from './command-for-tests.mjs';
 // An SVG as draw.mjs wrote it before the zone, carrying the positions `positions` in its metadata.
 const svgBeforeTheZone = (positions) => `<svg><metadata><holo-places version="1">\n${positionLines(positions).map((line) => `${JSON.stringify(line)}\n`).join('')}</holo-places></metadata></svg>`;
 
-test('drawn again, a text keeps what was moved by hand, loses what it lost, and says where the new card went', () => {
+test('drawn again, a text keeps what was moved with --move, loses what it lost, and says where the new card went', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A --> B', 'B --> C');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
@@ -79,7 +79,7 @@ test('a text with no sentence, drawn with a move, is refused by naming the text 
   });
 });
 
-test('drawn again, a card that takes lines more with no room where it stood is said taller and moved by name; moved by hand, it stands where the move puts it and only its size is said', () => {
+test('drawn again, a card that takes lines more with no room where it stood is said taller and moved by name; moved with --move, it stands where the move puts it and only its size is said', () => {
   inDirectory((directory, write) => {
     const lines = (words) => [`X["${words}"]`, 'Y["MySQL row"]', 'Z["Mongo document"]', 'Y --> Z'];
     write('store', ...lines('shop init'));
@@ -244,7 +244,7 @@ test('a holo drawn before the zone is read once from its SVG: the zone takes its
   });
 });
 
-test('an SVG deleted beside a text with its zone is drawn again from the zone: nothing placed by hand is lost', () => {
+test('an SVG deleted beside a text with its zone is drawn again from the zone: no place given in the command is lost', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png', '--move', 'B', '400', '300').status, 0);
@@ -275,7 +275,7 @@ test('an SVG beside the text that carries no positions is not drawn over, and th
     writeFileSync(join(directory, 'store.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
     const refused = drawIn(directory, 'store.holo.md');
     assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not draw over store\.svg, so nothing placed by hand is lost:\n- it carries no positions/);
+    assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions/);
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
     assert.equal(readFileSync(join(directory, 'store.holo.md'), 'utf8'), textOf('A["MySQL row"]'));
   });
@@ -288,7 +288,7 @@ test('an SVG changed by a byte after the drawing is refused with the message, an
     const svgPath = join(directory, 'store.svg');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
     writeFileSync(svgPath, `${readFileSync(svgPath, 'utf8')} `);
-    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done by hand is lost\. Move the file away \(or delete it\) and draw again\n$/;
+    const message = /^holo did not draw over store\.svg: it was changed outside holo, so nothing done there is lost\. Move the file away \(or delete it\) and draw again\n$/;
     const [svg, text] = [svgPath, textPath].map((path) => readFileSync(path, 'utf8'));
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
@@ -311,7 +311,7 @@ test('an SVG beside a text whose zone was taken away says so: the text has no zo
     writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
-    assert.match(refused.output, /^holo did not draw over store\.svg, so nothing placed by hand is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw\.mjs did not draw it/);
+    assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or draw\.mjs did not draw it \(render\.mjs or another program did\)/);
   });
 });
 
@@ -326,20 +326,20 @@ test('the lines of the positions that do not read, as JSON or for the flowchart,
     writeFileSync(textPath, withZone(textOf('A["MySQL row"]'), '<svg/>', [withoutHeight]).replace(/-->\n$/, `${notJson}\n-->\n`));
     const fromZone = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromZone.status, 1);
-    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n/);
+    assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so no place given in the command is lost: its zone does not read:\n/);
     assert.match(fromZone.output, new RegExp(`:${unread.source}fix the zone`));
     assert.equal(existsSync(svgPath), false);
     writeFileSync(textPath, textOf('A["MySQL row"]'));
     writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n${notJson}\n</holo-places></metadata></svg>`);
     const fromSvg = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromSvg.status, 1);
-    assert.match(fromSvg.output, new RegExp(`^holo did not draw over .*store\\.svg, so nothing placed by hand is lost:${unread.source}move it away`));
+    assert.match(fromSvg.output, new RegExp(`^holo did not draw over .*store\\.svg, so no place given in the command is lost:${unread.source}move it away`));
     assert.equal(readFileSync(textPath, 'utf8'), textOf('A["MySQL row"]'));
   });
 });
 
 
-// An SVG beside the text, as a drawing before the zone would have left it, with `edit` moving things in it by hand.
+// An SVG beside the text, as a drawing before the zone would have left it, with `edit` moving things in it outside holo.
 function drawnBeforeWith(directory, markdown, edit) {
   const old = readHoloText(markdown).blocks[0].diagram;
   const { boxes, legends } = placeThings(old);
@@ -510,7 +510,7 @@ test('a bend that makes an arrow pass over a thing is refused by the arrow and t
   });
 });
 
-test('--move and --bend together, with two arrows that have bends, refuse each problem by the hand that caused it: the thing moved now, and only the arrow bent now', () => {
+test('--move and --bend together, with two arrows that have bends, refuse each problem by the --move or --bend that caused it: the thing moved now, and only the arrow bent now', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'D["Queue"]', 'E["Index"]', 'F["Log"]', 'A --> B', 'C --> D');
     const draw = (...args) => drawIn(directory, 'store.holo.md', '--no-png', ...args);
@@ -529,7 +529,7 @@ test('--move and --bend together, with two arrows that have bends, refuse each p
   });
 });
 
-test('an arrow the text adds over a thing a hand moved in a drawing before is said, not refused: only the hand of this drawing is', () => {
+test('an arrow the text adds over a thing a --move moved in a drawing before is said, not refused: only what the command gives this drawing is', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
@@ -541,7 +541,7 @@ test('an arrow the text adds over a thing a hand moved in a drawing before is sa
   });
 });
 
-test('a thing moved by a few pixels under an arrow the text added over it is said as before, not refused: the hand did not bring the arrow there', () => {
+test('a thing moved by a few pixels under an arrow the text added over it is said as before, not refused: the --move did not bring the arrow there', () => {
   inDirectory((directory, write) => {
     write('ring', 'A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C');
     assert.equal(drawIn(directory, 'ring.holo.md', '--no-png').status, 0);
@@ -553,7 +553,7 @@ test('a thing moved by a few pixels under an arrow the text added over it is sai
   });
 });
 
-test('a card moved by hand onto the way of an arrow the text added is refused: the hand brings the arrow over it', () => {
+test('a card moved with --move onto the way of an arrow the text added is refused: the --move brings the arrow over it', () => {
   inDirectory((directory, write) => {
     const ring = ['A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A --> B', 'B --> C'];
     write('ring', ...ring);
@@ -612,7 +612,7 @@ test('two --bend in one launch are applied in order, and a refusal names the --b
   });
 });
 
-test('of the things moved by hand in this launch, not only of one, the command says no place, only the size their words gave them', () => {
+test('of the things moved with --move in this launch, not only of one, the command says no place, only the size their words gave them', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
@@ -781,7 +781,7 @@ function watched(directory, ...names) {
   return () => names.filter((name) => statSync(join(directory, name)).mtime.getTime() !== longAgo.getTime());
 }
 
-test('a text the zone was written for, with its SVG beside it and no hand, is said unchanged and nothing is written: neither the text nor the SVG', () => {
+test('a text the zone was written for, with its SVG beside it and nothing given, is said unchanged and nothing is written: neither the text nor the SVG', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
@@ -819,7 +819,7 @@ test('the prose of the text is not the drawing: changed outside the head and the
   });
 });
 
-test('a launch with a hand on a text the zone was written for draws again and says neither unchanged nor that the text had changed; a first drawing says neither too', () => {
+test('a launch with a --move on a text the zone was written for draws again and says neither unchanged nor that the text had changed; a first drawing says neither too', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     const first = drawIn(directory, 'store.holo.md', '--no-png');

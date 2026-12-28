@@ -50,11 +50,11 @@ test('the margin left below what a fence holds is kept when it is less than that
 
 test('a thing the command places clear of the name stays where it was put, unless what comes down needs its room', () => {
   const text = flowchartOf(...TWO_LINES);
-  const given = new Set(['C']);
+  const namesOfMoves = new Set(['C']);
   const by = headerOf(thingIn(text, 'F')) - 44;
-  assert.deepEqual(topsOf(roomForNames(placesOf(COVERED), text.things, [], { given }).places, 'A', 'C'), [44 + by, 200]);
+  assert.deepEqual(topsOf(roomForNames(placesOf(COVERED), text.things, [], { namesOfMoves }).places, 'A', 'C'), [44 + by, 200]);
   const near = placesOf({ ...COVERED, C: [15, 108, 180, 54] });
-  assert.deepEqual(topsOf(roomForNames(near, text.things, [], { given }).places, 'A', 'C'), [44 + by, 108 + by]);
+  assert.deepEqual(topsOf(roomForNames(near, text.things, [], { namesOfMoves }).places, 'A', 'C'), [44 + by, 108 + by]);
 });
 
 test('a fence narrower than its name is made as wide as the name needs from its left edge; what stands at its right moves aside, the fence around both grows, and what stands at its left or below stays', () => {

@@ -1,5 +1,5 @@
 // Where each thing of a holo text stands when the text gives no positions: the first drawing, which Claude then retouches.
-// The rules are the ones the drawings made by hand from a text followed, along the direction of the block, or of a fence
+// The rules are the ones the drawings made from a text outside holo followed, along the direction of the block, or of a fence
 // that says its own (directions.mjs; the words below say them top to bottom, and left and right are across the column):
 // - the chain the arrows make, from the first arrow the block writes, goes down a column in the middle;
 // - a thing tied to one of the column stands beside it, at its height: persons, and what goes to a person, on the left,

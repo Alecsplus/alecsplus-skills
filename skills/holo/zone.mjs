@@ -37,11 +37,11 @@ function imprintsIn(line) {
 
 /**
  * Throws the Refusal of the zone of the text at `textPath`, listing `problems`, when there is any: the text is not drawn
- * again, since what was moved by hand would be lost.
+ * again, since the places given in the command would be lost.
  */
 export function assertZoneReads(textPath, problems) {
   if (problems.length > 0) {
-    throw new Refusal(`holo did not draw ${textPath} again, so nothing placed by hand is lost: its zone does not read:\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`
+    throw new Refusal(`holo did not draw ${textPath} again, so no place given in the command is lost: its zone does not read:\n${problems.map((problem) => `- ${problem}`).join('\n')}\n`
       + 'fix the zone at the bottom of the text, or take it and the SVG beside the text away to draw the text from nothing');
   }
 }

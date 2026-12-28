@@ -20,7 +20,7 @@
 // widens and the lifelines on its right move away; the drawing says `wider:` the participant whose head grew, with the width
 // of its head, though no lifeline moves, and the participant on the left of a stretch whose words grew, with the new
 // distance; a stretch none of that changed stays as the drawing
-// before left it, as near as a hand put it; what a --move spoils the page refuses (refusals.mjs: a lifeline over a word).
+// before left it, as near as a --move put it; what a --move spoils the page refuses (refusals.mjs: a lifeline over a word).
 
 import { SAME, columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';

@@ -48,13 +48,13 @@ const LARGER = [
 export function changesOf(things, places, { stood, placed, moves, news, moved: placedAnew, steps, widened }) {
   const commanded = (earlier) => Sheet.of(asCommanded(earlier, things, { placed, moves }), things);
   const [expected, drawn] = [commanded(stood), Sheet.of(places, things)];
-  const given = new Set(moves.map(({ name }) => name));
-  const byRule = (ones) => ones.filter(({ name }) => !given.has(name));
+  const namesOfMoves = new Set(moves.map(({ name }) => name));
+  const byRule = (ones) => ones.filter(({ name }) => !namesOfMoves.has(name));
   const isAmong = (ones) => { const names = new Set(ones.map(({ name }) => name)); return (name) => names.has(name); };
   const [isNew, isPlacedAnew] = [byRule(news), byRule(placedAnew)].map(isAmong);
   const landedElsewhere = byRule(placedAnew).filter(({ name }) => drawn.standsApart(name, expected));
   // What a new thing holds is new with it: its `new:` says them all.
-  const isSaidNew = (name) => !stood.boxes.has(name) && !given.has(name) && [name, ...drawn.fencesAround(name)].some(isNew);
+  const isSaidNew = (name) => !stood.boxes.has(name) && !namesOfMoves.has(name) && [name, ...drawn.fencesAround(name)].some(isNew);
 
   // Each step as the command leaves it: a fence made wider from its middle, then put by its left edge where the command says, moves what it holds.
   const reached = [...steps.before.map(({ fence, places: then }) => ({ fence, to: commanded(then) })), ...steps.after.map(({ fence, places: then }) => ({ fence, to: Sheet.of(then, things) }))]
@@ -66,7 +66,7 @@ export function changesOf(things, places, { stood, placed, moves, news, moved: p
   };
   const withItsBlock = isAmong(moves.filter(({ asGiven }) => asGiven !== undefined));
   const wentByItself = (key) => drawn.wentByItself(key, expected);
-  const notWhereGiven = (key, name) => given.has(name) && (drawn.standsApart(key, expected) || withItsBlock(name));
+  const notWhereGiven = (key, name) => namesOfMoves.has(name) && (drawn.standsApart(key, expected) || withItsBlock(name));
   const elsewhere = [...drawn.boxes.keys()].flatMap((key) => drawn.namesOf(key)
     .filter((name) => !isSaidNew(name) && !isPlacedAnew(name) && (wentByItself(key) || notWhereGiven(key, name)))
     .map((name) => ({ name, where: wentByItself(key) || !withItsBlock(name) ? whyMoved(key) : 'with its block' })));

@@ -85,7 +85,7 @@ test('a zone whose imprints do not read is refused, naming the text and each lin
   const imprints = JSON.stringify({ drawn: sha256('a'), svg: sha256(svg) });
   const refused = (markdown, expected) => assert.throws(() => readZone(markdown, 'store.holo.md'), (error) => error instanceof Refusal && expected.test(error.message));
   refused(zoneWith('{"drawn":1}', '{"name":"A","kind":"card","x":1,"y":2,"width":3,"height":4}'),
-    /^holo did not draw store\.holo\.md again, so nothing placed by hand is lost: its zone does not read:\n- its first line is not the imprints draw\.mjs writes\n/);
+    /^holo did not draw store\.holo\.md again, so no place given in the command is lost: its zone does not read:\n- its first line is not the imprints draw\.mjs writes\n/);
   refused(zoneWith('{"drawn":1}', '{"name":"A","kind":"card","x":1'), /:\n- its first line is not the imprints draw\.mjs writes\n- line 1 of the positions: it is not JSON .*\nfix the zone/);
   const { zone } = readZone(zoneWith(imprints, '{"name":"A","kind":"card","x":1', '{"name":"B"}'), 'store.holo.md');
   assert.deepEqual(zone.lines, [{ number: 2, line: { name: 'B' } }]);

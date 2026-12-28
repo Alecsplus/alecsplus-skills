@@ -53,11 +53,11 @@ test('stateDiagram is drawn as stateDiagram-v2', () => {
 test('a --move of the start, of the end and of a state puts each where said, a --bend bends its transition, and drawn again each stays', () => {
   const first = drawn(textOf(LIFE));
   const ready = placeOf(first, 'ready');
-  const hands = {
+  const given = {
     moves: [{ name: 'root_start', x: 600, y: 20, size: [] }, { name: 'root_end', x: 600, y: 900, size: [] }, { name: 'ready', x: ready.x + 40, y: ready.y, size: [] }],
     bends: [{ from: 'new', to: 'waiting', label: 'la lettura ha domande', points: [[700, 200]] }],
   };
-  const moved = drawn(textOf(LIFE), first.positions, hands);
+  const moved = drawn(textOf(LIFE), first.positions, given);
   const again = drawn(textOf(LIFE), moved.positions);
   for (const page of [moved, again]) {
     assert.deepEqual(['root_start', 'root_end', 'ready'].map((name) => [placeOf(page, name).x, placeOf(page, name).y]), [[600, 20], [600, 900], [ready.x + 40, ready.y]]);
@@ -69,12 +69,12 @@ test('a --move of the start, of the end and of a state puts each where said, a -
 test('a --move of the start over a state is refused as two cards that overlap are, by the --move that put it there; nothing is saved', () => {
   const first = drawn(textOf(LIFE));
   const ready = placeOf(first, 'ready');
-  const hands = { moves: [{ name: 'root_start', x: ready.x, y: ready.y, size: [] }], bends: [] };
-  assert.throws(() => drawn(textOf(LIFE), first.positions, hands), (error) => error.message.startsWith(`holo did not save t.svg; fix --move root_start ${ready.x} ${ready.y}, not the check:\n- `)
+  const given = { moves: [{ name: 'root_start', x: ready.x, y: ready.y, size: [] }], bends: [] };
+  assert.throws(() => drawn(textOf(LIFE), first.positions, given), (error) => error.message.startsWith(`holo did not save t.svg; fix --move root_start ${ready.x} ${ready.y}, not the check:\n- `)
     && /\n- (start "root_start" and card "ready"|card "ready" and start "root_start") overlap/.test(error.message), 'no refusal');
 });
 
-test('the command draws a page of a state diagram, says by name the start and the end it draws anew, a --move and a --bend stay in the drawings after, and an SVG changed by hand is refused and nothing is written', () => {
+test('the command draws a page of a state diagram, says by name the start and the end it draws anew, a --move and a --bend stay in the drawings after, and an SVG changed outside holo is refused and nothing is written', () => {
   inDirectory((directory) => {
     const textPath = join(directory, 'life.holo.md');
     const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
