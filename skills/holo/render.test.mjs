@@ -30,6 +30,35 @@ test('a checked drawing becomes an SVG in the same process, sized to what it hol
   assert.deepEqual([width, height], [340, 95]);
 });
 
+// The viewBox of an SVG, and where its signature stands: its right end, its baseline and its size.
+const boxOfSvg = (svg) => svg.match(/viewBox="([^"]*)"/)[1].split(' ').map(Number);
+const signatureIn = (svg) => svg.match(/<g><text x="([^"]*)" y="([^"]*)" font-size="(\d+)"[^>]* text-anchor="end" fill="#9a9a9a"[^>]*>holo · [^<]*<\/text><\/g><\/svg>$/).slice(1).map(Number);
+
+test('a drawing of a text is signed small and gray at its bottom right, under everything: the page grows down and nothing moves', () => {
+  const drawn = (textName) => {
+    const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'], textName });
+    page.card(0, 0, 300, 'MySQL row', { thing: named('A') });
+    return renderSvg(page.drawingFor('store.svg'));
+  };
+  const [plain, signed] = [drawn(), drawn('store.holo.md')];
+  assert.ok(signed.svg.includes('>holo · store.holo.md</text>'));
+  const [anchor, baseline, size] = signatureIn(signed.svg);
+  assert.equal(anchor, 300);
+  assert.ok(size < 18 && baseline - size > 55, `baseline ${baseline}, size ${size}`);
+  assert.equal(signed.width, plain.width);
+  assert.ok(signed.height > plain.height && baseline < boxOfSvg(signed.svg)[1] + signed.height);
+});
+
+test('a signature wider than its drawing makes the page wider on the left, so it is read whole', () => {
+  const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'], textName: 'where-the-orders-of-the-till-go-at-night.holo.md' });
+  page.line([0, 0], [100, 0]);
+  const { svg, width } = renderSvg(page.drawingFor('topic.svg'));
+  const [left] = boxOfSvg(svg);
+  const [anchor, , size] = signatureIn(svg);
+  assert.equal(anchor, 100);
+  assert.ok(left < anchor - 50 * size * 0.55 && left + width > anchor, `left ${left}, width ${width}`);
+});
+
 test('a drawing of Latin letters carries the one Latin file of the hand font, and its text asks for it', () => {
   const { svg } = renderSvg(textDrawing('Ciò che è già così'));
   const faces = fontFaces(svg);

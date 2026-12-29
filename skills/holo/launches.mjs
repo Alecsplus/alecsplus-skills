@@ -6,6 +6,7 @@
 
 import { assertSvgPositionsRead, readSvgPositions } from './positions.mjs';
 import { Refusal } from './refusals.mjs';
+import { isSigned } from './render.mjs';
 import { assertZoneReads, isZoneOfSvg, isZoneOfText } from './zone.mjs';
 
 const drawn = ({ svgPath }) => [svgPath];
@@ -29,8 +30,14 @@ const LAUNCHES = {
   // A zone of another text: drawn again from its positions, and the command says the text was ahead of the drawing.
   changed: (launch) => ({ ...fromZone(launch), ending: saving([`the text had changed since ${launch.svgPath} was drawn: drawn again`, ...drawn(launch)]) }),
   // A zone of the text as it is now, its SVG beside it and nothing given: nothing to write, the command says so; but a drawing that holo now makes
-  // otherwise, as one whose fence has a card under its name, is drawn again, or the command would say what no file has.
-  settled: (launch) => ({ ...fromZone(launch), ending: (isChanged) => (isChanged ? { saves: true, opening: drawn(launch) } : { saves: false, opening: [`unchanged: ${launch.svgPath}`] }) }),
+  // otherwise, as one whose fence has a card under its name or one that does not sign it with this text, is drawn again, or the command would say what
+  // no file has.
+  settled: (launch) => ({
+    ...fromZone(launch),
+    ending: (isChanged) => (isChanged || !isSigned(launch.svg.toString('utf8'), launch.textName)
+      ? { saves: true, opening: drawn(launch) }
+      : { saves: false, opening: [`unchanged: ${launch.svgPath}`] }),
+  }),
 };
 
 /** The case of the launch: the name of one of `LAUNCHES`. */
@@ -45,7 +52,7 @@ function kindOf({ zone, svg, text, isAnyGiven }) {
 }
 
 /**
- * The launch of the text `text` (as `readZone` gives it) at `textPath`, whose zone is `zone` (as `readZone` gives it),
+ * The launch of the text `text` (as `readZone` gives it) at `textPath`, its file name `textName`, whose zone is `zone` (as `readZone` gives it),
  * beside the SVG `svg` at `svgPath`, its bytes as the file holds them (undefined when there is none), with `isAnyGiven` true when the command carries a `--move`
  * or a `--bend`: `{ before, refuseBefore, ending }`. `before` is the lines of the positions the drawing is made
  * again from, `{ lines, problems }` as `readJsonLines` (positions.mjs) gives them, undefined at a first drawing;
@@ -54,6 +61,6 @@ function kindOf({ zone, svg, text, isAnyGiven }) {
  * (`drawPage`), gives `{ saves, opening }`: whether the text and the SVG are written, and the lines the command prints first, the path of the SVG among them.
  * Throws a Refusal when the SVG beside a text with no zone carries no positions draw.mjs reads, or when the SVG beside a text with a zone is not the one the zone was written for.
  */
-export function launchOf({ zone, svg, svgPath, textPath, text, isAnyGiven }) {
-  return LAUNCHES[kindOf({ zone, svg, text, isAnyGiven })]({ zone, svg, svgPath, textPath });
+export function launchOf({ zone, svg, svgPath, textPath, textName, text, isAnyGiven }) {
+  return LAUNCHES[kindOf({ zone, svg, text, isAnyGiven })]({ zone, svg, svgPath, textPath, textName });
 }
