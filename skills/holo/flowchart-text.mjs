@@ -18,7 +18,7 @@
 // A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
 // (mermaid-words.mjs).
 
-import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, missingFigureSaid, nodeOf } from './flowchart-nodes.mjs';
+import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf } from './flowchart-chains.mjs';
 import { isTakenByMermaid } from './mermaid-words.mjs';
@@ -268,7 +268,7 @@ function styledThings(statements, declared, arrows, fenceDirections, described, 
   return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figureName: madeFigure }) => {
     const given = classes.get(name);
     given.filter(([className]) => madeByClass(className, described) === undefined && !classDefs.has(className))
-      .forEach(([className, classLine]) => problems.push(at(classLine, `${missingFigureSaid(className)}, or give it a classDef if it is a colour`)));
+      .forEach(([className, classLine]) => problems.push(at(classLine, unknownClassSaid(className, name))));
     // What the node and its classes make of the thing, once each: a thing is made one thing.
     const made = [madeKind && { kind: madeKind, figureName: madeFigure }, ...given.map(([className]) => madeByClass(className, described))].filter(Boolean)
       .map((each) => (each.figureName === undefined ? each : { ...each, ...figureNamed(each.figureName, described) }));

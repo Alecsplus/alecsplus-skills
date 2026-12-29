@@ -10,7 +10,7 @@
 // Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
-import { FIGURES } from './figures.mjs';
+import { FIGURES, holoFigureNamed } from './figures.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -53,15 +53,31 @@ const READ_SAID = `[ ], { }, [( )] and @{ shape: ${Object.keys(NODE_SHAPES).join
 const FIGURES_SAID = Object.entries(FIGURES).map(([name, { className, node }]) => `${name} (${className === undefined ? `@{ shape: ${node.short} }` : `:::${className}`})`).join(', ');
 
 /** What a refusal says of a figure `name` holo has not: those it has, each with how it is written, and the box that describes it, as `boxName`. */
-export const missingFigureSaid = (name, boxName = name) => `holo has no figure "${name}": it has ${FIGURES_SAID}; describe it in a box \`\`\`figure ${boxName}, outside the mermaid blocks`;
+const missingFigureSaid = (name, boxName = name) => `holo has no figure "${name}": it has ${FIGURES_SAID}; describe it in a box \`\`\`figure ${boxName}, outside the mermaid blocks`;
+
+/** How the figure of the row `figureName` is written for the thing `name` with its `words`. */
+function figureWritten(figureName, name, words) {
+  const { className, node } = FIGURES[figureName];
+  return className === undefined ? `${name}@{ shape: ${node.short}, label: "${words}" }` : `${name}["${words}"]:::${className}`;
+}
+
+/** What a refusal says of the class `className` given to the thing `name`, when holo reads it as no mark and no `classDef` makes it a colour. */
+export function unknownClassSaid(className, name) {
+  const figureName = holoFigureNamed(className);
+  return figureName === undefined ? `${missingFigureSaid(className)}, or give it a classDef if it is a colour`
+    : `holo writes the figure "${figureName}" as ${figureWritten(figureName, name, '…')}`;
+}
 
 /** What a refusal says of the shape `shape` of Mermaid, written in `line` for the thing `name` with its `words`: how to write the figure holo has of it, or how to describe one. */
 function unreadShapeSaid(shape, name, words, line) {
-  const [figureName, figure] = Object.entries(FIGURES).find(([, { wordless = [] }]) => wordless.includes(shape)) ?? [];
-  const className = figure?.className ?? shape.replace(/-/g, '_');
-  const said = figure === undefined ? `it reads ${READ_SAID}; ${missingFigureSaid(shape, className)}, and`
-    : `Mermaid draws it without its words, and holo has it as the figure "${figureName}":`;
-  return `holo does not read the shape "${shape}" in "${line}": ${said} write ${name}["${words}"]:::${className}`;
+  const wordlessName = Object.keys(FIGURES).find((row) => FIGURES[row].wordless?.includes(shape));
+  const figureName = wordlessName ?? holoFigureNamed(shape);
+  const className = shape.replace(/-/g, '_');
+  const why = wordlessName !== undefined ? `Mermaid draws it without its words, and holo has it as the figure "${wordlessName}": `
+    : figureName !== undefined ? ''
+      : `it reads ${READ_SAID}; ${missingFigureSaid(shape, className)}, and `;
+  const written = figureName === undefined ? `${name}["${words}"]:::${className}` : figureWritten(figureName, name, words);
+  return `holo does not read the shape "${shape}" in "${line}": ${why}write ${written}`;
 }
 
 /** What holo reads, by the name of each construct as its reader says it, as the form of a line that has it (the proof asks each an example). */

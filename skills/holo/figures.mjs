@@ -125,8 +125,8 @@ export const FIGURES = {
 // The names the figure of the row `name` goes by: that of the row, and the class or the short name it is written with.
 const namesOf = (name) => [name, FIGURES[name].className ?? FIGURES[name].node.short];
 
-/** Whether a figure of holo goes by `name`, that of its row or the one it is written with. */
-export const isNameOfHoloFigure = (name) => Object.keys(FIGURES).some((row) => namesOf(row).includes(name));
+/** The row of `FIGURES` whose figure goes by `name`, that of the row or the one it is written with; undefined when none does. */
+export const holoFigureNamed = (name) => Object.keys(FIGURES).find((row) => namesOf(row).includes(name));
 
 /**
  * The figure `name`, a row of `FIGURES` or a name `described` has (a Map: the strokes of each figure the text describes, by its name):

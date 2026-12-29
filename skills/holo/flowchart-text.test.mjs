@@ -461,3 +461,16 @@ test('a name Mermaid takes together with what follows it is refused only when th
   assert.deepEqual(problemsOf('subgraph end["w"]', 'q["w"]', 'end'), []);
   assert.deepEqual(problemsOf('q["w"]', 'xdirection["w"]', 'xdirection --> q', 'TBr["w"]', 'classDef xdirection fill:#000', 'class q xdirection'), []);
 });
+
+test('a class or a shape named as a figure of holo is refused saying only how that figure is written', () => {
+  const classes = { browser: ['browser', 'browser'], database: ['database', 'cyl'], files: ['files', 'docs'], doc: ['document', 'doc'] };
+  for (const [className, [figure, short]] of Object.entries(classes)) {
+    const block = [`A["x"]:::${className}`];
+    assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[0])}: holo writes the figure "${figure}" as A@{ shape: ${short}, label: "…" }`]);
+  }
+  const shapes = { phone: 'A["the app"]:::phone', clock: 'A["the app"]:::clock', files: 'A@{ shape: docs, label: "the app" }' };
+  for (const [shape, how] of Object.entries(shapes)) {
+    const written = `A@{ shape: ${shape}, label: "the app" }`;
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": write ${how}`]);
+  }
+});
