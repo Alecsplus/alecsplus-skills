@@ -83,8 +83,9 @@ test('the more things and arrows a text has, the fewer times it is made wider, a
   const labels = Array.from({ length: 9 }, () => label);
   const roomAdded = (arrowCount) => {
     const { layOut } = drawings((room) => 1000 + roomOf('B')(room), (room) => labels.slice([...room.values()].reduce((sum, more) => sum + more / 60, 0)));
-    return widened({ ...text, arrows: Array(arrowCount).fill(text.arrows[0]) }, layOut).room.size;
+    return [...widened({ ...text, arrows: Array(arrowCount).fill(text.arrows[0]) }, layOut).room.values()].reduce((sum, more) => sum + more, 0);
   };
-  assert.ok(roomAdded(1) > 0);
-  assert.equal(roomAdded(1100), 0);
+  const added = [1, 500, 1000, 1100].map(roomAdded);
+  assert.ok(added.slice(1).every((room, index) => room < added[index]), String(added));
+  assert.equal(added.at(-1), 0);
 });
