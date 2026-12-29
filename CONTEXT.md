@@ -5,7 +5,7 @@ Una riga per parola, nata quando nasce. Le parole di holo valgono nella skill `h
 - **blocco** (holo): un disegno Mermaid di un tipo solo sulla pagina di un holo (ticket 05, 16 dic 2026).
 - **titolo del blocco** (holo): il nome del blocco, il `title:` nel frontmatter del suo Mermaid; in una pagina di più blocchi è la scritta più grande, sopra il blocco (ticket 05, 85).
 - **frase del blocco** (holo): il `subtitle:` nel frontmatter, la frase piccola e grigia sotto il nome del blocco (ticket 85).
-- **zona di holo** (holo): quello che `draw.mjs` scrive in fondo al `.holo.md`: la riga del timbro (`stamp 7f3a`), che si vede aprendo il markdown, e sotto un commento HTML con le impronte di testo e SVG e le posizioni delle cose, che legge solo Claude (ticket 07, 16 dic 2026).
+- **zona di holo** (holo): quello che `draw.mjs` scrive in fondo al `.holo.md`: la riga del timbro (`stamp 7f3a`), che si vede aprendo il markdown, e sotto un commento HTML con le posizioni delle cose e le impronte di testo, SVG e posizioni, che legge solo Claude (ticket 07, 16 dic 2026).
 - **legenda della pagina** (holo): le voci di legenda di tutti i blocchi, insieme in cima alla pagina, nell'ordine del testo; due voci scritte uguali, parole e colore, sono una sola.
 - **impronta** (holo): l'hash con cui `draw.mjs` riconosce il testo e l'SVG da cui ha disegnato (ticket 07).
 - **destinatario** (holo): per chi è disegnato il holo, detto da chi lo chiede o intuito dalla richiesta; sceglie i segni (ticket 06, 16 dic 2026).
