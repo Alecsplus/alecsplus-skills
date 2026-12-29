@@ -6,7 +6,7 @@ import path from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
 import { processSurroundings } from './command.mjs';
-import { cssFontFamily, embeddedFonts, uncoveredSentence } from './fonts.mjs';
+import { HAND_FONT_FAMILY, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 
 const MARGIN = 20;
 const ARROWHEAD_LENGTH = 15;
@@ -41,13 +41,13 @@ function roundedRectanglePath({ x, y, width, height }) {
 function roughOptions(element, overrides = {}) {
   const filled = element.backgroundColor && element.backgroundColor !== 'transparent';
   return {
-    seed: element.seed || 1,
-    roughness: element.roughness ?? 1,
+    seed: element.seed,
+    roughness: element.roughness,
     bowing: 0.8,
-    strokeWidth: element.strokeWidth ?? 1,
-    stroke: element.strokeColor || '#000000',
+    strokeWidth: element.strokeWidth,
+    stroke: element.strokeColor,
     fill: filled ? element.backgroundColor : undefined,
-    fillStyle: element.fillStyle || 'hachure',
+    fillStyle: element.fillStyle,
     ...overrides,
   };
 }
@@ -72,25 +72,21 @@ function arrowheadMarkup(element, kind, tip, from) {
 
 function linearMarkup(element, options) {
   const points = absolutePoints(element);
-  const smooth = element.roundness && points.length >= 3;
-  const drawable = smooth ? generator.curve(points, options) : generator.linearPath(points, options);
+  const drawable = element.roundness ? generator.curve(points, options) : generator.linearPath(points, options);
   let markup = pathsMarkup(drawable, dashArray(element));
-  if (points.length >= 2 && element.type !== 'freedraw') {
-    if (element.endArrowhead) markup += arrowheadMarkup(element, element.endArrowhead, points.at(-1), points.at(-2));
-    if (element.startArrowhead) markup += arrowheadMarkup(element, element.startArrowhead, points[0], points[1]);
-  }
+  if (element.endArrowhead) markup += arrowheadMarkup(element, element.endArrowhead, points.at(-1), points.at(-2));
+  if (element.startArrowhead) markup += arrowheadMarkup(element, element.startArrowhead, points[0], points[1]);
   return markup;
 }
 
 function textMarkup(element) {
-  const fontSize = element.fontSize || 20;
-  const step = fontSize * (element.lineHeight || 1.25);
+  const { fontSize } = element;
+  const step = fontSize * element.lineHeight;
   const anchor = { center: 'middle', right: 'end' }[element.textAlign] || 'start';
   const anchorX = element.x + ({ center: element.width / 2, right: element.width }[element.textAlign] || 0);
-  const family = cssFontFamily(element.fontFamily);
   return element.text.split('\n').map((line, index) => {
     const baseline = element.y + step * 0.8 + index * step;
-    return `<text x="${anchorX}" y="${baseline}" font-size="${fontSize}" font-family='${family}' text-anchor="${anchor}" fill="${element.strokeColor}" xml:space="preserve">${escapeXml(line)}</text>`;
+    return `<text x="${anchorX}" y="${baseline}" font-size="${fontSize}" font-family='${HAND_FONT_FAMILY}' text-anchor="${anchor}" fill="${element.strokeColor}" xml:space="preserve">${escapeXml(line)}</text>`;
   }).join('');
 }
 
@@ -100,53 +96,37 @@ function shapeMarkup(element) {
   const dash = dashArray(element);
   switch (element.type) {
     case 'rectangle':
-      return pathsMarkup(element.roundness ? generator.path(roundedRectanglePath(element), options) : generator.rectangle(x, y, width, height, options), dash);
+      return pathsMarkup(generator.path(roundedRectanglePath(element), options), dash);
     case 'ellipse':
       return pathsMarkup(generator.ellipse(x + width / 2, y + height / 2, width, height, options), dash);
-    case 'diamond':
-      return pathsMarkup(generator.polygon([[x + width / 2, y], [x + width, y + height / 2], [x + width / 2, y + height], [x, y + height / 2]], options), dash);
     case 'line':
     case 'arrow':
       return element.polygon ? pathsMarkup(generator.polygon(absolutePoints(element).slice(0, -1), options), dash) : linearMarkup(element, { ...options, fill: undefined });
-    case 'freedraw':
-      return linearMarkup(element, { ...options, fill: undefined, roughness: 0.2 });
     case 'text':
       return textMarkup(element);
     default:
-      return null;
+      throw new Error(`render.mjs: element ${element.id} is of type "${element.type}", which holo does not draw`);
   }
 }
 
 function elementBounds(element) {
   const { x, y, width, height } = element;
-  const corners = element.points ? absolutePoints(element) : [[x, y], [x + width, y], [x, y + height], [x + width, y + height]];
-  const angle = element.angle || 0;
-  const [centerX, centerY] = [x + width / 2, y + height / 2];
-  const turned = corners.map(([pointX, pointY]) => [
-    centerX + (pointX - centerX) * Math.cos(angle) - (pointY - centerY) * Math.sin(angle),
-    centerY + (pointX - centerX) * Math.sin(angle) + (pointY - centerY) * Math.cos(angle),
-  ]);
-  const [xs, ys] = [0, 1].map((axis) => turned.map((point) => point[axis]));
+  const corners = element.points ? absolutePoints(element) : [[x, y], [x + width, y + height]];
+  const [xs, ys] = [0, 1].map((axis) => corners.map((point) => point[axis]));
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** An Excalidraw drawing ({ appState, elements }) as a self-contained SVG: { svg, width, height, background }; what it skips it says on `stderr`. */
+/**
+ * The drawing a page of holo gives (`drawingFor`, holo.mjs) as a self-contained SVG: { svg, width, height, background }.
+ * An element of a type holo does not draw throws; a character no font file has is said on `stderr`.
+ */
 export function renderSvg(drawing, { stderr } = processSurroundings()) {
-  const background = drawing.appState?.viewBackgroundColor || '#ffffff';
-  const groups = [];
-  const bounds = [];
-  for (const element of drawing.elements) {
-    if (element.isDeleted) continue;
-    const markup = shapeMarkup(element);
-    if (markup === null) {
-      stderr(`render.mjs: skipped element ${element.id} of type "${element.type}" (not supported)\n`);
-      continue;
-    }
-    bounds.push(elementBounds(element));
-    const rotation = element.angle ? ` transform="rotate(${element.angle * 180 / Math.PI} ${element.x + element.width / 2} ${element.y + element.height / 2})"` : '';
-    const opacity = element.opacity !== undefined && element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
-    groups.push(`<g${rotation}${opacity}>${markup}</g>`);
-  }
+  const { elements, appState: { viewBackgroundColor: background } } = drawing;
+  const groups = elements.map((element) => {
+    const opacity = element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
+    return `<g${opacity}>${shapeMarkup(element)}</g>`;
+  });
+  const bounds = elements.map(elementBounds);
   const [boundsLeft, boundsTop, boundsRight, boundsBottom] = bounds.length
     ? [0, 1, 2, 3].map((side) => (side < 2 ? Math.min : Math.max)(...bounds.map((box) => box[side])))
     : [0, 0, 0, 0];
@@ -154,7 +134,7 @@ export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const top = boundsTop - MARGIN;
   const width = Math.ceil(boundsRight + MARGIN - left);
   const height = Math.ceil(boundsBottom + MARGIN - top);
-  const { css, uncovered } = embeddedFonts(drawing.elements.filter((element) => !element.isDeleted && element.type === 'text'));
+  const { css, uncovered } = embeddedFonts(elements.filter(({ type }) => type === 'text'));
   uncovered.forEach((missing) => stderr(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
     + `${css === '' ? '' : `<style>${css}</style>`}`
