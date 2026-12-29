@@ -110,6 +110,15 @@ test('a legend whose entries all change their name stays where it stood: with th
   assert.deepEqual([cornerOf(legendsOf(other)[0]), thingsOf(other)], [cornerOf(legendsOf(alone)[0]), thingsOf(alone)]);
 });
 
+test('the block of the legend taken away, the page is drawn again with no legend, whatever diagram stays, with its title or without', () => {
+  const kinds = [['timeline', 'monday : wakes : eats'], ['sequenceDiagram', 'A->>B: hi'], ['xychart-beta', 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [3, 4]']];
+  for (const lines of kinds) {
+    const titledStays = titled('poi', ...lines);
+    const before = drawn(textOf(strada(...plum('k')), titledStays));
+    for (const stays of [titledStays, lines]) assert.deepEqual(legendsOf(drawn(textOf(stays), before.positions)), [], stays.join('\n'));
+  }
+});
+
 test('an entry given to a saved page with no legend starts one above every block, said new, and nothing else moves', () => {
   const first = drawn(textOf(strada(), aspetti()));
   const text = textOf(strada(), aspetti(...plum('k')), titledFlowchart('e poi', 'D["done"]', ...plum('k')));
