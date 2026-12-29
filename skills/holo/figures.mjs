@@ -1,6 +1,7 @@
-// The figures holo has, a row for each: all of a figure is in its row, so a new one is a new row, and nothing else. A figure stands for a
-// thing whoever looks knows by sight, with its name written under it. The name of a row is what holo calls the figure. A row says how it is
-// written, by one of the first two, and how it is drawn:
+// The figures holo has, a row for each: all holo does with a figure is in its row. A new one is a new row, and is written as well in the two
+// lists whoever writes a holo reads, the table of SKILL.md and references/mermaid.md (figures.test.mjs). A figure stands for a thing whoever
+// looks knows by sight, with its name written under it. The name of a row is what holo calls the figure. A row says how it is written, by
+// one of the first two, and how it is drawn:
 //   node       the shape Mermaid has with that meaning and writes the words of: its `short` name there, its `aliases`, and its `brackets`
 //              when it has them (flowchart-nodes.mjs)
 //   className  when Mermaid has none, a class of holo, `:::className` (flowchart-nodes.mjs)
@@ -125,8 +126,8 @@ export const FIGURES = {
 // The names the figure of the row `name` goes by: that of the row, and the class or the short name it is written with.
 const namesOf = (name) => [name, FIGURES[name].className ?? FIGURES[name].node.short];
 
-/** Whether a figure of holo goes by `name`, that of its row or the one it is written with. */
-export const isNameOfHoloFigure = (name) => Object.keys(FIGURES).some((row) => namesOf(row).includes(name));
+/** The row of `FIGURES` whose figure goes by `name`, that of the row or the one it is written with; undefined when none does. */
+export const holoFigureNamed = (name) => Object.keys(FIGURES).find((row) => namesOf(row).includes(name));
 
 /**
  * The figure `name`, a row of `FIGURES` or a name `described` has (a Map: the strokes of each figure the text describes, by its name):

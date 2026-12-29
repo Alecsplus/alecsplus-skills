@@ -9,7 +9,7 @@
 // with its line in the file, so nothing is drawn by half.
 import { FIGURE_OPENING } from './drawn-part.mjs';
 import { STROKE_WORDS, readStroke, strokesBox } from './figure-strokes.mjs';
-import { isNameOfHoloFigure } from './figures.mjs';
+import { holoFigureNamed } from './figures.mjs';
 import { MARKS } from './flowchart-text.mjs';
 import { isTakenAsClassName } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
@@ -80,5 +80,5 @@ export function unusedProblems(figures, things) {
 }
 
 /** The lines the command says of `figures`: one for each that takes the place of a figure of holo. */
-export const describedSaid = (figures) => figures.filter(({ name }) => isNameOfHoloFigure(name))
+export const describedSaid = (figures) => figures.filter(({ name }) => holoFigureNamed(name) !== undefined)
   .map(({ name }) => `the figure "${name}" is the one the text describes, not the one holo has`);

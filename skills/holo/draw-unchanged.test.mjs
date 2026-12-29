@@ -108,3 +108,15 @@ test('an SVG deleted beside a text the zone was written for is drawn again from 
     assert.equal(existsSync(join(directory, 'store.svg')), true);
   });
 });
+
+test('two different figures with the same words in two scenes are two things: the drawing comes out, and drawn again the text is unchanged', () => {
+  const pairs = [['A["the app"]:::phone', 'B@{ shape: cloud, label: "the app" }'], ['A@{ shape: doc, label: "the orders" }', 'B[("the orders")]']];
+  for (const [today, tomorrow] of pairs) {
+    inDirectory((directory, write) => {
+      write('store', 'subgraph one["today"]', today, 'end', 'subgraph two["tomorrow"]', tomorrow, 'end');
+      const drawn = drawIn(directory, 'store.holo.md', '--no-png');
+      assert.equal(drawn.status, 0, drawn.output);
+      assert.match(drawIn(directory, 'store.holo.md', '--no-png').output, /^unchanged: store\.svg\n/);
+    });
+  }
+});
