@@ -65,7 +65,7 @@ const firstPlaces = (text, places, anew) => ({
 const alongNone = (things, arrows, places, newPage, fixed) => detouredApart(arrows, places.boxes, crossingsOn(things, places, newPage), linesOn(things, places), fixed);
 
 /** The first drawing of `text` from `corner`, made wider where something on it is covered: `{ places, arrows }`, as `widened` (widening.mjs) gives them. */
-const widenedFirst = (text, corner, newPage) => widened(text.things, (room) => {
+const widenedFirst = (text, corner, newPage) => widened(text, (room) => {
   const places = laidOut(text, corner, room);
   const crossingsWith = crossingsOn(text.things, places, newPage);
   return {
