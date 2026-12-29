@@ -105,7 +105,8 @@ test('a line of the stamp that is false or missing in the text is a broken stamp
   inDrawn((directory) => {
     const [text, svg] = ['store.holo.md', 'store.svg'].map((name) => read(directory, name));
     const line = `stamp ${imprintOfText(directory, 'store.holo.md').slice(0, 4)}\n`;
-    ['stamp 0000\n', 'stamp not-a-code\n', 'stamp 0000 \n\n', ''].forEach((written) => {
+    // `Stamp` as an editor that capitalises the first word of a line writes it.
+    ['stamp 0000\n', 'Stamp 0000\n', 'stamp not-a-code\n', 'stamp 0000 \n\n', ''].forEach((written) => {
       writeFileSync(join(directory, 'store.holo.md'), text.replace(line, written));
       assert.deepEqual(checked(directory), broken('the line of the stamp in store.holo.md is not the one draw.mjs wrote: draw it again, the same command without --check'));
       assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^store\.svg\nsays: /);
@@ -190,6 +191,8 @@ test('of a text with no zone and an SVG beside it, --check says what drawing aga
       assert.equal(refused.status, 1);
       rmSync(join(directory, 'store.svg'));
       printedBy(directory, 'store.holo.md', '--no-png');
+      // Nothing of the zone that was there stays above the new one: the file is the one of the first drawing.
+      assert.equal(read(directory, 'store.holo.md'), text);
       assert.equal(checked(directory).status, 0);
     });
     writeFileSync(join(directory, 'store.holo.md'), withoutZone);

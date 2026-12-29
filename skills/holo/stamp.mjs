@@ -11,8 +11,11 @@ export const stampCode = (drawn) => drawn.slice(0, CODE_LENGTH);
 /** The line that says the stamp of the imprint `drawn`. */
 export const stampSaid = (drawn) => `stamp ${stampCode(drawn)}`;
 
-/** What is read as the line `stampSaid` gives, as the source of a RegExp: with any word as its code, so that a false one is known for a stamp, and a broken one. */
-export const STAMP_FORM = 'stamp \\S*';
+/**
+ * What is read as the line `stampSaid` gives, as the source of a RegExp: with any word as its code, and with the capital
+ * an editor gives the first word of a line, so that a false one is known for a stamp, and a broken one.
+ */
+export const STAMP_FORM = '[Ss]tamp \\S*';
 
 /** The element of an SVG that says it is drawn from the text named `textName` whose imprint is `drawn`. */
 export const stampMetadata = ({ textName, drawn }) => `<metadata>${escapeXml(JSON.stringify({ text: textName, drawn }))}</metadata>`;

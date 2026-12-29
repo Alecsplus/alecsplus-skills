@@ -105,3 +105,19 @@ test('a zone is of the text it was written for, whatever its prose says, and of 
   assert.equal(isZoneOfText(zone, text.replace('Prose.', 'Other prose.')), true);
   assert.equal(isZoneOfText(zone, text.replace('MySQL row', 'MySQL key')), false);
 });
+
+test('a zone whose opening line was changed by hand is taken out of the text with the line of its stamp, alone or above the zone written after it', () => {
+  const text = `${textOf(...block)}\nProse.\n`;
+  ['<!-- written by draw.mjs', `${OPENING} `].forEach((opening) => {
+    const damaged = withZone(text, svg, lines).replace(OPENING, opening);
+    assert.deepEqual(readZone(damaged), { text, zone: undefined }, opening);
+    assert.equal(readZone(withZone(damaged, svg, lines)).text, text, opening);
+    assert.equal(readZone(`${damaged}After.`).text, `${text}After.`, opening);
+  });
+});
+
+test('a comment whose lines are not provably the ones draw.mjs wrote stays in the text: positions changed by hand, or no imprint of them', () => {
+  const damaged = withZone(textOf(...block), svg, lines).replace(OPENING, '<!-- written');
+  const unsure = [damaged.replace('"x":', '"across":'), damaged.replace(`,"positions":"${imprintOfLines}"`, ''), `${textOf(...block)}\n<!-- a note\n{"drawn":"a","svg":"b"}\n-->\n`];
+  unsure.forEach((markdown) => assert.deepEqual(readZone(markdown), { text: markdown, zone: undefined }));
+});

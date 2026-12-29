@@ -20,7 +20,12 @@ const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const CLOSING = '-->';
 // The zone as `withZone` writes it, with the line break before it: what is left around it is the text as it was. The line of
 // its stamp may be missing, as in a holo drawn before the stamp, or have blanks after it, as whoever formats the markdown leaves.
-const ZONE = new RegExp(`\\n(?:(${STAMP_FORM})\\s*\\n)?${OPENING.replace(/[.]/g, '\\.')}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
+const STAMP_LINE = `(?:(${STAMP_FORM})\\s*\\n)?`;
+const OPENING_FORM = OPENING.replace(/[.]/g, '\\.');
+const ZONE = new RegExp(`\\n${STAMP_LINE}${OPENING_FORM}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
+// What a zone whose opening line was changed by hand, no longer read by `ZONE`, looks like: the same, with another line
+// that opens a comment and does not close it, over lines that are each an object of JSON.
+const LEFTOVER = new RegExp(`\\n${STAMP_LINE}(?!${OPENING_FORM}\\n)<!--(?:(?!${CLOSING}).)*\\n(\\{.*\\}(?:\\n\\{.*\\})*)\\n${CLOSING}(?:\\n|$)`, 'g');
 
 const imprintOf = (written) => createHash('sha256').update(written).digest('hex');
 /** The imprint of what of the text `text` (as `readZone` gives it) is drawn. */
@@ -79,17 +84,29 @@ function zoneOf(stamp, [first, ...written]) {
   };
 }
 
-// The text around the zone `found` (a match of `ZONE`), the zone taken out: what is written right after it starts on a
-// line of its own, as the line break the zone took away from the last line before it would have been.
-function withoutZone(markdown, found) {
+// The text around what was `found` (a match of `ZONE` or of `LEFTOVER`), that taken out: what is written right after it
+// starts on a line of its own, as the line break taken away from the last line before it would have been.
+function without(markdown, found) {
   const before = markdown.slice(0, found.index);
   const after = markdown.slice(found.index + found[0].length);
   const joined = after !== '' && !before.endsWith('\n');
   return `${before}${joined ? '\n' : ''}${after}`;
 }
 
+// Whether what `LEFTOVER` found is surely a zone holo wrote, and no prose: its lines read whole and their positions are
+// those of their imprint, byte for byte.
+function isLeftover([, stamp, written]) {
+  const zone = zoneOf(stamp, written.split('\n'));
+  return zone.problems.length === 0 && arePositionsImprinted(zone);
+}
+
+// The text `markdown` with what is left of the zones whose opening line was changed taken out, the last first, so that
+// the places of those before it still hold.
+const withoutLeftovers = (markdown) => [...markdown.matchAll(LEFTOVER)].filter(isLeftover).reduceRight(without, markdown);
+
 /**
- * The holo text `markdown` as `{ text, zone }`: `text` all of it but its zone, byte for
+ * The holo text `markdown` as `{ text, zone }`: `text` all of it but its zone and what is left of a zone whose opening
+ * line was changed by hand (with the line of its stamp: the next drawing has the only one), byte for
  * byte (what is written right after the zone, when the line before it has no line break, on a line of its own), and `zone`
  * undefined when it has none, else `{ stamp, drawn, svg, positions, lines, problems }`: the line of its stamp as the text has
  * it, undefined when it has none, the imprints, and the lines of the positions as `readJsonLines` gives them, none of their
@@ -99,7 +116,8 @@ function withoutZone(markdown, found) {
  */
 export function readZone(markdown) {
   const found = [...markdown.matchAll(ZONE)].at(-1);
-  return found === undefined ? { text: markdown, zone: undefined } : { text: withoutZone(markdown, found), zone: zoneOf(found[1], found[2].split('\n')) };
+  const rest = found === undefined ? markdown : without(markdown, found);
+  return { text: withoutLeftovers(rest), zone: found && zoneOf(found[1], found[2].split('\n')) };
 }
 
 /** Whether the zone `zone` (as `readZone` gives it) was written for the head and the blocks of the text `text` (as `readZone` gives it), whatever its prose says. */
