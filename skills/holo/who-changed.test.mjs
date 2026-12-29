@@ -25,8 +25,10 @@ test('who changed has one name for each thing that can be beside a text', () => 
     textAndDrawing: { text: otherText, zone, svg: otherSvg },
     text: { text: otherText, zone, svg: stamped },
     unstamped: { text, zone: zoneFor(unstamped), svg: unstamped },
+    stampLine: { text, zone: { ...zone, stamp: 'stamp 0000' }, svg: stamped },
     nobody: { text, zone, svg: stamped },
   };
   Object.entries(scenes).forEach(([who, files]) => assert.equal(whoChanged({ textName, ...files }), who));
   assert.equal(whoChanged({ textName: 'shop.holo.md', text, zone, svg: stamped }), 'unstamped');
+  assert.equal(whoChanged({ textName, text, zone: { ...zone, stamp: undefined }, svg: stamped }), 'stampLine');
 });

@@ -21,6 +21,7 @@ const BROKEN = {
   textAndDrawing: ({ svgPath }) => `the text and the drawing ${svgPath} have both changed: move ${svgPath} away and draw again, ${AGAIN}`,
   text: ({ svgPath }) => `the text has changed since ${svgPath} was drawn: draw it again, ${AGAIN}`,
   unstamped: noStamp,
+  stampLine: ({ textPath }) => `the line of the stamp in ${textPath} is not the one draw.mjs wrote: draw it again, ${AGAIN}`,
 };
 
 /**

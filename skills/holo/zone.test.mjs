@@ -23,7 +23,7 @@ test('the zone is written at the bottom of the text, opening with its line, and 
     assert.equal(stamp, `stamp ${readZone(written, 'store.holo.md').zone.drawn.slice(0, 4)}`);
     assert.equal(opening, OPENING);
     assert.ok(written.endsWith('\n-->\n'));
-    assert.deepEqual(readZone(written, 'store.holo.md'), { text, zone: { drawn: readZone(written, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
+    assert.deepEqual(readZone(written, 'store.holo.md'), { text, zone: { stamp, drawn: readZone(written, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
   });
 });
 
@@ -38,7 +38,8 @@ test('the lines of a zone are read whatever keys they carry: what they say is th
 test('of two zones in a text, the last is read, the one draw.mjs wrote at the bottom; the other stays in the text as written', () => {
   const older = withZone(textOf(...block), svg, [{ name: 'older' }]);
   const markdown = withZone(older, svg, lines);
-  assert.deepEqual(readZone(markdown, 'store.holo.md'), { text: older, zone: { drawn: readZone(markdown, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
+  const { stamp, drawn } = readZone(markdown, 'store.holo.md').zone;
+  assert.deepEqual(readZone(markdown, 'store.holo.md'), { text: older, zone: { stamp, drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
 });
 
 test('a text with no zone is read as it is, with no zone', () => {

@@ -33,6 +33,7 @@ const LAUNCHES = {
   textAndDrawing: outside,
   text: catchingUp,
   unstamped: again,
+  stampLine: again,
   // With nothing given there is nothing to write, and the command says so; but a drawing that holo now makes otherwise, as one
   // whose fence has a card under its name, is drawn again, or the command would say what no file has.
   nobody: (launch) => ({

@@ -89,6 +89,20 @@ test('--check compares the whole imprints, not the four characters of the stamp'
   });
 });
 
+test('a line of the stamp that is false or missing in the text is a broken stamp, and drawing again writes it right, once, with the text and the SVG as they were', () => {
+  inDrawn((directory) => {
+    const [text, svg] = ['store.holo.md', 'store.svg'].map((name) => read(directory, name));
+    const line = `stamp ${imprintOfText(directory, 'store.holo.md').slice(0, 4)}\n`;
+    ['stamp 0000\n', 'stamp not-a-code\n', 'stamp 0000 \n\n', ''].forEach((written) => {
+      writeFileSync(join(directory, 'store.holo.md'), text.replace(line, written));
+      assert.deepEqual(checked(directory), broken('the line of the stamp in store.holo.md is not the one draw.mjs wrote: draw it again, the same command without --check'));
+      assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^store\.svg\nsays: /);
+      assert.deepEqual(['store.holo.md', 'store.svg'].map((name) => read(directory, name)), [text, svg]);
+      assert.equal(checked(directory).status, 0);
+    });
+  });
+});
+
 test('--check goes with the text alone', () => {
   inDrawn((directory) => {
     assert.equal(checked(directory).status, 0);

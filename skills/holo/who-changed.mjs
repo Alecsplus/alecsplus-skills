@@ -2,12 +2,13 @@
 // command that draws (launches.mjs) and `--check` (check.mjs) each say what they do of every name given here, and neither
 // compares anything by itself, so the two never say a different thing of the same holo.
 import { isStamped } from './stamp.mjs';
-import { isZoneOfSvg, isZoneOfText } from './zone.mjs';
+import { isStampLineOfZone, isZoneOfSvg, isZoneOfText } from './zone.mjs';
 
 function whoChangedBesideDrawing({ zone, text, textName, svg }) {
   const isTextChanged = !isZoneOfText(zone, text);
   const ofSameDrawing = isTextChanged ? 'text'
-    : !isStamped(svg.toString('utf8'), { textName, drawn: zone.drawn }) ? 'unstamped' : 'nobody';
+    : !isStamped(svg.toString('utf8'), { textName, drawn: zone.drawn }) ? 'unstamped'
+      : isStampLineOfZone(zone) ? 'nobody' : 'stampLine';
   return isZoneOfSvg(zone, svg) ? ofSameDrawing : isTextChanged ? 'textAndDrawing' : 'drawing';
 }
 
@@ -19,7 +20,8 @@ function whoChangedBesideDrawing({ zone, text, textName, svg }) {
  * - `drawing`, `textAndDrawing`: the SVG is not the one of the zone, and the text is the one of the zone or another;
  * - `text`: only the text is another;
  * - `unstamped`: both are those of the zone, and the SVG does not carry the stamp of this text;
- * - `nobody`: the drawing is the text.
+ * - `stampLine`: only the line of the stamp in the text is not the one of this text, or is missing;
+ * - `nobody`: the drawing is the text, and says so everywhere.
  */
 export function whoChanged(files) {
   const { zone, text, svg } = files;
