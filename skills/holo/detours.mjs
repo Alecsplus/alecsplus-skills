@@ -6,8 +6,8 @@
 // arrow, and brings nothing new on the page (no other arrow over anything, no label over another); when none does, the
 // arrow stays as it is and the command says what it passes over. What a detour passes over is what the page says
 // (crossingsAmong, strokes.mjs). A bend so placed is written in the drawing as one of --bend is.
-// The arrows go around the things first, each judged on the page of the arrows between the same two things and of those that
-// arrive where it does, the only ones whose lines move with it since they stand side by side (arrow-ends.mjs), on a page that has no names of
+// The arrows go around the things first, each judged on the page of the arrows between the same two things alone, the
+// only ones whose lines move with it since they stand side by side (arrow-ends.mjs), on a page that has no names of
 // fences: a line over a thing hides the thing, over a name a word, so a detour around a thing that passes over a name
 // is good, and the names wait for the next turn, which never costs a thing; then those that pass over the label of
 // another arrow or over the name of a fence go around them, judged on the page of those arrows and of the arrows whose
@@ -16,6 +16,7 @@
 // every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it
 // judges only the first few detours the smaller one finds clean (`JUDGED_ON_WHOLE`): judging them all takes a crowded drawing twice as long and frees little more.
 import { pairOf } from './arrow-ends.mjs';
+import { isOnAnother } from './arrows-along.mjs';
 import { bounds, centre } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
 import { distance } from './strokes.mjs';
@@ -61,20 +62,22 @@ export function cleanOn(crossingsWith, arrows) {
 /** The page of the arrows whose lines move with that of `arrow`, and of those `alsoOn` picks: `(arrows) => arrows`. */
 function pageAround(arrow, alsoOn = () => false) {
   const pair = pairOf(arrow);
-  return (all) => all.filter((other) => pairOf(other) === pair || other.to === arrow.to || alsoOn(other));
+  return (all) => all.filter((other) => pairOf(other) === pair || alsoOn(other));
 }
 
 /**
  * `arrows`, each of `turning` in their order that passes over a thing it does not join on the page `nearOf(arrow)`
  * gives, or over the boxes `under(arrow)`, given the bends of the first detour (see above) around them clean on that
- * page and on the one `wholeOf(arrow)` gives, if any; as it is when none is.
+ * page and on the one `wholeOf(arrow)` gives, if any, that brings it on no other (`isOnAnother`, arrows-along.mjs); as it is when none is.
  */
-function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = () => [], wholeOf }) {
+function turnedAround(arrows, boxes, crossingsWith, linesOf, { turning, nearOf, under = () => [], wholeOf }) {
   const turned = (current, index) => {
     const arrow = current[index];
     const trial = (bends) => bentAt(current, index, bends);
+    // An arrow from the same thing to the same one goes by the same names: what it passes over once this one is bent is its own, and does not stop this one.
+    const ofTwins = crossingsWith(current.filter((other) => other !== arrow && other.from === arrow.from && other.to === arrow.to)).filter(lineOf(arrow));
     const cleanOn = (page, before = crossingsWith(page(current))) => (bends) => crossingsWith(page(trial(bends)))
-      .every((after) => !lineOf(arrow)(after) && before.some(sameCrossing(after)));
+      .every((after) => before.some(sameCrossing(after)) && (!lineOf(arrow)(after) || ofTwins.some(sameCrossing(after))));
     const near = nearOf(arrow);
     const crossings = crossingsWith(near(current));
     const over = [...crossings.filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: { name } }) => boxes.get(name)), ...under(arrow)];
@@ -85,7 +88,7 @@ function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = (
     let judgedOnWhole = 0;
     const isTaken = (bends) => { judgedOnWhole += 1; return isCleanOnWhole(bends); };
     const found = over.length === 0 ? undefined : detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over))
-      .find((bends) => judgedOnWhole < JUDGED_ON_WHOLE && isCleanAlone(bends) && isClean(bends) && isTaken(bends));
+      .find((bends) => judgedOnWhole < JUDGED_ON_WHOLE && isCleanAlone(bends) && isClean(bends) && !isOnAnother(trial(bends), index, linesOf) && isTaken(bends));
     return found === undefined ? current : trial(found);
   };
   return arrows.reduce((current, arrow, index) => (turning.includes(arrow) ? turned(current, index) : current), arrows);
@@ -96,12 +99,13 @@ function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = (
  * arrow or the name of a fence given the bends of a detour that takes it around (see above), in their order, or as it
  * is when none does.
  * `boxes` (by name) are where the things stand; `crossingsWith(arrows)` is what `arrows` pass over on the page, as
- * `crossingsOf` (refusals.mjs) gives it, a label or the name of a fence passed over with where it stands.
+ * `crossingsOf` (refusals.mjs) gives it, a label or the name of a fence passed over with where it stands;
+ * `linesOf(arrows)` is the line the page draws for each.
  */
-export function detoured(arrows, boxes, crossingsWith, fixed = []) {
+export function detoured(arrows, boxes, crossingsWith, linesOf, fixed = []) {
   const free = (all) => all.filter((arrow) => !fixed.includes(arrow));
   const crossingsButNames = (all) => crossingsWith(all).filter(({ over }) => over.kind !== 'fence name');
-  const aroundThings = turnedAround(arrows, boxes, crossingsButNames, { turning: free(arrows), nearOf: (arrow) => pageAround(arrow) });
+  const aroundThings = turnedAround(arrows, boxes, crossingsButNames, linesOf, { turning: free(arrows), nearOf: (arrow) => pageAround(arrow) });
   const crossings = crossingsWith(aroundThings);
   const owns = (other) => ({ from, to, label }) => other.from === from && other.to === to && other.label === label;
   // Not its own label: that moves with the arrow, so turning the arrow around it does not free it.
@@ -109,7 +113,7 @@ export function detoured(arrows, boxes, crossingsWith, fixed = []) {
   const labelsUnder = (arrow) => underOf(arrow, 'label').filter((label) => !owns(arrow)(label));
   const namesUnder = (arrow) => underOf(arrow, 'fence name');
   const writtenUnder = (arrow) => [...labelsUnder(arrow), ...namesUnder(arrow)].map(({ box }) => box);
-  return turnedAround(aroundThings, boxes, crossingsWith, {
+  return turnedAround(aroundThings, boxes, crossingsWith, linesOf, {
     turning: free(aroundThings).filter((arrow) => writtenUnder(arrow).length > 0),
     nearOf: (arrow) => pageAround(arrow, (other) => labelsUnder(arrow).some(owns(other))),
     under: writtenUnder,

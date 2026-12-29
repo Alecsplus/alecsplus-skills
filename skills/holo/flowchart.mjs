@@ -3,7 +3,7 @@
 //
 // How it is drawn: the first time as layout.mjs lays it out, each arrow that passes over a thing, or then over the label
 // of another or the name of a fence, turned around it when a detour clears it (detours.mjs), its bends kept as those of
-// --bend, and with more room where something is still covered (widening.mjs), then turned around another it runs along (detours-apart.mjs); then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
+// --bend, and with more room where something is still covered (widening.mjs), then turned around another it runs along (arrows-along.mjs, detours-apart.mjs); then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
 // with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow pass through points
 // (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in
 // later drawings (bends.mjs); then the name of each fence takes the room it needs (fence-names.mjs). Then it is drawn on the
@@ -71,7 +71,7 @@ const widenedFirst = (text, corner, newPage) => widened(text.things, (room) => {
   return {
     places,
     straight: () => crossingsWith(text.arrows).length,
-    drawn: () => { const arrows = detoured(text.arrows, places.boxes, crossingsWith); return { arrows, crossings: crossingsWith(arrows) }; },
+    drawn: () => { const arrows = detoured(text.arrows, places.boxes, crossingsWith, linesOn(text.things, places)); return { arrows, crossings: crossingsWith(arrows) }; },
   };
 });
 
@@ -101,7 +101,7 @@ function placesFor(text, before, moves, bentNow, newPage, { corner = ALONE, anew
   const expected = cornerGiven === undefined ? byRules : carriedRigid(byRules, before, keptArrows, cornerGiven);
   assert(wide === undefined || places === wide.places, 'the layout leaves a fence no room for its name');
   // The command places the arrows it bent, so no detour turns them.
-  const turned = () => wide?.arrows ?? detoured(carried, places.boxes, crossingsOn(text.things, places, newPage), bentNow);
+  const turned = () => wide?.arrows ?? detoured(carried, places.boxes, crossingsOn(text.things, places, newPage), linesOn(text.things, places), bentNow);
   const arrows = before === undefined ? alongNone(text.things, turned(), places, newPage, bentNow) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
