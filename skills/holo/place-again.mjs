@@ -28,7 +28,8 @@
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
-import { directionInside, placeThings, sideGap } from './layout.mjs';
+import { placeThings, sideGap } from './layout.mjs';
+import { directionInside } from './layout-things.mjs';
 import { COLUMN_GAP, footprint, heightFollowsWidth } from './thing-room.mjs';
 import { Refusal } from './refusals.mjs';
 import { Sheet, across, arrivedAt, resized } from './sheet.mjs';
