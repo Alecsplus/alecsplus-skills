@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { drawingOf, flowchartDrawer } from './flowchart.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { drawnLine } from './drawn-line.mjs';
-import { CARD_SHAPES } from './card-shapes.mjs';
+
 import { FIGURES } from './figures.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 import { readHoloText } from './holo-text.mjs';
@@ -242,25 +242,20 @@ test('a first drawing carried right because a label stands left of its things st
 });
 
 test('a text with a diamond, a database, a document and a cloud draws each as its shape or its figure, with the arrows ending on what is drawn and the plain cards as before', () => {
-  const { elements, places } = drawn(textOf(
+  const { elements, places, text } = drawn(textOf(
     'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'plain["a card"]',
     'ask -->|yes| base', 'base --> paper', 'paper --> sky', 'sky --> plain',
   ));
-  assert.equal(elements.filter(({ type }) => type === 'line').length, 3 + FIGURES.database.strokes.length, 'three cards of a shape and the strokes of the database');
+  const strokes = ['database', 'document', 'cloud'].flatMap((name) => FIGURES[name].strokes);
+  assert.equal(elements.filter(({ type }) => type === 'line').length, 1 + strokes.length, 'the diamond and the strokes of the three figures');
   assert.equal(elements.filter(({ type }) => type === 'rectangle').length, 1, 'the plain card');
-  const outlineOfCard = (name) => {
-    const { x, y } = places.boxes.get(name);
-    const shape = { ask: 'diamond', paper: 'document', sky: 'cloud' }[name];
-    return CARD_SHAPES[shape].outline(places.boxes.get(name).width, places.boxes.get(name).height).map(([across, down]) => [x + across, y + down]);
-  };
-  const base = places.boxes.get('base');
-  const [{ lines: [body] }] = partsAt({ kind: 'figure', text: 'the store', figure: FIGURES.database.strokes }, base);
-  const outline = (name) => (name === 'base' ? body : outlineOfCard(name));
+  // The lines each part of a thing is drawn by: its outline, or the strokes of its figure and then the border of its name.
+  const linesOf = (name) => partsAt(text.things.find((thing) => thing.name === name), places.boxes.get(name)).map((part) => part.lines);
+  const distanceTo = (lines, point) => Math.min(...lines.map((line) => distanceToOutline(line, point)));
   for (const [index, [from, to]] of [['ask', 'base'], ['base', 'paper'], ['paper', 'sky']].entries()) {
     const { start, end } = arrowsOf(elements)[index];
-    const leaves = from === 'base' ? Math.abs(start[1] - (base.y + base.height)) : distanceToOutline(outline(from), start);
-    assert.ok(leaves < 2, `${from}: the arrow leaves ${start}, a database from under its name`);
-    assert.ok(distanceToOutline(outline(to), end) < 2, `${to}: the arrow arrives ${end}`);
+    assert.ok(distanceTo(linesOf(from).flat(), start) < 2, `${from}: the arrow leaves ${start}, a figure from under its name`);
+    assert.ok(distanceTo(linesOf(to)[0], end) < 2, `${to}: the arrow arrives ${end}`);
   }
 });
 

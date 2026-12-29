@@ -61,7 +61,8 @@ export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
 // bring the names to 52: in seeds 381 and 961 the row moves what stands around it, and an arrow comes to pass over the name of a fence.
 export const RL = along('RL', { 1: [21, 63, 24], 2: [13, 66, 28] });
 
-// For 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a document, a cloud) or a database
+// For 1000 texts in which a card with no mark and no corner word is as often a diamond or a figure (every one of figures.mjs; the counts
+// that follow were measured with a diamond, a document, a cloud and a database)
 // as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
 // texts with plain cards only, since a shape is taller than a card (before the detours of two bends). The drawings the piece before made have 128 and 99 with the measure
 // of the caption: the arrows went from 128 to 91 by the detours, the names from 99 to 104 for the reason of the plain ones. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them
@@ -77,7 +78,7 @@ export const RL = along('RL', { 1: [21, 63, 24], 2: [13, 66, 28] });
 // The fences that stand in a row (fence-rows.mjs) bring them to 41, 136 and 98. The two names more are in seeds 387 and 544, where the row
 // moves what stands around it and an arrow comes to pass over the name of a fence.
 export const WITH_SHAPES = {
-  title: 'the drawing of a valid text with cards of every shape and databases passes every measure at the first go, as the plain ones do, and crosses about as much',
+  title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
   atMost: { 1: [22, 66, 46], 2: [19, 70, 52] },
 };

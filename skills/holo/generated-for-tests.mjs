@@ -7,16 +7,24 @@ import { readHoloText } from './holo-text.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { textAlong } from './texts-for-tests.mjs';
+import { FIGURES } from './figures.mjs';
 import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
 
-// The ways to write a thing that is a card of a shape, or one of the plain card, as `(name, words)`.
+// How the figure of a row of `FIGURES` is written, as `(name, words)`.
+function figureWritten({ node, className }) {
+  const asShape = (name, words) => (node.brackets === undefined
+    ? `${name}@{ shape: ${node.short}, label: "${words}" }` : `${name}${node.brackets[0]}"${words}"${node.brackets[1]}`);
+  return node === undefined ? (name, words) => `${name}["${words}"]:::${className}` : asShape;
+}
+
+// The ways to write a thing that is a card of a shape, a figure, or a plain card, as `(name, words)`.
 const SHAPED = [
-  (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}[("${words}")]`,
-  (name, words) => `${name}@{ shape: doc, label: "${words}" }`, (name, words) => `${name}@{ shape: cloud, label: "${words}" }`, (name, words) => `${name}{${words}}`,
+  (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}{${words}}`,
+  ...Object.values(FIGURES).map(figureWritten),
 ];
 
 // Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is
-// as often one of a shape; the block goes along `direction`.
+// as often one of a shape or a figure; the block goes along `direction`.
 export function generatedText(seed, { shapes = false, direction = 'TB' } = {}) {
   let state = seed;
   const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };

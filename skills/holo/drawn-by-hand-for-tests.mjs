@@ -25,4 +25,4 @@ export function arrowBetweenAAndB(page, { label, bends, placed, ...drawnAs } = {
 
 export const labelOn = (page, content) => page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === content);
 
-export const SHAPES = ['diamond', 'document', 'cloud'];
+export const SHAPES = ['diamond'];

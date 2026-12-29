@@ -30,8 +30,32 @@ test('the strokes of a figure are read a line each, in their order: a shape is c
   assert.deepEqual(strokesBox(readStrokes('shape 10,5 20,5 15,40\ncurve 2,30 18,30')), { x: 2, y: 5, width: 18, height: 35 });
 });
 
+test('a line is straight and open; a circle, its centre and its radius, is a round form, closed and filled', () => {
+  const [line, circle] = readStrokes('line 1,2 3,4 5,6\ncircle 50,40 30');
+  assert.deepEqual(line, { points: [[1, 2], [3, 4], [5, 6]], isFilled: false, isCurved: false });
+  assert.deepEqual([circle.isFilled, circle.isCurved, circle.points[0]], [true, false, circle.points.at(-1)]);
+  for (const [x, y] of circle.points) assert.ok(Math.abs(Math.hypot(x - 50, y - 40) - 30) < 1e-9, `${x},${y}`);
+  assert.deepEqual(strokesBox([circle]), { x: 20, y: 10, width: 60, height: 60 });
+});
+
 test('a stroke holo does not have stops it, by its word and its line', () => {
-  assert.throws(() => readStrokes('shape 0,0 9,0 9,9\nblob 1,2'), { message: 'holo has no stroke "blob" in "blob 1,2": it has shape, curve' });
+  assert.throws(() => readStrokes('shape 0,0 9,0 9,9\nblob 1,2'), { message: 'holo has no stroke "blob" in "blob 1,2": it has shape, line, curve, circle' });
+});
+
+test('an arrow to any figure lands on one of its strokes or on the border of the words of its name, from whichever side it comes', () => {
+  assert.equal(Object.keys(FIGURES).length, 12);
+  const text = 'the orders';
+  for (const [name, { strokes: drawn }] of Object.entries(FIGURES)) {
+    const things = [{ ...database(text), figure: drawn }, { name: 'A', kind: 'card', text: 'row', parent: null, style: {} }];
+    const { width, height, parts } = footprint(things[0]);
+    const box = { x: 500, y: 300, width, height };
+    const lines = parts.flatMap((part) => part.lines).map((line) => line.map(([x, y]) => [x + box.x, y + box.y]));
+    for (const [x, y] of [[520, 0], [0, 0], [900, 100], [0, 330], [900, 330], [0, 600], [520, 700], [900, 600]]) {
+      const [[, end]] = arrowEnds([arrow('A', 'D')], things, new Map([['D', box], ['A', { x, y, width: 80, height: 50 }]]));
+      const distance = Math.min(...lines.map((line) => distanceToOutline(line, end)));
+      assert.ok(distance <= 1, `${name}, from (${x}, ${y}): ${end} is ${distance} px from every stroke`);
+    }
+  }
 });
 
 test('every figure stands in its square and is about as large as the others, its longest side over 90 px', () => {
