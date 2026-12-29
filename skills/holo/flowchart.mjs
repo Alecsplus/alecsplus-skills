@@ -39,6 +39,8 @@ function placedBetween(from, to) {
 const ALONE = { x: ORIGIN, y: ORIGIN };
 const NOT_SHIFTED = { x: 0, y: 0 };
 
+const isEntry = ({ kind }) => kind === 'legend';
+
 /**
  * The first drawing of `text` before anything is moved: where layout.mjs lays each thing out, its top left corner `at`;
  * when `anew`, each thing that stands in no fence is said new, as a drawing made again says what it did not have.
@@ -49,7 +51,7 @@ const firstPlaces = (text, at, anew) => ({
   steps: [],
   widened: [],
   kept: [],
-  news: anew ? text.things.filter(({ parent }) => parent === null).map(({ name }) => ({ name, where: 'with its block, drawn anew' })) : [],
+  news: anew ? text.things.filter(({ parent }) => parent === null).map((thing) => ({ name: thing.name, where: isEntry(thing) ? 'in the legend' : 'with its block, drawn anew' })) : [],
   moved: [],
 });
 
@@ -263,4 +265,11 @@ export const flowchartDrawer = {
   readPositions: readPositionLines,
   place: placeFlowchart,
   draw: drawFlowchart,
+  legend: {
+    entries: ({ things }) => things.filter(isEntry),
+    saved: ({ legends }) => legends,
+    holding: ({ things, ...diagram }, entries) => ({
+      ...diagram, things: [...things.filter((thing) => !isEntry(thing) || entries.includes(thing)), ...entries.filter((entry) => !things.includes(entry))],
+    }),
+  },
 };

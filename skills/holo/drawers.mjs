@@ -52,6 +52,12 @@
 //                    `sayingOfArrows`, none when left out, the lines said after those at each launch, whether anything changed or not
 //                    (`dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
 //                    draws has been told of, which the measure of the page lets stand (MEASURED: `drawingFor`).
+//
+// A drawer whose blocks can have a legend (flowchart.mjs) also has `legend`, by which a page of more blocks gathers the entries of
+// them all in one (page-legend.mjs); for a drawer without it a block has none:
+//   legend.entries(diagram)            the entries `read` found in the block, each `{ name, text, style, ... }`.
+//   legend.saved(positions)            the legends the drawing before had in the block, `{ names, x, y, width }`, from what `readPositions` gave.
+//   legend.holding(diagram, entries)   the same diagram with these entries, also of other blocks, and no other.
 
 import { flowchartDrawer } from './flowchart.mjs';
 import { sequenceDrawer } from './sequence.mjs';

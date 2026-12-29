@@ -4,6 +4,7 @@ import {
   BLOCK_SUBTITLE_SIZE, BLOCK_TITLE_SIZE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE, LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH,
   blockTitleRoom, boxOf, legendSize, measure,
 } from './sizes.mjs';
+import { passingOver } from './strokes.mjs';
 
 /** What a page writes of its own, drawn with its `add` (an element), its `unmarkedText` (words), its `unmarkedLine` and its `keep` (a mark). */
 export function pageWords({ add, unmarkedText, unmarkedLine, keep }) {
@@ -40,15 +41,16 @@ export function pageWords({ add, unmarkedText, unmarkedLine, keep }) {
   /**
    * The lines that part the blocks of a page, whose `rooms` are the boxes they take, each with its title: one drawn by hand,
    * as wide as them all, in the middle of each height that no block takes, between those above it and those below; so none
-   * between blocks side by side.
+   * between blocks side by side, nor where it would pass over one of the boxes `legends`, a legend a --move put between two.
    */
-  function blockRules(rooms) {
+  function blockRules(rooms, legends) {
     const left = Math.min(...rooms.map(({ x }) => x));
     const right = Math.max(...rooms.map(({ x, width }) => x + width));
     const downThePage = [...rooms].sort((one, other) => one.y - other.y);
     downThePage.slice(1).forEach(({ y }, index) => {
       const above = Math.max(...downThePage.slice(0, index + 1).map((room) => room.y + room.height));
-      if (y > above) unmarkedLine([left, (above + y) / 2], [right, (above + y) / 2], { color: DASHED_GRAY, width: 2, roughness: 1 });
+      const line = [[left, (above + y) / 2], [right, (above + y) / 2]];
+      if (y > above && !legends.some(passingOver(line))) unmarkedLine(...line, { color: DASHED_GRAY, width: 2, roughness: 1 });
     });
   }
 

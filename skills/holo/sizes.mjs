@@ -128,9 +128,11 @@ export const LEGEND_SAMPLE_WIDTH = 60;
 export const LEGEND_LABEL_INSET = LEGEND_SAMPLE_WIDTH + 16;
 export const LEGEND_LABEL_SIZE = 16;
 
+/** How tall `page.legend` draws a legend of `rows` rows. */
+export const legendHeight = (rows) => rows * (LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP) - LEGEND_ROW_GAP;
+
 /** The width and height `page.legend` takes for these items. */
 export function legendSize(items) {
   const width = LEGEND_LABEL_INSET + Math.max(...items.map(({ text: label }) => measure(label, LEGEND_LABEL_SIZE).width));
-  const height = items.length * (LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP) - LEGEND_ROW_GAP;
-  return { width, height };
+  return { width, height: legendHeight(items.length) };
 }

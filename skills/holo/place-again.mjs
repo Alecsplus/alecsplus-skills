@@ -21,6 +21,8 @@
 //   arrows between them as the first drawing keeps; when that place is taken, or an arrow or a label would pass over
 //   something there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
 //   free of arrows and labels passing over things, it stands where the fewest do;
+// - a new entry joins the legend there is, or takes the place of one that lost every entry it had, as when all change their names; with none it
+//   starts one at the bottom;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
@@ -28,6 +30,7 @@
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
+import { legendHeight } from './holo.mjs';
 import { directionInside, placeThings, sideGap } from './layout.mjs';
 import { COLUMN_GAP, footprint, heightFollowsWidth } from './thing-room.mjs';
 import { Refusal } from './refusals.mjs';
@@ -183,8 +186,9 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
     const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
   });
-  before.legends.map(({ names, x, y }) => ({ x, y, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }))
-    .filter(({ items }) => items.length > 0).forEach(({ x, y, items }) => kept.setLegend(items, x, y));
+  const legends = before.legends.map(({ names, ...box }) => ({ box: { ...box, height: legendHeight(names.length) }, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }));
+  legends.filter(({ items }) => items.length > 0).forEach(({ box, items }) => kept.setLegend(items, box.x, box.y));
+  const emptiedLegend = legends.find(({ items }) => items.length === 0)?.box;
   const stood = kept.places();
   const news = [];
   const wraps = things.filter(({ name, kind }) => kind === 'fence' && !kept.boxes.has(name) && tree.under(name).some((inside) => kept.boxes.has(inside.name)))
@@ -218,7 +222,7 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
     return next;
   }, fitted);
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
-  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) ? 'in the legend' : atTheBottom(null) }));
+  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry, emptiedLegend) ? 'in the legend' : atTheBottom(null) }));
   const placedNow = new Set(moved.map(({ name }) => name));
   const places = sheet.places();
   const steps = [{ places: worded.places() }, ...named, { places }];
