@@ -5,7 +5,7 @@ description: Draw a hand-drawn schema (Excalidraw style, dark theme) that explai
 
 # Holo
 
-**A request about a holo is done with holo, always: call this skill again, change the text, and let the drawing come from it** (TWO_LANGUAGES). Behind a drawing made by hand there is no text that Claude reads back, so it says nothing to the next job.
+**A request about a holo is done with holo, always: call this skill again, change the text, and let the drawing come from it** (TWO_LANGUAGES). Its `.holo.md` is never deleted. Behind a drawing made by hand there is no text that Claude reads back, so it says nothing to the next job.
 
 "Help me, Obi-Wan." A holo is a drawing that appears in the middle of the table and makes a thing understood at a glance. It is one text, `<topic>.holo.md`, seen twice: Claude reads the text, the human looks at the drawing `draw.mjs` makes from it, `<topic>.svg` (TWO_LANGUAGES). The text says one sentence and shows it in one or more Mermaid blocks, each of a type holo draws by hand. The human looks and asks for changes; Claude changes the text and draws it again; when a job on the project comes, Claude reads only the text and knows where things stand. Written against Mermaid 12.4.1: every form this file names is proved on that version by the tests of holo; check the version now and then.
 
