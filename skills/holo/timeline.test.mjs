@@ -3,31 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inDirectory, printedBy } from './command-for-tests.mjs';
-import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
-import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { blockTitleRoom } from './holo.mjs';
+import { boxOf, cards, drawn, moving, placeOf, wordNamed, words } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
+import { titled } from './texts-for-tests.mjs';
 import { timelineDrawer } from './timeline.mjs';
-import { centre, fences, fencesCovering, textOf } from './timelines-for-tests.mjs';
+import { VERSIONS, WIDE_NAME, centre, dots, drawnWithMove, fences, fencesApart, fencesCovering, holding, lines, timelinePageText as textOf } from './timelines-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
-const VERSIONS = [
-  'timeline', 'title le versioni del plugin', 'section ottobre', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0', ': 1.0.1',
-  'section novembre', '3 nov : 1.2.0', '5 nov : 1.3.0', '17 nov : 1.4.1',
-];
 const FLAT = ['timeline', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0 : 1.0.1', '3 nov : 1.2.0'];
-
-const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
-const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
-const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
-const dots = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
-const lines = ({ elements }) => elements.filter(({ type }) => type === 'line');
-const words = ({ elements }) => elements.filter(({ type }) => type === 'text');
-const wordNamed = (drawing, content) => words(drawing).find(({ text }) => text === content);
-
-
-
-const holding = (drawing, content) => { const word = wordNamed(drawing, content); return cards(drawing).find((card) => overlaps(boxOf(card), boxOf(word))); };
 
 test('a timeline is drawn with a dot for each moment on one line from left to right in the order of the text, the words of the moment above its dot and each event in a card under it', () => {
   const { drawing, positions, saying } = drawn(textOf(VERSIONS));
@@ -189,9 +173,6 @@ test('an event grown longer widens its moment from the middle: its dot stays, th
   assert.ok(Math.abs(gap(away, '19 ott', '3 nov') - gap(first, '19 ott', '3 nov')) < 1e-9);
 });
 
-// How far the fence of each section stands from the one before it, left to right.
-const fencesApart = (drawing) => fences(drawing).slice(1).map((fence, index) => fence.x - (fences(drawing)[index].x + fences(drawing)[index].width));
-const WIDE_NAME = 'a section with a name much wider than the moment under it';
 
 test('a timeline saved when the name of a section took less room is drawn again: the section is as wide as its name, its moments stay, the sections after it move away as far as a first drawing puts them, the drawing says the section is wider, and drawn again nothing moves', () => {
   const text = textOf(['timeline', `section ${WIDE_NAME}`, 'a : b', 'section next', 'c : d', 'section last', 'e : f']);
@@ -221,8 +202,6 @@ test('the name of a section written longer widens the section, the last one too,
   fencesApart(grown.drawing).forEach((apart, index) => assert.ok(Math.abs(apart - [16, 36][index]) < 1e-9, `${apart}`));
 });
 
-// The text `text` drawn, with the moment `name` then carried `by` to the right by a --move.
-const drawnWithMove = (text, name, by) => { const first = drawn(text); const { x, y } = placeOf(first, name); return drawn(text, first.positions, moving([name, x + by, y])); };
 
 test('a section whose moments grew wider than its name, itself written longer, is not said wider, and what is after it keeps the distance its fence had, nearer than the usual one too', () => {
   const block = (name, event) => textOf(['timeline', `section ${name}`, `a : ${event}`, 'section next', 'c : d']);

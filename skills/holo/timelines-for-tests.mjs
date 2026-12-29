@@ -1,16 +1,34 @@
-// What the tests of the timeline share: the holo text they draw, the middle of a thing drawn, the timelines from a seed, what a drawing made
+// What the tests of the timeline share: the holo text they draw, the things of its drawing, the timelines from a seed, what a drawing made
 // again says wrong and the checks of the moments that keep their section, of the ones that change it and of one on another row.
 import assert from 'node:assert/strict';
-import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { boxOf, cards, drawn, moving, placeOf, wordNamed } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
 import { pageTextSaying } from './texts-for-tests.mjs';
 
 /** The holo text of the blocks of the tests of the timeline, as `pageTextSaying` writes it. */
-export const textOf = pageTextSaying('the plugin went out in two months', '.claude-plugin/plugin.json:3');
+export const timelinePageText = pageTextSaying('the plugin went out in two months', '.claude-plugin/plugin.json:3');
 export const centre = ({ x, width }) => x + width / 2;
 export const fences = ({ elements }) => elements.filter(({ type, opacity }) => type === 'rectangle' && opacity === 18);
 /** The pairs of fences of `drawing` that stand one over the other. */
 export const fencesCovering = (drawing) => fences(drawing).flatMap((one, index, all) => all.slice(index + 1).filter((other) => overlaps(one, other)).map((other) => [one, other]));
+/** How far the fence of each section stands from the one before it, left to right. */
+export const fencesApart = (drawing) => fences(drawing).slice(1).map((fence, index) => fence.x - (fences(drawing)[index].x + fences(drawing)[index].width));
+/** The dots of the moments of a drawing. */
+export const dots = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
+/** The lines of a drawing. */
+export const lines = ({ elements }) => elements.filter(({ type }) => type === 'line');
+/** The card of `drawing` that holds the text that says `content`. */
+export const holding = (drawing, content) => { const word = wordNamed(drawing, content); return cards(drawing).find((card) => overlaps(boxOf(card), boxOf(word))); };
+
+/** The lines of a timeline of two sections, with its title. */
+export const VERSIONS = [
+  'timeline', 'title le versioni del plugin', 'section ottobre', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0', ': 1.0.1',
+  'section novembre', '3 nov : 1.2.0', '5 nov : 1.3.0', '17 nov : 1.4.1',
+];
+export const WIDE_NAME = 'a section with a name much wider than the moment under it';
+
+/** The text `text` drawn, with the moment `name` then carried `by` to the right by a --move. */
+export const drawnWithMove = (text, name, by) => { const first = drawn(text); const { x, y } = placeOf(first, name); return drawn(text, first.positions, moving([name, x + by, y])); };
 
 const SECTION_NAMES = ['ottobre', 'two words', 'a section with quite a long name', 'a name so long that no moment of it is ever as wide as it is'];
 const EVENTS = ['x', 'one event', 'an event said in many more words'];
@@ -28,7 +46,7 @@ const generatedSections = (pick) => Array.from({ length: pick([2, 3, 4]) }, (_, 
 }));
 
 /** The holo text of the timeline of `sections`; one with no moment left is not written. */
-const textOfSections = (sections) => textOf(['timeline', ...sections.filter(({ held }) => held.length > 0)
+const textOfSections = (sections) => timelinePageText(['timeline', ...sections.filter(({ held }) => held.length > 0)
   .flatMap(({ name, held }) => [`section ${name}`, ...held.map((moment) => `${moment.name} : ${moment.event}`)])]);
 
 /**
