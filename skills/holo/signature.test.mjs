@@ -1,36 +1,27 @@
-// How the signature and the stamp look: written by a computer, small and gray, so that they are not taken for the drawing.
+// How the signature looks: one tiny gray line in plain straight letters, not by hand, so that it is not taken for the drawing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { signatureUnder } from './signature.mjs';
 
 const RIGHT = 300;
-// How wide a letter of the widest of those fonts is, for a size of 1 (SF Mono, which ui-monospace is on a Mac).
-const WIDEST_LETTER = 0.62;
-const signature = signatureUnder([0, 0, RIGHT, 100], { textName: 'store.holo.md', drawn: `7f3a${'0'.repeat(60)}` });
-const numberOf = (attribute, tag) => Number(tag.match(new RegExp(` ${attribute}="([^"]*)"`))[1]);
-const tagWith = (form) => signature.markup.match(form)[0];
+const BOTTOM = 100;
+const WORDS = 'holo · store.holo.md · 7f3a';
+const signed = (textName) => signatureUnder([0, 0, RIGHT, BOTTOM], { textName, drawn: `7f3a${'0'.repeat(60)}` });
+const signature = signed('store.holo.md');
 
-test('the signature and the stamp are of one dark gray, in a font of the system whose letters are all as wide', () => {
-  assert.deepEqual(signature.markup.match(/#[0-9a-f]{6}/g), ['#6b6b6b', '#6b6b6b']);
-  assert.match(signature.markup, /^<g font-family='ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace' fill="#6b6b6b">/);
-  assert.equal(numberOf('font-size', tagWith(/<text [^>]*>holo · store\.holo\.md</)), 10);
-  assert.equal(numberOf('font-size', tagWith(/<text [^>]*>7f3a</)), 9);
+test('the signature is one line, the name of the text and its code, ending where the drawing ends, and no circle', () => {
+  assert.match(signature.markup, new RegExp(`^<text x="${RIGHT}" [^>]*text-anchor="end"[^>]*>${WORDS}</text>$`));
 });
 
-test('the stamp is one clean thin circle that ends where the drawing ends, with room for its code in the widest of those fonts', () => {
-  const circle = tagWith(/<circle [^>]*>/);
-  const [centre, radius, stroke] = ['cx', 'r', 'stroke-width'].map((attribute) => numberOf(attribute, circle));
-  assert.deepEqual([centre + radius, radius, stroke], [RIGHT, 14, 1]);
-  assert.doesNotMatch(signature.markup, /<path/);
-  const code = tagWith(/<text [^>]*>7f3a</);
-
-  assert.equal(numberOf('x', code), centre);
-  assert.ok(Math.hypot('7f3a'.length * WIDEST_LETTER * numberOf('font-size', code) / 2, numberOf('font-size', code) / 2) < radius - stroke);
+test('the signature is tiny and of one dark gray, in a plain sans-serif of the system', () => {
+  assert.ok(signature.markup.includes(` font-family='Helvetica, Arial, "Liberation Sans", sans-serif' font-size="6" fill="#4d4d4d" `), signature.markup);
 });
 
-test('the box of the signature holds its words in the widest of those fonts, and no more height than the stamp', () => {
-  const words = tagWith(/<text [^>]*>holo · store\.holo\.md</);
-  assert.equal(signature.x + signature.width, RIGHT);
-  assert.ok(signature.x <= numberOf('x', words) - 'holo · store.holo.md'.length * WIDEST_LETTER * 10);
-  assert.deepEqual([signature.y > 100, signature.height], [true, 28]);
+test('the box of the signature is one line of its letters, 8 under the drawing, and ends where the drawing ends', () => {
+  assert.deepEqual([signature.y, signature.height, signature.x + signature.width], [BOTTOM + 8, 7.5, RIGHT]);
+});
+
+// Measured at size 6 in Helvetica, Arial and Liberation Sans, the widest of the three: a name all in capitals, the widest a name is usually written.
+test('the box of the signature holds its words in each of its fonts, a name in capitals too', () => {
+  assert.ok(signed('WAREHOUSE-MANAGEMENT.holo.md').width >= 140.2);
 });
