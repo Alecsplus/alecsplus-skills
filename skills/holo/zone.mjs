@@ -9,7 +9,8 @@
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
 //   -->
 // The text is the only source of a holo: the zone is the only part of it draw.mjs writes, so every other byte stays as
-// Claude wrote it.
+// Claude wrote it. A line of the zone may end with blanks, or as Windows ends it, as whoever saves the markdown leaves it,
+// and a new zone ends its lines as the text does.
 import { createHash } from 'node:crypto';
 import { drawnPartOf } from './drawn-part.mjs';
 import { readJsonLines } from './positions.mjs';
@@ -19,14 +20,20 @@ import { STAMP_FORM, stampSaid } from './stamp.mjs';
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const CLOSING = '-->';
 // The zone as `withZone` writes it, with the line break before it: what is left around it is the text as it was. The line of
-// its stamp may be missing, as in a holo drawn before the stamp, or have blanks after it, as whoever formats the markdown leaves.
+// its stamp may be missing, as in a holo drawn before the stamp.
+const LINE_BREAK = '\\r?\\n';
+const LINE_END = `[ \\t]*${LINE_BREAK}`;
 const STAMP_LINE = `(?:(${STAMP_FORM})\\s*\\n)?`;
 const OPENING_FORM = OPENING.replace(/[.]/g, '\\.');
-const ZONE = new RegExp(`\\n${STAMP_LINE}${OPENING_FORM}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
+const CLOSING_LINE = `${CLOSING}[ \\t]*(?:${LINE_BREAK}|$)`;
+const ZONE = new RegExp(`${LINE_BREAK}${STAMP_LINE}${OPENING_FORM}${LINE_END}([\\s\\S]*?)${LINE_END}${CLOSING_LINE}`, 'g');
 // What a zone whose opening line was changed by hand, no longer read by `ZONE`, looks like: the same, with another line
 // that opens a comment and does not close it, over lines that are each an object of JSON.
-const LEFTOVER = new RegExp(`\\n${STAMP_LINE}(?!${OPENING_FORM}\\n)<!--(?:(?!${CLOSING}).)*\\n(\\{.*\\}(?:\\n\\{.*\\})*)\\n${CLOSING}(?:\\n|$)`, 'g');
+const LEFTOVER = new RegExp(`${LINE_BREAK}${STAMP_LINE}(?!${OPENING_FORM}${LINE_END})<!--(?:(?!${CLOSING}).)*${LINE_END}(\\{.*\\}(?:${LINE_END}\\{.*\\})*)${LINE_END}${CLOSING_LINE}`, 'g');
 
+// The lines inside the comment of a zone, as holo wrote them: none of its own ends with a blank.
+const zoneLinesOf = (inside) => inside.split('\n').map((line) => line.trimEnd());
+const lineBreakOf = (markdown) => (markdown.includes('\r\n') ? '\r\n' : '\n');
 const imprintOf = (written) => createHash('sha256').update(written).digest('hex');
 /** The imprint of what of the text `text` (as `readZone` gives it) is drawn. */
 export const drawnImprintOf = (text) => imprintOf(drawnPartOf(text));
@@ -90,13 +97,13 @@ function without(markdown, found) {
   const before = markdown.slice(0, found.index);
   const after = markdown.slice(found.index + found[0].length);
   const joined = after !== '' && !before.endsWith('\n');
-  return `${before}${joined ? '\n' : ''}${after}`;
+  return `${before}${joined ? lineBreakOf(markdown) : ''}${after}`;
 }
 
 // Whether what `LEFTOVER` found is surely a zone holo wrote, and no prose: its lines read whole and their positions are
 // those of their imprint, byte for byte.
 function isLeftover([, stamp, written]) {
-  const zone = zoneOf(stamp, written.split('\n'));
+  const zone = zoneOf(stamp, zoneLinesOf(written));
   return zone.problems.length === 0 && arePositionsImprinted(zone);
 }
 
@@ -117,7 +124,7 @@ const withoutLeftovers = (markdown) => [...markdown.matchAll(LEFTOVER)].filter(i
 export function readZone(markdown) {
   const found = [...markdown.matchAll(ZONE)].at(-1);
   const rest = found === undefined ? markdown : without(markdown, found);
-  return { text: withoutLeftovers(rest), zone: found && zoneOf(found[1], found[2].split('\n')) };
+  return { text: withoutLeftovers(rest), zone: found && zoneOf(found[1], zoneLinesOf(found[2])) };
 }
 
 /** Whether the zone `zone` (as `readZone` gives it) was written for the head and the blocks of the text `text` (as `readZone` gives it), whatever its prose says. */
@@ -145,5 +152,5 @@ export function withZone(text, svg, lines) {
   const drawn = drawnImprintOf(text);
   const written = lines.map((line) => zoneSafe(JSON.stringify(line)));
   const imprints = JSON.stringify({ drawn, svg: imprintOf(svg), positions: imprintOfPositions(written) });
-  return `${text}\n${[stampSaid(drawn), OPENING, imprints, ...written, CLOSING].join('\n')}\n`;
+  return [text, stampSaid(drawn), OPENING, imprints, ...written, CLOSING, ''].join(lineBreakOf(text));
 }

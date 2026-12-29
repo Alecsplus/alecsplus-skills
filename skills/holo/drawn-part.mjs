@@ -5,6 +5,9 @@
 /** The line that opens the box of a figure (described-figures.mjs), with what it gives for a name. */
 export const FIGURE_OPENING = /^```figure(?:\s+(.*?))?\s*$/;
 
+/** The lines of a holo text, each without what ends it, a line break as Windows writes it or as the rest does. */
+export const linesOf = (markdown) => markdown.split(/\r?\n/);
+
 /** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
 export function headOf(lines, first) {
   const above = first ? lines.slice(0, first.first) : lines;
@@ -52,7 +55,7 @@ export const isClosed = (box) => box.isClosed;
  * were any is still its own. What does not read is said by `readHoloText`, not here.
  */
 export function drawnPartOf(markdown) {
-  const lines = markdown.split('\n');
+  const lines = linesOf(markdown);
   const { mermaid, figure } = boxesOf(lines);
   const blocks = mermaid.filter(isClosed);
   const { says, sources } = headOf(lines, blocks[0]);

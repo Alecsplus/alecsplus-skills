@@ -64,6 +64,31 @@ test('an SVG deleted beside a text with its zone is drawn again from the zone: n
   });
 });
 
+test('a text saved with Windows line breaks, or with a blank after the opening line of its zone, keeps its zone: --check finds it, and it is drawn again from the places given, its bytes as they were', () => {
+  const asSaved = {
+    'Windows line breaks': (text) => text.replaceAll('\n', '\r\n'),
+    'a blank after the opening line': (text) => text.replace(OPENING, `${OPENING} `),
+  };
+  Object.entries(asSaved).forEach(([name, saved]) => inDirectory((directory, write) => {
+    const textPath = join(directory, 'store.holo.md');
+    write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png', '--move', 'B', '400', '300').status, 0);
+    const written = saved(readFileSync(textPath, 'utf8'));
+    writeFileSync(textPath, written);
+    const checked = drawIn(directory, 'store.holo.md', '--check');
+    assert.equal(checked.status, 0, `${name}: ${checked.output}`);
+    const again = drawIn(directory, 'store.holo.md', '--no-png');
+    assert.match(again.output, /^unchanged: store\.svg$/m, name);
+    assert.equal(readFileSync(textPath, 'utf8'), written, name);
+    writeFileSync(textPath, written.replace('MySQL row', 'MySQL key'));
+    const changed = drawIn(directory, 'store.holo.md', '--no-png');
+    assert.equal(changed.status, 0, `${name}: ${changed.output}`);
+    const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('B');
+    assert.deepEqual([x, y], [400, 300], name);
+    assert.equal(readZone(readFileSync(textPath, 'utf8')).text, readZone(written).text.replace('MySQL row', 'MySQL key'), name);
+  }));
+});
+
 test('a refused drawing writes nothing, neither the SVG nor the text', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');

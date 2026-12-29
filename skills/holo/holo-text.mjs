@@ -9,7 +9,7 @@
 
 import { describedSaid, readDescribedFigures, unusedProblems } from './described-figures.mjs';
 import { drawerFor, drawnTypes } from './drawers.mjs';
-import { boxesOf, headOf, isClosed } from './drawn-part.mjs';
+import { boxesOf, headOf, isClosed, linesOf } from './drawn-part.mjs';
 import { at } from './problem-at.mjs';
 
 const FENCE = '---';
@@ -133,7 +133,7 @@ function titleProblems(blocks) {
  * `problems` is empty: each says the line to fix.
  */
 export function readHoloText(markdown) {
-  const lines = markdown.split('\n');
+  const lines = linesOf(markdown);
   const { mermaid, figure } = boxesOf(lines);
   const found = mermaid.filter(isClosed);
   const { says, sources } = headOf(lines, found[0]);
