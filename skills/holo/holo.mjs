@@ -1,20 +1,20 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
+// The page draws the things of the text; what it writes of its own is in page-words.mjs.
 import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { CARD_COLOR, DASHED_GRAY } from './colors.mjs';
+import { pageWords } from './page-words.mjs';
 import {
-  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE,
-  LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE, blockTitleRoom, cardHeight, claudeCaptionEnd,
-  claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
+  BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
+  boxOf, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
 } from './sizes.mjs';
 
+export { CARD_COLOR } from './colors.mjs';
 export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts } from './sizes.mjs';
 
-const DASHED_GRAY = '#9a9a9a';
-/** The colour of a card, of a segment, of a bar of a chart and of the sample of a legend entry, when the drawing does not choose one. */
-export const CARD_COLOR = '#2b3340';
 const FENCE_COLOR = '#1f4e8c';
 /**
  * The colour of an arrow and that of its label, when the drawing does not choose one for both, and the size of that label: greyer than
@@ -35,7 +35,6 @@ function lightTint(color) {
   return `#${channels.map((channel) => Math.round(channel + (255 - channel) * 0.6).toString(16).padStart(2, '0')).join('')}`;
 }
 
-const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 
 /** What a saved drawing prints, for Claude to hand over word for word: the sentence it says, then each source, a line each. */
 export function spokenSentence({ says, sources }) {
@@ -301,27 +300,6 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     keep({ kind: 'arrow', from, to, bends, joins, line: pageLine, labelBox });
   }
 
-  function legend(x, y, items) {
-    let cursor = y;
-    for (const { color = CARD_COLOR, text: label } of items) {
-      add('rectangle', x, cursor, LEGEND_SAMPLE_WIDTH, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-      unmarkedText(x + LEGEND_LABEL_INSET, cursor + (LEGEND_ROW_HEIGHT - measure(label, LEGEND_LABEL_SIZE).height) / 2, label, { size: LEGEND_LABEL_SIZE });
-      cursor += LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP;
-    }
-    return cursor - y - LEGEND_ROW_GAP;
-  }
-
-  /**
-   * The title of a block of a page of more blocks, written above the block, whose top left corner is (x, y): it
-   * takes `blockTitleRoom(title)` there. Marked as `title`, so the measure sees what of another block stands over it;
-   * `placed` is where its place is fixed when that is not the text's (the --move of the block, or of its things: a place, or a list of them), as for a thing.
-   */
-  function blockTitle(x, y, title, { placed } = {}) {
-    const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
-    keep({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
-    return written;
-  }
-
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
@@ -340,5 +318,5 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, clashes, arrowLabels, drawingFor };
 }
