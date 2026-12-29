@@ -70,6 +70,11 @@ test('an arrow passes over the things it does not join; a fence, the two things 
   const intoFence = { from: 'A', to: 'F', line: drawnLine([[25, 25], [375, 25]]) };
   const over = (crossings) => crossings.map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
   assert.deepEqual(over(crossingsAmong(things, [across, intoFence])), ['A-B over K', 'A-B over P', 'A-F over K']);
+  // Between a thing and a fence that holds it the line runs inside the fence, among what else stands there.
+  const toItsFence = { from: 'B', to: 'F', line: drawnLine([[375, 25], [180, 25]]) };
+  const fromItsFence = { from: 'F', to: 'B', line: drawnLine([[180, 25], [375, 25]]) };
+  const fenceInFence = { from: 'G', to: 'F', line: drawnLine([[220, 25], [430, 25]]) };
+  assert.deepEqual(over(crossingsAmong(things, [toItsFence, fromItsFence, fenceInFence])), ['B-F over P', 'F-B over P', 'G-F over B']);
 });
 
 test('an arrow passes over the start and the end of a text, the things the text calls start and end, when it does not join them', () => {
@@ -176,7 +181,9 @@ function crossingsAmongEachStroke(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
   const obstacles = things.filter(({ kind }) => ['card', 'slot', 'person', 'claude', 'text'].includes(kind));
   return arrows.flatMap((arrow) => {
-    const joined = (name) => [name, ...fencesAround(name, (held) => fenceOf.get(held))].some((holder) => holder === arrow.from || holder === arrow.to);
+    const around = (name) => fencesAround(name, (held) => fenceOf.get(held));
+    const joined = (name) => [name, ...around(name)].some((holder) => (holder === arrow.from && !around(arrow.to).includes(holder))
+      || (holder === arrow.to && !around(arrow.from).includes(holder)));
     const strokes = strokesOf(arrow.line);
     return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
       .map((over) => ({ arrow, part: 'line', over }));

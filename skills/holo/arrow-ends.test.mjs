@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
+import { FIGURES } from './figures.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
+import { footprint } from './thing-room.mjs';
 import { arrow } from './things-for-tests.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
@@ -28,6 +30,64 @@ test('an arrow from a fence to a thing it holds leaves from the border of the fe
   const things = [{ name: 'F', kind: 'fence', text: 'the store', parent: null, style: {} }, card('A')];
   const [[start, end]] = arrowEnds([arrow('F', 'A')], things, new Map([['F', { x: -50, y: -80, width: 300, height: 400 }], ['A', boxes.get('A')]]));
   assert.deepEqual([start, end], [[100, -80], [100, 0]]);
+});
+
+const fenceHolding = (name) => ({ name, kind: 'fence', text: 'the store', parent: null, style: {} });
+const store = { x: 0, y: 0, width: 600, height: 400 };
+
+test('an arrow from a thing to the fence that holds it leaves by the side of the thing that faces the border it reaches, and so does not pass over the thing', () => {
+  const cashier = { name: 'A', kind: 'person', text: 'the cashier', parent: 'F', style: {} };
+  const orders = { name: 'A', kind: 'figure', figure: FIGURES.database.strokes, text: 'the orders', parent: 'F', style: {} };
+  for (const thing of [card('A'), cashier, orders]) {
+    const { width, height } = footprint(thing, 100);
+    for (const [side, x, y, axis, way, border] of [['left', 30, 170, 0, -1, store.x], ['right', 570 - width, 170, 0, 1, store.width],
+      ['top', 250, 30, 1, -1, store.y], ['bottom', 250, 370 - height, 1, 1, store.height]]) {
+      const [[start, end]] = arrowEnds([arrow('A', 'F')], [fenceHolding('F'), thing], new Map([['F', store], ['A', { x, y, width, height }]]));
+      const middle = [x + width / 2, y + height / 2];
+      assert.equal(end[axis], border, `${thing.kind} near the ${side}: it reaches the ${side} border, at ${end}`);
+      assert.ok((start[axis] - middle[axis]) * way > 0, `${thing.kind} near the ${side}: it leaves at ${start}, on the other side of ${middle}`);
+    }
+  }
+});
+
+test('the arrows there and back between a fence and a thing it holds run side by side, also when its border nearest the thing is not on the way to its middle', () => {
+  const near = new Map([['F', store], ['A', { x: 40, y: 20, width: 100, height: 60 }]]);
+  const [there, back] = arrowEnds([arrow('A', 'F'), arrow('F', 'A')], [fenceHolding('F'), card('A')], near);
+  assert.deepEqual([there, back], [[[83, 20], [83, 0]], [[97, 0], [97, 20]]]);
+});
+
+// The store with a thing high in it, so its sides are, the nearest first: top, left, right, bottom; `wall` stands across the way to one of them.
+const sink = { x: 250, y: 60, width: 100, height: 60 };
+const walls = {
+  top: { x: 100, y: 10, width: 400, height: 30 },
+  left: { x: 40, y: 40, width: 60, height: 100 },
+  right: { x: 500, y: 40, width: 60, height: 100 },
+  bottom: { x: 100, y: 300, width: 400, height: 30 },
+};
+const barred = (sides, arrowsAsked, shape) => {
+  const names = sides.map((side) => `wall ${side}`);
+  return arrowEnds(arrowsAsked, [fenceHolding('F'), card('A'), ...names.map((name) => ({ ...card(name), parent: 'F', shape }))],
+    new Map([['F', store], ['A', sink], ...sides.map((side) => [`wall ${side}`, walls[side]])]));
+};
+
+test('between a thing and the fence that holds it the arrow takes the nearest side of the fence it reaches passing over nothing, in either direction; the nearest side when none is free', () => {
+  for (const [sides, start, end] of [
+    [[], [300, 60], [300, 0]],
+    [['top'], [250, 90], [0, 90]],
+    [['top', 'left'], [350, 90], [600, 90]],
+    [['top', 'left', 'right'], [300, 120], [300, 400]],
+    [['top', 'left', 'right', 'bottom'], [300, 60], [300, 0]],
+  ]) {
+    assert.deepEqual(barred(sides, [arrow('A', 'F')]), [[start, end]], `barred: ${sides}`);
+    assert.deepEqual(barred(sides, [arrow('F', 'A')]), [[end, start]], `barred, from the fence: ${sides}`);
+  }
+});
+
+test('a side of the fence is free when the arrow passes only over the empty corner of a diamond, as the measure judges it', () => {
+  const corner = { x: 296, y: 40, width: 200, height: 160 };
+  const [[, end]] = arrowEnds([arrow('A', 'F')], [fenceHolding('F'), card('A'), { ...card('D'), parent: 'F', shape: 'diamond' }],
+    new Map([['F', store], ['A', sink], ['D', corner]]));
+  assert.deepEqual(end, [300, 0]);
 });
 
 test('a straight arrow passes only its start and its end', () => {
