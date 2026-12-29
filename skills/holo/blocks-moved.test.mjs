@@ -1,9 +1,14 @@
 // What a drawing says when the command puts a whole block somewhere (--move with its title) in the launch in which its text changed: of each
-// thing that does not stand where the block saved, carried rigid with its corner there, would have it, and of no other.
+// thing that does not stand where the block saved, carried rigid with its corner there, would have it, and of no other. And what
+// --move with the title of a block does: where the block and what is of it stand, what that does to the other blocks, and when it is refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blockTitleRoom } from './holo.mjs';
+import { Refusal } from './refusals.mjs';
+import { ORIGIN } from './thing-room.mjs';
+import { ASPETTI_MOVED, textNamed, titledFlowchart } from './blocks-for-tests.mjs';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { stradaPageText as textOf } from './texts-for-tests.mjs';
 
 // A holo text of the block `uno`, of the lines `lines`, and of another below it.
 const pageOf = (...lines) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '',
@@ -120,4 +125,113 @@ test('with a timeline or a sequence moved, a `wider:` still tells of who moves f
   assert.ok(wider.length === 1 && wider[0].startsWith('wider: uno.P'), wider.join('\n'));
   const put = movedAfter(pageOf('timeline', ...MOMENTS), pageOf('timeline', 'n : new', ...MOMENTS), ['uno.c', 1500, 500]);
   assert.deepEqual(saidOfUno(put), [`moved: ${beside('a', 'n')}`, `moved: ${beside('b', 'a')}`, `new: ${beside('n', 'a')}`]);
+});
+
+// The line of where the block titled `title` stands, as the page saves it: its block and its box, no kind.
+const blockPlaceOf = (positions, title) => positions.find(({ block, kind }) => block === title && kind === undefined);
+const moveBlock = (name, x, y, size = []) => ({ moves: [{ name, x, y, size }], bends: [] });
+
+test('a block the command puts somewhere, which the words of the block above would have brought down, stands there and is not said moved', () => {
+  const text = (words) => textOf(titledFlowchart('la strada', `A["${words}"]`), titledFlowchart('quanto aspetti', 'B["one week"]'));
+  const { positions: saved } = drawn(text('ticket'));
+  const tall = text('ticket<br>two<br>three<br>four<br>five');
+  assert.ok(drawn(tall, saved).saying.includes(ASPETTI_MOVED));
+  const { positions, saying } = drawn(tall, saved, moveBlock('quanto aspetti', 600, 400));
+  assert.deepEqual([blockPlaceOf(positions, 'quanto aspetti').x, blockPlaceOf(positions, 'quanto aspetti').y], [600, 400 + blockTitleRoom('quanto aspetti')]);
+  assert.deepEqual(saying.filter((line) => line.startsWith('moved:')), []);
+});
+
+test('--move with the title of a block puts the block, its title with it, where said, and takes along its things, its legend and the bends of its arrows; the rest of the page stays and nothing is said of the move', () => {
+  const markdown = textOf(titledFlowchart('la strada', 'A["ticket"]', 'B["piece"]', 'A --> B'), titledFlowchart('quanto aspetti', 'W["one week"]'));
+  const { positions: first } = drawn(markdown);
+  const { positions: bent } = drawn(markdown, first, { moves: [], bends: [{ from: 'la strada.A', to: 'B', label: undefined, points: [[400, 90]] }] });
+  const before = blockPlaceOf(bent, 'la strada');
+  const { positions: moved, saying } = drawn(markdown, bent, moveBlock('la strada', 300, 500));
+  const [dx, dy] = [300 - before.x, 500 + blockTitleRoom('la strada') - before.y];
+  const carried = (line) => (line.bends !== undefined ? { ...line, bends: line.bends.map(([x, y]) => [x + dx, y + dy]) } : { ...line, x: line.x + dx, y: line.y + dy });
+  const ofBlock = (positions, title) => positions.filter(({ block }) => block === title);
+  assert.deepEqual(ofBlock(moved, 'la strada'), ofBlock(bent, 'la strada').map(carried));
+  assert.deepEqual(ofBlock(moved, 'quanto aspetti'), ofBlock(bent, 'quanto aspetti'));
+  assert.deepEqual(saying, []);
+  const again = drawn(markdown, moved);
+  assert.deepEqual([again.positions, again.saying], [moved, []]);
+});
+
+test('--move with the title of a block puts the corner of its title and its things where it says, whatever the labels of its arrows and its legend stand beyond: a flowchart in LR, in RL, with a legend, and a sequence, a timeline, a chart', () => {
+  const arrows = ['tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A', 'A -->|passa la palla a chi legge con calma tutto quanto| B',
+    'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
+  const blocks = {
+    sopra: (direction) => ['---', 'title: sopra', '---', `flowchart ${direction}`, ...arrows],
+    'con legenda': () => ['---', 'title: con legenda', '---', 'flowchart LR', 'k1["blu: lo tiene il fornitore"]:::legend', ...arrows, 'classDef legend fill:#1f4e8c'],
+    'chi parla': () => ['---', 'title: chi parla', '---', 'sequenceDiagram', 'participant A as tu', 'participant B as Claude', 'A->>B: chiede', 'B->>A: risponde'],
+    quando: () => ['---', 'title: quando', '---', 'timeline', 'ott : uno', 'nov : due'],
+    'il grafico': () => ['---', 'title: il grafico', '---', 'xychart-beta', 'x-axis [ott, nov]', 'y-axis 0 --> 10', 'bar [2, 7]'],
+  };
+  const scenes = [['sopra', 'LR'], ['sopra', 'RL'], ['con legenda', 'LR'], ['chi parla'], ['quando'], ['il grafico']];
+  for (const [title, direction] of scenes) {
+    const markdown = textOf(blocks[title](direction), titledFlowchart('sotto', 'W["one week"]'));
+    const { positions: first } = drawn(markdown);
+    const { drawing, positions } = drawn(markdown, first, moveBlock(title, 400, 450));
+    const things = positions.filter(({ block, kind }) => block === title && kind !== undefined);
+    if (things.length === 0) things.push(blockPlaceOf(positions, title)); // a chart has no thing of its own
+    const written = textNamed(drawing, title);
+    assert.deepEqual([written.x, Math.min(...things.map(({ x }) => x))], [400, 400], `${title} ${direction}: title and things across the page`);
+    assert.equal(written.y, 450, `${title} ${direction}: the title down the page`);
+  }
+});
+
+test('a label that stands left of the first column, with a legend, takes no room left of the page: the block starts where the page does, as the block below it', () => {
+  const arrows = ['tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A', 'A -->|passa la palla a chi legge con calma tutto quanto| B',
+    'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
+  const withLegend = ['---', 'title: con legenda', '---', 'flowchart LR', 'k1["blu: lo tiene il fornitore"]:::legend', ...arrows, 'classDef legend fill:#1f4e8c'];
+  const { positions, drawing } = drawn(textOf(withLegend, titledFlowchart('sotto', 'W["one week"]')));
+  const [above, below] = ['con legenda', 'sotto'].map((title) => blockPlaceOf(positions, title));
+  assert.equal(below.x, ORIGIN);
+  assert.ok(above.x >= ORIGIN && above.x < ORIGIN + 1, `the block starts at ${above.x}`);
+  assert.ok(Math.min(...drawing.elements.filter(({ type }) => type === 'text').map(({ x }) => x)) >= 0, 'a word left of the page');
+  assert.ok(blockPlaceOf(drawn(textOf(withLegend)).positions, 'con legenda').x >= ORIGIN, 'alone');
+});
+
+test('a block moved beside another stays beside it when it grows: the one after it in the text moves aside as much as it needs, and is not brought down', () => {
+  const twoBlocks = (...strada) => textOf(titledFlowchart('la strada', 'A["ticket"]', ...strada), titledFlowchart('quanto aspetti', 'W["one week"]'));
+  const { positions: first } = drawn(twoBlocks());
+  const strada = blockPlaceOf(first, 'la strada');
+  const { positions: beside } = drawn(twoBlocks(), first, moveBlock('quanto aspetti', strada.x + strada.width + 100, strada.y - blockTitleRoom('la strada')));
+  const wait = blockPlaceOf(beside, 'quanto aspetti');
+  assert.deepEqual([wait.x, wait.y], [strada.x + strada.width + 100, strada.y]);
+  const { positions: grown, saying } = drawn(twoBlocks('B["piece"]', 'C["review"]', 'A --> B', 'A --> C'), beside);
+  const [stradaNow, waitNow] = ['la strada', 'quanto aspetti'].map((title) => blockPlaceOf(grown, title));
+  assert.ok(stradaNow.width > strada.width, JSON.stringify(stradaNow));
+  assert.deepEqual([waitNow.x, waitNow.y], [stradaNow.x + stradaNow.width + 40, wait.y]);
+  assert.deepEqual(saying.filter((line) => !line.startsWith('new:')), ['moved: quanto aspetti, in a provisional place so the blocks before it have room']);
+});
+
+test('a block moved over another is refused as two cards that overlap, by the --move that put it there; nothing is saved', () => {
+  const markdown = textOf(titledFlowchart('la strada', 'A["ticket"]'), titledFlowchart('quanto aspetti', 'W["one week"]'));
+  const { positions } = drawn(markdown);
+  const { x, y } = blockPlaceOf(positions, 'la strada');
+  const over = y - blockTitleRoom('la strada');
+  assert.throws(() => drawn(markdown, positions, moveBlock('quanto aspetti', x, over)), (error) => error instanceof Refusal
+    && error.message.startsWith(`holo did not save t.svg; fix --move "quanto aspetti" ${x} ${over}, not the check:\n`)
+    && /\n- (cards "ticket" and "one week" overlap|title "la strada" and card "one week" overlap)/.test(error.message), 'no refusal');
+});
+
+test('a block not in the drawing before, or in none, is put where --move says too', () => {
+  const markdown = textOf(titledFlowchart('la strada', 'A["ticket"]'), titledFlowchart('quanto aspetti', 'W["one week"]'));
+  const room = blockTitleRoom('quanto aspetti');
+  const { positions: firstDrawing } = drawn(markdown, undefined, moveBlock('quanto aspetti', 600, 30));
+  assert.deepEqual([blockPlaceOf(firstDrawing, 'quanto aspetti').x, blockPlaceOf(firstDrawing, 'quanto aspetti').y], [600, 30 + room]);
+  const { positions: alone } = drawn(textOf(titledFlowchart('la strada', 'A["ticket"]')));
+  const { positions: added, saying } = drawn(markdown, alone, moveBlock('quanto aspetti', 600, 30));
+  assert.deepEqual([blockPlaceOf(added, 'quanto aspetti').x, blockPlaceOf(added, 'quanto aspetti').y], [600, 30 + room]);
+  assert.deepEqual(saying.map((line) => line.split(',')[0]), ['new: quanto aspetti.W']);
+});
+
+test('a name that is the title of a block and a name of a thing is refused with the whole names of the things; a size is refused to a block', () => {
+  const markdown = textOf(titledFlowchart('A', 'B["ticket"]'), titledFlowchart('la strada', 'A["piece"]'));
+  const { positions } = drawn(markdown);
+  assert.throws(() => drawn(markdown, positions, moveBlock('A', 500, 500)), (error) => error instanceof Refusal
+    && error.message === 'draw.mjs did not move anything: "A" is the title of a block and a name of a thing: name the thing as one of "la strada.A", or give the block another title');
+  assert.throws(() => drawn(markdown, positions, moveBlock('la strada', 500, 500, [300])), (error) => error instanceof Refusal
+    && error.message === 'draw.mjs did not move anything: "la strada" is a block: it takes x and y');
 });
