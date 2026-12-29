@@ -1,7 +1,6 @@
 // The zone of holo the command of draw.mjs writes at the bottom of the text, and the SVG beside it: what is read from each, what is refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readHoloText } from './holo-text.mjs';
@@ -10,9 +9,7 @@ import { positionsOf } from './flowchart-positions.mjs';
 import { textOf } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { drawIn, inDirectory, placesIn, svgBeforeTheZone } from './command-for-tests.mjs';
-
-const OPENING = '<!-- holo: written by draw.mjs, do not edit';
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+import { OPENING, sha256 } from './zone-for-tests.mjs';
 
 test('a drawing writes the zone at the bottom of the text, with the imprint of the SVG and the positions, and leaves every other byte of the text as it was; the SVG is only the drawing', () => {
   inDirectory((directory) => {

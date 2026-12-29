@@ -1,21 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { positionLines, positionsOf } from './flowchart-positions.mjs';
 import { Refusal } from './refusals.mjs';
 import { textOf } from './texts-for-tests.mjs';
 import { isZoneOfSvg, isZoneOfText, readZone, withZone } from './zone.mjs';
+import { OPENING, sha256 } from './zone-for-tests.mjs';
 
-const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const block = ['A["MySQL row"]', 'B["Mongo document"]', 'k["plum: the store"]:::legend', 'A -->|"x --> y"| B'];
 const diagram = readHoloText(textOf(...block)).blocks[0].diagram;
 const lines = positionLines(positionsOf(placeThings(diagram), diagram.things, [{ ...diagram.arrows[0], bends: [[300, 40]] }]));
 // The lines `written` as a zone gives them back: each with its number among the lines of the positions.
 const numbered = (written) => written.map((line, index) => ({ number: index + 1, line }));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 test('the zone is written at the bottom of the text, opening with its line, and read back: every other byte of the text as it was, the lines as written', () => {
   [textOf(...block), `${textOf(...block)}\nProse at the end, with no line break after it.`, ''].forEach((text) => {

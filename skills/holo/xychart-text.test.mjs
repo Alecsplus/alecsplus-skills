@@ -1,14 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readHoloText } from './holo-text.mjs';
+import { CHART, diagramReaderSaying } from './texts-for-tests.mjs';
 
-// A holo text whose one block is the lines `block`; the first of them is on line 7 of the text.
-const pageOf = (...block) => ['Says: the Patatine are one row in MySQL', '', 'Sources:', '- db/schema.sql:42', '', '```mermaid', ...block, '```', ''].join('\n');
-const readOf = (...block) => {
-  const { blocks: [{ diagram }], problems } = readHoloText(pageOf(...block));
-  return { diagram, problems };
-};
-const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
+const readOf = diagramReaderSaying('the Patatine are one row in MySQL', 'db/schema.sql:42');
 const without = (word) => CHART.filter((line) => !line.startsWith(word));
 
 test('an xychart-beta block says its title, its categories, its range, its bars and its line, and the same block opened by xychart says the same', () => {

@@ -1,18 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readHoloText } from './holo-text.mjs';
+import { ROAD, diagramReaderSaying } from './texts-for-tests.mjs';
 
-// A holo text whose one block is the lines `block`; the first of them is on line 7 of the text.
-const pageOf = (...block) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', '```mermaid', ...block, '```', ''].join('\n');
-const readOf = (...block) => {
-  const { blocks: [{ diagram }], problems } = readHoloText(pageOf(...block));
-  return { diagram, problems };
-};
-const ROAD = [
-  'sequenceDiagram', 'autonumber', 'actor A as Alessandro', 'participant S as la sessione', 'participant L as la lettura', 'participant P',
-  'A->>S: /implementa-ticket 04', 'S->>L: leggi il codice', 'Note right of L: legge il codice', 'L-->>S: costo e domande',
-  'Note over S,L: una lettura sola', 'Note left of A: guarda', 'S-)P: scrivi il pezzo', 'P->>R: rileggi', 'R-->>S: va bene',
-];
+const readOf = diagramReaderSaying('a ticket goes down the strada', 'SKILL.md:9');
 
 test('a sequence block says its participants in the order they first appear, each with its words and whether it is an actor, and its messages and notes in order', () => {
   const { diagram, problems } = readOf(...ROAD);

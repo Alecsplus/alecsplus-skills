@@ -7,11 +7,9 @@ import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
 import { boxOf, drawn, wordNamed, words } from './pages-for-tests.mjs';
 import { Refusal } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
-import { stradaPageText as textOf, titled } from './texts-for-tests.mjs';
+import { CHART, stradaPageText as textOf, titled } from './texts-for-tests.mjs';
 import { PLOT_HEIGHT } from './xychart.mjs';
 import { readZone } from './zone.mjs';
-
-const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
 
 const bars = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 
