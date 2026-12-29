@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
 import { EVOLVO } from './texts-for-tests.mjs';
 import { drawIn, inDirectory, placesIn } from './command-for-tests.mjs';
 
@@ -91,7 +90,6 @@ test('a card added in a fence with an arrow to it is drawn again and said, with 
   });
 });
 
-
 test('an arrow the text adds over the label of another arrow is drawn and said, by the words of that label and its arrow', () => {
   inDirectory((directory, write) => {
     const cards = ['A["one row"]', 'B["one document"]', 'C["cache"]', 'D["log"]'];
@@ -124,4 +122,3 @@ test('an arrow the text adds between things that were there, passing over cards,
     assert.deepEqual(said.sort(), ['motore', 'personaggio', 'porta']);
   });
 });
-
