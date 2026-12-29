@@ -285,7 +285,7 @@ function scenesBlock(scenes, context, direction) {
   for (const scene of scenes) {
     const seen = new Map();
     const walk = (thing, parentKey) => {
-      const what = JSON.stringify([sceneNames, thing.kind, thing.text, thing.corner, thing.style.fontSize, thing.direction, parentKey]);
+      const what = JSON.stringify([sceneNames, thing.kind, thing.shape, thing.figure, thing.text, thing.corner, thing.style.fontSize, thing.direction, parentKey]);
       const key = `${what}#${seen.get(what) ?? 0}`;
       seen.set(what, (seen.get(what) ?? 0) + 1);
       keyOf.set(thing.name, key);
