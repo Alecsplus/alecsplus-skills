@@ -49,3 +49,15 @@ test('two arrows that come from apart, one with bends, or two from the same thin
   const [one, other] = arrowPaths([{ from: 'A', to: 'T' }, { from: 'A', to: 'T' }], [card('T'), card('A')], boxes).map((path) => path.at(-1));
   assert.ok(Math.hypot(one[0] - other[0], one[1] - other[1]) < 20);
 });
+
+test('two arrows that come side by side from inside a fence to the fence land apart on its border', () => {
+  const box = boxAt(0, 0, 900, 300);
+  const fence = { ...card('F'), kind: 'fence' };
+  const [upper, lower] = pathsInto(fence, box, [boxAt(40, 100, 100, 30), boxAt(40, 140, 100, 30)], {}).map((path) => path.at(-1));
+  assert.deepEqual([upper[0], lower[0]], [box.x, box.x]);
+  assert.ok(lower[1] - upper[1] >= 24, JSON.stringify([upper, lower]));
+  // Near the middle of the long fence, still on the side they reach.
+  const above = pathsInto(fence, box, [boxAt(150, 60, 12, 30), boxAt(164, 60, 12, 30)], {}).map((path) => path.at(-1));
+  assert.deepEqual(above.map(([, y]) => y), [box.y, box.y]);
+  assert.ok(above[1][0] - above[0][0] >= 24, JSON.stringify(above));
+});

@@ -15,11 +15,11 @@ const nearEnd = ([start, end]) => {
 const comeSideBySide = (one, other) => one.from !== other.from
   && distance(one.ends[1], other.ends[1]) < APART && distance(nearEnd(one.ends), nearEnd(other.ends)) < APART;
 
-/** The side of `box` the arrow with these `ends` lands on, seen from its middle: the `axis` of the page along it (0 across, 1 down) and whether it is the farther one. */
-function sideOf(box, [[startX, startY]]) {
+/** The side of `box` the point `end` stands by, seen from its middle: the `axis` of the page along it (0 across, 1 down) and whether it is the farther one. */
+function sideOf(box, [endX, endY]) {
   const [x, y] = centre(box);
-  const axis = Math.abs(startX - x) * box.height > Math.abs(startY - y) * box.width ? 1 : 0;
-  return { axis, isFarther: axis === 1 ? startX > x : startY > y };
+  const axis = Math.abs(endX - x) * box.height > Math.abs(endY - y) * box.width ? 1 : 0;
+  return { axis, isFarther: axis === 1 ? endX > x : endY > y };
 }
 
 /**
@@ -62,7 +62,7 @@ export function arrivalsApart(ends, arrows, landingOf) {
   const arrivals = straight.filter((arrival) => straight.some((other) => other.to === arrival.to && other.from !== arrival.from))
     .map((arrival) => {
       const landing = landingOf(arrival.to, arrival.ends[1]);
-      const side = sideOf(landing.box, arrival.ends);
+      const side = sideOf(landing.box, arrival.ends[1]);
       return { ...arrival, landing: { ...landing, side }, key: JSON.stringify([arrival.to, landing.box, side]) };
     });
   const moved = new Map([...new Set(arrivals.map(({ key }) => key))].flatMap((side) => {
