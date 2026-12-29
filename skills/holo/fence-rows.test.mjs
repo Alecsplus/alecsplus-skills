@@ -100,6 +100,22 @@ test('a second thing the whole row ends in stands beside the first, after the ro
   assert.equal(boxes.get('book').y, boxes.get('counter').y);
 });
 
+test('in every direction two rows no road of arrows joins stand side by side: the first has what it ends in in the middle, the second has it beside that, and no arrow passes over anything', () => {
+  const block = [
+    ...ONE, ...TWO, ...THREE, ...fence('four', 'd["yeast"]'), 'counter["the counter"]', 'book["the book"]',
+    'a --> counter', 'b --> counter', 'c --> book', 'd --> book',
+  ];
+  for (const direction of DIRECTIONS) {
+    const { places: { boxes }, crossings } = drawn(textAlong(direction, ...block));
+    const [first, second] = [['one', 'two'], ['three', 'four']].map((names) => assertInRow(direction, boxes, names));
+    const [counter, book] = ['counter', 'book'].map((name) => boxes.get(name));
+    assert.ok(isNear(first.along[0], second.along[0]) && first.across[1] < second.across[0], `${direction}: the second row beside the first`);
+    assert.ok(isNear(middleOf(acrossIn(direction, counter)), middleOf(first.across)), `${direction}: the counter in the middle of the first row`);
+    assert.ok(second.along[1] < alongIn(direction, book)[0] && isNear(alongIn(direction, book)[0], alongIn(direction, counter)[0]), `${direction}: the book after its row, beside the counter`);
+    assert.deepEqual(crossings, [], direction);
+  }
+});
+
 test('fences in a row inside another fence stay in it, and what they end in comes after it', () => {
   const boxes = boxesAlong('TB', ...fence('shop', ...ONE, ...TWO), 'counter["the counter"]', 'a --> counter', 'b --> counter');
   assertInRow('TB', boxes, ['one', 'two']);
