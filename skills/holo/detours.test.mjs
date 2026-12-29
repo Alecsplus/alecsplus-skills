@@ -64,3 +64,11 @@ test('an arrow that passes over the name of a fence, and over no thing, is turne
   const overName = (arrows) => arrows.filter(({ from, to, bends }) => from === 'A' && to === 'B' && bends.length === 0).map(() => ({ from: 'A', to: 'B', over: name }));
   assert.deepEqual(detoured(ring, boxes, overName)[0].bends, [[110, 70]]);
 });
+
+test('a detour whose line is known to pass over a thing is not drawn', () => {
+  const drawn = [];
+  const counted = (arrows) => { drawn.push(...arrows.map(({ bends }) => bends)); return judged()(arrows); };
+  const overOnTheRight = ({ bends }) => onTheRight(bends);
+  assert.deepEqual(detoured(ring, boxes, counted, [], overOnTheRight)[2].bends, [[-30, 125]]);
+  assert.deepEqual(drawn.filter(onTheRight), []);
+});

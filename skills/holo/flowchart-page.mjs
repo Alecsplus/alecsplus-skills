@@ -3,6 +3,7 @@
 // pass over (place-again.mjs).
 
 import { arrowPaths } from './arrow-ends.mjs';
+import { drawnLine } from './drawn-line.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -16,6 +17,16 @@ const figureAt = (thing, box) => {
 function drawThing(page, thing, box, placed) {
   const kind = kindNamed(thing.kind);
   kind.draw(page, thing, kind.isFigure ? figureAt(thing, box) : box, { name: thing.name, fence: thing.parent, placed });
+}
+
+/**
+ * Whether the line the page of `drawText` draws for a bent arrow passes over a thing it does not join, `(arrow) => boolean`,
+ * the things standing in `places`. The things are drawn once, for however many arrows are asked about: the line of a bent
+ * arrow is the same whatever other arrows its page has (arrow-ends.mjs).
+ */
+export function bentOverThingOn(things, places, newPage) {
+  const page = drawText({ things, arrows: [] }, places, newPage);
+  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, drawnLine(arrowPaths([arrow], things, places.boxes)[0]));
 }
 
 /**
