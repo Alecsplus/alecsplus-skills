@@ -9,14 +9,15 @@ import { isOverThing } from './refusals.mjs';
 import { textAlong } from './texts-for-tests.mjs';
 import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
 
-// The ways to write a thing that is a card of a shape, or one of the plain card, as `(name, words)`.
+// The ways to write a thing that is a card of a shape, a figure, or a plain card, as `(name, words)`. A list of its own, not one read from
+// figures.mjs: the counts of generated-ceilings-for-tests.mjs are of the texts it gives, and a figure more must not change them.
 const SHAPED = [
   (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}[("${words}")]`,
   (name, words) => `${name}@{ shape: doc, label: "${words}" }`, (name, words) => `${name}@{ shape: cloud, label: "${words}" }`, (name, words) => `${name}{${words}}`,
 ];
 
 // Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is
-// as often one of a shape; the block goes along `direction`.
+// as often one of a shape or a figure; the block goes along `direction`.
 export function generatedText(seed, { shapes = false, direction = 'TB' } = {}) {
   let state = seed;
   const random = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };

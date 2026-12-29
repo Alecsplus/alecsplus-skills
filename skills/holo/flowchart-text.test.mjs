@@ -271,7 +271,7 @@ test('a legend entry inside a fence is a problem naming the entry, the fence and
   ]);
 });
 
-const SHAPES_READ = '[ ], { }, [( )] and @{ shape: diam, cyl, doc, cloud, person, text, label: "…" }';
+const SHAPES_READ = '[ ], { }, [( )] and @{ shape: diam, cyl, doc, docs, cloud, browser, person, text, label: "…" }';
 
 test('the shapes holo draws are read with brackets where Mermaid has them and with @{ shape: …, label: "…" }, quoted or not, with their words', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
@@ -281,19 +281,59 @@ test('the shapes holo draws are read with brackets where Mermaid has them and wi
   assert.deepEqual(problems, []);
   assert.deepEqual(things.map(({ name, kind, shape, text }) => [name, kind, shape, text]), [
     ['choice', 'card', 'diamond', 'go on?\nor stop'], ['plain', 'card', 'diamond', 'go on'], ['base', 'figure', undefined, 'the store'], ['basic', 'figure', undefined, 'the store'],
-    ['paper', 'card', 'document', 'the report'], ['sky', 'card', 'cloud', 'the net'], ['also', 'card', 'diamond', 'a choice'], ['dbase', 'figure', undefined, 'a base'],
+    ['paper', 'figure', undefined, 'the report'], ['sky', 'figure', undefined, 'the net'], ['also', 'card', 'diamond', 'a choice'], ['dbase', 'figure', undefined, 'a base'],
   ]);
-  assert.deepEqual(things.filter(({ figure }) => figure !== undefined).map(({ name, figure }) => [name, figure === FIGURES.database.strokes]), [['base', true], ['basic', true], ['dbase', true]]);
+  assert.deepEqual(things.filter(({ figure }) => figure !== undefined).map(({ name, figure }) => [name, Object.keys(FIGURES).find((key) => FIGURES[key].strokes === figure)]),
+    [['base', 'database'], ['basic', 'database'], ['paper', 'document'], ['sky', 'cloud'], ['dbase', 'database']]);
 });
 
 test('a database takes no corner word and no other mark, each a problem with its line; its colour and its opacity are those the text gives', () => {
   const block = ['A[("the store<br><small>every time</small>")]', 'B[("the store")]:::slot'];
   assert.deepEqual(problemsOf(...block), [
     `line ${lineOf(block, block[0])}: "A" is a figure: only a card has a corner word`,
-    `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: figure and slot`,
+    `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: database and slot`,
   ]);
   const { blocks: [{ diagram: { things: [base] } }] } = readHoloText(textWith('base[("the store")]', 'classDef mine fill:#5e2a4b', 'class base mine', 'style base opacity:0.45'));
   assert.deepEqual(base.style, { fill: '#5e2a4b', opacity: 45 });
+});
+
+// How each thing that has a figure is written, by the name of its figure.
+const FIGURE_WRITINGS = {
+  database: 'a[("the orders")]', 'document database': 'a["the orders"]:::documents', procedure: 'a["the orders"]:::procedure',
+  clock: 'a["the orders"]:::clock', wait: 'a["the orders"]:::wait', stop: 'a["the orders"]:::stop', cache: 'a["the orders"]:::cache',
+  phone: 'a["the orders"]:::phone', document: 'a@{ shape: doc, label: "the orders" }', files: 'a@{ shape: docs, label: "the orders" }',
+  cloud: 'a@{ shape: cloud, label: "the orders" }', browser: 'a@{ shape: browser, label: "the orders" }',
+};
+
+test('each thing that has a figure is read as that figure from its writing: the shape of Mermaid that keeps the words, else a class of holo', () => {
+  assert.deepEqual(Object.keys(FIGURE_WRITINGS), Object.keys(FIGURES));
+  for (const [name, written] of Object.entries(FIGURE_WRITINGS)) {
+    const { blocks: [{ diagram: { things: [thing] } }], problems } = readHoloText(textWith(written));
+    assert.deepEqual(problems, [], name);
+    assert.deepEqual([thing.kind, thing.text, thing.shape], ['figure', 'the orders', undefined], name);
+    assert.equal(thing.figure, FIGURES[name].strokes, name);
+  }
+});
+
+test('a class that gives a figure and one that gives a colour stand together on a line "class"; two figures for one thing are refused, each by its name', () => {
+  const { blocks: [{ diagram: { things: [thing] } }], problems } = readHoloText(textWith('a["every night"]:::clock', 'classDef changed fill:#5e2a4b', 'class a changed'));
+  assert.deepEqual(problems, []);
+  assert.deepEqual([thing.figure, thing.style], [FIGURES.clock.strokes, { fill: '#5e2a4b' }]);
+  const block = ['A@{ shape: doc, label: "x" }', 'B["x"]:::wait', 'class A clock', 'class B stop'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[0])}: "A" is given two kinds of mark: document and clock`,
+    `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: wait and stop`,
+  ]);
+});
+
+test('a node written @{ … } takes no class after it, which Mermaid does not read: refused with its line, saying the line "class" to write', () => {
+  for (const written of ['A@{ shape: doc, label: "x" }:::changed', 'A@{ shape: person, label: "x" }:::persona']) {
+    const [, className] = written.split(':::');
+    const block = [written, 'classDef changed fill:#5e2a4b'];
+    assert.deepEqual(problemsOf(...block), [
+      `line ${lineOf(block, written)}: Mermaid does not read a class after @{ … }, as in "${written}": write "class A ${className}" on its own line, outside every subgraph`,
+    ]);
+  }
 });
 
 test('a card with no shape has none: the card of today is read as it was, with no key for a shape', () => {
@@ -303,7 +343,8 @@ test('a card with no shape has none: the card of today is read as it was, with n
 
 test('@{ shape: person } and @{ shape: text } are the person and the note of :::persona and :::text, alone or with that mark: one mark, drawn as today', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
-    'cashier@{ shape: person, label: "the cashier" }', 'again@{ shape: person, label: "the manager" }:::persona', 'title@{ shape: text, label: "the Patatine" }', 'note@{ shape: text, label: "a note" }:::text',
+    'cashier@{ shape: person, label: "the cashier" }', 'again@{ shape: person, label: "the manager" }', 'title@{ shape: text, label: "the Patatine" }', 'note@{ shape: text, label: "a note" }',
+    'class again persona', 'class note text',
   ));
   assert.deepEqual(problems, []);
   assert.deepEqual(things.map(({ name, kind, text, shape }) => [name, kind, text, shape]), [
@@ -337,7 +378,7 @@ test('a node with a shape written without its label, or with a key holo does not
 });
 
 test('what a mark cannot be or have is a problem with its line, for a shape too: a shape is only for a card, a corner word only for a card with none', () => {
-  const block = ['A{"x"}:::persona', 'B@{ shape: person, label: "x" }:::text', 'C{"x<br><small>corner</small>"}', 'D@{ shape: text, label: "x<br><small>corner</small>" }', 'E{"x"}:::slot'];
+  const block = ['A{"x"}:::persona', 'B@{ shape: person, label: "x" }', 'C{"x<br><small>corner</small>"}', 'D@{ shape: text, label: "x<br><small>corner</small>" }', 'E{"x"}:::slot', 'class B text'];
   assert.deepEqual(problemsOf(...block), [
     `line ${lineOf(block, block[0])}: "A" is a person: only a card has a shape`,
     `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: person and text`,

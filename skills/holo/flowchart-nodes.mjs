@@ -3,9 +3,10 @@
 //   name["words"] name[words]            a card; with only spaces for words, a segment (flowchart-text.mjs)
 //   name{"words"}                        a card with the shape of a diamond: a choice
 //   name[("words")]                      a database, a figure with its name under it
-//   name@{ shape: <short name>, label: "words" }   the shape named: diam, doc (a document), cloud; the figure Mermaid gives that short
-//                                        name (figures.mjs); or person and text, which make the thing a person and a note, as `:::persona` and `:::text` do
-// Nothing between the brackets, not even a space, is refused: Mermaid does not read it.
+//   name@{ shape: <short name>, label: "words" }   the shape named: diam; the figure Mermaid gives that short name (figures.mjs); or
+//                                        person and text, which make the thing a person and a note, as `:::persona` and `:::text` do
+// A figure Mermaid has no shape for is a class of holo after the node, `name["words"]:::clock` (figures.mjs).
+// Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES } from './figures.mjs';
@@ -13,15 +14,21 @@ import { FIGURES } from './figures.mjs';
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** What a row of `FIGURES` makes of the thing written as it says. */
+const figureMade = ({ strokes }) => ({ kind: 'figure', figure: strokes });
+
 /** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`, a figure with the strokes of its row). */
 export const NODE_SHAPES = {
   diam: { aliases: ['decision', 'diamond', 'question'], brackets: ['{', '}'], makes: { shape: 'diamond' } },
-  ...Object.fromEntries(Object.values(FIGURES).map(({ node: { short, ...node }, strokes }) => [short, { ...node, makes: { kind: 'figure', figure: strokes } }])),
-  doc: { aliases: ['document'], makes: { shape: 'document' } },
-  cloud: { aliases: [], makes: { shape: 'cloud' } },
+  ...Object.fromEntries(Object.values(FIGURES).filter(({ node }) => node !== undefined)
+    .map((row) => { const { short, ...written } = row.node; return [short, { ...written, makes: figureMade(row) }]; })),
   person: { aliases: [], makes: { kind: 'person' } },
   text: { aliases: [], makes: { kind: 'text' } },
 };
+
+/** What each class of a figure makes of the thing, by the name of the class. */
+export const FIGURE_CLASSES = Object.fromEntries(Object.values(FIGURES).filter(({ className }) => className !== undefined)
+  .map((row) => [row.className, figureMade(row)]));
 
 // The forms of Mermaid written with brackets that holo does not read, by the short name of their shape.
 const REFUSED_BRACKETS = {
@@ -49,11 +56,12 @@ export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap
 ]));
 
 /**
- * What the written `tail` of a node (what follows its name) says: `{ words, shape, kind, figure }`, its words with its tags as written,
- * the `shape` of the card it makes, or the `kind` of thing it makes instead and, for a figure, its strokes, none of them for a plain card; or `{ problem }`,
- * what to say of the `line` it is written in when holo does not read it.
+ * What a written node says, from its `name`, its `tail` (what follows the name, but the class) and the `className` of its `:::`, if any:
+ * `{ words, shape, kind, figure }`, its words with its tags as written, the `shape` of the card it makes, or the `kind` of thing it makes
+ * instead and, for a figure, its strokes, none of them for a plain card; or `{ problem }`, what to say of the `line` it is written in
+ * when holo does not read it.
  */
-export function nodeOf(tail, line) {
+export function nodeOf({ name, tail, className }, line) {
   const bracketed = BRACKETED.find(({ form }) => form.test(tail));
   const [, quoted, plain] = bracketed?.form.exec(tail) ?? [];
   const [, shapeName, label] = EXTENDED.exec(tail) ?? [];
@@ -63,6 +71,8 @@ export function nodeOf(tail, line) {
   const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
     : refusedName !== undefined ? `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}`
       : bracketed === undefined && named === undefined ? `holo does not read "${line}"`
-        : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]` : undefined;
+        : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
+          : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${line}": write "class ${name} ${className}" on its own line, outside every subgraph`
+            : undefined;
   return problem === undefined ? { words: label ?? quoted ?? plain, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }

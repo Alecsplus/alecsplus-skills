@@ -99,7 +99,7 @@ test('moving a name the text does not have, or giving a size to a thing whose wo
 test('drawn again, a card that changes shape stays where it stood and grows to the size its new shape needs for its words', () => {
   const plain = topDownFlowchartOf('A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
   const before = drawnBefore(plain);
-  for (const shape of ['diamond', 'document', 'cloud']) {
+  for (const shape of ['diamond']) {
     const shaped = { ...plain, things: plain.things.map((thing) => (thing.name === 'A' ? { ...thing, shape } : thing)) };
     const { places, resized } = drawnAgain(shaped, before);
     const [was, now] = [before.boxes.get('A'), places.boxes.get('A')];
@@ -120,8 +120,8 @@ test('a diamond drawn again keeps the proportion of its shape: with its words as
   assert.deepEqual(placeAgain(short, drawnBefore(short, lowered)).places.boxes.get('A'), { x, y, width, height });
 });
 
-test('a diamond given a width by a --move is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
-  const text = topDownFlowchartOf('A{"stored?"}', 'B@{ shape: doc, label: "the report" }', 'C["shop init"]', 'A --> B', 'B --> C');
+test('a diamond given a width by a --move is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card with no shape keeps its height', () => {
+  const text = topDownFlowchartOf('A{"stored?"}', 'B["the report"]', 'C["shop init"]', 'A --> B', 'B --> C');
   const first = placeThings(text);
   const withWidth = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;
   const wide = withWidth(first, 'A', 400);

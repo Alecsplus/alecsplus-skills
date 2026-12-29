@@ -1,13 +1,22 @@
 // The strokes a figure is drawn by, written as text in a square of 100 by 100 px, its zero at the top left: a stroke a line, drawn in
 // the order they are written, each a word of `STROKES` and then its points, `x,y`:
 //   shape 4,16 96,16 50,98      a closed form, filled, from corner to corner
+//   line 50,22 50,50 70,60      a line that goes straight from point to point
 //   curve 4,16 50,30 96,16      a line that goes smoothly through its points
+//   circle 50,50 15             a round form, filled: its centre and its radius
 // A stroke read is `{ points, isFilled, isCurved }`, its points as the page draws them; a new word is a new row.
 import assert from 'node:assert/strict';
 
+const CIRCLE_STEPS = 24; // the points of a circle: round to the eye, and a multiple of 4, so it reaches its radius on its four sides
+
 const STROKES = {
   shape: (points) => ({ points: [...points, points[0]], isFilled: true, isCurved: false }),
+  line: (points) => ({ points, isFilled: false, isCurved: false }),
   curve: (points) => ({ points, isFilled: false, isCurved: true }),
+  circle: ([[x, y], [radius]]) => STROKES.shape(Array.from({ length: CIRCLE_STEPS }, (_, step) => {
+    const angle = (2 * Math.PI * step) / CIRCLE_STEPS;
+    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+  })),
 };
 
 function strokeOf(line) {

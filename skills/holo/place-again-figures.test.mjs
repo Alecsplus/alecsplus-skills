@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { apart, holds } from './drawings-for-tests.mjs';
 import { drawnAgain, drawnBefore, drawnCrossings, flowchartOf, placedBefore, topDownFlowchartOf } from './placed-again-for-tests.mjs';
 import { footprint } from './thing-room.mjs';
+import { drawingOf } from './flowchart.mjs';
+import { holo } from './holo.mjs';
+
+const blankPage = () => holo({ says: 'one row', sources: ['db/schema.sql:42'], writtenIn: 'topic.holo.md' });
 
 const thingNamed = (text, name) => text.things.find((thing) => thing.name === name);
 const middleOf = ({ x, width }) => x + width / 2;
@@ -37,6 +41,17 @@ test('what stands below a card that becomes a database comes down as much as it 
   assert.ok(taller > 0);
   assert.equal(boxes.get('B').y, before.boxes.get('B').y + taller);
   assert.ok(holds(boxes.get('F'), boxes.get('D')));
+});
+
+test('a document or a cloud saved as a card, before they were figures, stays with its middle where it was, and says it is taller for its figure, not for its words', () => {
+  for (const shape of ['doc', 'cloud']) {
+    const [old, text] = ['D["the orders"]', `D@{ shape: ${shape}, label: "the orders" }`].map((written) => topDownFlowchartOf('A["the shop"]', written, 'A --> D'));
+    const before = drawnBefore(old);
+    const { places, changes: { sizes, moved, news } } = drawingOf(text, before, {}, 'topic.svg', blankPage);
+    assert.deepEqual([news, moved], [[], []], shape);
+    assertStays(text, 'D', places, before, shape);
+    assert.deepEqual(sizes, [{ name: 'D', larger: 'taller', size: places.boxes.get('D').height, fits: 'its figure and name fit' }], shape);
+  }
 });
 
 test('a card that becomes a wider database stays, and what stood close beside it moves aside, in a column that goes down too', () => {

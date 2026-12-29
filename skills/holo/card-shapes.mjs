@@ -1,5 +1,5 @@
-// The shapes a card can have: `plain`, the card of every drawing, and the three a reader of Mermaid knows by their shape,
-// the diamond (a choice), the document and the cloud. A database is no card but a figure (figures.mjs). Everything that changes with the
+// The shapes a card can have: `plain`, the card of every drawing, and the diamond, a choice, which a reader of Mermaid knows by
+// its shape. A thing known by sight is no card but a figure (figures.mjs). Everything that changes with the
 // shape is here, a row for each, and nowhere else: a new shape is a new row (Strategy pattern). A row says, for a card of
 // the `width` and `height` given:
 //   around(words)           the size that holds the words, `words` being `{ width, height }` as `measure` (holo.mjs) gives them
@@ -16,9 +16,6 @@
 
 export const PADDING = 16;
 
-const WAVE = 8;       // how far the bottom of the document rises and falls
-const LOBES = 8;      // the bumps of the cloud
-const STEPS = 24;     // the points of each half of the bottom of the document
 const DIAMOND_RATIO = 2;       // how many times wider than tall a diamond is: one for all, so a choice looks the same whatever its words
 const DIAMOND_ROUNDING = 0.25; // how much of each side the rounding of a corner takes, as Excalidraw rounds its diamond
 const DIAMOND_FILL = 1 - DIAMOND_ROUNDING / 4; // how much of the box of the diamond with sharp corners the rounded one fills
@@ -74,28 +71,5 @@ export const CARD_SHAPES = {
     centred: true,
     judgedByOutline: true,
     outline: (width, height) => ROUNDED_DIAMOND.map(([x, y]) => [x * width, y * height]),
-  },
-
-  document: {
-    around: ({ width, height }) => ({ width: rounded(width) + 2 * PADDING, height: rounded(height) + 2 * PADDING + 2 * WAVE }),
-    inner: (width, height) => ({ x: PADDING, y: PADDING, width: width - 2 * PADDING, height: height - 2 * PADDING - 2 * WAVE }),
-    centred: true,
-    outline: (width, height) => closed([
-      [0, 0], [width, 0],
-      ...Array.from({ length: 2 * STEPS + 1 }, (_, step) => {
-        const along = 1 - step / (2 * STEPS);
-        return [width * along, height - WAVE + WAVE * Math.sin(2 * Math.PI * along)];
-      }),
-    ]),
-  },
-  cloud: {
-    around: ({ width, height }) => ({ width: rounded((5 * (rounded(width) + PADDING)) / 3), height: rounded((5 * (rounded(height) + PADDING)) / 3) }),
-    inner: (width, height) => ({ x: width / 5 + PADDING / 2, y: height / 5 + PADDING / 2, width: (3 * width) / 5 - PADDING, height: (3 * height) / 5 - PADDING }),
-    centred: true,
-    outline: (width, height) => closed(filling(Array.from({ length: 4 * LOBES * 3 }, (_, step) => {
-      const angle = (2 * Math.PI * step) / (4 * LOBES * 3);
-      const reach = 0.88 + 0.12 * Math.abs(Math.sin((LOBES * angle) / 2));
-      return [half(width) + half(width) * reach * Math.cos(angle), half(height) + half(height) * reach * Math.sin(angle)];
-    }), width, height)),
   },
 };

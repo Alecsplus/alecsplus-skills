@@ -55,12 +55,13 @@ function movedBy(key, steps) {
 const reasonOf = ({ fence, isGone }) => (fence !== undefined ? `so the name of ${fence} has room`
   : isGone ? 'so the block starts where --move puts it, without what is gone' : 'so what is new or grew has room');
 
-// The sides of a box, what a thing larger along each is said to be, and what a fence is larger for, `named` when its name asked for it: any
-// other thing is larger only for its words.
+// The sides of a box, what a thing larger along each is said to be, and what a fence is larger for, `named` when its name asked for it.
 const LARGER = [
   { side: 'width', larger: 'wider', fenceFits: (named) => (named ? 'its words fit' : 'what it holds fits') },
   { side: 'height', larger: 'taller', fenceFits: () => 'what it holds fits' },
 ];
+// What any other thing is larger for: a figure for itself too, since a card that became one is larger with the same words.
+const fitsOf = (kind) => (kind === 'figure' ? 'its figure and name fit' : 'its words fit');
 
 /**
  * What the flowchart of `things` drawn at `places` says of them: `{ sizes, moved, news }`, each of a thing by its `name`, `news` in the order they
@@ -97,7 +98,7 @@ export function changesOf(things, places, { stood, placed, moves, news, moved: p
   const sizes = things.filter(({ name, kind }) => kind !== 'legend' && !isSaidNew(name)).flatMap(({ name, kind }) => {
     const [was, now] = [expected, drawn].map((sheet) => sheet.boxes.get(name));
     return LARGER.filter(({ side }) => now[side] > was[side] + SAME)
-      .map(({ side, larger, fenceFits }) => ({ name, larger, size: now[side], fits: kind === 'fence' ? fenceFits(widened.includes(name)) : 'its words fit' }));
+      .map(({ side, larger, fenceFits }) => ({ name, larger, size: now[side], fits: kind === 'fence' ? fenceFits(widened.includes(name)) : fitsOf(kind) }));
   });
   return { sizes, moved: [...elsewhere, ...landedElsewhere], news: byRule(news) };
 }
