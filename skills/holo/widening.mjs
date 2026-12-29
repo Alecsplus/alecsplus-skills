@@ -35,6 +35,7 @@ const leastFirst = (one, other) => one.crossings.length - other.crossings.length
  * arrows, crossings }`: the one the layout makes, when nothing on it is covered, no room helps or the text is too crowded (`CROWDED`).
  * `layOut(room)` lays the things out with `room` (`placeThings`, layout.mjs) and gives `{ places, straight, drawn }`: `straight()` is how
  * much their arrows pass over before any detour, `drawn()` the `{ arrows, crossings }` after.
+ * Whatever else `drawn()` gives stays on the drawing returned: flowchart.mjs takes `judged` from it, and without it would only be slower, judging the page anew.
  */
 export function widened({ things, arrows }, layOut) {
   const fenceOf = new Map(things.map(({ name, parent }) => [name, parent]));
