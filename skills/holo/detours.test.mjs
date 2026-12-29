@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { detoured } from './detours.mjs';
 import { bentOverThingOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { newPageOf } from './drawings-for-tests.mjs';
+import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
 import { isOverThing } from './refusals.mjs';
 import { textOf } from './texts-for-tests.mjs';
@@ -54,6 +54,14 @@ test('an arrow that passes over the label of another on the whole page is turned
   const asked = [];
   assert.deepEqual(detoured(ring, boxes, page((bends) => bends.length > 0 && asked.push(bends) > 0))[2].bends, []);
   assert.equal(asked.length, 6);
+});
+
+test('an arrow that jumps over a thing goes around the label of the arrow between that thing and the next', () => {
+  const { crossings, text } = drawn(textOf('market["the market<br>and the shops"]', 'subgraph kitchen["the bakery"]', 'trays["the trays of the day<br>for the shops"]',
+    'ask["one question a time<br>«what does the cake<br>need»<small>it opens the book to answer</small>"]', 'dough["Ada<br>makes the dough"]', 'oven["Bruno<br>bakes and checks"]', 'end',
+    'trays -->|go on show at| market', 'market ==>|orders a cake| dough', 'ask -.->|tells| dough', 'ask -.->|tells| oven', 'dough ==>|the dough is ready| oven'));
+  assert.deepEqual(crossings, []);
+  assert.ok(text.arrows.find(({ from, to }) => from === 'ask' && to === 'oven').bends.length > 0);
 });
 
 test('an arrow whose line passes over its own label is not turned around it: the label moves with the arrow', () => {
