@@ -1,12 +1,14 @@
-// The fonts an SVG carries inside itself: only the files of the fonts its texts use, in base64, so the SVG shows the same on any machine.
+// The hand font an SVG carries inside itself: only the files its texts use, in base64, so the SVG shows the same on any machine.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VIRGIL_FAMILY = 1;
-const HAND_FAMILY = 5;
-const VENDOR_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor');
-const FONT_FAMILIES = { 1: 'Virgil, Excalifont, cursive', 2: 'Helvetica, Arial, sans-serif', 3: '"Cascadia Code", monospace', 5: 'Excalifont, Virgil, cursive' };
+/**
+ * The CSS `font-family` value of every text. No SVG carries Virgil: its name stays in the value because without it every text
+ * of every SVG would change.
+ */
+export const HAND_FONT_FAMILY = 'Excalifont, Virgil, cursive';
+const EXCALIFONT_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor', 'excalifont');
 // Excalifont comes split by unicode range, as Excalidraw ships it (vendor/excalifont/<hash>.woff2).
 const EXCALIFONT_RANGES = {
   a88b72a24fb54c9f94e3b5fdaa7481c9: 'U+20-7e,U+a0-a3,U+a5-a6,U+a8-ab,U+ad-b1,U+b4,U+b6-b8,U+ba-ff,U+131,U+152-153,U+2bc,U+2c6,U+2da,U+2dc,U+304,U+308,U+2013-2014,U+2018-201a,U+201c-201e,U+2020,U+2022,U+2024-2026,U+2030,U+2039-203a,U+20ac,U+2122,U+2212',
@@ -29,27 +31,20 @@ function groupOf(character) {
   return GROUPS.find(({ spans }) => spans.some(([first, last]) => codePoint >= first && codePoint <= last));
 }
 
-function fontFace(family, file, range) {
-  const data = readFileSync(path.join(VENDOR_DIRECTORY, file)).toString('base64');
-  return `@font-face { font-family: ${family};${range ? ` unicode-range: ${range};` : ''} src: url(data:font/woff2;base64,${data}) format("woff2"); }`;
-}
-
-/** The CSS `font-family` value of a text with Excalidraw's `fontFamily` number (the hand font when the number is not one it knows). */
-export function cssFontFamily(fontFamily) {
-  return FONT_FAMILIES[fontFamily] || FONT_FAMILIES[HAND_FAMILY];
+function fontFace({ hash, range }) {
+  const data = readFileSync(path.join(EXCALIFONT_DIRECTORY, `${hash}.woff2`)).toString('base64');
+  return `@font-face { font-family: Excalifont; unicode-range: ${range}; src: url(data:font/woff2;base64,${data}) format("woff2"); }`;
 }
 
 /**
- * The @font-face rules a drawing needs, for its `texts` (elements with `text` and `fontFamily`): Virgil when a text asks for it,
- * and each file of the hand font that holds a character of a text drawn in Virgil or the hand font (one falls back on the other),
- * always in the order of the files in EXCALIFONT_RANGES, so the same drawing gives the same rules.
+ * The @font-face rules a drawing needs, for its `texts` (elements with `text`): each file of the hand font that holds a
+ * character of one of them, always in the order of the files in EXCALIFONT_RANGES, so the same drawing gives the same rules.
  * `{ css, uncovered }`: the rules, and `{ character, text }` for each character a text has that no file carries, once per text.
  */
 export function embeddedFonts(texts) {
-  const handTexts = texts.filter(({ fontFamily }) => cssFontFamily(fontFamily).includes('Excalifont'));
   const needed = new Set();
   const uncovered = [];
-  for (const { text } of handTexts) {
+  for (const { text } of texts) {
     const characters = new Set(text.replaceAll('\n', ''));
     for (const character of characters) {
       const group = groupOf(character);
@@ -57,9 +52,8 @@ export function embeddedFonts(texts) {
       else uncovered.push({ character, text });
     }
   }
-  const virgil = texts.some(({ fontFamily }) => fontFamily === VIRGIL_FAMILY) ? [fontFace('Virgil', 'Virgil-Regular.woff2')] : [];
-  const hand = GROUPS.filter(({ hash }) => needed.has(hash)).map(({ hash, range }) => fontFace('Excalifont', `excalifont/${hash}.woff2`, range));
-  return { css: [...virgil, ...hand].join(''), uncovered };
+  const css = GROUPS.filter(({ hash }) => needed.has(hash)).map(fontFace).join('');
+  return { css, uncovered };
 }
 
 /** The sentence that says a character of a text has no glyph in any font of the SVG. */

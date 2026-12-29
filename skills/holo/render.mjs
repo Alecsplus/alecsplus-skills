@@ -6,7 +6,7 @@ import path from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
 import { processSurroundings } from './command.mjs';
-import { cssFontFamily, embeddedFonts, uncoveredSentence } from './fonts.mjs';
+import { HAND_FONT_FAMILY, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 
 const MARGIN = 20;
 const ARROWHEAD_LENGTH = 15;
@@ -87,10 +87,9 @@ function textMarkup(element) {
   const step = fontSize * (element.lineHeight || 1.25);
   const anchor = { center: 'middle', right: 'end' }[element.textAlign] || 'start';
   const anchorX = element.x + ({ center: element.width / 2, right: element.width }[element.textAlign] || 0);
-  const family = cssFontFamily(element.fontFamily);
   return element.text.split('\n').map((line, index) => {
     const baseline = element.y + step * 0.8 + index * step;
-    return `<text x="${anchorX}" y="${baseline}" font-size="${fontSize}" font-family='${family}' text-anchor="${anchor}" fill="${element.strokeColor}" xml:space="preserve">${escapeXml(line)}</text>`;
+    return `<text x="${anchorX}" y="${baseline}" font-size="${fontSize}" font-family='${HAND_FONT_FAMILY}' text-anchor="${anchor}" fill="${element.strokeColor}" xml:space="preserve">${escapeXml(line)}</text>`;
   }).join('');
 }
 
