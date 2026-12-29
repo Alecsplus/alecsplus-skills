@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detoured as detouredAlong } from './detours.mjs';
 import { drawnLine } from './drawn-line.mjs';
-import { crossingsOn, drawText } from './flowchart-page.mjs';
+import { arrowsJudgedOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
@@ -21,6 +21,13 @@ const middleOf = (name) => [boxes.get(name).x + 50, boxes.get(name).y + 25];
 const linesOf = (arrows) => arrows.map(({ from, to, bends }) => drawnLine([middleOf(from), ...bends, middleOf(to)]));
 const detoured = (arrows, places, crossingsWith, fixed) => detouredAlong(arrows, places, crossingsWith, linesOf, fixed);
 const onTheRight = (bends) => bends.length > 0 && bends.every(([x]) => x > 100);
+
+test('of an arrow that passes over nothing the page is asked once, and once more of all of them together', () => {
+  const asked = [];
+  const chain = ring.slice(0, 2);
+  assert.deepEqual(detoured(chain, boxes, (arrows) => { asked.push(arrows.length); return judged()(arrows); }), chain);
+  assert.deepEqual(asked, [1, 1, 2]);
+});
 
 test('an arrow no detour clears, or one a --bend bent, stays as it is', () => {
   assert.deepEqual(detoured(ring, boxes, judged(() => true)), ring);
@@ -103,7 +110,7 @@ test('what an arrow passes over among things already drawn is what the page says
   const read = readHoloText(textOf('A["MySQL row"]', 'B["two Mongo documents"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { diagram: { things } } = read.blocks[0];
   const places = placeThings(read.blocks[0].diagram);
-  const crossingsWith = crossingsOn(things, places, newPageOf(read));
+  const { crossingsWith } = arrowsJudgedOn(things, places, newPageOf(read));
   const b = places.boxes.get('B');
   // Bends about the side of the card between the two, where the curve drawn and the straight lines between the points part.
   for (let beside = -30; beside <= 30; beside += 3) {

@@ -2,9 +2,10 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths, arrowPathsAmong, pairOf, pathsApart, pathsApartAmong } from './arrow-ends.mjs';
+import { pairOf, pathsAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { sameCrossing } from './refusals.mjs';
+import { remembered } from './remembered.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -28,39 +29,43 @@ const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arro
   return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrow, arrows) } };
 });
 
-/** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
-export function linesOn(things, { boxes }) {
-  const pathsOf = pathsApartAmong(things, boxes);
-  return (arrows) => pathsOf(arrows).map((path) => drawnLine(path));
-}
-
 /**
- * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `arrowPaths` gives it, its ends apart from those beside them
- * (`pathsApart`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
+ * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `aimed` gives it, its ends apart from those beside them
+ * (`pathsAmong`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
  * Arrows between the same two things move together or not at all: one moved alone could end on the other.
  * The one place where the page parts ends, at a first drawing and at one made again: what was free stays free.
  */
 function pathsOnPage(page, arrows, things, boxes) {
-  const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));
-  const aimed = arrowPaths(arrows, things, boxes);
-  const parted = pathsApart(aimed, arrows, things, boxes);
+  const paths = pathsAmong(things, boxes);
+  const aimed = paths.aimed(arrows);
+  const parted = paths.apart(aimed, arrows);
   const pairs = arrows.map(pairOf);
   const moved = [...new Set(pairs.filter((_, index) => String(parted[index]) !== String(aimed[index])))];
-  return moved.reduce(({ paths, crossings }, pair) => {
-    const together = paths.map((path, index) => (pairs[index] === pair ? parted[index] : path));
-    const after = crossingsAlong(together);
-    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: together, crossings: after } : { paths, crossings };
-  }, { paths: aimed, crossings: moved.length > 0 ? crossingsAlong(aimed) : [] }).paths;
+  const someMoved = () => {
+    const crossingsWith = page.crossingsWithArrows();
+    const crossingsAlong = (paths) => crossingsWith(drawnAlong(arrows, paths));
+    return moved.reduce(({ paths, crossings }, pair) => {
+      const together = paths.map((path, index) => (pairs[index] === pair ? parted[index] : path));
+      const after = crossingsAlong(together);
+      return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: together, crossings: after } : { paths, crossings };
+    }, { paths: aimed, crossings: crossingsAlong(aimed) }).paths;
+  };
+  return moved.length > 0 ? someMoved() : aimed;
 }
 
 /**
- * What arrows pass over among `things` that stand in `places`, `(arrows) => crossings`, as the page `drawText` draws with them says it, before it
- * parts their ends, which brings nothing new (`pathsOnPage`). The things are drawn once, for however many arrows are asked about.
+ * What judges arrows among `things` that stand in `places`, `{ crossingsWith, linesOf }`. `crossingsWith(arrows)` is what they pass over, as the page `drawText` draws
+ * with them says it, before it parts their ends, which brings nothing new (`pathsOnPage`); `linesOf(arrows)` the lines the page draws for them, their
+ * ends apart, as `drawnLine` (drawn-line.mjs) gives them. The things are drawn once, for however many arrows are asked about.
  */
-export function crossingsOn(things, places, newPage) {
-  const page = drawText({ things, arrows: [] }, places, newPage);
-  const pathsOf = arrowPathsAmong(things, places.boxes);
-  return (arrows) => page.crossingsWith(drawnAlong(arrows, pathsOf(arrows)));
+export function arrowsJudgedOn(things, places, newPage) {
+  const crossingsWithDrawn = thingsDrawn(things, places, newPage).crossingsWithArrows();
+  const { aimed, apart } = pathsAmong(things, places.boxes);
+  const lineOf = remembered(drawnLine, String);
+  return {
+    crossingsWith: (arrows) => crossingsWithDrawn(drawnAlong(arrows, aimed(arrows))),
+    linesOf: (arrows) => apart(aimed(arrows), arrows).map(lineOf),
+  };
 }
 
 /**
@@ -69,7 +74,14 @@ export function crossingsOn(things, places, newPage) {
  * thing, or of an entry for its legend, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
  * text places it; `bentIn` gives the same for the bends of an arrow of the text (a --bend), when it has any.
  */
-export function drawText({ things, arrows }, { boxes, legends }, newPage, placedIn = () => undefined, bentIn = () => undefined) {
+export function drawText({ things, arrows }, places, newPage, placedIn = () => undefined, bentIn = () => undefined) {
+  const page = thingsDrawn(things, places, newPage, placedIn);
+  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, places.boxes), bentIn));
+  return page;
+}
+
+/** The page of `drawText` before its arrows are drawn. */
+function thingsDrawn(things, { boxes, legends }, newPage, placedIn = () => undefined) {
   const page = newPage();
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
@@ -79,6 +91,5 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
     const [{ name: entry }] = items;
     page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
   }
-  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, boxes), bentIn));
   return page;
 }

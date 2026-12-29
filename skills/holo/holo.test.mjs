@@ -111,7 +111,7 @@ test('an arrow with bends that comes back over the card it leaves passes over it
   const [from, ...bends] = [[100, 54], [100, 120], [-80, 120], [-80, 27]];
   const to = [400, 27];
   const overA = [{ ...joins, over: { kind: 'thing', name: 'A' } }];
-  assert.deepEqual(page.crossingsWith([{ from, to, bends, joins }]), overA);
+  assert.deepEqual(page.crossingsWithArrows()([{ from, to, bends, joins }]), overA);
   page.arrows([{ from, to, bends, joins }]);
   assert.deepEqual(page.crossings(), overA);
 });

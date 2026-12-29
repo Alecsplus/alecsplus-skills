@@ -53,10 +53,22 @@ const lineOf = (arrow) => (crossing) => crossing.label === undefined && crossing
 /** `arrows`, the one at `index` bent by `bends`. */
 export const bentAt = (arrows, index, bends) => arrows.map((arrow, at) => (at === index ? { ...arrow, bends } : arrow));
 
+/**
+ * What says whether `arrows` pass over what a crossing says, `(crossing) => boolean`, `crossingsWith` as `detoured` takes it: the page is asked once, when the first
+ * crossing comes, since most detours pass over nothing, or are not clean on a smaller page.
+ */
+function passedOverBy(crossingsWith, arrows) {
+  let before;
+  return (crossing) => {
+    before ??= crossingsWith(arrows);
+    return before.some(sameCrossing(crossing));
+  };
+}
+
 /** What judges whether arrows pass over nothing that `arrows` do not, `(others) => boolean`, `crossingsWith` as `detoured` takes it. */
 export function cleanOn(crossingsWith, arrows) {
-  const before = crossingsWith(arrows);
-  return (others) => crossingsWith(others).every((crossing) => before.some(sameCrossing(crossing)));
+  const wasPassedOver = passedOverBy(crossingsWith, arrows);
+  return (others) => crossingsWith(others).every(wasPassedOver);
 }
 
 /** The page of the arrows whose lines move with that of `arrow`, and of those `alsoOn` picks: `(arrows) => arrows`. */
@@ -71,25 +83,31 @@ function pageAround(arrow, alsoOn = () => false) {
  * page and on the one `wholeOf(arrow)` gives, if any, that brings it on no other (`isOnAnother`, arrows-along.mjs); as it is when none is.
  */
 function turnedAround(arrows, boxes, crossingsWith, linesOf, { turning, nearOf, under = () => [], wholeOf }) {
-  const turned = (current, index) => {
+  // The arrows with the one at `index` around the boxes `over`; as they are when no detour is clean.
+  const around = (current, index, over) => {
     const arrow = current[index];
     const trial = (bends) => bentAt(current, index, bends);
     // An arrow from the same thing to the same one goes by the same names: what it passes over once this one is bent is its own, and does not stop this one.
-    const ofTwins = crossingsWith(current.filter((other) => other !== arrow && other.from === arrow.from && other.to === arrow.to)).filter(lineOf(arrow));
-    const cleanOn = (page, before = crossingsWith(page(current))) => (bends) => crossingsWith(page(trial(bends)))
-      .every((after) => before.some(sameCrossing(after)) && (!lineOf(arrow)(after) || ofTwins.some(sameCrossing(after))));
-    const near = nearOf(arrow);
-    const crossings = crossingsWith(near(current));
-    const over = [...crossings.filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: { name } }) => boxes.get(name)), ...under(arrow)];
-    const isClean = cleanOn(near, crossings);
+    const isOfTwins = passedOverBy(crossingsWith, current.filter((other) => other !== arrow && other.from === arrow.from && other.to === arrow.to));
+    const cleanAsBefore = (page) => {
+      const wasPassedOver = passedOverBy(crossingsWith, page(current));
+      return (bends) => crossingsWith(page(trial(bends))).every((after) => wasPassedOver(after) && (!lineOf(arrow)(after) || isOfTwins(after)));
+    };
+    const isClean = cleanAsBefore(nearOf(arrow));
     // The line of a bent arrow is the same whatever other arrows the page has (arrow-ends.mjs): one that alone passes over something is clean on no page.
     const isCleanAlone = (bends) => crossingsWith([{ ...arrow, label: undefined, bends }]).length === 0;
-    const isCleanOnWhole = over.length === 0 || wholeOf === undefined ? () => true : cleanOn(wholeOf(arrow));
+    const isCleanOnWhole = wholeOf === undefined ? () => true : cleanAsBefore(wholeOf(arrow));
     let judgedOnWhole = 0;
     const isTaken = (bends) => { judgedOnWhole += 1; return isCleanOnWhole(bends); };
-    const found = over.length === 0 ? undefined : detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over))
+    const found = detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over))
       .find((bends) => judgedOnWhole < JUDGED_ON_WHOLE && isCleanAlone(bends) && isClean(bends) && !isOnAnother(trial(bends), index, linesOf) && isTaken(bends));
     return found === undefined ? current : trial(found);
+  };
+  const turned = (current, index) => {
+    const arrow = current[index];
+    const thingsOver = crossingsWith(nearOf(arrow)(current)).filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: { name } }) => boxes.get(name));
+    const over = [...thingsOver, ...under(arrow)];
+    return over.length === 0 ? current : around(current, index, over);
   };
   return arrows.reduce((current, arrow, index) => (turning.includes(arrow) ? turned(current, index) : current), arrows);
 }

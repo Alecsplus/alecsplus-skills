@@ -1,8 +1,9 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
-import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsOf, crossingsWithMore, knownMark, marksJudged } from './refusals.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
+import { remembered, replayed } from './remembered.mjs';
 import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
 import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
@@ -262,21 +263,30 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   const arrowLabels = () => marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
 
   /**
-   * The marks of arrows drawn together (`arrows`), as the page keeps them once it draws them, one for each of `list`: what it draws
+   * What gives the marks of arrows drawn together (`arrows`) on the page as it is now, `(list) => marks`, as the page keeps them once it draws them, one for each of `list`: what it draws
    * (`arrowOnPage`, drawn-line.mjs) and the box its label stands in. Of the places beside its longest stretch (`labelBoxes`, drawn-line.mjs), a label takes the one
    * `labelPlaceAmong` (strokes.mjs) gives around what is drawn on the page, as the checks judge it (`marksJudged`), the labels of the
    * arrows before it, and every line, its own arrow's too.
    */
-  function arrowMarks(list) {
-    const onPage = list.map(({ from, to, bends = [] }) => arrowOnPage([from, ...bends, to]));
-    const passing = [...marks.filter(({ kind }) => kind === 'arrow'), ...onPage].map(({ line }) => passingOver(line));
-    const things = marksJudged(marks);
-    const labels = arrowLabels();
-    return list.map(({ from, to, bends = [], label, joins }, index) => {
-      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), onPage[index].line), { things, labels, passing }) : undefined;
-      if (label) labels.push(labelBox);
-      return { kind: 'arrow', from, to, bends, joins, ...onPage[index], labelBox };
-    });
+  function arrowMarks() {
+    const passingBefore = marks.filter(({ kind }) => kind === 'arrow').map(({ line }) => passingOver(line));
+    const placeOfLabel = labelPlaceAmong(marksJudged(marks));
+    // An arrow asked about again with the same points is drawn the same.
+    const drawnOnce = remembered((path) => {
+      const drawn = arrowOnPage(path);
+      return { drawn, passesOver: passingOver(drawn.line), placesOf: remembered((label) => replayed(labelBoxes(path, measure(label, ARROW_LABEL_SIZE), drawn.line))) };
+    }, String);
+    return (list) => {
+      const onPage = list.map(({ from, to, bends = [] }) => drawnOnce([from, ...bends, to]));
+      const passing = [...passingBefore, ...onPage.map(({ passesOver }) => passesOver)];
+      const labels = arrowLabels();
+      return list.map(({ from, to, bends = [], label, joins }, index) => {
+        const { drawn, placesOf } = onPage[index];
+        const labelBox = label ? placeOfLabel(placesOf(label), { labels, passing }) : undefined;
+        if (label) labels.push(labelBox);
+        return { kind: 'arrow', from, to, bends, joins, ...drawn, labelBox };
+      });
+    };
   }
 
   /**
@@ -305,7 +315,7 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   function arrows(list) {
-    labelsByTheirOwn(arrowMarks(list)).forEach((mark, index) => {
+    labelsByTheirOwn(arrowMarks()(list)).forEach((mark, index) => {
       drawArrow(list[index], mark.labelBox);
       keep(mark);
     });
@@ -335,9 +345,14 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
-  /** What `crossings` would give with the arrows `list` drawn too, as `arrows` takes them, before their labels go by their own (`labelsByTheirOwn`), which covers nothing more; they are not drawn. */
-  const crossingsWith = (list) => crossingsOf([...marks, ...arrowMarks(list)]);
-
+  /**
+   * What says what `crossings` would give with more arrows drawn too on the page as it is now, `(list) => crossings`, `list` as `arrows` takes it, before their
+   * labels go by their own (`labelsByTheirOwn`), which covers nothing more; they are not drawn.
+   */
+  function crossingsWithArrows() {
+    const [marksOf, crossingsWithMarks] = [arrowMarks(), crossingsWithMore(marks)];
+    return (list) => crossingsWithMarks(marksOf(list));
+  }
 
   /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */
   const clashes = (seen) => clashesOf({ says, sources, marks, seen });
@@ -354,5 +369,5 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, crossingsWith, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, crossingsWithArrows, clashes, arrowLabels, drawingFor };
 }

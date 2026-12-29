@@ -3,7 +3,7 @@
 // apart at that thing, where they are near for a short way already; two between the same two things, or that leave one thing together, are near
 // from their start (arrow-ends.mjs), and are read as one when the bends of either bring them one on the other most of the way.
 import { areToldApart } from './ends-apart.mjs';
-import { distance } from './strokes.mjs';
+import { distance, rectangleAround } from './strokes.mjs';
 
 const NEAR = 16;     // between two lines, each with its head, that are read as one
 const ALONG = 40;    // how long two lines that run one along the other are that near: two that cross are for less
@@ -17,7 +17,11 @@ const lengthOf = (line) => line.slice(1).reduce((sum, point, index) => sum + dis
 
 /** The points of `line` nearer than `near` to the line `other`, when `line` is that near for `along` px or more; none otherwise. */
 function stretchAlong(line, other, near, along) {
-  const isNear = line.map(([x, y]) => other.some(([otherX, otherY]) => Math.abs(otherX - x) < near && distance([x, y], [otherX, otherY]) < near));
+  // Most of the points stand clear of the whole other line, and need no more judging.
+  const { left, right, top, bottom } = rectangleAround(other);
+  const isAbout = (x, y) => x > left - near && x < right + near && y > top - near && y < bottom + near;
+  const isNear = line.map(([x, y]) => isAbout(x, y)
+    && other.some(([otherX, otherY]) => Math.abs(otherX - x) < near && Math.abs(otherY - y) < near && distance([x, y], [otherX, otherY]) < near));
   const length = line.slice(1).reduce((sum, point, index) => sum + (isNear[index] && isNear[index + 1] ? distance(line[index], point) : 0), 0);
   return length < along ? [] : line.filter((_, index) => isNear[index]);
 }
