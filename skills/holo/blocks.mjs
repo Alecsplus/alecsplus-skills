@@ -7,8 +7,8 @@
 // The lines of the positions of a block with a title, alone or not, each carry the key `block`, its title, which the
 // command adds when it saves them and takes away before the drawer reads them, after a line of its own that says where
 // the block stands on the page, `{ block, x, y, width, height }`; the one line of the legend of a page of more blocks carries no `block`. A block is the drawing before's by its title: it has
-// the lines of its title, and on a page of one block those with no block too, written when it had none. A title
-// changed is a block new.
+// the lines of its title, and on a page of one block those with no block too, written when it had none or for the legend of the page. A title
+// changed is a block new. A legend line with no block is only a drawer's with legends: any other leaves it.
 // Where each block stands on the page block-places.mjs says.
 
 import assert from 'node:assert/strict';
@@ -43,12 +43,20 @@ function pageOf(read) {
   return titled ? [LEGEND_BLOCK, ...blocks] : blocks;
 }
 
+const isLegendLine = (line) => line?.kind === 'legend';
+
+/**
+ * Whether a line with no `block` is of `block`, on `page`: only the legend of a page of more, which has no title, or a block alone takes one; a legend's
+ * only if its drawer has legends, since the block whose legend it was may be gone and one of another type be left.
+ */
+const takesLineWithNoBlock = (page, { title, drawer }, line) => (title === undefined || page.length === 1) && (!isLegendLine(line) || drawer.legend !== undefined);
+
 /**
   * Throws a Refusal when a line of the drawing before, on a page of more blocks, carries no block and is not the legend of the page: whose it is, is not guessed.
   * It is that of the problems `before` has already, by `refuseBefore`, when there is any: the block may be lost with them.
   */
 function assertEveryLineHasBlock(page, before, refuseBefore) {
-  const unowned = page.length > 1 && before.lines.some(({ line }) => line?.block === undefined && line?.kind !== 'legend');
+  const unowned = page.length > 1 && before.lines.some(({ line }) => line?.block === undefined && !isLegendLine(line));
   if (unowned) {
     refuseBefore(before.problems);
     throw new Refusal('the positions in the zone carry no block: draw the page with its first block titled, then add the others');
@@ -66,15 +74,16 @@ const withoutBlock = (line) => {
 
 /**
  * The lines of the drawing before, `{ number, line }` as the command read them, that are each block's: those that carry
- * its title as `block`, and on a page of one block those that carry none, which on a page of more are of its legend. `{ place, lines, named }` for each block:
+ * its title as `block`, and those that carry none as `takesLineWithNoBlock` says. `{ place, lines, named }` for each block:
  * `place` the line of where it stood, `lines` its drawer's, both with `block` taken away, and how the block names now
  * each name they say (`savedNamingOf`: its own as `<title>.<name>` on a page of more blocks and alone on a page of one, a
  * whole name of another block as it is); undefined for a block
  * the drawing before did not have. On a page of more blocks every line carries one but the legend of the page (`assertEveryLineHasBlock`).
  */
 function linesOfBlocks(page, lines) {
-  return page.map(({ title }) => {
-    const own = lines.filter(({ line }) => line?.block === title || (page.length === 1 && line?.block === undefined));
+  return page.map((block) => {
+    const { title } = block;
+    const own = lines.filter(({ line }) => (line?.block === undefined ? takesLineWithNoBlock(page, block, line) : line.block === title));
     const keyless = ({ number, line }) => ({ number, line: line?.block === undefined ? line : withoutBlock(line) });
     return own.length === 0 ? undefined : {
       place: own.filter(({ line }) => isPlaceLine(line)).map(keyless)[0],

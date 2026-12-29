@@ -16,7 +16,7 @@ test('a block whose only thing changes its name is drawn again with the new one 
     const before = drawn(pageOf(['W["one week"]', ...entry]));
     const again = drawn(pageOf(['N["one week"]', ...entry]), before.positions);
     assert.deepEqual(again.positions, before.positions.map((line) => (line.name === 'quanto aspetti.W' ? { ...line, name: 'quanto aspetti.N' } : line)));
-    assert.deepEqual(again.saying, ['new: quanto aspetti.N, in a provisional place at the bottom']);
+    assert.deepEqual(again.saying, ['new: quanto aspetti.N, in a provisional place at the top']);
   }
 });
 
