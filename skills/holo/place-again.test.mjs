@@ -5,8 +5,8 @@ import { Refusal } from './refusals.mjs';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { readZone, withZone } from './zone.mjs';
-import { COLUMN_GAP, SIDE_GAP, headerOf, labelRoom, legendFootprint, placeThings } from './layout.mjs';
-import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, measure } from './holo.mjs';
+import { COLUMN_GAP, SIDE_GAP, headerOf, labelRoom, placeThings } from './layout.mjs';
+import { ARROW_LABEL_SIZE, cardHeight, cardWidth, holo, legendSize, measure } from './holo.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { apart, holds } from './drawings-for-tests.mjs';
 import { kindNamed } from './thing-kinds.mjs';
@@ -284,7 +284,7 @@ test('a new legend entry joins the legend of its fence, which grows and pushes d
   const { places, news } = placeAgain(textOf('k["plum: the store"]:::legend', 'j["blue: the till"]:::legend', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B'), drawnBefore(old));
   const [{ x, y, items }] = places.legends;
   assert.deepEqual([[x, y, items.map(({ name }) => name)], news], [[before.legends[0].x, before.legends[0].y, ['k', 'j']], [{ name: 'j', where: 'in the legend' }]]);
-  const legendBottom = (legend) => legend.y + legendFootprint(legend.items).height;
+  const legendBottom = (legend) => legend.y + legendSize(legend.items).height;
   assert.equal(places.boxes.get('A').y - legendBottom(places.legends[0]), before.boxes.get('A').y - legendBottom(before.legends[0]));
 });
 

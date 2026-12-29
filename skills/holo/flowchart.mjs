@@ -18,7 +18,8 @@ import { carriedRigid, changesOf } from './changes.mjs';
 import { detoured } from './detours.mjs';
 import { roomForNames } from './fence-names.mjs';
 import { drawText } from './flowchart-page.mjs';
-import { ORIGIN, bounds, legendFootprint, placeThings } from './layout.mjs';
+import { legendSize } from './holo.mjs';
+import { ORIGIN, bounds, placeThings } from './layout.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { cornerOf, positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
@@ -144,7 +145,7 @@ const seenOf = (before, crossings, ungiven, roomless) => (before === undefined ?
  */
 function whereItStands(text, places, newPage) {
   const { boxes, legends } = places;
-  const legendBoxes = legends.map(({ x, y, items }) => ({ x, y, ...legendFootprint(items) }));
+  const legendBoxes = legends.map(({ x, y, items }) => ({ x, y, ...legendSize(items) }));
   const bendBoxes = text.arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y, width: 0, height: 0 })));
   const drawn = bounds([...boxes.values(), ...legendBoxes, ...bendBoxes]);
   const labels = drawText(text, places, newPage).arrowLabels();

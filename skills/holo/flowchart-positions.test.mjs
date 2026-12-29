@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { positionLines, positionsOf, readPositionLines } from './flowchart-positions.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { legendFootprint, placeThings } from './layout.mjs';
+import { legendSize } from './holo.mjs';
+import { placeThings } from './layout.mjs';
 import { lineProblem } from './positions.mjs';
 import { readZone, withZone } from './zone.mjs';
 
@@ -32,7 +33,7 @@ test('every thing of the text is written with its name, kind and box, height inc
     ['F', { kind: 'fence', ...box('F') }], ['A', { kind: 'card', ...box('A') }], ['S', { kind: 'slot', ...box('S') }],
     ['you', { kind: 'person', ...box('you') }],
   ]));
-  assert.deepEqual(read.legends, places.legends.map(({ x, y, items }) => ({ names: ['k'], x, y, width: legendFootprint(items).width })));
+  assert.deepEqual(read.legends, places.legends.map(({ x, y, items }) => ({ names: ['k'], x, y, width: legendSize(items).width })));
   assert.deepEqual(read, positionsOf(places, text.things));
 });
 

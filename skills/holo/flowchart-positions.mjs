@@ -11,7 +11,8 @@
 // has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new:
 // an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
-import { bounds, legendFootprint } from './layout.mjs';
+import { legendSize } from './holo.mjs';
+import { bounds } from './layout.mjs';
 import { isOverThing } from './refusals.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
@@ -29,7 +30,7 @@ export function positionsOf({ boxes, legends }, things, arrows = [], crossings =
       const { x, y, width, height } = boxes.get(name);
       return [name, { kind, x, y, width, height }];
     })),
-    legends: legends.map(({ x, y, items }) => ({ names: items.map(({ name }) => name), x, y, width: legendFootprint(items).width })),
+    legends: legends.map(({ x, y, items }) => ({ names: items.map(({ name }) => name), x, y, width: legendSize(items).width })),
     arrows: arrows.filter(({ bends = [] }) => bends.length > 0).map(({ from, to, label, bends }) => ({ from, to, label, bends })),
     crossings: crossings.filter(isOverThing).map(({ from, to, over }) => ({ from, to, over: { kind: 'thing', name: over.name } })),
   };

@@ -85,10 +85,15 @@ export function claudeParts(caption) {
 
 /** How tall a row of `page.legend` is: its sample, a small card, with its words beside it. */
 export const LEGEND_ROW_HEIGHT = 26;
+export const LEGEND_ROW_GAP = 12;
+export const LEGEND_SAMPLE_WIDTH = 60;
+/** How far from the left of a legend its words start: past the sample and the room after it. */
+export const LEGEND_LABEL_INSET = LEGEND_SAMPLE_WIDTH + 16;
+export const LEGEND_LABEL_SIZE = 16;
 
 /** The width and height `page.legend` takes for these items. */
 export function legendSize(items) {
-  const width = 76 + Math.max(...items.map(({ text: label }) => measure(label, 16).width));
-  const height = items.length * (LEGEND_ROW_HEIGHT + 12) - 12;
+  const width = LEGEND_LABEL_INSET + Math.max(...items.map(({ text: label }) => measure(label, LEGEND_LABEL_SIZE).width));
+  const height = items.length * (LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP) - LEGEND_ROW_GAP;
   return { width, height };
 }

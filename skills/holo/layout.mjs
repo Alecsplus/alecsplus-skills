@@ -126,8 +126,6 @@ function fenceBlock(fence, inside) {
   };
 }
 
-/** The width and height of the legend of these legend entries of a holo text, each shown as a card of its colour. */
-export const legendFootprint = (items) => legendSize(items);
 /**
  * The gap between a thing and what stands beside it, across a column going `direction` (a drawing made again,
  * place-again.mjs, asks it to the left or right on the page: across a column going down), wide enough for the labels of
@@ -137,7 +135,7 @@ export const sideGap = (arrows, direction = DOWN) => Math.max(SIDE_GAP, ...arrow
   .map(({ label }) => direction.frameSize(measure(label, ARROW_LABEL_SIZE)).breadth + 40));
 
 function legendBlock(items) {
-  const { width, height } = legendFootprint(items);
+  const { width, height } = legendSize(items);
   return { width, height, placeAt: (x, y, out) => out.legends.push({ x, y, items }) };
 }
 

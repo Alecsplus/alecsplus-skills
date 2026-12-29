@@ -5,8 +5,9 @@ import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 import {
-  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LEGEND_ROW_HEIGHT, LINE_HEIGHT,
-  RING_RADIUS, SLOT_SIZE, blockTitleRoom, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
+  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE,
+  LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE, blockTitleRoom, cardHeight, claudeCaptionEnd,
+  claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
 } from './sizes.mjs';
 import { CARD_COLOR } from './thing-kinds.mjs';
 
@@ -305,11 +306,11 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   function legend(x, y, items) {
     let cursor = y;
     for (const { color, text: label } of items) {
-      add('rectangle', x, cursor, 60, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-      unmarkedText(x + 76, cursor + (LEGEND_ROW_HEIGHT - measure(label, 16).height) / 2, label, { size: 16 });
-      cursor += LEGEND_ROW_HEIGHT + 12;
+      add('rectangle', x, cursor, LEGEND_SAMPLE_WIDTH, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
+      unmarkedText(x + LEGEND_LABEL_INSET, cursor + (LEGEND_ROW_HEIGHT - measure(label, LEGEND_LABEL_SIZE).height) / 2, label, { size: LEGEND_LABEL_SIZE });
+      cursor += LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP;
     }
-    return cursor - y - 12;
+    return cursor - y - LEGEND_ROW_GAP;
   }
 
   /**
