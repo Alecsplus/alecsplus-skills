@@ -273,7 +273,7 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
     const things = marksJudged(marks);
     const labels = arrowLabels();
     return list.map(({ from, to, bends = [], label, joins }, index) => {
-      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE)), { things, labels, passing }) : undefined;
+      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), lines[index]), { things, labels, passing }) : undefined;
       if (label) labels.push(labelBox);
       return { kind: 'arrow', from, to, bends, joins, line: lines[index], labelBox };
     });

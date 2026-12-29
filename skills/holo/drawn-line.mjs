@@ -50,8 +50,10 @@ export function longestStretchIndex(path) {
   return lengths.indexOf(Math.max(...lengths));
 }
 
-const bezier = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-const along = ([start, first, second, end], t) => [bezier(start[0], first[0], second[0], end[0], t), bezier(start[1], first[1], second[1], end[1], t)];
+// How much each of the four points of a Bézier curve weighs at each of the `STEPS` points of a stretch.
+const WEIGHTS = Array.from({ length: STEPS }, (_, index) => (index + 1) / STEPS)
+  .map((t) => [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3]);
+const weighed = ([ofStart, ofFirst, ofSecond, ofEnd], start, first, second, end) => ofStart * start + ofFirst * first + ofSecond * second + ofEnd * end;
 
 /**
  * The line the page draws for the arrow along `path` (`[start, ...bends, end]`), `[[x, y], ...]` from its start to its
@@ -61,20 +63,16 @@ const along = ([start, first, second, end], t) => [bezier(start[0], first[0], se
 export function drawnLine(path) {
   const points = handDrawnPoints(path);
   const doubled = [points[0], ...points, points.at(-1)];
-  const steps = Array.from({ length: STEPS }, (_, index) => (index + 1) / STEPS);
   return [points[0], ...points.slice(1).flatMap((end, index) => {
     const [before, start, , after] = doubled.slice(index, index + 4);
-    const controls = [start, [0, 1].map((axis) => start[axis] + (end[axis] - before[axis]) / 6),
-      [0, 1].map((axis) => end[axis] - (after[axis] - start[axis]) / 6), end];
-    return steps.map((t) => along(controls, t));
+    const first = [0, 1].map((axis) => start[axis] + (end[axis] - before[axis]) / 6);
+    const second = [0, 1].map((axis) => end[axis] - (after[axis] - start[axis]) / 6);
+    return WEIGHTS.map((weights) => [weighed(weights, start[0], first[0], second[0], end[0]), weighed(weights, start[1], first[1], second[1], end[1])]);
   })];
 }
 
-/** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
-export function drawnStretch(path, index) {
-  const line = drawnLine(path);
-  return path.length > 2 ? line.slice(index * STEPS, (index + 1) * STEPS + 1) : line;
-}
+/** Of `line`, the line the page draws along `path` (`drawnLine`), stretch `index`: with bends, the points of that stretch; with none, the whole arc. */
+export const drawnStretch = (path, index, line = drawnLine(path)) => (path.length > 2 ? line.slice(index * STEPS, (index + 1) * STEPS + 1) : line);
 
 /**
  * The places the label of the arrow along `path` can stand, one by one as they are asked for, each `{ x, y, width, height }` for a label of `width` ×
@@ -94,13 +92,14 @@ export function drawnStretch(path, index) {
  * Last come the same places laid flat, in the same order, for a slanting arrow whose label, square to it, climbs or
  * drops out of the room there is: beside the arrow at its height when it goes down the page more than across, above or
  * below it when it goes across.
+ * `drawn` is the line of the arrow (`drawnLine`), given by who has it already.
  */
-export function* labelBoxes(path, { width, height }) {
+export function* labelBoxes(path, { width, height }, drawn = drawnLine(path)) {
   const bends = path.length > 2;
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-  const line = drawnStretch(path, index);
+  const line = drawnStretch(path, index, drawn);
   const [x, y] = bends ? line[STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);

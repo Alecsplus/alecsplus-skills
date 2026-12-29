@@ -13,13 +13,18 @@ export const strokesOf = (path) => path.slice(1).map((point, index) => [path[ind
 // A box may have an `outline`, the points of the convex shape drawn in it, when that leaves its corners empty (`judgedByOutline`,
 // card-shapes.mjs): then what passes over it or overlaps it is judged on the outline.
 
-/** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
-export function crosses(box, [from, to]) {
+/** Whether the segment from `from` to `to` lies wholly on one side of `box`, left, right, above or below: most do, and need no more judging. */
+const isBeside = ({ x, y, width, height }, [from, to]) => (from[0] <= x && to[0] <= x) || (from[0] >= x + width && to[0] >= x + width)
+  || (from[1] <= y && to[1] <= y) || (from[1] >= y + height && to[1] >= y + height);
+
+function crossesBox(box, [from, to]) {
   const [enterX, leaveX] = spanAlong(box.x, box.width, from[0], to[0]);
   const [enterY, leaveY] = spanAlong(box.y, box.height, from[1], to[1]);
-  const crossesBox = Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
-  return crossesBox && (box.outline === undefined || convexMeet(box.outline, [from, to]));
+  return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
 }
+
+/** Whether the segment `stroke`, `[from, to]`, passes through the inside of `box`, not only along its border. */
+export const crosses = (box, stroke) => !isBeside(box, stroke) && crossesBox(box, stroke) && (box.outline === undefined || convexMeet(box.outline, stroke));
 
 const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
 
@@ -98,21 +103,30 @@ export const passingOver = (line) => {
   return (box) => !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke));
 };
 
+/** What judges the boxes of a label among the same `things`, `labels` and `passing`, however many are asked about: `{ covers, coversWritten }`, each `(box) => boolean`, as the two below say them. */
+function judgedAmong({ things, labels, passing }) {
+  const written = writtenAmong(things, labels.map((label) => ({ box: label })));
+  const fences = fencesAmong(things);
+  return {
+    covers: (box) => underLabel(box, written, fences).length > 0 || passing.some((passesOver) => passesOver(box)),
+    coversWritten: (box) => writtenUnder(box, written).length > 0,
+  };
+}
+
 /**
  * Whether the box of a label `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over, the name of a
  * fence of `things` (`nameBox`) or one of the boxes `labels`, stands across the border of a fence of `things`, or a line
  * drawn on the page passes over it, `passing`
  * being what each line passes over (`passingOver`).
  */
-export const covers = (box, { things, labels, passing }) => underLabel(box, writtenAmong(things, labels.map((label) => ({ box: label }))), fencesAmong(things)).length > 0
-  || passing.some((passesOver) => passesOver(box));
+export const covers = (box, around) => judgedAmong(around).covers(box);
 
 /**
  * Whether the box of a label `box` overlaps something written or drawn filled: one of `things` an arrow may not pass over,
  * the name of a fence of `things` (`nameBox`) or one of the boxes `labels`. A line over it, or the border of a fence across
  * it, is not: a label with a line over it is still read, and one over a word is not.
  */
-export const coversWritten = (box, { things, labels }) => writtenUnder(box, writtenAmong(things, labels.map((label) => ({ box: label })))).length > 0;
+export const coversWritten = (box, around) => judgedAmong(around).coversWritten(box);
 
 /**
  * Where a label stands, of the `places` it may stand in, in the order it prefers them (`labelBoxes`, drawn-line.mjs), asked no further than it needs: the
@@ -120,14 +134,15 @@ export const coversWritten = (box, { things, labels }) => writtenUnder(box, writ
  * since a label with a line over it is still read and one over a word, a thing or another label is not; else the first.
  */
 export function labelPlaceAmong(places, around) {
+  const judged = judgedAmong(around);
   const covered = [];
   let free;
   for (const place of places) {
-    free = covers(place, around) ? undefined : place;
+    free = judged.covers(place) ? undefined : place;
     if (free !== undefined) break;
     covered.push(place);
   }
-  return free ?? covered.find((place) => !coversWritten(place, around)) ?? covered[0];
+  return free ?? covered.find((place) => !judged.coversWritten(place)) ?? covered[0];
 }
 
 /**

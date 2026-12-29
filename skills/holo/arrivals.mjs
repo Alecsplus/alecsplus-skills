@@ -58,7 +58,8 @@ function placesApart(here, { box, side: { axis } }) {
  * arrow from `start` toward the `point` of a side of the box lands.
  */
 export function arrivalsApart(ends, arrows, landingOf) {
-  const arrivals = arrows.map(({ from, to, bends = [] }, index) => ({ from, to, bends, index, ends: ends[index] })).filter(({ bends }) => bends.length === 0)
+  const straight = arrows.map(({ from, to, bends = [] }, index) => ({ from, to, bends, index, ends: ends[index] })).filter(({ bends }) => bends.length === 0);
+  const arrivals = straight.filter((arrival) => straight.some((other) => other.to === arrival.to && other.from !== arrival.from))
     .map((arrival) => {
       const landing = landingOf(arrival.to, arrival.ends[1]);
       const side = sideOf(landing.box, arrival.ends);
