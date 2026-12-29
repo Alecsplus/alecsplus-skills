@@ -22,6 +22,7 @@
 
 import assert from 'node:assert/strict';
 import { fencesAround } from './fences.mjs';
+import { Refusal } from './refusal.mjs';
 import { contains, crossesBorder, crossingsAmong, overlaps, passingOver } from './strokes.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
@@ -355,8 +356,7 @@ export const moveSaid = ({ asGiven, ...move }) => {
 /** A `--bend` as the command line gives it, for a refusal to say what to fix: the arrow by the things it joins, and its label when it has one. */
 export const bendSaid = ({ from, to, label }) => `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;
 
-/** What holo refuses to save: its message lists every problem. Anything else thrown is a fault of holo itself. */
-export class Refusal extends Error {}
+export { Refusal };
 
 // Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
 // each problem `{ problem, fixedIn }` is listed under where it is fixed, in the order those places first come.

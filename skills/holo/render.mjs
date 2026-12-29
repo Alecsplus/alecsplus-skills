@@ -6,23 +6,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
-import { DASHED_GRAY } from './colors.mjs';
 import { processSurroundings } from './command.mjs';
 import { HAND_FONT_FAMILY, embeddedFonts, uncoveredSentence } from './fonts.mjs';
-import { LINE_HEIGHT, measure } from './sizes.mjs';
+import { signatureUnder } from './signature.mjs';
+import { escapeXml } from './xml.mjs';
 
 const MARGIN = 20;
 const ARROWHEAD_LENGTH = 15;
 const SCALE = 2;
-const SIGNATURE_SIZE = 12;
-const SIGNATURE_GAP = 8;
 const WINDOW_EXTRA_HEIGHT = 200; // headless Chrome paints a viewport shorter than --window-size; the PNG is cropped back after
 const BROWSER_NAMES = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
 const generator = rough.generator();
 
-function escapeXml(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 function absolutePoints(element) {
   return element.points.map(([deltaX, deltaY]) => [element.x + deltaX, element.y + deltaY]);
@@ -127,21 +122,6 @@ function boundsOf(elements) {
   return [0, 1, 2, 3].map((side) => (side < 2 ? Math.min : Math.max)(...bounds.map((box) => box[side])));
 }
 
-const signatureWords = (textName) => `holo · ${textName}`;
-
-/** The text element that signs a drawing with the text it is drawn from: under everything `elements` hold, ending at their right side. */
-function signatureUnder(elements, textName) {
-  const [, , right, bottom] = boundsOf(elements);
-  const words = signatureWords(textName);
-  const { width, height } = measure(words, SIGNATURE_SIZE);
-  return {
-    type: 'text', x: right - width, y: bottom + SIGNATURE_GAP, width, height,
-    text: words, fontSize: SIGNATURE_SIZE, lineHeight: LINE_HEIGHT, textAlign: 'right', strokeColor: DASHED_GRAY,
-  };
-}
-
-/** Whether the SVG `svg`, as `renderSvg` writes it, is signed with the text named `textName`: the signature is the last it draws. */
-export const isSigned = (svg, textName) => svg.includes(`>${escapeXml(signatureWords(textName))}</text></g></svg>`);
 
 /**
  * The drawing a page of holo gives (`drawingFor`, holo.mjs) as a self-contained SVG: { svg, width, height, background }.
@@ -151,7 +131,7 @@ export const isSigned = (svg, textName) => svg.includes(`>${escapeXml(signatureW
 export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const { elements, appState: { viewBackgroundColor: background }, holo: { textName } } = drawing;
   assert(elements.length > 0, 'render.mjs: the drawing has no element: there is nothing to size the SVG to');
-  const printed = textName === undefined ? elements : [...elements, signatureUnder(elements, textName)];
+  const printed = textName === undefined ? elements : [...elements, signatureUnder(boundsOf(elements), textName)];
   const groups = printed.map((element) => {
     const opacity = element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
     return `<g${opacity}>${shapeMarkup(element)}</g>`;

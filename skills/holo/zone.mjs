@@ -9,9 +9,9 @@
 // The text is the only source of a holo: the zone is the only part of it draw.mjs writes, so every other byte stays as
 // Claude wrote it.
 import { createHash } from 'node:crypto';
-import { drawnPartOf } from './holo-text.mjs';
+import { drawnPartOf } from './drawn-part.mjs';
 import { readJsonLines } from './positions.mjs';
-import { Refusal } from './refusals.mjs';
+import { Refusal } from './refusal.mjs';
 
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const CLOSING = '-->';

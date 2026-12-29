@@ -6,7 +6,7 @@
 // They live in the zone of holo at the bottom of the text (zone.mjs). A holo drawn before the zone carried the same lines
 // in the <metadata> of its SVG, between `<holo-places version="1">` and `</holo-places>`: they are read from there once,
 // and the zone takes them (`readSvgPositions`).
-import { Refusal } from './refusals.mjs';
+import { Refusal } from './refusal.mjs';
 
 const SVG_VERSION = '1';
 const SVG_PLACES = /<holo-places version="([^"]*)">\n([\s\S]*?)<\/holo-places>/;

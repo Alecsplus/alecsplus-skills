@@ -5,8 +5,8 @@
 // what was done outside holo, refuses the launch.
 
 import { assertSvgPositionsRead, readSvgPositions } from './positions.mjs';
-import { Refusal } from './refusals.mjs';
-import { isSigned } from './render.mjs';
+import { Refusal } from './refusal.mjs';
+import { isSigned } from './signature.mjs';
 import { assertZoneReads, isZoneOfSvg, isZoneOfText } from './zone.mjs';
 
 const drawn = ({ svgPath }) => [svgPath];

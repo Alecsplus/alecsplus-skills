@@ -7,8 +7,9 @@
 // The prose around them is for Claude and is not drawn. Every Mermaid comment (%%) is skipped. Every line a drawer does not
 // read is a problem with its line number in the file, so nothing is drawn by half.
 
-import { FIGURE_OPENING, describedSaid, readDescribedFigures, unusedProblems } from './described-figures.mjs';
+import { describedSaid, readDescribedFigures, unusedProblems } from './described-figures.mjs';
 import { drawerFor, drawnTypes } from './drawers.mjs';
+import { boxesOf, headOf, isClosed } from './drawn-part.mjs';
 import { at } from './problem-at.mjs';
 
 const FENCE = '---';
@@ -20,45 +21,6 @@ const COMMENT = /^%%/;
 
 /** What holo reads in every block, whatever its type, by the name of the construct, as the form of a line of it. */
 export const BLOCK_READS = { comment: COMMENT, 'frontmatter title': FRONTMATTER_KEYS.title, 'frontmatter subtitle': FRONTMATTER_KEYS.subtitle };
-
-/** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
-function headOf(lines, first) {
-  const above = first ? lines.slice(0, first.first) : lines;
-  const says = above.map((line) => /^Says:\s*(.*)$/.exec(line)?.[1]).find((sentence) => sentence !== undefined);
-  const sourcesAt = above.findIndex((line) => /^Sources:\s*$/.test(line));
-  const listed = sourcesAt < 0 ? [] : above.slice(sourcesAt + 1).map((line) => /^- (.*)$/.exec(line)?.[1]);
-  const end = listed.indexOf(undefined);
-  return { says, sources: sourcesAt < 0 ? undefined : listed.slice(0, end < 0 ? listed.length : end) };
-}
-
-// What holo reads between ``` and ```, by the line that opens it.
-const OPENINGS = { mermaid: /^```mermaid\s*$/, figure: FIGURE_OPENING };
-const CLOSING = /^```\s*$/;
-const ANY_FENCE = /^```/;
-
-/**
- * Where what holo reads of `lines` is, `{ mermaid, figure }`, in the order of the text: for each the line that opens it, its first and last line
- * inside, counted from 0, and whether it closes. A figure holds strokes alone, so one that does not close ends where the next ``` opens; a
- * mermaid block that does not close goes to the end of the text.
- */
-function boxesOf(lines) {
-  const boxes = { mermaid: [], figure: [] };
-  let open;
-  const end = (index, isClosed) => {
-    boxes[open.kind].push({ opening: open.opening, first: open.opening + 1, last: index - 1, isClosed });
-    open = undefined;
-  };
-  lines.forEach((line, index) => {
-    const isClosing = CLOSING.test(line);
-    if (open !== undefined && (isClosing || (open.kind === 'figure' && ANY_FENCE.test(line)))) end(index, isClosing);
-    const kind = Object.keys(OPENINGS).find((each) => OPENINGS[each].test(line));
-    if (open === undefined && kind !== undefined) open = { kind, opening: index };
-  });
-  if (open !== undefined) end(lines.length, false);
-  return boxes;
-}
-
-const isClosed = (box) => box.isClosed;
 
 /** What is wrong with where the `mermaid` blocks of a text are: each closes, and there is one at least. */
 const blockProblems = (mermaid) => (mermaid.length === 0 ? ['no ```mermaid block: the drawing is written in one']
@@ -183,20 +145,4 @@ export function readHoloText(markdown) {
   // Only with no other problem: a line already refused may be the one that uses the figure.
   const unused = problems.length > 0 ? [] : unusedProblems(figures, blocks.flatMap(({ diagram }) => diagram.things ?? []));
   return { says, sources, blocks, saying: describedSaid(figures), problems: [...problems, ...unused] };
-}
-
-/**
- * What of a holo text is drawn, as one string: its sentence, its sources, every mermaid block and every figure it describes
- * as written, so it changes with any character of them and with no word of the prose around them (the imprint `drawn`,
- * zone.mjs). A text that describes no figure has no word of figures in it, so the imprint of every holo drawn before there
- * were any is still its own. What does not read is said by `readHoloText`, not here.
- */
-export function drawnPartOf(markdown) {
-  const lines = markdown.split('\n');
-  const { mermaid, figure } = boxesOf(lines);
-  const blocks = mermaid.filter(isClosed);
-  const { says, sources } = headOf(lines, blocks[0]);
-  const written = (from, { last }) => lines.slice(from, last + 1).join('\n');
-  const figures = figure.map((box) => written(box.opening, box));
-  return JSON.stringify({ says, sources, blocks: blocks.map((block) => written(block.first, block)), ...(figures.length > 0 ? { figures } : {}) });
 }

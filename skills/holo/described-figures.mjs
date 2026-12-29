@@ -7,14 +7,13 @@
 // Its first line gives its name, and each other line that is not blank is a stroke, drawn in the order written (figure-strokes.mjs). A block
 // then uses it as a figure of holo written with a class, `a["the till"]:::till`, as many times as it likes. Whatever does not read is a problem
 // with its line in the file, so nothing is drawn by half.
+import { FIGURE_OPENING } from './drawn-part.mjs';
 import { STROKE_WORDS, readStroke, strokesBox } from './figure-strokes.mjs';
 import { isNameOfHoloFigure } from './figures.mjs';
 import { MARKS } from './flowchart-text.mjs';
 import { isTakenAsClassName } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
-/** The line that opens the box of a figure, with what it gives for a name. */
-export const FIGURE_OPENING = /^```figure(?:\s+(.*?))?\s*$/;
 
 const NAME = /^[A-Za-z0-9_]+$/;
 const SQUARE = 100;
