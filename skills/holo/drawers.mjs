@@ -6,11 +6,14 @@
 // order to draw its block on the page of the text, with the other blocks, and of `reads`: what the drawer reads, by the
 // name of each construct, as the form of a line that has it (an object of regular expressions). The proof of
 // mermaid-proved.test.mjs asks each of them an example in mermaid-examples.mjs, so a construct no example proves is red.
-//   read(written, named)
+//   read(written, named, described)
 //                    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
 //                    says and its problems, each `line N: …` (problem-at.mjs) with the words as written:
 //                    `{ ...diagram, problems }`. The block is drawn only when there is none. Each name of a thing is
 //                    given as `named(name)` calls it on the page: itself with one block, `<title>.<name>` with more.
+//                    `described` is the figures the text describes, a Map of their strokes by name (described-figures.mjs):
+//                    a thing drawn by one has those strokes, the same object, as its `figure` in the `things` of the
+//                    diagram, by which the text knows which of them its blocks use.
 //   names(diagram)   the names, as `read` gave them, that a --move or a --bend of draw.mjs can say in the block.
 //   readPositions(lines, named)
 //                    reads the lines of the positions it saved in the drawing before (one object each, read by the

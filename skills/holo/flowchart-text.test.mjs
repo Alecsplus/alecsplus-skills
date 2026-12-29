@@ -7,6 +7,11 @@ import { FIGURES } from './figures.mjs';
 
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
 
+// What a refusal says of a figure holo has not: those it has, each as it is written, and the box to describe it in.
+const FIGURES_HAD = 'database (@{ shape: cyl }), document database (:::documents), procedure (:::procedure), clock (:::clock), wait (:::wait), stop (:::stop), '
+  + 'cache (:::cache), phone (:::phone), document (@{ shape: doc }), files (@{ shape: docs }), cloud (@{ shape: cloud }), browser (@{ shape: browser })';
+const missingFigure = (name, boxName = name) => `holo has no figure "${name}": it has ${FIGURES_HAD}; describe it in a box \`\`\`figure ${boxName}, outside the mermaid blocks`;
+
 test('every kind of thing is read with its words, its corner word and its style in Mermaid form', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
     'subgraph store["the store keeps"]',
@@ -237,7 +242,15 @@ test('what a mark cannot be or have is a problem with its line', () => {
     `line ${lineOf(block, block[9])}: linkStyle 5, but the block has 2 arrows, counted from 0`,
     `line ${lineOf(block, block[0])}: "A" is given two kinds of mark: person and slot`,
     `line ${lineOf(block, block[3])}: "C" is a text: only a card has a corner word`,
-    `line ${lineOf(block, block[4])}: class "typo" has no classDef`,
+    `line ${lineOf(block, block[4])}: ${missingFigure('typo')}, or give it a classDef if it is a colour`,
+  ]);
+});
+
+test('a class with no classDef and no figure is refused on its line, whatever its name is, saying the figures holo has and how to describe one', () => {
+  const block = ['A["the till"]', 'B["x"]:::constructor', 'class A till'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[2])}: ${missingFigure('till')}, or give it a classDef if it is a colour`,
+    `line ${lineOf(block, block[1])}: ${missingFigure('constructor')}, or give it a classDef if it is a colour`,
   ]);
 });
 
@@ -352,14 +365,25 @@ test('@{ shape: person } and @{ shape: text } are the person and the note of :::
   ]);
 });
 
-test('every other form of Mermaid is refused with its line and the name of its shape, and what holo reads is said', () => {
+test('every other form of Mermaid is refused with its line and the name of its shape, and what holo reads is said, and how to describe the figure', () => {
   const forms = {
     circle: 'A((x))', stadium: 'A([x])', rounded: 'A(x)', hex: 'A{{x}}', 'fr-rect': 'A[[x]]', 'lean-r': 'A[/x/]', 'lean-l': 'A[\\x\\]',
     'trap-b': 'A[/x\\]', 'trap-t': 'A[\\x/]', odd: 'A>x]', 'dbl-circ': 'A(((x)))', rect: 'A@{ shape: rect, label: "x" }', 'lin-doc': 'A@{ shape: lin-doc, label: "x" }',
-    hourglass: 'A@{ shape: hourglass, label: "x" }',
   };
   for (const [shape, written] of Object.entries(forms)) {
-    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": it reads ${SHAPES_READ}`]);
+    const className = shape.replace('-', '_');
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": it reads ${SHAPES_READ}; `
+      + `${missingFigure(shape, className)}, and write A["x"]:::${className}`]);
+  }
+});
+
+test('a shape Mermaid draws without its words, of a figure holo has, is refused saying how that figure is written, by its short name and by its aliases', () => {
+  const shapes = { hourglass: 'wait', collate: 'wait', bolt: 'cache', 'com-link': 'cache', 'lightning-bolt': 'cache', 'fr-circ': 'stop', 'framed-circle': 'stop', stop: 'stop' };
+  for (const [shape, figure] of Object.entries(shapes)) {
+    const written = `A@{ shape: ${shape}, label: "a minute" }`;
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": `
+      + `Mermaid draws it without its words, and holo has it as the figure "${figure}": write A["a minute"]:::${figure}`]);
+    assert.deepEqual(problemsOf(`A["a minute"]:::${figure}`), []);
   }
 });
 

@@ -5,7 +5,8 @@
 //   name[("words")]                      a database, a figure with its name under it
 //   name@{ shape: <short name>, label: "words" }   the shape named: diam; the figure Mermaid gives that short name (figures.mjs); or
 //                                        person and text, which make the thing a person and a note, as `:::persona` and `:::text` do
-// A figure Mermaid has no shape for is a class of holo after the node, `name["words"]:::clock` (figures.mjs).
+// A figure Mermaid has no shape for is a class of holo after the node, `name["words"]:::clock` (figures.mjs), as is one the text describes
+// (described-figures.mjs).
 // Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
@@ -49,6 +50,20 @@ const EXTENDED = /^@\{\s*shape:\s*([\w-]+)\s*,\s*label:\s*"([^"]*)"\s*\}$/;
 /** What a line of a block with a node says it reads: the forms, in the words of the problem. */
 const READ_SAID = `[ ], { }, [( )] and @{ shape: ${Object.keys(NODE_SHAPES).join(', ')}, label: "…" }`;
 
+const FIGURES_SAID = Object.entries(FIGURES).map(([name, { className, node }]) => `${name} (${className === undefined ? `@{ shape: ${node.short} }` : `:::${className}`})`).join(', ');
+
+/** What a refusal says of a figure `name` holo has not: those it has, each with how it is written, and the box that describes it, as `boxName`. */
+export const missingFigureSaid = (name, boxName = name) => `holo has no figure "${name}": it has ${FIGURES_SAID}; describe it in a box \`\`\`figure ${boxName}, outside the mermaid blocks`;
+
+/** What a refusal says of the shape `shape` of Mermaid, written in `line` for the thing `name` with its `words`: how to write the figure holo has of it, or how to describe one. */
+function unreadShapeSaid(shape, name, words, line) {
+  const [figureName, figure] = Object.entries(FIGURES).find(([, { wordless = [] }]) => wordless.includes(shape)) ?? [];
+  const className = figure?.className ?? shape.replace(/-/g, '_');
+  const said = figure === undefined ? `it reads ${READ_SAID}; ${missingFigureSaid(shape, className)}, and`
+    : `Mermaid draws it without its words, and holo has it as the figure "${figureName}":`;
+  return `holo does not read the shape "${shape}" in "${line}": ${said} write ${name}["${words}"]:::${className}`;
+}
+
 /** What holo reads, by the name of each construct as its reader says it, as the form of a line that has it (the proof asks each an example). */
 export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap(([short, { brackets }]) => [
   ...(brackets ? [[`node ${short} ${brackets[0]} ${brackets[1]}`, new RegExp(`^${NAME}\\s*${escaped(brackets[0])}`)]] : []),
@@ -67,12 +82,13 @@ export function nodeOf({ name, tail, className }, line) {
   const [, shapeName, label] = EXTENDED.exec(tail) ?? [];
   const named = Object.entries(NODE_SHAPES).find(([short, { aliases }]) => short === shapeName || aliases.includes(shapeName));
   const refusedName = bracketed?.refused ?? (shapeName !== undefined && named === undefined ? shapeName : undefined);
+  const words = label ?? quoted ?? plain;
   const aliased = named !== undefined && named[0] !== shapeName;
   const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
-    : refusedName !== undefined ? `holo does not read the shape "${refusedName}" in "${line}": it reads ${READ_SAID}`
+    : refusedName !== undefined ? unreadShapeSaid(refusedName, name, words, line)
       : bracketed === undefined && named === undefined ? `holo does not read "${line}"`
         : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
           : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${line}": write "class ${name} ${className}" on its own line, outside every subgraph`
             : undefined;
-  return problem === undefined ? { words: label ?? quoted ?? plain, ...(bracketed?.makes ?? named[1].makes) } : { problem };
+  return problem === undefined ? { words, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }
