@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inDirectory, printedBy } from './command-for-tests.mjs';
-import { CARD_COLOR, blockTitleRoom } from './holo.mjs';
-import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { blockTitleRoom } from './holo.mjs';
+import { arrows, boxOf, cards, drawn, moving, placeOf, wordNamed, words } from './pages-for-tests.mjs';
 import { sequenceDrawer } from './sequence.mjs';
 import { overlaps } from './strokes.mjs';
+import { stradaPageText as textOf, titled } from './texts-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
 const ROAD = [
@@ -18,16 +19,7 @@ const TRIO = ['sequenceDiagram', 'participant A', 'participant B', 'participant 
 // The words between S and C ask more room than their cards: a --move can put C nearer than they ask.
 const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant C', 'actor U', 'A->>S: one', 'S->>C: two', 'C->>U: three', 'Note over S,C: a note', 'U-->>A: back'];
 
-// A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
-const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
-const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
-const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
-const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 const lifelines = ({ elements }) => elements.filter(({ type, strokeStyle }) => type === 'line' && strokeStyle === 'dashed');
-const arrows = ({ elements }) => elements.filter(({ type }) => type === 'arrow');
-const words = ({ elements }) => elements.filter(({ type }) => type === 'text');
-const wordNamed = (drawing, content) => words(drawing).find(({ text }) => text === content);
 const columns = (drawing) => [...new Set(lifelines(drawing).map(({ x }) => x))].sort((one, other) => one - other);
 const endsOf = ({ x, y, points }) => [[x, y], [x + points.at(-1)[0], y + points.at(-1)[1]]];
 
