@@ -168,6 +168,38 @@ test('a zone saved before its positions had an imprint is read as it is, takes t
   });
 });
 
+test('of a text with no zone and an SVG beside it, --check says what drawing again does: it moves away one it cannot take the positions from, and draws one that holo drew before the zone', () => {
+  inDrawn((directory) => {
+    const [text, svg] = ['store.holo.md', 'store.svg'].map((name) => read(directory, name));
+    const { text: withoutZone, zone } = readZone(text);
+    const beforeZone = (...lines) => `<svg><metadata><holo-places version="1">\n${lines.join('\n')}\n</holo-places></metadata></svg>`;
+    const positions = zone.lines.map(({ line }) => JSON.stringify(line));
+    const lost = 'it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or another program than draw\\.mjs drew it';
+    [
+      { written: withoutZone, beside: svg, reason: lost },
+      { written: text.replace('<!-- holo: written', '<!-- written'), beside: svg, reason: lost },
+      { written: withoutZone, beside: beforeZone(positions[0], positions[1].slice(1)), reason: 'line 2 of the positions: it is not JSON [^\\n]*' },
+    ].forEach(({ written, beside, reason }) => {
+      writeFileSync(join(directory, 'store.holo.md'), written);
+      writeFileSync(join(directory, 'store.svg'), beside);
+      const { output, status } = checked(directory);
+      assert.match(output, new RegExp(`^broken stamp: holo does not draw over store\\.svg: move it away and draw again, the same command without --check \\(${reason}\\)\\n$`));
+      assert.equal(status, 1);
+      const refused = drawIn(directory, 'store.holo.md', '--no-png');
+      assert.match(refused.output, new RegExp(`^holo did not draw over store\\.svg, [^\\n]*\\n- ${reason}\\nmove it away`));
+      assert.equal(refused.status, 1);
+      rmSync(join(directory, 'store.svg'));
+      printedBy(directory, 'store.holo.md', '--no-png');
+      assert.equal(checked(directory).status, 0);
+    });
+    writeFileSync(join(directory, 'store.holo.md'), withoutZone);
+    writeFileSync(join(directory, 'store.svg'), beforeZone(...positions));
+    assert.deepEqual(checked(directory), broken('there is no stamp of this text yet: draw it, the same command without --check'));
+    printedBy(directory, 'store.holo.md', '--no-png');
+    assert.equal(checked(directory).status, 0);
+  });
+});
+
 test('--check goes with the text alone', () => {
   inDrawn((directory) => {
     assert.equal(checked(directory).status, 0);

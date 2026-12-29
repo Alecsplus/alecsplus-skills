@@ -18,7 +18,8 @@ test('who changed has one name for each thing that can be beside a text', () => 
   const zone = zoneFor(stamped);
   const scenes = {
     neverDrawn: { text },
-    drawnBeforeZone: { text, svg: stamped },
+    drawnBeforeZone: { text, svg: otherSvg, svgPositions: { lines: [], problems: [] } },
+    unreadDrawing: { text, svg: stamped, svgPositions: { lines: [], problems: ['it carries no positions'] } },
     unreadZone: { text, zone: { ...zone, problems: ['line 1 of the positions: it is not JSON'] }, svg: otherSvg },
     drawingGone: { text, zone },
     textAndDrawingGone: { text: otherText, zone },
