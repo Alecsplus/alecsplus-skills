@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { TEXTS, writeDashboard } from './dashboard.mjs';
+import { writeDashboard } from './dashboard.mjs';
+import { TEXTS } from './dashboard-texts.mjs';
 import { DAY } from './report-for-tests.mjs';
 
 // Runs the page script on a fake DOM: the buttons, the project field, the theme and the info boxes answer like in a browser.

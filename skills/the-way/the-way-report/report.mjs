@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { emptyDay, readFacts, sumDays } from './count.mjs';
-import { TEXTS, writeDashboard } from './dashboard.mjs';
+import { writeDashboard } from './dashboard.mjs';
+import { TEXTS } from './dashboard-texts.mjs';
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const PRINCIPLE_DEFINITION = /^\*\*([A-Z][A-Z0-9_]*)\*\*/;
