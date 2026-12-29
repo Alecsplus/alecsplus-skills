@@ -70,7 +70,7 @@ const withoutBlock = (line) => {
  * `place` the line of where it stood, `lines` its drawer's, both with `block` taken away, and how the block names now
  * each name they say (`savedNamingOf`: its own as `<title>.<name>` on a page of more blocks and alone on a page of one, a
  * whole name of another block as it is); undefined for a block
- * the drawing before did not have. On a page of more blocks every line carries one (`assertEveryLineHasBlock`).
+ * the drawing before did not have. On a page of more blocks every line carries one but the legend of the page (`assertEveryLineHasBlock`).
  */
 function linesOfBlocks(page, lines) {
   return page.map(({ title }) => {
