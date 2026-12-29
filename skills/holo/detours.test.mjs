@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detoured } from './detours.mjs';
-import { bentOverThingOn, drawText } from './flowchart-page.mjs';
+import { crossingsOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
-import { isOverThing } from './refusals.mjs';
+
 import { textOf } from './texts-for-tests.mjs';
 
 // A column of three cards, A on B on C, 100 px wide, and the ring that goes back up it from C to A, over B.
@@ -82,26 +82,25 @@ test('an arrow that passes over the name of a fence, and over no thing, is turne
   assert.deepEqual(detoured(ring, boxes, overName)[0].bends, [[110, 70]]);
 });
 
-test('a detour whose line is known to pass over a thing is not drawn', () => {
-  const drawn = [];
-  const counted = (arrows) => { drawn.push(...arrows.map(({ bends }) => bends)); return judged()(arrows); };
-  const overOnTheRight = ({ bends }) => onTheRight(bends);
-  assert.deepEqual(detoured(ring, boxes, counted, [], overOnTheRight)[2].bends, [[-30, 125]]);
-  assert.deepEqual(drawn.filter(onTheRight), []);
+test('a detour whose line alone passes over something is not judged with the arrows beside it', () => {
+  const beside = { from: 'C', to: 'A', bends: [[400, 125]] };
+  const together = [];
+  const counted = (arrows) => { if (arrows.length > 1) together.push(...arrows.map(({ bends }) => bends)); return judged((bends) => onTheRight(bends) && bends[0][0] < 400)(arrows); };
+  assert.deepEqual(detoured([...ring, beside], boxes, counted, [beside])[2].bends, [[-30, 125]]);
+  assert.deepEqual(together.filter((bends) => onTheRight(bends) && bends !== beside.bends), []);
 });
 
-test('what the shortcut of the detours knows of a bent arrow is what the page says once it has drawn it', () => {
+test('what an arrow passes over among things already drawn is what the page says once it has drawn it', () => {
   const read = readHoloText(textOf('A["MySQL row"]', 'B["two Mongo documents"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { diagram: { things } } = read.blocks[0];
   const places = placeThings(read.blocks[0].diagram);
-  const overThingOn = bentOverThingOn(things, places, newPageOf(read));
+  const crossingsWith = crossingsOn(things, places, newPageOf(read));
   const b = places.boxes.get('B');
   // Bends about the side of the card between the two, where the curve drawn and the straight lines between the points part.
   for (let beside = -30; beside <= 30; beside += 3) {
     for (let above = -60; above <= 60; above += 12) {
       const arrow = { from: 'A', to: 'C', bends: [[b.x + b.width + beside, b.y + above]] };
-      const isSaid = drawText({ things, arrows: [arrow] }, places, newPageOf(read)).crossings().some(isOverThing);
-      assert.equal(overThingOn(arrow), isSaid, JSON.stringify(arrow.bends));
+      assert.deepEqual(crossingsWith([arrow]), drawText({ things, arrows: [arrow] }, places, newPageOf(read)).crossings(), JSON.stringify(arrow.bends));
     }
   }
 });

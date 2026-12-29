@@ -19,16 +19,6 @@ function drawThing(page, thing, box, placed) {
   kind.draw(page, thing, kind.isFigure ? figureAt(thing, box) : box, { name: thing.name, fence: thing.parent, placed });
 }
 
-/**
- * Whether the line the page of `drawText` draws for a bent arrow passes over a thing it does not join, `(arrow) => boolean`,
- * the things standing in `places`. The things are drawn once, for however many arrows are asked about: the line of a bent
- * arrow is the same whatever other arrows its page has (arrow-ends.mjs).
- */
-export function bentOverThingOn(things, places, newPage) {
-  const page = drawText({ things, arrows: [] }, places, newPage);
-  const pathsOf = arrowPathsAmong(things, places.boxes);
-  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, pathsOf([arrow])[0]);
-}
 
 /** The arrows of a text as the page draws them (`arrows`, holo.mjs), each along its path of `paths`; `bentIn` as `drawText` takes it. */
 const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arrow, index) => {

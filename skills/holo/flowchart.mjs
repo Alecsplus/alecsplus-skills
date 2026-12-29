@@ -18,7 +18,7 @@ import { blockCorner } from './block-corner.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
 import { detoured } from './detours.mjs';
 import { roomForNames } from './fence-names.mjs';
-import { bentOverThingOn, crossingsOn, drawText } from './flowchart-page.mjs';
+import { crossingsOn, drawText } from './flowchart-page.mjs';
 import { legendSize } from './holo.mjs';
 import { placeThings } from './layout.mjs';
 import { ORIGIN, bounds } from './thing-room.mjs';
@@ -60,12 +60,6 @@ const firstPlaces = (text, places, anew) => ({
   moved: [],
 });
 
-/**
- * The arrows of `text` of a first drawing, each one that passes over a thing it does not join turned around it (detours.mjs) where
- * the things stand in `places`, but for those any `--bend` bent (`bentNow`), which the command places.
- */
-const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, crossingsOn(text.things, places, newPage), bentNow,
-  bentOverThingOn(text.things, places, newPage));
 
 /** The first drawing of `text` from `corner`, made wider where something on it is covered: `{ places, arrows }`, as `widened` (widening.mjs) gives them. */
 const widenedFirst = (text, corner, newPage) => widened(text.things, (room) => {
@@ -74,7 +68,7 @@ const widenedFirst = (text, corner, newPage) => widened(text.things, (room) => {
   return {
     places,
     straight: () => crossingsWith(text.arrows).length,
-    drawn: () => { const arrows = detouredIn(text, places, [], newPage); return { arrows, crossings: crossingsWith(arrows) }; },
+    drawn: () => { const arrows = detoured(text.arrows, places.boxes, crossingsWith); return { arrows, crossings: crossingsWith(arrows) }; },
   };
 });
 
@@ -103,7 +97,8 @@ function placesFor(text, before, moves, bentNow, newPage, { corner = ALONE, anew
   const byRules = { stood, steps: { before: steps, after: room.steps } };
   const expected = cornerGiven === undefined ? byRules : carriedRigid(byRules, before, keptArrows, cornerGiven);
   assert(wide === undefined || places === wide.places, 'the layout leaves a fence no room for its name');
-  const arrows = before === undefined ? wide?.arrows ?? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
+  // The command places the arrows it bent, so no detour turns them.
+  const arrows = before === undefined ? wide?.arrows ?? detoured(carried, places.boxes, crossingsOn(text.things, places, newPage), bentNow) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
   const names = [...standsAt(places).keys()];
