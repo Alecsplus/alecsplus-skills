@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { arrowEnds } from './arrow-ends.mjs';
 import { curveThrough } from './curve.mjs';
 import { readStrokes, strokesBox } from './figure-strokes.mjs';
@@ -182,4 +183,19 @@ test('nothing stands over the name of a figure and no arrow passes over it: the 
   });
   assertRefused(crossed(20), /arrow from "A" to "B" passes over figure "D"/);
   assertNotRefused(crossed(120));
+});
+
+// Whoever writes a holo knows the figures it has from these two lists alone.
+test('every figure is written, as whoever writes a holo writes it, in the table of SKILL.md and in references/mermaid.md', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const lists = {
+    'the table of SKILL.md': read('./SKILL.md').split('\n').filter((line) => line.startsWith('|')).join('\n'),
+    'references/mermaid.md': read('./references/mermaid.md'),
+  };
+  for (const [list, listed] of Object.entries(lists)) {
+    const missing = Object.entries(FIGURES)
+      .filter(([, { className, node }]) => !new RegExp(`${className === undefined ? `(shape: |\`)${node.short}` : `:::${className}`}(?![\\w-])`).test(listed))
+      .map(([name]) => name);
+    assert.deepEqual(missing, [], `figures not written in ${list}`);
+  }
 });

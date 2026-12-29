@@ -1,6 +1,7 @@
-// The figures holo has, a row for each: all of a figure is in its row, so a new one is a new row, and nothing else. A figure stands for a
-// thing whoever looks knows by sight, with its name written under it. The name of a row is what holo calls the figure. A row says how it is
-// written, by one of the first two, and how it is drawn:
+// The figures holo has, a row for each: all holo does with a figure is in its row. A new one is a new row, and is written as well in the two
+// lists whoever writes a holo reads, the table of SKILL.md and references/mermaid.md (figures.test.mjs). A figure stands for a thing whoever
+// looks knows by sight, with its name written under it. The name of a row is what holo calls the figure. A row says how it is written, by
+// one of the first two, and how it is drawn:
 //   node       the shape Mermaid has with that meaning and writes the words of: its `short` name there, its `aliases`, and its `brackets`
 //              when it has them (flowchart-nodes.mjs)
 //   className  when Mermaid has none, a class of holo, `:::className` (flowchart-nodes.mjs)
