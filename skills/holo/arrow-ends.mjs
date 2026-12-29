@@ -1,10 +1,10 @@
 // Where the arrows of a holo text start and end, once its things are placed: from the border of one thing to the border
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
 // points of its `bends` when the arrow has them, which Claude gives in the command (`--bend`).
-import { arrivalsApart } from './arrivals.mjs';
 import { drawnLine } from './drawn-line.mjs';
+import { arrivalsApart, endsApart } from './ends-apart.mjs';
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
-import { contains, passingOver } from './strokes.mjs';
+import { contains, distance, passingOver } from './strokes.mjs';
 import { FILLED_KINDS } from './thing-kinds.mjs';
 import { bounds, centre, nameBoxAt, partsAt } from './thing-room.mjs';
 
@@ -12,7 +12,7 @@ const PARALLEL_SPACING = 14; // between two arrows that join the same two things
 const NOT_SHIFTED = [0, 0];
 
 const inside = ({ x, y, width, height }, [px, py]) => px >= x && px <= x + width && py >= y && py <= y + height;
-const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
+
 const bendsOf = ({ bends = [] }) => bends;
 const inWholePixels = (points) => points.map((point) => point.map(Math.round));
 /** The two things an arrow joins, in either direction: arrows with the same one run side by side (`arrowEnds`). */
@@ -65,7 +65,7 @@ function endOn(parts, shift, target) {
     : parts.map((part) => borderToward(part, middleOf(part), target)).sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
-/** What an arrow that ends at the point `end` lands on, of the `parts` of a thing, as `arrivalsApart` (arrivals.mjs) asks it: the lines the parts are drawn by, or the part it touches. */
+/** What an arrow that ends at the point `end` stands on, of the `parts` of a thing, as `endsApart` (ends-apart.mjs) asks it: the lines the parts are drawn by, or the part it touches. */
 function landingAt(parts, end) {
   const lines = parts.flatMap((part) => part.lines ?? []);
   const away = ({ x, y, width, height }) => Math.hypot(Math.max(x - end[0], 0, end[0] - x - width), Math.max(y - end[1], 0, end[1] - y - height));
@@ -87,6 +87,9 @@ function groundAmong(things, boxes) {
   const fenceNames = drawn.filter(({ kind }) => kind === 'fence').map((fence) => nameBoxAt(fence, boxes.get(fence.name)));
   return { partsByName, barringBut: (names) => [...filled.filter(({ name }) => !names.includes(name)).flatMap(({ name }) => partsByName.get(name)), ...fenceNames] };
 }
+
+/** What an arrow that ends at a point of a thing stands on, `(name, end) => landing`, among the parts of `groundAmong`. */
+const landingAmong = ({ partsByName }) => (name, end) => landingAt(partsByName.get(name), end);
 
 /** The ends of an arrow with bends: it leaves toward its first and arrives from its last. */
 const bentEnds = ({ from, to, bends }, partsByName) => inWholePixels(
@@ -133,7 +136,7 @@ function straightEnds(together, names, { partsByName, barringBut }) {
  * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things of a flowchart block (as
  * `readFlowchart` gives them) placed in `boxes` (by name). Arrows that join the same two things, in either
  * direction, run side by side instead of one on the other, a label apart if they carry one; those that come side by side from different
- * things to one land apart on it (arrivals.mjs). An arrow with `bends`
+ * things to one land apart on it (`arrivalsApart`, ends-apart.mjs). An arrow with `bends`
  * (`[[x, y], ...]`, in the order it passes them) leaves toward its first bend and arrives from its last, and takes no
  * place among those side by side. `ground`, `groundAmong` of those things, is given by who asks more than once.
  */
@@ -143,7 +146,7 @@ export function arrowEnds(arrows, things, boxes, ground = groundAmong(things, bo
     const together = arrows.filter((other, otherIndex) => pairs[otherIndex] === pairs[index] && bendsOf(other).length === 0);
     return bendsOf(arrow).length > 0 ? bentEnds(arrow, ground.partsByName) : straightEnds(together, [arrow.from, arrow.to].sort(), ground)[together.indexOf(arrow)];
   });
-  return arrivalsApart(ends, arrows, (name, end) => landingAt(ground.partsByName.get(name), end));
+  return arrivalsApart(ends, arrows, landingAmong(ground));
 }
 
 /** What gives the points each arrow passes among `things` placed in `boxes`, `(arrows) => paths`: `[start, ...bends, end]` in whole pixels for each, in the same order. */
@@ -154,3 +157,9 @@ export function arrowPathsAmong(things, boxes) {
 
 /** The points each of `arrows` passes, as `arrowPathsAmong` gives them, for who asks once. */
 export const arrowPaths = (arrows, things, boxes) => arrowPathsAmong(things, boxes)(arrows);
+
+/** The `paths` of `arrows`, as `arrowPaths` gives them, those that leave too, and those with bends, ending apart from the ones beside them (`endsApart`, ends-apart.mjs). */
+export function pathsApart(paths, arrows, things, boxes) {
+  const ends = endsApart(paths.map((path) => [path[0], path.at(-1)]), arrows, landingAmong(groundAmong(things, boxes)));
+  return paths.map((path, index) => [ends[index][0], ...path.slice(1, -1), ends[index][1]]);
+}

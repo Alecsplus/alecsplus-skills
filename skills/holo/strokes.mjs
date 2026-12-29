@@ -7,6 +7,9 @@ import { FILLED_KINDS } from './thing-kinds.mjs';
 // (refusals.mjs) and the place of a label (holo.mjs, drawn-line.mjs). The label of an arrow is one of the things the page
 // keeps clear, and it keeps clear of them too, of the name of a fence, of the border of a fence and of every line.
 
+/** How far two points, `[x, y]`, are from each other. */
+export const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
+
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
 
@@ -153,7 +156,7 @@ function distanceFrom(line, { x, y, width, height }) {
     const way = [to[0] - from[0], to[1] - from[1]];
     const share = dot([corner[0] - from[0], corner[1] - from[1]], way) / (dot(way, way) || 1);
     const along = Math.min(1, Math.max(0, share));
-    return Math.hypot(from[0] + along * way[0] - corner[0], from[1] + along * way[1] - corner[1]);
+    return distance([from[0] + along * way[0], from[1] + along * way[1]], corner);
   };
   return Math.min(...line.map(toBox), ...strokesOf(line).flatMap((stroke) => corners.map((corner) => toStroke(stroke, corner))));
 }

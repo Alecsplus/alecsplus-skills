@@ -18,18 +18,19 @@
 import { pairOf } from './arrow-ends.mjs';
 import { bounds, centre } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
+import { distance } from './strokes.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there
 const JUDGED_ON_WHOLE = 6;      // detours of an arrow the whole page judges, at most
 
 
-const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + Math.hypot(point[0] - points[index][0], point[1] - points[index][1]), 0);
+const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + distance(points[index], point), 0);
 
 /**
  * The bends of each detour of an arrow from the box `from` to the box `to` around the box `around`: first those of one bend,
  * beside the middle of each side, then those of two, along each side from its end nearer to `from` to the other; each kind the shortest first.
  */
-function detoursAround(from, to, around) {
+export function detoursAround(from, to, around) {
   const [x, y] = centre(around);
   const [start, end] = [centre(from), centre(to)];
   const withOneBend = DISTANCES.flatMap((distance) => [
@@ -48,6 +49,15 @@ function detoursAround(from, to, around) {
 // What the line of `arrow` passes over, of crossings as `crossingsOf` (refusals.mjs) gives them.
 const lineOf = (arrow) => (crossing) => crossing.label === undefined && crossing.from === arrow.from && crossing.to === arrow.to;
 
+/** `arrows`, the one at `index` bent by `bends`. */
+export const bentAt = (arrows, index, bends) => arrows.map((arrow, at) => (at === index ? { ...arrow, bends } : arrow));
+
+/** What judges whether arrows pass over nothing that `arrows` do not, `(others) => boolean`, `crossingsWith` as `detoured` takes it. */
+export function cleanOn(crossingsWith, arrows) {
+  const before = crossingsWith(arrows);
+  return (others) => crossingsWith(others).every((crossing) => before.some(sameCrossing(crossing)));
+}
+
 /** The page of the arrows whose lines move with that of `arrow`, and of those `alsoOn` picks: `(arrows) => arrows`. */
 function pageAround(arrow, alsoOn = () => false) {
   const pair = pairOf(arrow);
@@ -62,7 +72,7 @@ function pageAround(arrow, alsoOn = () => false) {
 function turnedAround(arrows, boxes, crossingsWith, { turning, nearOf, under = () => [], wholeOf }) {
   const turned = (current, index) => {
     const arrow = current[index];
-    const trial = (bends) => current.map((one, at) => (at === index ? { ...one, bends } : one));
+    const trial = (bends) => bentAt(current, index, bends);
     const cleanOn = (page, before = crossingsWith(page(current))) => (bends) => crossingsWith(page(trial(bends)))
       .every((after) => !lineOf(arrow)(after) && before.some(sameCrossing(after)));
     const near = nearOf(arrow);

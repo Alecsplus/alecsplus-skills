@@ -2,7 +2,7 @@
 // judgment of what it passes over (strokes.mjs), so that what is said crossed is what is seen crossed (MEASURED in THE-WAY.md).
 
 import { CURVE_STEPS, curveThrough } from './curve.mjs';
-import { distanceToClear, passingOver } from './strokes.mjs';
+import { distance, distanceToClear, passingOver } from './strokes.mjs';
 
 // An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 36 px at
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
@@ -19,7 +19,6 @@ export const LABEL_REACH = LABEL_BESIDE + BOW_AT_MOST;
 // first; never in the fifth of the stretch near an end, where it would look the card's.
 const LABEL_SLIDES = [0.3, 0.7, 0.2, 0.8];
 
-const lengthOf = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
 
 /** The unit step to the left of the way from `from` to `to`, the side an arrow with no bends bows to; (0, 0) for no way. */
 const leftOf = ([ax, ay], [bx, by]) => {
@@ -43,7 +42,7 @@ export function handDrawnPoints(path) {
 
 /** The index of the longest stretch of `path`, `[start, ...bends, end]`; the first of those equally long. */
 export function longestStretchIndex(path) {
-  const lengths = path.slice(1).map((point, index) => lengthOf([path[index], point]));
+  const lengths = path.slice(1).map((point, index) => distance(path[index], point));
   return lengths.indexOf(Math.max(...lengths));
 }
 

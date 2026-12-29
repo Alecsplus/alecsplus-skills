@@ -2,8 +2,9 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths, arrowPathsAmong } from './arrow-ends.mjs';
-
+import { arrowPaths, arrowPathsAmong, pathsApart } from './arrow-ends.mjs';
+import { drawnLine } from './drawn-line.mjs';
+import { sameCrossing } from './refusals.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -27,9 +28,27 @@ const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arro
   return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrow, arrows) } };
 });
 
+/** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
+export const linesOn = (things, { boxes }) => (arrows) => pathsApart(arrowPaths(arrows, things, boxes), arrows, things, boxes).map((path) => drawnLine(path));
+
 /**
- * What arrows pass over among `things` that stand in `places`, `(arrows) => crossings`, as the page `drawText` draws with them says it.
- * The things are drawn once, for however many arrows are asked about.
+ * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `arrowPaths` gives it, its ends apart from those beside them
+ * (`pathsApart`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
+ */
+function pathsOnPage(page, arrows, things, boxes) {
+  const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));
+  const aimed = arrowPaths(arrows, things, boxes);
+  const moved = pathsApart(aimed, arrows, things, boxes).map((path, index) => ({ path, index })).filter(({ path, index }) => String(path) !== String(aimed[index]));
+  return moved.reduce(({ paths, crossings }, { path, index }) => {
+    const parted = paths.map((other, at) => (at === index ? path : other));
+    const after = crossingsAlong(parted);
+    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: parted, crossings: after } : { paths, crossings };
+  }, { paths: aimed, crossings: moved.length > 0 ? crossingsAlong(aimed) : [] }).paths;
+}
+
+/**
+ * What arrows pass over among `things` that stand in `places`, `(arrows) => crossings`, as the page `drawText` draws with them says it, before it
+ * parts their ends, which brings nothing new (`pathsOnPage`). The things are drawn once, for however many arrows are asked about.
  */
 export function crossingsOn(things, places, newPage) {
   const page = drawText({ things, arrows: [] }, places, newPage);
@@ -53,6 +72,6 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
     const [{ name: entry }] = items;
     page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
   }
-  page.arrows(drawnAlong(arrows, arrowPaths(arrows, things, boxes), bentIn));
+  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, boxes), bentIn));
   return page;
 }
