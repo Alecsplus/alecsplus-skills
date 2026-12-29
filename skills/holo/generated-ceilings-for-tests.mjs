@@ -60,15 +60,21 @@ export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
 // 38, 127 and 44. The names of fences written at 20 px, not 16, bring them to 34, 129 and 50.
 export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
 
-// For 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a cylinder, a document, a
-// cloud) as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
+// For 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a document, a cloud) or a database
+// as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
 // texts with plain cards only, since a shape is taller than a card (before the detours of two bends). The drawings the piece before made have 128 and 99 with the measure
 // of the caption: the arrows went from 128 to 91 by the detours, the names from 99 to 104 for the reason of the plain ones. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them
 // to 46, 132 and 78, against the 50, 132 and 81 of the plain ones. The names of fences written at 20 px, not 16, bring them to 48, 138 and 94,
 // against the 49, 135 and 94 of the plain ones. The diamond half as tall as wide, judged on its slanting sides, brings them to 47, 139 and 96:
 // one with a line of words is narrower than before and taller, so the column is longer and its arrows are turned around more.
+// The database drawn as a figure with its name under it, no more as a card with its words inside, brings them to 44, 136 and 95: it is
+// narrower than its card was, so arrows and labels pass beside it more often. In the second half the names of fences go from 48 to 51 (in the
+// first from 48 to 44): a database takes 58 px more down the page, a drawing 12 on average, and longer arrows pass over more of it.
+// An arrow from the side of a database lands on its strokes or on the words of its name, no more on the empty page beside them: that brings
+// them to 43, 136 and 96, as many names as before the database was a figure. The one name more is in seed 43 alone, where the arrow from n6 to
+// n13 no more passes over a thing: it is turned around it, as detours.mjs does, and covers the name of a fence.
 export const WITH_SHAPES = {
-  title: 'the drawing of a valid text with cards of every shape passes every measure at the first go, as the plain ones do, and crosses about as much',
+  title: 'the drawing of a valid text with cards of every shape and databases passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [28, 68, 48], 2: [19, 71, 48] },
+  atMost: { 1: [24, 66, 45], 2: [19, 70, 51] },
 };

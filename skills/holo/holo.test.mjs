@@ -153,14 +153,6 @@ test('a card with a shape is drawn as one closed line filled with its colour, in
   }
 });
 
-test('the cylinder has the front of its rim drawn inside it; the other shapes have no line inside', () => {
-  const lines = (shape) => {
-    const page = holo({ says, sources });
-    page.card(0, 0, cardWidth('db', { shape }), 'db', { shape, thing: named('A') });
-    return page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'line').length;
-  };
-  assert.deepEqual(SHAPES.map(lines), [1, 2, 1, 1]);
-});
 
 test('a plain card is still the rounded rectangle it was', () => {
   const page = holo({ says, sources });

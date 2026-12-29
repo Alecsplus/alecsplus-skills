@@ -52,7 +52,7 @@ test('an arrow with bends does not take a place beside the straight arrows betwe
 });
 
 test('an arrow to a card with a shape ends on the outline of the shape, from whichever side it comes, and not on the box around it', () => {
-  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+  for (const shape of ['diamond', 'document', 'cloud']) {
     const box = { x: 100, y: 100, width: 200, height: 100 };
     const things = [{ ...card('S'), shape }, card('A')];
     const outline = CARD_SHAPES[shape].outline(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);

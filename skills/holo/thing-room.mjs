@@ -14,6 +14,10 @@ export const FENCE_MARGIN = 24;    // between the border of a fence and what it 
 export const BELOW_LABEL = 14;     // between the label of a fence and what it holds
 
 const shifted = (box, dx, dy) => ({ ...box, x: box.x + dx, y: box.y + dy });
+/** A part of a thing (`partsAt`) moved with the lines it is drawn by, when it has them. */
+const partShifted = ({ lines, ...box }, dx, dy) => ({
+  ...shifted(box, dx, dy), ...(lines === undefined ? {} : { lines: lines.map((line) => line.map(([x, y]) => [x + dx, y + dy])) }),
+});
 
 const PAGE_AXES = [['x', 'width'], ['y', 'height']];
 /** The smallest box around these boxes, on two axes, each `[where a box starts, how far it reaches]`; a box of nothing at 0 for none. */
@@ -28,22 +32,27 @@ export const bounds = (boxes) => boundsOn(PAGE_AXES, boxes);
 
 /**
  * The room a thing that is not a fence takes: its width and height, the parts an arrow lands on (relative to its
- * top left corner), and `at`, where the page's call puts it (for a person and Claude, the figure, not the corner).
+ * top left corner), and `at`, where the page's call puts it (for a person, Claude and a figure, the figure, not the corner).
  * A card is at least `leastWidth` wide; the other kinds take no width.
  */
 export function footprint(thing, leastWidth = 0) {
   const parts = kindNamed(thing.kind).parts(thing, leastWidth);
   const { x, y, width, height } = bounds(parts);
-  return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
-}
-
-/** The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. */
-export function partsAt(thing, box) {
-  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
+  return { width, height, parts: parts.map((part) => partShifted(part, -x, -y)), at: [-x, -y] };
 }
 
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
 export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
+
+/**
+ * The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person, Claude or a figure, else the box. A part
+ * drawn by lines an arrow lands on, and not on its border, has them as `lines`, each a list of points of the page.
+ */
+export function partsAt(thing, box) {
+  const outline = outlineAt(thing, box);
+  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => partShifted(part, box.x, box.y))
+    : [outline === undefined ? box : { ...box, lines: [outline] }];
+}
 
 /** Whether the height of a thing follows the width it is given: a card whose shape keeps a proportion. */
 export const heightFollowsWidth = (thing) => CARD_SHAPES[thing.shape ?? 'plain'].heightFor !== undefined;

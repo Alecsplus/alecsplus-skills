@@ -11,7 +11,7 @@
 //                   others take no width; null: its size is that of what it holds (layout.mjs)
 //   isBesideColumn  whether a first drawing stands it beside the column of the arrows, never in it, on the side where columns start, and
 //                   what goes to it on that side too; else it can be a step of the column (layout.mjs)
-//   isFigure        whether it is a figure beside its caption: the page draws it from a point of the figure, which `draw` finds in the
+//   isFigure        whether it is a figure with its caption, beside it or under it: the page draws it from a point of the figure, which `draw` finds in the
 //                   `x` and `y` of `box`, and an arrow lands on each of its parts; else on the box it stands in
 //   isFilled        whether what is drawn or written there takes up its box, so nothing stands over it, the border of no fence crosses it,
 //                   no arrow passes over it, and an arrow lands on it anywhere; else it is a border around empty page, which an arrow lands
@@ -19,17 +19,21 @@
 //   isSizedByWords  whether a drawing made again gives it the size its words take now; else it keeps the size it had, or, a fence, the one
 //                   what it holds and its name ask for (fence-names.mjs)
 //   givenSize       the sides a --move can give it, in the order it takes them
+//   takesPlaceOf    the other kinds whose saved place it takes when the drawing before had it as one of them: a thing that becomes a figure, or
+//                   stops being one, is the same thing (place-again.mjs); between any other two kinds it is a new thing
 // An entry is a question every kind has an answer to, even when one kind alone answers yes. What makes sense for one kind only is no entry:
 // it stands where it is used, by the name of the kind.
 //   fence           it holds other things: laid out, drawn and widened around them and its name
 //   card            its shapes (card-shapes.mjs) and its corner word
+//   figure          its strokes, `figure` in the thing (figures.mjs): every thing with a figure of its own is of this one kind, so a new
+//                   figure is no new kind
 //   segment         refused when it has no width or no height (`segmentsNotSeen`, refusals.mjs)
 //   text            also words that are no thing: a message of a sequence, the title of a timeline, the words of a chart (refusals.mjs)
 //   start           its mark, a dot, is also the point of a moment, which is no thing (refusals.mjs)
 // What is written to make a card, a segment, a person, a start is the grammar of the text (flowchart-nodes.mjs, flowchart-text.mjs,
 // state-text.mjs). A legend entry, `legend` where the text is read, is no kind: it stands in its legend, not in a place of its own.
 import assert from 'node:assert/strict';
-import { BULLSEYE_SIZE, DOT_SIZE, cardHeight, cardWidth, claudeParts, measure, personParts, slotSize } from './sizes.mjs';
+import { BULLSEYE_SIZE, DOT_SIZE, cardHeight, cardWidth, claudeParts, figureParts, measure, personParts, slotSize } from './sizes.mjs';
 
 // A segment has no words to take its size from: a first drawing makes it thin, for the command to give it its size.
 const SEGMENT_SIZE = { width: 60, height: 14 };
@@ -70,6 +74,7 @@ export const THING_KINDS = complete({
     isFilled: false,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
+    takesPlaceOf: [],
   },
   card: {
     className: null,
@@ -86,6 +91,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: ['width'],
+    takesPlaceOf: ['figure'],
   },
   segment: {
     className: null,
@@ -97,6 +103,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
+    takesPlaceOf: [],
   },
   slot: {
     className: 'slot',
@@ -108,6 +115,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: false,
     givenSize: ['width', 'height'],
+    takesPlaceOf: [],
   },
   person: {
     className: 'persona',
@@ -119,6 +127,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: [],
+    takesPlaceOf: [],
   },
   claude: {
     className: 'claude',
@@ -130,6 +139,19 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: [],
+    takesPlaceOf: [],
+  },
+  figure: {
+    className: null,
+    mark: 'figure',
+    draw: (page, { text, figure, style }, { x, y }, owner) => page.figure(x, y, figure, text, { color: style.fill, opacity: style.opacity, thing: owner }),
+    parts: ({ text, figure }) => figureParts(figure, text),
+    isBesideColumn: false,
+    isFigure: true,
+    isFilled: true,
+    isSizedByWords: true,
+    givenSize: [],
+    takesPlaceOf: ['card'],
   },
   text: {
     className: 'text',
@@ -143,6 +165,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: [],
+    takesPlaceOf: [],
   },
   // The start and the end of a state diagram (state-text.mjs), drawn as Mermaid draws them.
   start: {
@@ -155,6 +178,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: [],
+    takesPlaceOf: [],
   },
   end: {
     className: null,
@@ -166,6 +190,7 @@ export const THING_KINDS = complete({
     isFilled: true,
     isSizedByWords: true,
     givenSize: [],
+    takesPlaceOf: [],
   },
 });
 

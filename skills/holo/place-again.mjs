@@ -1,13 +1,15 @@
 // Where the things of a holo text stand when the text is drawn again, from the positions its zone of holo carried
 // (flowchart-positions.mjs), so that a small change to the text is drawn at once and nothing placed by the command moves:
 // - a thing still in the text stands where it stood, found by its name; a card keeps its width when its words change,
-//   and when they no longer fit it grows as much as they need, as do a person, Claude and a text: from its centre in a
+//   and when they no longer fit it grows as much as they need, as do a person, Claude, a figure and a text: from its centre in a
 //   column going down or up, from its left edge in one going sideways, where what stands at its right moves aside as
 //   much as it grew wider; when its words take more lines, what is below it comes down as much as it grew taller; its
 //   fence grows, and when the column the fence stands in goes sideways what stands at either side of the fence keeps
 //   its gap too;
 //   with no room there, or with an arrow passing over a thing there when a new place would have none, it is placed as
 //   a new thing is;
+// - a card that is a figure now, or a figure that is a card now (`takesPlaceOf`, thing-kinds.mjs), as every database drawn before holo had
+//   its figure, stays with its middle and its top where they were, whatever its size: what is below it and at its sides makes room;
 // - a fence keeps its width when its name changes, and when the name no longer fits it grows as much as the name needs, from its
 //   centre or its left edge as a card does; one a --move of the command places then takes its width back and grows again once it is there; what it
 //   holds stays, what stands beside it moves aside as when what it holds makes it grow, and it is never placed as a new thing, since what it holds would
@@ -143,6 +145,20 @@ function refit(sheet, thing, size, context) {
 }
 
 /**
+ * The sheet with a kept thing that the drawing before had as another kind, in the `size` it takes now: its middle and its top stay where they
+ * were, and what stands below it and at its sides moves as much as it grew, its fence grows to hold it. It is never placed
+ * elsewhere: its place is one somebody approved, and it is its kind that changed, not its words.
+ */
+function becomeAnotherKind(sheet, thing, size, context) {
+  const was = sheet.boxes.get(thing.name);
+  const trial = sheet.copy();
+  const sideways = sidewaysIn(context);
+  trial.boxes.set(thing.name, resized(was, size, false));
+  trial.grow(thing.name, was, (container) => container === thing.parent || sideways(container));
+  return trial;
+}
+
+/**
  * Where the things of a flowchart block (as `readFlowchart` gives them) stand when it is drawn again from the positions `before`
  * (as `readPositionLines` gives them): `{ places, stood, news, moved, steps, widened, kept }`, with `places` as `placeThings` gives them, for
  * `drawText`, `stood` the places of what the drawing before had, where it had it, and why what stands elsewhere does:
@@ -161,7 +177,8 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
   const tree = treeOf(things);
   const context = { layout: placeThings(text), tree, arrows, byName, direction: DIRECTIONS[text.direction ?? 'TB'] };
   const kept = new Sheet(byName);
-  const standing = things.filter(({ name, kind }) => kind !== 'legend' && before.boxes.get(name)?.kind === kind);
+  const isAnotherKind = ({ name, kind }) => kindNamed(kind).takesPlaceOf.includes(before.boxes.get(name)?.kind);
+  const standing = things.filter((thing) => thing.kind !== 'legend' && (before.boxes.get(thing.name)?.kind === thing.kind || isAnotherKind(thing)));
   standing.forEach((thing) => {
     const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
@@ -178,7 +195,7 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
   });
   const moved = [];
   const settled = (current, thing, size) => {
-    const { sheet: next, where } = refit(current, thing, size, context);
+    const { sheet: next, where } = isAnotherKind(thing) ? { sheet: becomeAnotherKind(current, thing, size, context), where: null } : refit(current, thing, size, context);
     if (where !== null) moved.push({ name: thing.name, where });
     return next;
   };

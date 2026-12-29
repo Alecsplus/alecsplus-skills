@@ -1,6 +1,7 @@
 // How much room what a page draws takes, known before drawing it: who places a thing asks here, and the page (holo.mjs) draws
 // with the same sizes.
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { strokesBox } from './figure-strokes.mjs';
 
 const CHARACTER_WIDTH = 0.55;
 export const LINE_HEIGHT = 1.25;
@@ -19,6 +20,8 @@ export const SLOT_SIZE = 14;
 export const FENCE_LABEL_SIZE = 20;
 export const BLOCK_TITLE_SIZE = 24;
 const BLOCK_TITLE_GAP = 10;
+/** Between a figure and its name under it. */
+export const FIGURE_NAME_GAP = 8;
 
 /** The width and height a text takes at a size: 0.55 × size per character of its longest line, 1.25 × size per line. */
 export function measure(text, size) {
@@ -84,6 +87,24 @@ export function claudeParts(caption) {
   const [right, top] = claudeCaptionEnd(0, 0);
   const words = measure(caption, CAPTION_SIZE);
   return [{ x: -outer, y: -outer, width: 2 * outer, height: 2 * outer }, { x: right - words.width, y: top, ...words }];
+}
+
+const borderOf = ({ x, y, width, height }) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height], [x, y]];
+
+/**
+ * Where `page.figure(x, y, strokes, caption)` draws, as boxes relative to (x, y), each with the `lines` an arrow lands on: the figure, with its
+ * strokes, then its caption, centred under it, with the border of its words. The box of the caption starts where the figure ends, above
+ * its words: no arrow passes between the two, and none lands there.
+ */
+export function figureParts(strokes, caption) {
+  const figure = strokesBox(strokes);
+  const size = measure(caption, CAPTION_SIZE);
+  const bottom = figure.y + figure.height;
+  const words = { x: figure.x + (figure.width - size.width) / 2, y: bottom + FIGURE_NAME_GAP, ...size };
+  return [
+    { ...figure, lines: strokes.map(({ points }) => points) },
+    { ...words, y: bottom, height: FIGURE_NAME_GAP + words.height, lines: [borderOf(words)] },
+  ];
 }
 
 /** How tall a row of `page.legend` is: its sample, a small card, with its words beside it. */

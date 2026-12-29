@@ -88,17 +88,18 @@ test('a segment is thin at the first drawing, takes the width and the height giv
 });
 
 test('moving a name the text does not have, or giving a size to a thing whose words make it, is refused with the name', () => {
-  const text = topDownFlowchartOf('A["MySQL row"]', 'you["the cashier"]:::persona', 'you --> A');
+  const text = topDownFlowchartOf('A["MySQL row"]', 'you["the cashier"]:::persona', 'store[("the orders")]', 'you --> A', 'A --> store');
   const before = placeThings(text);
   assert.throws(() => moveThing(before, text.things, { name: 'C', x: 0, y: 0, size: [] }, text.arrows), (error) => error instanceof Refusal && /the text has no thing named "C"/.test(error.message));
   assert.throws(() => moveThing(before, text.things, { name: 'you', x: 0, y: 0, size: [90] }, text.arrows), (error) => error instanceof Refusal && /"you" is a person: it takes x and y/.test(error.message));
+  assert.throws(() => moveThing(before, text.things, { name: 'store', x: 0, y: 0, size: [90] }, text.arrows), (error) => error instanceof Refusal && /"store" is a figure: it takes x and y/.test(error.message));
   assert.throws(() => moveThing(before, text.things, { name: 'A', x: 0, y: 0, size: [300, 90] }, text.arrows), (error) => error instanceof Refusal && /"A" is a card: it takes x, y and width/.test(error.message));
 });
 
 test('drawn again, a card that changes shape stays where it stood and grows to the size its new shape needs for its words', () => {
   const plain = topDownFlowchartOf('A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
   const before = drawnBefore(plain);
-  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+  for (const shape of ['diamond', 'document', 'cloud']) {
     const shaped = { ...plain, things: plain.things.map((thing) => (thing.name === 'A' ? { ...thing, shape } : thing)) };
     const { places, resized } = drawnAgain(shaped, before);
     const [was, now] = [before.boxes.get('A'), places.boxes.get('A')];
@@ -120,7 +121,7 @@ test('a diamond drawn again keeps the proportion of its shape: with its words as
 });
 
 test('a diamond given a width by a --move is as tall as its shape asks at that width, wider or narrower than it was, and stays so when drawn again; a card of another shape keeps its height', () => {
-  const text = topDownFlowchartOf('A{"stored?"}', 'B[("the store")]', 'C["shop init"]', 'A --> B', 'B --> C');
+  const text = topDownFlowchartOf('A{"stored?"}', 'B@{ shape: doc, label: "the report" }', 'C["shop init"]', 'A --> B', 'B --> C');
   const first = placeThings(text);
   const withWidth = (places, name, width) => moveThing(places, text.things, { name, x: 700, y: 20, size: [width] }, text.arrows).places;
   const wide = withWidth(first, 'A', 400);
