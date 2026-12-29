@@ -14,21 +14,21 @@ import { FIGURES } from './figures.mjs';
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** What a row of `FIGURES` makes of the thing written as it says. */
-const figureMade = ({ strokes }) => ({ kind: 'figure', figure: strokes });
+/** What the figure `figureName` makes of the thing written as it says. */
+export const figureMade = (figureName) => ({ kind: 'figure', figureName });
 
-/** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`, a figure with the strokes of its row). */
+/** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`, a figure with the name of its row). */
 export const NODE_SHAPES = {
   diam: { aliases: ['decision', 'diamond', 'question'], brackets: ['{', '}'], makes: { shape: 'diamond' } },
-  ...Object.fromEntries(Object.values(FIGURES).filter(({ node }) => node !== undefined)
-    .map((row) => { const { short, ...written } = row.node; return [short, { ...written, makes: figureMade(row) }]; })),
+  ...Object.fromEntries(Object.entries(FIGURES).filter(([, { node }]) => node !== undefined)
+    .map(([name, { node: { short, ...written } }]) => [short, { ...written, makes: figureMade(name) }])),
   person: { aliases: [], makes: { kind: 'person' } },
   text: { aliases: [], makes: { kind: 'text' } },
 };
 
 /** What each class of a figure makes of the thing, by the name of the class. */
-export const FIGURE_CLASSES = Object.fromEntries(Object.values(FIGURES).filter(({ className }) => className !== undefined)
-  .map((row) => [row.className, figureMade(row)]));
+export const FIGURE_CLASSES = Object.fromEntries(Object.entries(FIGURES).filter(([, { className }]) => className !== undefined)
+  .map(([name, { className }]) => [className, figureMade(name)]));
 
 // The forms of Mermaid written with brackets that holo does not read, by the short name of their shape.
 const REFUSED_BRACKETS = {
@@ -57,8 +57,8 @@ export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap
 
 /**
  * What a written node says, from its `name`, its `tail` (what follows the name, but the class) and the `className` of its `:::`, if any:
- * `{ words, shape, kind, figure }`, its words with its tags as written, the `shape` of the card it makes, or the `kind` of thing it makes
- * instead and, for a figure, its strokes, none of them for a plain card; or `{ problem }`, what to say of the `line` it is written in
+ * `{ words, shape, kind, figureName }`, its words with its tags as written, the `shape` of the card it makes, or the `kind` of thing it makes
+ * instead and, for a figure, the name of the figure, none of them for a plain card; or `{ problem }`, what to say of the `line` it is written in
  * when holo does not read it.
  */
 export function nodeOf({ name, tail, className }, line) {

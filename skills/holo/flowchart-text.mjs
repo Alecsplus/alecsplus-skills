@@ -25,15 +25,14 @@ import { DIRECTIONS } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
-// What each class of holo makes of a thing: `{ kind, figure }`, with the strokes of the figure only for a figure.
+// What each class of holo makes of a thing: `{ kind, figureName }`, with the name of the figure only for a figure.
 const CLASSES = {
   ...Object.fromEntries(Object.entries(THING_KINDS).filter(([, { className }]) => className !== null).map(([kind, { className }]) => [className, { kind }])),
   ...FIGURE_CLASSES,
   legend: { kind: 'legend' },
 };
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
-const FIGURE_NAMES = new Map(Object.entries(FIGURES).map(([name, { strokes }]) => [strokes, name]));
-const calledAs = ({ kind, figure }) => FIGURE_NAMES.get(figure) ?? kind;
+const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
@@ -176,10 +175,10 @@ function declarationsOf(statements, problems) {
   for (const { kind, match, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
     const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
-    const { shape, kind: madeKind, figure } = node ?? {};
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figure };
+    const { shape, kind: madeKind, figureName } = node ?? {};
+    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figureName };
     const before = declared.get(thing.name);
-    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figure'].every((field) => before[field] === thing[field]);
+    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
     if (!before) declared.set(thing.name, thing);
   }
@@ -235,15 +234,15 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
       else problems.push(at(line, `linkStyle ${index}, but the block has ${arrows.length} arrows, counted from 0`));
     }
   }
-  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figure: madeFigure }) => {
+  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figureName: madeFigure }) => {
     const given = classes.get(name);
     given.filter(([className]) => !(className in CLASSES) && !classDefs.has(className))
       .forEach(([className, classLine]) => problems.push(at(classLine, `class "${className}" has no classDef`)));
     // What the node and its classes make of the thing, once each: a thing is made one thing.
-    const made = [madeKind && { kind: madeKind, figure: madeFigure }, ...given.map(([className]) => CLASSES[className])].filter(Boolean);
+    const made = [madeKind && { kind: madeKind, figureName: madeFigure }, ...given.map(([className]) => CLASSES[className])].filter(Boolean);
     const called = [...new Set(made.map(calledAs))];
     const kind = fence ? 'fence' : made[0]?.kind ?? unmarkedKind({ text, corner, shape });
-    const figure = made[0]?.figure;
+    const figure = FIGURES[made[0]?.figureName]?.strokes;
     if (fence && called.length > 0) problems.push(at(line, `"${name}" is a subgraph, a fence: it takes no ${called.join(' or ')} class`));
     if (!fence && called.length > 1) problems.push(at(line, `"${name}" is given two kinds of mark: ${called.join(' and ')}`));
     if (corner !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a corner word`));
