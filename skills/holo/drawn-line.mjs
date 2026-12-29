@@ -1,16 +1,13 @@
 // Where an arrow drawn along a path passes on the page: one place for the page that draws it (holo.mjs) and for the
 // judgment of what it passes over (strokes.mjs), so that what is said crossed is what is seen crossed (MEASURED in THE-WAY.md).
 
+import { CURVE_STEPS, curveThrough } from './curve.mjs';
 import { distanceToClear, passingOver } from './strokes.mjs';
 
 // An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 36 px at
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
 const BOW_SHARE = 0.05;
 const BOW_AT_MOST = 36;
-// Points of the drawn line along each stretch of its curve. The straight lines between them stray from the curve, measured,
-// by under a tenth of a pixel with no bends, and with bends by under a quarter of one percent of the longest stretch:
-// under a pixel up to 400 px, 2.3 px at 1000 px. Even, so the middle of a stretch is one of them.
-const STEPS = 16;
 
 // How far from the drawn line its label stands, square to the stretch it stands by: one that goes across, one that goes
 // down the page.
@@ -50,30 +47,13 @@ export function longestStretchIndex(path) {
   return lengths.indexOf(Math.max(...lengths));
 }
 
-const bezier = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-const along = ([start, first, second, end], t) => [bezier(start[0], first[0], second[0], end[0], t), bezier(start[1], first[1], second[1], end[1], t)];
-
-/**
- * The line the page draws for the arrow along `path` (`[start, ...bends, end]`), `[[x, y], ...]` from its start to its
- * end: the curve rough.js draws through `handDrawnPoints(path)` for an element with roundness, as render.mjs and
- * Excalidraw do (a Catmull-Rom spline, curveTightness 0, its two ends doubled), in points `STEPS` to a stretch.
- */
-export function drawnLine(path) {
-  const points = handDrawnPoints(path);
-  const doubled = [points[0], ...points, points.at(-1)];
-  const steps = Array.from({ length: STEPS }, (_, index) => (index + 1) / STEPS);
-  return [points[0], ...points.slice(1).flatMap((end, index) => {
-    const [before, start, , after] = doubled.slice(index, index + 4);
-    const controls = [start, [0, 1].map((axis) => start[axis] + (end[axis] - before[axis]) / 6),
-      [0, 1].map((axis) => end[axis] - (after[axis] - start[axis]) / 6), end];
-    return steps.map((t) => along(controls, t));
-  })];
-}
+/** The line the page draws for the arrow along `path` (`[start, ...bends, end]`), `[[x, y], ...]` from its start to its end: the curve through `handDrawnPoints(path)`. */
+export const drawnLine = (path) => curveThrough(handDrawnPoints(path));
 
 /** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
 export function drawnStretch(path, index) {
   const line = drawnLine(path);
-  return path.length > 2 ? line.slice(index * STEPS, (index + 1) * STEPS + 1) : line;
+  return path.length > 2 ? line.slice(index * CURVE_STEPS, (index + 1) * CURVE_STEPS + 1) : line;
 }
 
 /**
@@ -101,7 +81,7 @@ export function labelBoxes(path, { width, height }) {
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
   const line = drawnStretch(path, index);
-  const [x, y] = bends ? line[STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  const [x, y] = bends ? line[CURVE_STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);
   const right = left.map((step) => -step);
