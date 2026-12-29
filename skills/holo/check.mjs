@@ -15,6 +15,7 @@ const missing = ({ svgPath }) => `the drawing ${svgPath} is missing: draw it aga
 const BROKEN = {
   neverDrawn: noStamp,
   drawnBeforeZone: noStamp,
+  unreadZone: ({ textPath, svgPath, zone }) => `the zone of ${textPath} does not read: fix it, or take it and ${svgPath} away, and draw again, ${AGAIN} (${zone.problems.join('; ')})`,
   drawingGone: missing,
   textAndDrawingGone: missing,
   drawing: ({ svgPath }) => `the drawing ${svgPath} has changed outside holo: move it away and draw again, ${AGAIN}`,

@@ -122,7 +122,7 @@ test('the command draws a page of a timeline and a chart in one SVG, a --move of
     assert.match(run(), /^.*road\.svg\nsays: the plugin went out in two months\nsource: \.claude-plugin\/plugin\.json:3\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />1\.4\.1<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
-    const momentOf = (name) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).find((line) => line.name === `le versioni.${name}`);
+    const momentOf = (name) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).find((line) => line.name === `le versioni.${name}`);
     const last = momentOf('17 nov');
     run('--move', '17 nov', String(last.x + 60), String(last.y + 30));
     assert.deepEqual([momentOf('17 nov').x, momentOf('17 nov').y], [last.x + 60, last.y + 30]);

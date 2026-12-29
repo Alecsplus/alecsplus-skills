@@ -27,6 +27,8 @@ const LAUNCHES = {
   neverDrawn: (launch) => ({ before: undefined, refuseBefore: undefined, ending: saving(drawn(launch)) }),
   // The positions are read once from the SVG; one that carries none, which holo did not draw, is refused.
   drawnBeforeZone: (launch) => ({ before: readSvgPositions(launch.svg.toString('utf8'), launch.svgPath), refuseBefore: (problems) => assertSvgPositionsRead(launch.svgPath, problems), ending: saving(drawn(launch)) }),
+  // Refused by whoever draws, with the problems of the drawers, all at once (`refuseBefore`).
+  unreadZone: again,
   drawingGone: again,
   textAndDrawingGone: catchingUp,
   drawing: outside,

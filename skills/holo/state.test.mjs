@@ -81,7 +81,7 @@ test('the command draws a page of a state diagram, says by name the start and th
     const said = run();
     assert.match(said, /^new: root_start, in a provisional place/m);
     assert.match(said, /^new: root_end, in a provisional place/m);
-    const lineOf = (wanted) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).find(wanted);
+    const lineOf = (wanted) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).find(wanted);
     const start = lineOf(({ name }) => name === 'root_start');
     run('--move', 'root_start', String(start.x - 30), String(start.y), '--bend', 'new', 'waiting', 'la lettura ha domande', '800,300');
     run();

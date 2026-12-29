@@ -29,7 +29,7 @@ test('a drawing writes the zone at the bottom of the text, with the imprint of t
     assert.deepEqual([...placesIn(join(directory, 'store.svg')).boxes.keys()], ['A', 'B']);
     assert.doesNotMatch(svg, /holo-places/);
     assert.equal(drawIn(directory, 'store.holo.md', '--move', 'B', '400', '300', '--no-png').status, 0);
-    assert.equal(readZone(readFileSync(textPath, 'utf8'), textPath).text, markdown);
+    assert.equal(readZone(readFileSync(textPath, 'utf8')).text, markdown);
   });
 });
 
@@ -42,7 +42,7 @@ test('a holo drawn before the zone is read once from its SVG: the zone takes its
     const zoneLines = readFileSync(textPath, 'utf8').split('\n').filter((line) => line.startsWith('{"name"') || line.startsWith('{"kind"'));
     const places = `<holo-places version="1">\n${zoneLines.map((line) => `${line}\n`).join('')}</holo-places>`;
     writeFileSync(join(directory, 'store.svg'), svg.replace('<rect', `<metadata>${places}</metadata><rect`));
-    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
+    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8')).text);
     const migrated = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(migrated.status, 0, migrated.output);
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), svg);
@@ -114,7 +114,7 @@ test('an SVG beside a text whose zone was taken away says so: the text has no zo
     write('store', 'A["MySQL row"]');
     const textPath = join(directory, 'store.holo.md');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
-    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
+    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8')).text);
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
     assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or another program than draw\.mjs drew it/);

@@ -12,7 +12,7 @@ import { sha256 } from './zone-for-tests.mjs';
 const drawPath = new URL('./draw.mjs', import.meta.url).pathname;
 
 const read = (directory, name) => readFileSync(join(directory, name), 'utf8');
-const imprintOfText = (directory, name) => sha256(drawnPartOf(readZone(read(directory, name), name).text));
+const imprintOfText = (directory, name) => sha256(drawnPartOf(readZone(read(directory, name)).text));
 const change = (directory, name, from, to) => {
   const written = read(directory, name);
   assert.ok(written.includes(from), `${name} has no "${from}"`);
@@ -36,7 +36,7 @@ test('a drawing says the code of its text three ways: in a round stamp beside th
     assert.match(svg, new RegExp(`^<svg [^>]*><metadata>\\{"text":"store\\.holo\\.md","drawn":"${drawn}"\\}</metadata><style>`));
     assert.match(svg, new RegExp(`>${code}</text></g><g><text [^>]*>holo · store\\.holo\\.md</text></g></svg>$`));
     assert.ok(read(directory, 'store.holo.md').includes(`\nstamp ${code}\n<!-- holo: `));
-    assert.equal(drawnPartOf(read(directory, 'store.holo.md')), drawnPartOf(readZone(read(directory, 'store.holo.md'), 'store.holo.md').text));
+    assert.equal(drawnPartOf(read(directory, 'store.holo.md')), drawnPartOf(readZone(read(directory, 'store.holo.md')).text));
   });
 });
 
@@ -69,7 +69,7 @@ test('--check says a drawing that is missing, and a holo with no stamp yet: with
     const noStamp = broken('there is no stamp of this text yet: draw it, the same command without --check');
     ['holo.md', 'svg'].forEach((extension) => writeFileSync(join(directory, `shop.${extension}`), read(directory, `store.${extension}`)));
     assert.deepEqual(checked(directory, 'shop'), noStamp);
-    const { text, zone } = readZone(read(directory, 'store.holo.md'), 'store.holo.md');
+    const { text, zone } = readZone(read(directory, 'store.holo.md'));
     const unstamped = read(directory, 'store.svg').replace(/<metadata>.*?<\/metadata>/, '');
     writeFileSync(join(directory, 'store.svg'), unstamped);
     writeFileSync(join(directory, 'store.holo.md'), withZone(text, unstamped, zone.lines.map(({ line }) => line)));
@@ -99,6 +99,30 @@ test('a line of the stamp that is false or missing in the text is a broken stamp
       assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^store\.svg\nsays: /);
       assert.deepEqual(['store.holo.md', 'store.svg'].map((name) => read(directory, name)), [text, svg]);
       assert.equal(checked(directory).status, 0);
+    });
+  });
+});
+
+test('a zone that does not read is a broken stamp, said in one line with the reason at its end, and drawing again refuses it for the same reason', () => {
+  inDrawn((directory) => {
+    const text = read(directory, 'store.holo.md');
+    const imprints = text.split('\n').find((line) => line.startsWith('{"drawn"'));
+    const position = text.split('\n').find((line) => line.startsWith('{"name":"A"'));
+    const notImprints = 'its first line is not the imprints draw\\.mjs writes';
+    const notJson = 'line 1 of the positions: it is not JSON [^\\n]*';
+    [
+      { damaged: [[imprints, 'damaged']], reasons: [notImprints] },
+      { damaged: [[imprints, '{"drawn":1}']], reasons: [notImprints] },
+      { damaged: [[position, position.slice(0, -1)]], reasons: [notJson] },
+      { damaged: [[imprints, ''], [position, position.slice(0, -1)]], reasons: [notImprints, notJson] },
+    ].forEach(({ damaged, reasons }) => {
+      writeFileSync(join(directory, 'store.holo.md'), damaged.reduce((written, [from, to]) => written.replace(from, to), text));
+      const { output, status } = checked(directory);
+      assert.match(output, new RegExp(`^broken stamp: the zone of store\\.holo\\.md does not read: fix it, or take it and store\\.svg away, and draw again, the same command without --check \\(${reasons.join('; ')}\\)\\n$`));
+      assert.equal(status, 1);
+      const refused = drawIn(directory, 'store.holo.md', '--no-png');
+      assert.match(refused.output, new RegExp(`its zone does not read:\\n${reasons.map((reason) => `- ${reason}\\n`).join('')}fix the zone`));
+      assert.equal(refused.status, 1);
     });
   });
 });

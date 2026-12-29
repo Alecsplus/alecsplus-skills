@@ -288,7 +288,7 @@ test('the command draws a page of a sequence and a chart in one SVG, a --move of
     assert.match(run(), /^.*road\.svg\nsays: a ticket goes down the strada\nsource: SKILL\.md:9\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />one<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
-    const columnOf = (name) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).find((line) => line.name === `chi parla.${name}`);
+    const columnOf = (name) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).find((line) => line.name === `chi parla.${name}`);
     run('--move', 'C', '900', '40');
     assert.deepEqual([columnOf('C').x, columnOf('C').y], [900, 40]);
     const apart = columnOf('C').x - columnOf('A').x;

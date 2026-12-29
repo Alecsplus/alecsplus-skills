@@ -109,7 +109,7 @@ test('lines of the positions that do not read, in more blocks and not JSON, are 
   const { positions } = drawn(markdown);
   const zone = withZone('', '<svg/>', positions.map(({ height, ...line }) => line)).replace('-->', '{"not json\n-->');
   const read = readHoloText(markdown);
-  const { lines, problems } = readZone(zone, 't.holo.md').zone;
+  const { lines, problems } = readZone(zone).zone;
   assert.throws(() => drawPage(read, {
     newPage: () => holo({ says: read.says, sources: read.sources }), before: { lines, problems }, refuseBefore: (all) => assertZoneReads('t.holo.md', all), given: NOTHING_GIVEN, svgPath: 't.svg',
   }), (error) => error instanceof Refusal && new RegExp([

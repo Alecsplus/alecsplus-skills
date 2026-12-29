@@ -31,7 +31,7 @@ test('a drawing saved before holo signed and stamped it takes both the first tim
     // The stamp is the last but two the drawing holds: its ring and its code, then the signature.
     const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/(<g>(?:(?!<g>).)*<\/g>){3}(?=<\/svg>)/, '');
     assert.doesNotMatch(unsigned, /<metadata|holo ·/);
-    const { text, zone } = readZone(stamped, textPath);
+    const { text, zone } = readZone(stamped);
     writeFileSync(svgPath, unsigned);
     writeFileSync(textPath, withZone(text, unsigned, zone.lines.map(({ line }) => line)).replace(/\nstamp [0-9a-f]{4}(?=\n<!--)/, ''));
     const places = placesIn(svgPath);

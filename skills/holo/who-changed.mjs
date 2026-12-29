@@ -16,6 +16,7 @@ function whoChangedBesideDrawing({ zone, text, textName, svg }) {
  * Who changed in a holo, as `readHoloFiles` (holo-files.mjs) gives it, by one name:
  * - `neverDrawn`: the text has no zone and no SVG is beside it;
  * - `drawnBeforeZone`: the text has no zone and an SVG is beside it;
+ * - `unreadZone`: a line of the zone does not read, the imprints or a position, so nobody can say who changed;
  * - `drawingGone`, `textAndDrawingGone`: the SVG of the zone is not there, and the text is the one of the zone or another;
  * - `drawing`, `textAndDrawing`: the SVG is not the one of the zone, and the text is the one of the zone or another;
  * - `text`: only the text is another;
@@ -27,5 +28,5 @@ export function whoChanged(files) {
   const { zone, text, svg } = files;
   const withoutZone = svg === undefined ? 'neverDrawn' : 'drawnBeforeZone';
   const withZone = () => (svg !== undefined ? whoChangedBesideDrawing(files) : isZoneOfText(zone, text) ? 'drawingGone' : 'textAndDrawingGone');
-  return zone === undefined ? withoutZone : withZone();
+  return zone === undefined ? withoutZone : zone.problems.length > 0 ? 'unreadZone' : withZone();
 }

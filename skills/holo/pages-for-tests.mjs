@@ -12,7 +12,7 @@ export const NOTHING_GIVEN = { moves: [], bends: [] };
 export function drawn(markdown, saved, given = NOTHING_GIVEN) {
   const read = readHoloText(markdown);
   assert.deepEqual(read.problems, []);
-  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved), 't.holo.md').zone;
+  const before = saved === undefined ? undefined : readZone(withZone('', '<svg/>', saved)).zone;
   return drawPage(read, {
     newPage: () => holo({ says: read.says, sources: read.sources, writtenIn: 'the text t.holo.md' }),
     before: before && { lines: before.lines, problems: before.problems },
