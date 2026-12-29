@@ -1,6 +1,5 @@
 // The 1000 texts generated from a seed each, and what the tests on them ask of their first drawing and of the drawing again: used by the
-// flowchart-generated-*.test.mjs, one file for each thing asked, and along BT, LR and RL one for each half of the seeds, so that `node --test`
-// runs them at the same time.
+// flowchart-generated-*.test.mjs, one file for each kind of text and half of the seeds, so that `node --test` runs them at the same time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawingOf } from './flowchart.mjs';
@@ -67,10 +66,11 @@ export function assertFencesHoldTheirs(text, boxes, where) {
 
 // The first drawings of the texts `textOfSeed(seed)` of the seeds `firstSeed` to `lastSeed`: each passes every measure (`drawn` is refused
 // otherwise).
-function drawnSeeds(textOfSeed, firstSeed, lastSeed) {
+function firstDrawingsOf(textOfSeed, firstSeed, lastSeed) {
   return Array.from({ length: lastSeed - firstSeed + 1 }, (_, index) => {
     const seed = firstSeed + index;
-    return { seed, ...drawn(textOfSeed(seed)) };
+    const markdown = textOfSeed(seed);
+    return { seed, markdown, ...drawn(markdown) };
   });
 }
 
@@ -88,13 +88,8 @@ function countsOf(drawings) {
   return counts;
 }
 
-// What the 1000 first drawings of the texts `textOfSeed(seed)` have.
-export function firstDrawingsOf(textOfSeed) {
-  return countsOf(drawnSeeds(textOfSeed, 1, 1000));
-}
-
-// The three counts of `firstDrawingsOf` against their ceilings `[crossed, labelsCrossed, namesCrossed]`; `where` says which texts, when it is not all of them.
-export function assertCrossingsAtMost({ crossed, labelsCrossed, namesCrossed }, [crossedAtMost, labelsAtMost, namesAtMost], where = '') {
+// The three counts of `countsOf` against their ceilings `[crossed, labelsCrossed, namesCrossed]`; `where` says which texts, when a direction does.
+function assertCrossingsAtMost({ crossed, labelsCrossed, namesCrossed }, [crossedAtMost, labelsAtMost, namesAtMost], where = '') {
   assert.ok(crossed <= crossedAtMost, `${where}${crossed} first drawings have an arrow passing over a thing`);
   assert.ok(labelsCrossed <= labelsAtMost, `${where}${labelsCrossed} first drawings have a label covered`);
   assert.ok(namesCrossed <= namesAtMost, `${where}${namesCrossed} first drawings have the name of a fence covered`);
@@ -114,18 +109,10 @@ function rewiredText(markdown) {
   return cards.length < 2 ? markdown : markdown.replace(/\n```\n$/, `\n${cards[0]} -->|one arrow more| ${cards.at(-1)}\n\`\`\`\n`);
 }
 
-// That the texts of the seeds `firstSeed` to `lastSeed`, drawn again from the positions their first drawing carries after a card more or an arrow
-// more, are never refused. The 1000 seeds are drawn in two files, because the first drawings take most of the time.
-export function assertNeverRefusedInSeeds(firstSeed, lastSeed) {
-  for (let seed = firstSeed; seed <= lastSeed; seed += 1) {
-    const markdown = generatedText(seed);
-    const first = drawn(markdown);
-    const carried = savedAndReadBack(positionsOf(first.places, first.text.things, first.text.arrows, first.crossings));
-    for (const changed of [grownText, rewiredText]) {
-      const read = readHoloText(changed(markdown));
-      assert.doesNotThrow(() => drawingOf(read.blocks[0].diagram, carried, {}, 'topic.svg', newPageOf(read)), `seed ${seed}, ${changed.name}`);
-    }
-  }
+// What `make` returns, made when first asked and then kept.
+function once(make) {
+  let made;
+  return () => (made ??= make());
 }
 
 // The seeds of each of the two halves of the 1000.
@@ -133,11 +120,30 @@ const HALVES = { 1: [1, 500], 2: [501, 1000] };
 
 /**
  * Declares the test of the first drawings of the half `half` (1 or 2) of the seeds of a kind of generated text, one of those of
- * generated-ceilings-for-tests.mjs.
+ * generated-ceilings-for-tests.mjs. Returns that half, for `testNeverRefused` to ask of the same drawings: they are made once.
  */
 export function testFirstDrawings({ title, textOfSeed, atMost, where }, half) {
   const [firstSeed, lastSeed] = HALVES[half];
-  test(`${title} (seeds ${firstSeed} to ${lastSeed})`, () => {
-    assertCrossingsAtMost(countsOf(drawnSeeds(textOfSeed, firstSeed, lastSeed)), atMost[half], where);
+  const seeds = `seeds ${firstSeed} to ${lastSeed}`;
+  const drawings = once(() => firstDrawingsOf(textOfSeed, firstSeed, lastSeed));
+  test(`${title} (${seeds})`, () => {
+    assertCrossingsAtMost(countsOf(drawings()), atMost[half], where);
+  });
+  return { seeds, drawings };
+}
+
+/**
+ * Declares the test that the texts of a half returned by `testFirstDrawings`, drawn again from the positions their first drawing carries after a
+ * card more or an arrow more, are never refused.
+ */
+export function testNeverRefused({ seeds, drawings }) {
+  test(`a text drawn again with a card more and a line more in a card, or with an arrow more between things it had, is never refused: what its arrows pass over anew is said (${seeds})`, () => {
+    for (const { seed, markdown, text, places, crossings } of drawings()) {
+      const carried = savedAndReadBack(positionsOf(places, text.things, text.arrows, crossings));
+      for (const changed of [grownText, rewiredText]) {
+        const read = readHoloText(changed(markdown));
+        assert.doesNotThrow(() => drawingOf(read.blocks[0].diagram, carried, {}, 'topic.svg', newPageOf(read)), `seed ${seed}, ${changed.name}`);
+      }
+    }
   });
 }
