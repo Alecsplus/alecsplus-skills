@@ -37,13 +37,18 @@ export function footprint(thing, leastWidth = 0) {
   return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
 }
 
-/** The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. */
-export function partsAt(thing, box) {
-  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
-}
-
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
 export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
+
+/**
+ * The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. A part
+ * drawn by lines an arrow lands on, and not on its border, has them as `lines`, each a list of points of the page.
+ */
+export function partsAt(thing, box) {
+  const outline = outlineAt(thing, box);
+  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y))
+    : [outline === undefined ? box : { ...box, lines: [outline] }];
+}
 
 /** Whether the height of a thing follows the width it is given: a card whose shape keeps a proportion. */
 export const heightFollowsWidth = (thing) => CARD_SHAPES[thing.shape ?? 'plain'].heightFor !== undefined;
