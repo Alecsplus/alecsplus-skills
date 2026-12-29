@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderSvg, writePng } from './render.mjs';
 import { Refusal } from './refusals.mjs';
+import { named } from './things-for-tests.mjs';
 
 const fontFaces = (svg) => svg.match(/@font-face \{ font-family: \w+;[^}]*\}/g) ?? [];
 const newPage = () => holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
@@ -22,7 +23,7 @@ const textDrawing = (text) => {
 
 test('a checked drawing becomes an SVG in the same process, sized to what it holds', () => {
   const page = newPage();
-  page.card(0, 0, 300, 'MySQL row');
+  page.card(0, 0, 300, 'MySQL row', { thing: named('A') });
   const { svg, width, height } = renderSvg(page.drawingFor('topic.svg'));
   assert.ok(svg.startsWith('<svg '), svg.slice(0, 40));
   assert.ok(svg.includes('>MySQL row</text>'));
@@ -64,7 +65,7 @@ test('a character no font file has is said with the character and its text, and 
 test('a card with a shape renders filled with its colour, as a card does, and a line of the page is not filled', () => {
   const filledWith = (options) => {
     const page = newPage();
-    page.card(0, 0, 200, 'db', options);
+    page.card(0, 0, 200, 'db', { ...options, thing: named('A') });
     return renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"');
   };
   assert.equal(filledWith({ color: '#5e2a4b' }), true);
