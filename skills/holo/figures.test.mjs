@@ -58,6 +58,23 @@ test('an arrow to any figure lands on one of its strokes or on the border of the
   }
 });
 
+// The ceilings of generated-ceilings-for-tests.mjs are counts on the texts of 1000 seeds: they must be the same texts whatever holo has.
+test('a figure more in the table changes none of the generated texts', async () => {
+  // A module of its own for each name after `?`, so that what it reads of the table is read again.
+  const textsOf = async (table) => {
+    const { generatedText } = await import(`./generated-for-tests.mjs?${table}`);
+    return Array.from({ length: 1000 }, (_, index) => generatedText(index + 1, { shapes: true }));
+  };
+  const texts = await textsOf('as-it-is');
+  FIGURES['one more'] = { ...FIGURES.clock, className: 'one-more' };
+  try {
+    const changed = (await textsOf('one-figure-more')).filter((text, index) => text !== texts[index]);
+    assert.equal(changed.length, 0, `${changed.length} of the generated texts changed`);
+  } finally {
+    delete FIGURES['one more'];
+  }
+});
+
 test('every figure stands in its square and is about as large as the others, its longest side over 90 px', () => {
   for (const [name, figure] of Object.entries(FIGURES)) {
     const { x, y, width, height } = strokesBox(figure.strokes);

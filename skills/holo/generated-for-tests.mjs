@@ -7,20 +7,13 @@ import { readHoloText } from './holo-text.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { textAlong } from './texts-for-tests.mjs';
-import { FIGURES } from './figures.mjs';
 import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
 
-// How the figure of a row of `FIGURES` is written, as `(name, words)`.
-function figureWritten({ node, className }) {
-  const asShape = (name, words) => (node.brackets === undefined
-    ? `${name}@{ shape: ${node.short}, label: "${words}" }` : `${name}${node.brackets[0]}"${words}"${node.brackets[1]}`);
-  return node === undefined ? (name, words) => `${name}["${words}"]:::${className}` : asShape;
-}
-
-// The ways to write a thing that is a card of a shape, a figure, or a plain card, as `(name, words)`.
+// The ways to write a thing that is a card of a shape, a figure, or a plain card, as `(name, words)`. A list of its own, not one read from
+// figures.mjs: the counts of generated-ceilings-for-tests.mjs are of the texts it gives, and a figure more must not change them.
 const SHAPED = [
-  (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}{${words}}`,
-  ...Object.values(FIGURES).map(figureWritten),
+  (name, words) => `${name}["${words}"]`, (name, words) => `${name}{"${words}"}`, (name, words) => `${name}[("${words}")]`,
+  (name, words) => `${name}@{ shape: doc, label: "${words}" }`, (name, words) => `${name}@{ shape: cloud, label: "${words}" }`, (name, words) => `${name}{${words}}`,
 ];
 
 // Texts of every shape holo reads, made from a seed so a failure can be drawn again; with `shapes`, a card with no mark and no corner word is
