@@ -1,5 +1,5 @@
 // The words Mermaid takes for its own where a flowchart writes a name, and where it takes each: a block that has one there is
-// not read, or loses part of what it says (tried on Mermaid 11.17.2 and 12.2.0). Digits before a word do not hide it (`1end`).
+// not read, or loses part of what it says (tried on Mermaid 11.17.2, 12.2.0 and 12.4.1). Digits before a word do not hide it (`1end`).
 
 // Each row: its words and, from what the block writes `after` the name and whether the name opens a subgraph, whether Mermaid
 // takes it there.

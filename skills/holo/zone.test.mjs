@@ -106,13 +106,27 @@ test('a zone is of the text it was written for, whatever its prose says, and of 
   assert.equal(isZoneOfText(zone, text.replace('MySQL row', 'MySQL key')), false);
 });
 
-test('a zone whose opening line was changed by hand is taken out of the text with the line of its stamp, alone or above the zone written after it', () => {
+test('a zone whose lines end as Windows ends them, or with blanks, is the one holo wrote; the text keeps its bytes, and a new zone ends its lines as the text does', () => {
+  const windows = (written) => written.replaceAll('\n', '\r\n');
   const text = `${textOf(...block)}\nProse.\n`;
-  ['<!-- written by draw.mjs', `${OPENING} `].forEach((opening) => {
-    const damaged = withZone(text, svg, lines).replace(OPENING, opening);
-    assert.deepEqual(readZone(damaged), { text, zone: undefined }, opening);
-    assert.equal(readZone(withZone(damaged, svg, lines)).text, text, opening);
-    assert.equal(readZone(`${damaged}After.`).text, `${text}After.`, opening);
+  const written = withZone(text, svg, lines);
+  const { zone } = readZone(written);
+  assert.deepEqual(readZone(windows(written)), { text: windows(text), zone });
+  assert.equal(isZoneOfText(zone, windows(text)), true);
+  assert.equal(withZone(windows(text), svg, lines), windows(written));
+  // The zone starts after the line break that separates it from the text.
+  const zoneStart = text.length + 1;
+  const blanks = `${written.slice(0, zoneStart)}${written.slice(zoneStart).replaceAll('\n', ' \t\n')}`;
+  assert.deepEqual(readZone(blanks), { text, zone });
+});
+
+test('a zone whose opening line was changed by hand is taken out of the text with the line of its stamp, alone or above the zone written after it', () => {
+  const unix = `${textOf(...block)}\nProse.\n`;
+  [unix, unix.replaceAll('\n', '\r\n')].forEach((text) => {
+    const damaged = withZone(text, svg, lines).replace(OPENING, '<!-- written by draw.mjs');
+    assert.deepEqual(readZone(damaged), { text, zone: undefined }, JSON.stringify(text));
+    assert.equal(readZone(withZone(damaged, svg, lines)).text, text);
+    assert.equal(readZone(`${damaged}After.`).text, `${text}After.`);
   });
 });
 

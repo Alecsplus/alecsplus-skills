@@ -434,7 +434,7 @@ const NAMED_AS = {
   'a classDef': (n) => [['q["w"]', `classDef ${n} fill:#000`, `class q ${n}`], [1, 2]],
   'the class of a thing': (n) => [[`q["w"]:::${n}`, `classDef ${n} fill:#000`], [0, 1]],
 };
-// The ways Mermaid does not read each name in, tried on Mermaid 11.17.2 and 12.2.0; in every other way it reads it.
+// The ways Mermaid does not read each name in, on the versions mermaid-words.mjs says; in every other way it reads it.
 const EVERY_WAY = Object.keys(NAMED_AS);
 const AFTER_A_SPACE = ['at the start of an arrow', 'at the end of an arrow', 'in a class', 'in a style', 'a subgraph', 'a classDef', 'the class of a thing'];
 const REFUSED_IN = [
