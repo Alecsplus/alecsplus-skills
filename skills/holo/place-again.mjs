@@ -26,7 +26,8 @@
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
-import { COLUMN_GAP, directionInside, footprint, heightFollowsWidth, placeThings, sideGap } from './layout.mjs';
+import { directionInside, placeThings, sideGap } from './layout.mjs';
+import { COLUMN_GAP, footprint, heightFollowsWidth } from './thing-room.mjs';
 import { Refusal } from './refusals.mjs';
 import { Sheet, across, arrivedAt, resized } from './sheet.mjs';
 import { kindNamed } from './thing-kinds.mjs';

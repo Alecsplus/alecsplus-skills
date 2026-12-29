@@ -9,7 +9,7 @@
 // is, from where the text alone would have put it, so a block put beside another stays beside it when it grows.
 
 import assert from 'node:assert/strict';
-import { ORIGIN } from './layout.mjs';
+import { ORIGIN } from './thing-room.mjs';
 import { moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
 

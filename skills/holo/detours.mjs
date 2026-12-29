@@ -16,7 +16,7 @@
 // every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it judges
 // one detour for each arrow at most; judging every detour on it leaves more arrows over things and takes twice the time.
 import { pairOf } from './arrow-ends.mjs';
-import { bounds } from './layout.mjs';
+import { bounds } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there

@@ -11,7 +11,7 @@
 // the line, so the line passes under no word. The page measures it all (refusals.mjs): words in their column, bars apart.
 
 import { CARD_COLOR, measure } from './holo.mjs';
-import { ORIGIN, bounds } from './layout.mjs';
+import { ORIGIN, bounds } from './thing-room.mjs';
 import { XYCHART_READS, readXychart } from './xychart-text.mjs';
 
 export const PLOT_HEIGHT = 240;

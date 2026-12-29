@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPage, titleCorner } from './blocks.mjs';
-import { ORIGIN } from './layout.mjs';
+import { ORIGIN } from './thing-room.mjs';
 import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';

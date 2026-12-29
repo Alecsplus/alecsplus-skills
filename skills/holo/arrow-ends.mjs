@@ -2,7 +2,7 @@
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
 // points of its `bends` when the arrow has them, which Claude gives in the command (`--bend`).
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
-import { bounds, outlineAt, partsAt } from './layout.mjs';
+import { bounds, outlineAt, partsAt } from './thing-room.mjs';
 
 
 const PARALLEL_SPACING = 14; // between two arrows that join the same two things, plus the height of their labels

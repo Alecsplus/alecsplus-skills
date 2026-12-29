@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { roomForNames } from './fence-names.mjs';
 import { fenceLabelBox } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { COLUMN_GAP, FENCE_MARGIN, SIDE_GAP, headerOf, labelRoom } from './layout.mjs';
+import { COLUMN_GAP, FENCE_MARGIN, SIDE_GAP, headerOf, labelRoom } from './thing-room.mjs';
 import { textOf } from './texts-for-tests.mjs';
 
 const flowchartOf = (...block) => {

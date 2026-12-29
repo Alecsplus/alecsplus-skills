@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
-import { bounds } from './layout.mjs';
+import { bounds } from './thing-room.mjs';
 
 // Columns as plain as they come: boxes 10 high, 20 apart in a first drawing, each hanging on its middle. How near they
 // may stand drawn again is what the text says (`room`), else as near as they stand.

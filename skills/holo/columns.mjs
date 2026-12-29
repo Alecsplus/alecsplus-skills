@@ -48,7 +48,7 @@
 //                    `fenceLeft` and `fenceRight`, how far the fence goes on the two sides of its box, which its line saves
 // A new drawer of columns gives these and draws what `layOut` gave; nothing here changes.
 
-import { ORIGIN } from './layout.mjs';
+import { ORIGIN } from './thing-room.mjs';
 import { Refusal, moveSaid, quoted } from './refusals.mjs';
 
 const ALONE = { x: ORIGIN, y: ORIGIN };

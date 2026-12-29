@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { apart, holds } from './drawings-for-tests.mjs';
 import { cardHeight, cardWidth } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { footprint, outlineAt, placeThings } from './layout.mjs';
+import { placeThings } from './layout.mjs';
+import { footprint, outlineAt } from './thing-room.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
 const placedAlong = (header, ...block) => placeThings(readHoloText(['```mermaid', header, ...block, '```'].join('\n')).blocks[0].diagram);

@@ -24,7 +24,7 @@
 
 import { SAME, columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';
-import { bounds, footprint } from './layout.mjs';
+import { bounds, footprint } from './thing-room.mjs';
 import { SEQUENCE_READS, readSequence } from './sequence-text.mjs';
 
 const HEAD_GAP_X = 30;

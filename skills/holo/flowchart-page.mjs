@@ -3,7 +3,7 @@
 // pass over (place-again.mjs).
 
 import { arrowPaths } from './arrow-ends.mjs';
-import { footprint } from './layout.mjs';
+import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
 // The box `box` of a figure with its corner where the page draws the figure from.
