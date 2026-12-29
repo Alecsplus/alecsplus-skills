@@ -5,6 +5,7 @@
 import { arrowPaths, arrowPathsAmong, pairOf, pathsApart, pathsApartAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { sameCrossing } from './refusals.mjs';
+import { remembered } from './remembered.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -31,7 +32,8 @@ const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arro
 /** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
 export function linesOn(things, { boxes }) {
   const pathsOf = pathsApartAmong(things, boxes);
-  return (arrows) => pathsOf(arrows).map((path) => drawnLine(path));
+  const lineOf = remembered(drawnLine, String);
+  return (arrows) => pathsOf(arrows).map(lineOf);
 }
 
 /**
@@ -41,16 +43,20 @@ export function linesOn(things, { boxes }) {
  * The one place where the page parts ends, at a first drawing and at one made again: what was free stays free.
  */
 function pathsOnPage(page, arrows, things, boxes) {
-  const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));
   const aimed = arrowPaths(arrows, things, boxes);
   const parted = pathsApart(aimed, arrows, things, boxes);
   const pairs = arrows.map(pairOf);
   const moved = [...new Set(pairs.filter((_, index) => String(parted[index]) !== String(aimed[index])))];
-  return moved.reduce(({ paths, crossings }, pair) => {
-    const together = paths.map((path, index) => (pairs[index] === pair ? parted[index] : path));
-    const after = crossingsAlong(together);
-    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: together, crossings: after } : { paths, crossings };
-  }, { paths: aimed, crossings: moved.length > 0 ? crossingsAlong(aimed) : [] }).paths;
+  const someMoved = () => {
+    const crossingsWith = page.crossingsWithArrows();
+    const crossingsAlong = (paths) => crossingsWith(drawnAlong(arrows, paths));
+    return moved.reduce(({ paths, crossings }, pair) => {
+      const together = paths.map((path, index) => (pairs[index] === pair ? parted[index] : path));
+      const after = crossingsAlong(together);
+      return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: together, crossings: after } : { paths, crossings };
+    }, { paths: aimed, crossings: crossingsAlong(aimed) }).paths;
+  };
+  return moved.length > 0 ? someMoved() : aimed;
 }
 
 /**
@@ -58,9 +64,9 @@ function pathsOnPage(page, arrows, things, boxes) {
  * parts their ends, which brings nothing new (`pathsOnPage`). The things are drawn once, for however many arrows are asked about.
  */
 export function crossingsOn(things, places, newPage) {
-  const page = drawText({ things, arrows: [] }, places, newPage);
+  const crossingsWith = drawText({ things, arrows: [] }, places, newPage).crossingsWithArrows();
   const pathsOf = arrowPathsAmong(things, places.boxes);
-  return (arrows) => page.crossingsWith(drawnAlong(arrows, pathsOf(arrows)));
+  return (arrows) => crossingsWith(drawnAlong(arrows, pathsOf(arrows)));
 }
 
 /**

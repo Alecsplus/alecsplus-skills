@@ -22,6 +22,13 @@ const linesOf = (arrows) => arrows.map(({ from, to, bends }) => drawnLine([middl
 const detoured = (arrows, places, crossingsWith, fixed) => detouredAlong(arrows, places, crossingsWith, linesOf, fixed);
 const onTheRight = (bends) => bends.length > 0 && bends.every(([x]) => x > 100);
 
+test('of an arrow that passes over nothing the page is asked once, and once more of all of them together', () => {
+  const asked = [];
+  const chain = ring.slice(0, 2);
+  assert.deepEqual(detoured(chain, boxes, (arrows) => { asked.push(arrows.length); return judged()(arrows); }), chain);
+  assert.deepEqual(asked, [1, 1, 2]);
+});
+
 test('an arrow no detour clears, or one a --bend bent, stays as it is', () => {
   assert.deepEqual(detoured(ring, boxes, judged(() => true)), ring);
   assert.deepEqual(detoured(ring, boxes, judged(), [ring[2]]), ring);
