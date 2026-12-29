@@ -20,8 +20,9 @@ export const SLOT_SIZE = 14;
 export const FENCE_LABEL_SIZE = 20;
 export const BLOCK_TITLE_SIZE = 30;
 export const BLOCK_SUBTITLE_SIZE = 16;
-/** Between what `page.blockTitle` writes and what its block draws. */
+/** Between the title `page.blockTitle` writes and what its block draws; under a subtitle, as small as the words of a thing, more, so it is not read as one. */
 const BLOCK_TITLE_GAP = 10;
+const BLOCK_SUBTITLE_GAP = 24;
 /** Between a figure and its name under it. */
 export const FIGURE_NAME_GAP = 8;
 
@@ -73,7 +74,7 @@ function blockTitleWords(title, subtitle) {
 }
 
 /** The room `page.blockTitle` takes above a block for its `title` and its `subtitle`: as tall as their words, and the gap below them. */
-export const blockTitleRoom = (title, subtitle) => blockTitleWords(title, subtitle).height + BLOCK_TITLE_GAP;
+export const blockTitleRoom = (title, subtitle) => blockTitleWords(title, subtitle).height + (subtitle === undefined ? BLOCK_TITLE_GAP : BLOCK_SUBTITLE_GAP);
 
 /** The box of the room `page.blockTitle` takes for its `title` and `subtitle` above a block whose top left corner is (x, y). */
 export const blockTitleBox = (title, x, y, subtitle) => {

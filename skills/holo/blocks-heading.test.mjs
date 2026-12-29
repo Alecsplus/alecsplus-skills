@@ -36,6 +36,13 @@ test('the title of a block is the largest writing of the page, white; its subtit
   assert.ok(bottom(wordNamed(drawing, 'how a ticket goes')) < card.y, JSON.stringify(card));
 });
 
+test('between the subtitle of a block and what the block draws there are 24 px, so the head of a person does not touch it; a name alone stays closer', () => {
+  const people = (title) => ['flowchart TB', `P["who buys at ${title}"]:::persona`, 'classDef persona fill:#fde7c8'];
+  const { drawing, positions } = drawn(textOf(subtitled('la strada', 'how a ticket goes', ...people('la strada')), titled('quanto aspetti', ...people('quanto aspetti'))));
+  const gapUnder = (words, name) => placeOf({ positions }, name).y - bottom(wordNamed(drawing, words));
+  assert.deepEqual([gapUnder('how a ticket goes', 'la strada.P'), gapUnder('quanto aspetti', 'quanto aspetti.P')], [24, 10]);
+});
+
 test('a subtitle takes its room in the title of its block: the title rises above a label the name alone would not reach, also beside the name, under the longer subtitle', () => {
   const at = { x: 20, y: 200 };
   const above = { x: 20, y: 200 - blockTitleRoom('sopra') - 12, width: 40, height: 8 };
