@@ -1,16 +1,30 @@
-// The part of the page script that draws the tiles and the chart. It is text, pasted into the function of
+// The part of the page script that draws the tiles, the chart and the small lines. It is text, pasted into the function of
 // dashboard-script.mjs: it reads that function's `texts`, `state`, helpers and counts, and does not run on its own.
 export const CHARTS_SCRIPT = String.raw`function titleOf(label, found) { return '<title>' + escapeHtml(label + ': ' + fill(texts.partOfWhole, found)) + '</title>'; }
 function xPercent(index, count) { return count > 1 ? 100 * index / (count - 1) : 50; }
+// A line through one point only is drawn to that same point, or it would not show.
+function withTwoEnds(points) { return points.length === 1 ? [points[0], points[0]] : points; }
+// One band for each bucket, side by side across the 100 units of a small drawing, each with its title to hover.
+function hoverBands(titles, height) {
+  const slot = 100 / titles.length;
+  return titles.map(function (title, index) { return '<rect class="band" x="' + round(slot * index) + '" y="0" width="' + round(slot) + '" height="' + height + '">' + title + '</rect>'; }).join('');
+}
+// The small line of one count for each bucket, in a row of the table or in a tile of the plugin.
+function sparkline(list, values, lineClass, width) {
+  const maximum = Math.max.apply(null, values.concat([1]));
+  const points = values.map(function (value, index) { return round(xPercent(index, values.length)) + ',' + round(18 - 16 * value / maximum); });
+  const titles = list.map(function (bucket, index) { return '<title>' + escapeHtml(bucketLabel(bucket) + ': ' + values[index]) + '</title>'; });
+  return '<svg viewBox="0 0 100 20" preserveAspectRatio="none" width="' + width + '" height="20" aria-hidden="true"><polyline class="' + lineClass + '" points="' + withTwoEnds(points).join(' ') + '"/>' + hoverBands(titles, 20) + '</svg>';
+}
 // The polyline joins the buckets that have something to count, in order, skipping the empty ones.
 function joinedPoints(points, count, yOf) {
   const joined = points.filter(function (point) { return point.share !== null; }).map(function (point) { return round(xPercent(points.indexOf(point), count)) + ',' + round(yOf(point)); });
-  return joined.length === 1 ? [joined[0], joined[0]] : joined;
+  return withTwoEnds(joined);
 }
 function trendSvg(points, cls) {
   const count = Math.max(points.length, 1);
   const slot = 100 / count;
-  const bands = points.map(function (point, index) { return '<rect class="band" x="' + round(slot * index) + '" y="0" width="' + round(slot) + '" height="30">' + titleOf(point.label, point) + '</rect>'; }).join('');
+  const bands = hoverBands(points.map(function (point) { return titleOf(point.label, point); }), 30);
   const maximum = Math.max.apply(null, points.map(function (point) { return point.part; }).concat([1]));
   const body = state.mode === 'shares'
     ? '<polyline class="trend ' + cls + '" points="' + joinedPoints(points, count, function (point) { return 28 - 26 * Math.min(point.share, 100) / 100; }).join(' ') + '"/>'

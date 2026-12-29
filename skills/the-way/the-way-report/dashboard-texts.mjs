@@ -1,14 +1,15 @@
 // The texts of the dashboard page, with the plugin version that a translation of them has to match.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 function pluginVersion() {
-  let version = '0';
+  const manifest = new URL('../../../.claude-plugin/plugin.json', import.meta.url);
   try {
-    version = JSON.parse(readFileSync(new URL('../../../.claude-plugin/plugin.json', import.meta.url), 'utf8')).version || '0';
-  } catch {
-    version = '0';
+    return JSON.parse(readFileSync(manifest, 'utf8')).version || '0';
+  } catch (error) {
+    // A JSON error does not say which file it comes from.
+    throw new Error(`Cannot read ${fileURLToPath(manifest)}: ${error.message}`, { cause: error });
   }
-  return version;
 }
 
 // Every visible text of the page, written once in English; the skill translates the values, keys and {placeholders} stay.

@@ -1,15 +1,14 @@
 // Writes the self-contained dashboard.html from the whole ledger: inline CSS and JS, the data inside the page.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { CLIENT_SCRIPT, infoMarkup } from './dashboard-script.mjs';
+import { CLIENT_SCRIPT, escapeHtml, infoMarkup } from './dashboard-script.mjs';
 import { STYLE } from './dashboard-style.mjs';
 import { TEXTS } from './dashboard-texts.mjs';
 
-const escapeText = (text) => String(text).replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]));
 
 export function writeDashboard({ ledger, ledgerPath, filePath, texts = TEXTS }) {
   const data = { ...ledger, meta: { path: ledgerPath, updatedAt: ledger.updatedAt }, texts };
-  const text = (key) => escapeText(texts[key]);
+  const text = (key) => escapeHtml(texts[key]);
   const info = (key, side, labelKey) => infoMarkup(texts, key, side, labelKey);
   const choice = (name, value, key) => `<button data-${name}="${value}">${text(key)}</button>`;
   const group = (name, label, buttons, extra = '') => `<div class="seg${extra}" role="group" aria-label="${text(label)}">${buttons.map(([value, key]) => choice(name, value, key)).join('')}</div>`;
