@@ -6,11 +6,9 @@ These apply to every holo drawn by this skill, including what is not yet named. 
 
 The principles in this list say the qualities the result will have. A Mandalorian who orders an armour asks for this: that it stops a blaster shot and weighs little. That is why they want it in beskar.
 
-**UNDERSTOOD** — The only measure of a holo is that a human understands the thing sooner and better than without it. Pretty, aligned, readable by a machine count only when they serve that.
+**TWO_LANGUAGES** — The drawing says what the markdown says, and the markdown says what the drawing says, always: one thing in two languages, one for the human and one for Claude. Where they differ, it is not a holo.
 
-**TWO_READERS** — A holo has one source and two readers: the human looks at the drawing, Claude reads the text. "The drawing", "the schema", "the graph", said by a person to Claude, is the text with its Mermaid block: Claude opens that and works from it, and the text stays exact enough that it needs nothing else.
-
-**IN_STEP** — The drawing and the text are one thing seen twice, never two: at every moment what the human looks at is what Claude reads. A text that changed and a drawing that did not is not a holo, and whoever changes one shows the other changed in the same act.
+**UNDERSTOOD** — A holo is worth what a human understands from it: the thing, sooner and better than without it. Pretty and aligned count only when they serve that.
 
 **AT_A_GLANCE** — A holo is looked at, not read: cover every word and the drawing still says its thing. If what is left is a grid of boxes, it is a table, and a table is not a holo.
 
