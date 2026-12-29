@@ -116,6 +116,16 @@ test('in every direction two rows no road of arrows joins stand side by side: th
   }
 });
 
+test('in every direction what a second row of fences starts from stands before that row, and its arrows to four long fences pass over nothing', () => {
+  const wells = [0, 1, 2, 3].flatMap((well) => fence(`well${well}`, ...[0, 1, 2].map((step) => `w${well}${step}["water ${well}${step}"]`)));
+  const steps = [0, 1, 2, 3].flatMap((well) => [`w${well}0 --> w${well}1`, `w${well}1 --> w${well}2`, `book --> w${well}0`]);
+  for (const direction of DIRECTIONS) {
+    const { places: { boxes }, crossings } = drawn(textAlong(direction, ...ONE, ...TWO, ...wells, 'counter["the counter"]', 'book["the book"]', 'counter --> a', 'counter --> b', ...steps));
+    assert.ok(alongIn(direction, boxes.get('book'))[1] < alongIn(direction, boxes.get('well0'))[0], `${direction}: the book before its row`);
+    assert.deepEqual(crossings, [], direction);
+  }
+});
+
 test('fences in a row inside another fence stay in it, and what they end in comes after it', () => {
   const boxes = boxesAlong('TB', ...fence('shop', ...ONE, ...TWO), 'counter["the counter"]', 'a --> counter', 'b --> counter');
   assertInRow('TB', boxes, ['one', 'two']);

@@ -154,13 +154,28 @@ function sidesOf({ items, arrows, context, standsFor, meetings, fencesAround, di
       side: isBesideColumn(side.thing) || toBesideColumn ? 'acrossStart' : 'acrossEnd',
     };
   });
-  const laneOfName = new Map(standing.flatMap((side) => [...side.inside].map((name) => [name, laneOf(side)])));
-  return standing.map((side) => ({
+  const inOrder = beforeTheirRows(standing, meetings);
+  const laneOfName = new Map(inOrder.flatMap((side) => [...side.inside].map((name) => [name, laneOf(side)])));
+  return inOrder.map((side) => ({
     ...side,
     gap: sideGap(side.crossing, direction),
     labelsAlong: side.crossing.filter(({ other, label }) => label && laneOfName.get(other) !== laneOf(side))
       .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
   }));
+}
+
+/**
+ * The `sides` in the order they stand along the column, each thing a whole row of fences starts from before that row when neither is in
+ * the column: beside the column thing before the one the row stands beside, or first beside the same one when there is none before.
+ */
+function beforeTheirRows(sides, meetings) {
+  return meetings.reduce((standing, [from, to]) => {
+    const [first, row] = [from, to].map((name) => standing.find(({ thing }) => thing.name === name));
+    const isLate = first !== undefined && row !== undefined && (first.anchor > row.anchor || (first.anchor === row.anchor && standing.indexOf(first) > standing.indexOf(row)));
+    const others = standing.filter((side) => side !== first);
+    const at = others.indexOf(row);
+    return isLate ? [...others.slice(0, at), { ...first, anchor: row.anchor === HEAD ? HEAD : Math.max(0, row.anchor - 1) }, ...others.slice(at)] : standing;
+  }, sides);
 }
 
 /**
