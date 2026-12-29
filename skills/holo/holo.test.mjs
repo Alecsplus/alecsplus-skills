@@ -256,6 +256,17 @@ test('a text and a dot that no thing owns, as the title of a timeline and the po
   assertNotRefused(page);
 });
 
+test('between things, the point of a moment no thing owns takes its place and a word no thing owns does not', () => {
+  const overDot = holo({ says, sources });
+  overDot.dot(100, 20, { name: 'a moment' });
+  overDot.card(0, 0, 200, 'one row', { thing: named('A') });
+  assertRefused(overDot, /dot "a moment" and card "one row" overlap/);
+  const overWord = holo({ says, sources });
+  overWord.card(0, 0, 200, 'one row', { thing: named('A') });
+  overWord.text(20, 20, 'a title');
+  assertNotRefused(overWord);
+});
+
 test('a card on the inner or on the outer edge of a fence is not refused', () => {
   const page = holo({ says, sources });
   page.fence(0, 0, 400, 200, 'the store keeps', { thing: named('F') });
@@ -575,8 +586,8 @@ test('the label of an arrow stands on its other side when its own covers the sta
   for (const mark of ['dot', 'bullseye']) {
     const moved = labelBeside(mark, { name: 'S', thing: named('S') });
     assert.ok(moved.x + moved.width <= 100, JSON.stringify({ mark, moved }));
-    assert.ok(labelBeside(mark, { name: 'a moment' }).x > 100, mark);
   }
+  assert.ok(labelBeside('dot', { name: 'a moment' }).x > 100);
 });
 
 test('the label of an arrow stands on its other side when its own would stand on the name of a fence', () => {
@@ -967,6 +978,14 @@ test('a lifeline is drawn dashed, and an arrow can have a filled head or an open
   const [firstLine] = elements.filter(({ type }) => type === 'line');
   assert.deepEqual([firstLine.strokeStyle, firstLine.x, firstLine.y, firstLine.points], ['dashed', 100, 50, [[0, 0], [0, 350]]]);
   assert.deepEqual(elements.filter(({ type }) => type === 'arrow').map(({ endArrowhead }) => endArrowhead), ['triangle', 'arrow']);
+});
+
+test('an arrow does not land on a text or a dot no thing owns', () => {
+  const page = holo({ says, sources });
+  page.text(100, 0, 'a title');
+  page.dot(400, 10, { name: 'a moment' });
+  page.arrows([{ from: [110, 10], to: [400, 10], joins }]);
+  assertRefused(page, /its start \(110, 10\) lands on no element[\s\S]*its end \(400, 10\) lands on no element/);
 });
 
 test('a dot is drawn filled and centred where it is put, and an arrow lands on it and on nothing beside it', () => {

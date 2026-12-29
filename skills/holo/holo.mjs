@@ -43,10 +43,11 @@ export function spokenSentence({ says, sources }) {
 
 /**
  * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals.
- * Each card, segment, fence, slot, person, Claude mark, text, dot and bullseye that is a thing of the text is given the option
+ * Each card, segment, fence, slot, person, Claude mark and bullseye is a thing of the text, and is given the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
- * text says and a refusal names where each thing is fixed.
+ * text says and a refusal names where each thing is fixed: without it the page stops. A text and a dot are given it when
+ * they are a thing, and none when they are not (a message of a sequence, the point of a moment).
  */
 export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   const elements = [];
@@ -139,9 +140,9 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   }
 
   /** A segment, a stretch of a bar: a filled rectangle with no words, so its name is that of its `thing`. */
-  function segment(x, y, width, height, { color = CARD_COLOR, opacity = 100, thing }) {
+  function segment(x, y, width, height, { color = CARD_COLOR, opacity = 100, thing } = {}) {
     add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    keep({ kind: 'segment', name: thing.name, boxes: [{ x, y, width, height }], thing });
+    keep({ kind: 'segment', name: thing?.name, boxes: [{ x, y, width, height }], thing });
   }
 
   function slot(x, y, width, height, content, { thing } = {}) {
@@ -162,7 +163,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
 
   function line(from, to, options) {
     const element = unmarkedLine(from, to, options);
-    keep({ kind: 'line', from, to });
+    keep({ kind: 'line' });
     return element;
   }
 
@@ -205,7 +206,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
 
   /**
    * A dot, filled, centred on (x, y): where a moment stands on a line, where a state machine starts (the page keeps it as the mark
-   * `dot`, which an arrow lands on). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
+   * `dot`, which an arrow lands on when it is a thing). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
    */
   function dot(x, y, { color = ARROW_COLOR, name, thing } = {}) {
     keep({ kind: 'dot', name, boxes: [drawDot(x, y, color)], thing });
@@ -213,7 +214,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
 
   /**
    * A dot inside a ring, both centred on (x, y): where a state machine ends, as Mermaid draws it (the page keeps it as the mark
-   * `bullseye`, which an arrow lands on, the ring and all). `name` is what it is of; `thing`, as for a card, when it is a thing of a text.
+   * `bullseye`, which an arrow lands on, the ring and all). `name` is what it is of; `thing` as for a card.
    */
   function bullseye(x, y, { color = ARROW_COLOR, name, thing } = {}) {
     const box = circleBox(x, y, RING_RADIUS);
