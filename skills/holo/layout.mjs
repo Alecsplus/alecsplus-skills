@@ -8,6 +8,8 @@
 //   of the column the arrows come down; a fence that says its own direction is placed whole, as one thing;
 // - the titles and the legend stand above the drawing, down the page, in every direction;
 // - two or more scenes, sibling fences no arrow crosses, stand side by side, the same things in the same place;
+// - sibling fences that all end in one thing, or that one thing sends to, stand in a row across the column (fence-rows.mjs), side
+//   by side in the order of the text and as long as the longest, and what they share comes after the row, or before it;
 // - a card is as wide as its words; the label of an arrow down the column stands beside it, and the label of an arrow
 //   from what stands beside it has its room where the drawing writes it, along the column when the column goes sideways.
 // The steps work in the frame of the direction, along the column and across it (layout-column.mjs), and turn it into the page at the end.
@@ -16,25 +18,37 @@
 // over a thing it does not join stays where it is laid out too: the first drawing turns it around that thing with a bend
 // (detours.mjs), and draw.mjs says by name the ones no detour clears, for Claude to retouch with --move or --bend.
 import { DIRECTIONS, DOWN } from './directions.mjs';
+import { FENCE_ROW, withFenceRows } from './fence-rows.mjs';
 import { fencesAround } from './fences.mjs';
 import { ARROW_LABEL_SIZE, legendSize, measure } from './holo.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
+import { chainOf } from './layout-chain.mjs';
 import { HEAD, frameBounds, frameBoxAt, spreadAcross, stackAlong } from './layout-column.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 import { COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, fenceRoom, footprint, headerOf, labelRoom } from './thing-room.mjs';
 
-const SCENE_GAP = 40;
+const FENCE_GAP = 40;        // between two fences side by side: scenes, or the fences of a row
 
 const boxAt = ([x, y], { width, height }) => ({ x, y, width, height });
 
-/** The page in which a layout works: the things by name, the children of each fence (null: the top), the arrows, the order. */
+/**
+ * The page in which a layout works, for `things` with their rows of fences among them (`withFenceRows`): the things by name, the
+ * children of each fence and of each row (null: the top), the arrows, the order.
+ */
 function contextOf(things, arrows) {
   const childrenOf = new Map([[null, []], ...things.map(({ name }) => [name, []])]);
   things.forEach((thing) => childrenOf.get(thing.parent).push(thing));
   return { byName: new Map(things.map((thing) => [thing.name, thing])), childrenOf, arrows, order: new Map(things.map(({ name }, index) => [name, index])) };
 }
 
-const namesUnder = (thing, context) => [thing.name, ...context.childrenOf.get(thing.name).flatMap((child) => namesUnder(child, context))];
+const isRow = ({ kind }) => kind === FENCE_ROW;
+/** What a fence holds as the text says it, with no row between it and its fences. */
+const heldIn = (name, context) => context.childrenOf.get(name).flatMap((child) => (isRow(child) ? context.childrenOf.get(child.name) : [child]));
+/** The names the text gives to a thing and to what it holds; a row of fences has none of its own. */
+const namesUnder = (thing, context) => [...(isRow(thing) ? [] : [thing.name]), ...context.childrenOf.get(thing.name).flatMap((child) => namesUnder(child, context))];
+
+/** Whether a thing holds a row of fences, at any depth. */
+const hasRow = (thing, context) => isRow(thing) || context.childrenOf.get(thing.name).some((child) => hasRow(child, context));
 
 /** The direction what a fence holds is laid out along: the one it says, else the one it stands in. */
 const directionIn = (fence, around) => DIRECTIONS[fence.direction] ?? around;
@@ -48,10 +62,12 @@ export function directionInside(container, byName, block) {
   return fence === undefined ? block : directionIn(fence, directionInside(fence.parent, byName, block));
 }
 
-// A block is something placed whole: a thing, a fence with what it holds, a legend, a unit. placeAt writes its boxes.
-function thingBlock(thing, context, direction) {
-  return thing.kind === 'fence' ? fenceBlock(thing, unitBlock(context.childrenOf.get(thing.name), context, directionIn(thing, direction))) : leafBlock(thing);
-}
+// A block is something placed whole: a thing, a fence with what it holds, a row of fences, a legend, a unit. placeAt writes its boxes.
+const BLOCKS = { fence: (fence, context, direction) => fenceBlock(fence, insideBlock(fence, context, direction)), [FENCE_ROW]: rowBlock };
+const thingBlock = (thing, context, direction) => (BLOCKS[thing.kind] ?? leafBlock)(thing, context, direction);
+
+/** What a fence that stands along `direction` holds, laid out along its own. */
+const insideBlock = (fence, context, direction) => unitBlock(context.childrenOf.get(fence.name), context, directionIn(fence, direction));
 
 function leafBlock(thing) {
   const { width, height } = footprint(thing);
@@ -99,40 +115,36 @@ const boxBlock = (name, { width, height }) => ({ width, height, placeAt: (x, y, 
 /** A block that writes nothing: room kept free of the page, for the label of an arrow. */
 const keptRoom = ({ width, height }) => ({ width, height, placeAt: () => {} });
 
-/** Whether a thing stands beside the column of the arrows, never in it, as its kind says. */
-const isBesideColumn = (thing) => kindNamed(thing.kind).isBesideColumn;
-
-/** The first chain of the arrows: from the first that starts or ends on a thing that can stand in the column, the longest of the shortest roads. */
-function chainOf(links, context) {
-  const walks = (name) => !isBesideColumn(context.byName.get(name));
-  const start = links.map(({ from, to }) => [from, to].find(walks)).find(Boolean);
-  const distance = new Map(start === undefined ? [] : [[start, 0]]);
-  const previous = new Map();
-  const queue = [...distance.keys()];
-  while (queue.length > 0) {
-    const at = queue.shift();
-    for (const { from, to } of links.filter((link) => link.from === at && walks(link.to) && !distance.has(link.to))) {
-      distance.set(to, distance.get(at) + 1);
-      previous.set(to, from);
-      queue.push(to);
-    }
-  }
-  const [last] = [...distance.keys()].sort((one, other) => distance.get(other) - distance.get(one) || context.order.get(one) - context.order.get(other));
-  const chain = [];
-  for (let at = last; at !== undefined; at = previous.get(at)) chain.unshift(at);
-  return chain;
+/** The fences of a row side by side across `direction`, all as long as the longest, what each holds at its start. */
+function rowBlock(row, context, direction) {
+  const fences = context.childrenOf.get(row.name).map((fence) => ({ fence, inside: insideBlock(fence, context, direction) }));
+  const longest = Math.max(...fences.map(({ fence, inside }) => direction.frameSize(fenceBlock(fence, inside)).length));
+  let across = 0;
+  return laidOutBlock(fences.map(({ fence, inside }) => {
+    const { alongStart, alongEnd } = fenceRoom(fence, direction);
+    const whole = frameBoxAt([0, 0], { ...direction.frameSize(inside), length: longest - (alongStart + alongEnd) });
+    const lengthened = laidOutBlock([laidOut(inside, [0, 0], direction), { block: keptRoom(direction.pageBox(whole)), ...whole }], direction);
+    const placed = laidOut(fenceBlock(fence, lengthened), [0, across], direction);
+    across += placed.breadth + FENCE_GAP;
+    return placed;
+  }), direction);
 }
 
+/** Whether a thing stands beside the column of the arrows, never in it, as its kind says. */
+const isBesideColumn = (thing) => !isRow(thing) && kindNamed(thing.kind).isBesideColumn;
+
+
 /**
- * What the steps of a column layout share: the unit's things, its arrows, the thing each name stands for, its direction.
- * A fence an arrow names, or that says its own direction, stands for what it holds: it is placed whole.
+ * What the steps of a column layout share: the unit's things, its arrows, the thing each name stands for, its direction, and the
+ * `meetings`, `[from, to]`, where the arrows go between a row of fences and what its fences share.
+ * A fence an arrow names, or that says its own direction, and a row of fences stand for what they hold: they are placed whole.
  */
 function unitOf(items, arrows, context, direction) {
   const inUnit = new Set(items.flatMap((item) => namesUnder(item, context)));
   const named = new Set(arrows.flatMap(({ from, to }) => [from, to]));
   const standsFor = new Map();
   const visit = (thing, closed) => {
-    const placedWhole = thing.kind === 'fence' && (named.has(thing.name) || thing.direction !== undefined);
+    const placedWhole = isRow(thing) || (thing.kind === 'fence' && (named.has(thing.name) || thing.direction !== undefined));
     const whole = closed ?? (placedWhole ? thing.name : undefined);
     standsFor.set(thing.name, whole ?? thing.name);
     context.childrenOf.get(thing.name).forEach((child) => visit(child, whole));
@@ -144,25 +156,19 @@ function unitOf(items, arrows, context, direction) {
   };
   // Outermost first, as the steps of the layout read them.
   const fencesInUnitAround = (name) => fencesAround(name, fenceInUnit).reverse();
-  return { items, arrows, context, standsFor, fencesAround: fencesInUnitAround, direction };
+  const rows = [...standsFor].filter(([name, whole]) => name === whole).map(([name]) => context.byName.get(name)).filter(isRow);
+  const meetings = rows.flatMap(({ name, outOf, into }) => [
+    ...outOf.filter((shared) => inUnit.has(shared)).map((shared) => [standsFor.get(shared), name]),
+    ...into.filter((shared) => inUnit.has(shared)).map((shared) => [name, standsFor.get(shared)]),
+  ]);
+  return { items, arrows, context, standsFor, meetings, fencesAround: fencesInUnitAround, direction };
 }
 
-/**
- * The column: the chain of the arrows, stopped where it would go back into a fence it has left (a fence is one rectangle),
- * with the block of each of its things and its size in the frame.
- */
-function columnOf({ arrows, context, standsFor, fencesAround, direction }) {
+/** The column: the chain of the arrows (layout-chain.mjs), with the block of each of its things and its size in the frame. */
+function columnOf({ arrows, context, standsFor, meetings, fencesAround, direction }) {
   const links = arrows.map((arrow) => ({ ...arrow, from: standsFor.get(arrow.from), to: standsFor.get(arrow.to) })).filter(({ from, to }) => from !== to);
-  const chain = chainOf(links, context);
-  const left = new Set();
-  let end = chain.length;
-  chain.reduce((before, name, index) => {
-    const around = fencesAround(name);
-    before.filter((fence) => !around.includes(fence)).forEach((fence) => left.add(fence));
-    if (end === chain.length && around.some((fence) => left.has(fence))) end = index;
-    return around;
-  }, []);
-  const names = chain.slice(0, end);
+  const walks = (name) => !isBesideColumn(context.byName.get(name));
+  const names = chainOf({ links, meetings, walks, order: context.order, fencesAround });
   const blocks = new Map(names.map((name) => [name, thingBlock(context.byName.get(name), context, direction)]));
   return {
     names,
@@ -179,9 +185,10 @@ function columnOf({ arrows, context, standsFor, fencesAround, direction }) {
  * column (`acrossStart`, where persons stand, or `acrossEnd`), its gap from the column and `labelsAlong`, the stretches
  * along the column the labels of its arrows take from where they cross the gap (none when they lie across it).
  * The anchor: the highest column thing an arrow ties it to, else the anchor of a side thing it is tied to, else the
- * last column thing declared before it; within a column fence, one of that fence's.
+ * last column thing declared before it; within a column fence, one of that fence's. What the fences of a row of the column all
+ * end in is tied to what comes after the row, and what they all start from to what comes before it.
  */
-function sidesOf({ items, arrows, context, standsFor, fencesAround, direction }, column) {
+function sidesOf({ items, arrows, context, standsFor, meetings, fencesAround, direction }, column) {
   const childrenIn = (container) => (container === null ? items : context.childrenOf.get(container));
   const sides = [null, ...column.fences].flatMap((container) => childrenIn(container)
     .filter(({ name }) => !column.index.has(name) && !column.fences.has(name))
@@ -193,8 +200,15 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround, direction },
       return { thing, container, inside, crossing, block, size: direction.frameSize(block) };
     }));
   const ownerOf = new Map(sides.flatMap((side) => [...side.inside].map((name) => [name, side])));
+  const tiedAt = (side, name) => {
+    const index = column.index.get(name);
+    const isAfter = meetings.some(([from, to]) => from === name && side.inside.has(to));
+    const isBefore = meetings.some(([from, to]) => to === name && side.inside.has(from));
+    const beyondRow = index + Number(isAfter) - Number(isBefore);
+    return column.names[beyondRow] === undefined ? index : beyondRow;
+  };
   const anchors = new Map(sides.map((side) => {
-    const tied = side.crossing.map(({ other }) => column.index.get(standsFor.get(other))).filter((index) => index !== undefined);
+    const tied = side.crossing.map(({ other }) => tiedAt(side, standsFor.get(other))).filter((index) => index !== undefined);
     return [side, tied.length === 0 ? undefined : Math.min(...tied)];
   }));
   let found = true;
@@ -270,13 +284,15 @@ function scenesBlock(scenes, context, direction) {
       seen.set(what, (seen.get(what) ?? 0) + 1);
       keyOf.set(thing.name, key);
       if (!merged.some(({ name }) => name === key)) merged.push({ ...thing, name: key, parent: parentKey });
-      context.childrenOf.get(thing.name).forEach((child) => walk(child, key));
+      heldIn(thing.name, context).forEach((child) => walk(child, key));
     };
-    context.childrenOf.get(scene.name).forEach((child) => walk(child, null));
+    heldIn(scene.name, context).forEach((child) => walk(child, null));
   }
   const arrows = context.arrows.filter(({ from, to }) => keyOf.has(from) && keyOf.has(to))
     .map((arrow) => ({ ...arrow, from: keyOf.get(arrow.from), to: keyOf.get(arrow.to) }));
-  const mergedContext = contextOf(merged, arrows);
+  // The scenes laid out as one keep the rows they have; scenes with none get none from being merged.
+  const haveRows = scenes.some((scene) => hasRow(scene, context));
+  const mergedContext = contextOf(haveRows ? withFenceRows(merged, arrows) : merged, arrows);
   const inside = unitBlock(mergedContext.childrenOf.get(null), mergedContext, directionIn(scenes[0], direction));
   const broadest = Math.max(...scenes.map((scene) => direction.frameSize(fenceBlock(scene, inside)).breadth));
   const variants = scenes.map((scene) => {
@@ -298,7 +314,7 @@ function scenesBlock(scenes, context, direction) {
       },
     };
   });
-  return laidOutBlock(variants.map((block, index) => laidOut(block, [0, index * (broadest + SCENE_GAP)], direction)), direction);
+  return laidOutBlock(variants.map((block, index) => laidOut(block, [0, index * (broadest + FENCE_GAP)], direction)), direction);
 }
 
 /**
@@ -337,7 +353,7 @@ function unitBlock(items, context, direction) {
  * `{ x, y, width, height }` by name for every thing but legend entries, and `legends` the legends `{ x, y, items }`.
  */
 export function placeThings({ things, arrows, direction = 'TB' }) {
-  const context = contextOf(things, arrows);
+  const context = contextOf(withFenceRows(things, arrows), arrows);
   const out = { boxes: new Map(), legends: [] };
   unitBlock(context.childrenOf.get(null), context, DIRECTIONS[direction]).placeAt(ORIGIN, ORIGIN, out);
   return out;

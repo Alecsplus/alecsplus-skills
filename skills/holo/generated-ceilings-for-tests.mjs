@@ -57,8 +57,9 @@ export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
 // room along it, and 51, 128 and 51 before the caption of a person and of Claude was part of its figure. The arrows over a thing rose with the
 // measure of the caption (the drawings the piece before made have 96 with it), and the detours that go round captions bring them to 60; the
 // names rose from 51 to 53 because those detours go round captions and pass over the names of fences, not because of the measure. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them to
-// 38, 127 and 44. The names of fences written at 20 px, not 16, bring them to 34, 129 and 50.
-export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
+// 38, 127 and 44. The names of fences written at 20 px, not 16, bring them to 34, 129 and 50. The fences that stand in a row (fence-rows.mjs)
+// bring the names to 52: in seeds 381 and 961 the row moves what stands around it, and an arrow comes to pass over the name of a fence.
+export const RL = along('RL', { 1: [21, 63, 24], 2: [13, 66, 28] });
 
 // For 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a document, a cloud) or a database
 // as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
@@ -73,8 +74,10 @@ export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
 // An arrow from the side of a database lands on its strokes or on the words of its name, no more on the empty page beside them: that brings
 // them to 43, 136 and 96, as many names as before the database was a figure. The one name more is in seed 43 alone, where the arrow from n6 to
 // n13 no more passes over a thing: it is turned around it, as detours.mjs does, and covers the name of a fence.
+// The fences that stand in a row (fence-rows.mjs) bring them to 41, 136 and 98. The two names more are in seeds 387 and 544, where the row
+// moves what stands around it and an arrow comes to pass over the name of a fence.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and databases passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [24, 66, 45], 2: [19, 70, 51] },
+  atMost: { 1: [22, 66, 46], 2: [19, 70, 52] },
 };
