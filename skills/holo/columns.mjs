@@ -48,6 +48,7 @@
 //                    `fenceLeft` and `fenceRight`, how far the fence goes on the two sides of its box, which its line saves
 // A new drawer of columns gives these and draws what `layOut` gave; nothing here changes.
 
+import { blockCorner } from './block-corner.mjs';
 import { ORIGIN } from './thing-room.mjs';
 import { Refusal, moveSaid, quoted } from './refusals.mjs';
 
@@ -196,7 +197,7 @@ export function placeColumns(columnsKind, read, { before, stood, shift = NOT_SHI
   const columns = columnsKind.columnsOf(read);
   const saved = before === undefined ? undefined : shifted(before, shift);
   const again = saved !== undefined && columns.some(({ name }) => saved.has(name));
-  const corner = stood === undefined ? at : { x: stood.x + shift.x, y: stood.y + shift.y };
+  const corner = blockCorner(stood, shift, at);
   const expected = cornerGiven === undefined ? undefined : shifted(before, stood === undefined ? shift : { x: cornerGiven.x - stood.x, y: cornerGiven.y - stood.y });
   const start = again ? standAgain(columnsKind, read, columns, { saved, expected }, moves) : { columns: standFirst(columnsKind, read, columns, corner), said: [] };
   const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0;
