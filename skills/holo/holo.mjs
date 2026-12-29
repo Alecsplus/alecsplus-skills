@@ -2,9 +2,9 @@
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
 import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJudged } from './refusals.mjs';
-import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
+import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
-import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
 import {
@@ -109,13 +109,12 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
     if (form.outline) path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    const judged = form.judgedByOutline ? { outline: form.outline(width, height).map(([across, down]) => [x + across, y + down]) } : {};
     const room = form.inner(width, height, words);
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     keep({
-      kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
+      kind: 'card', name: content, boxes: [judgedBox(shape, { x, y, width, height })], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -281,13 +280,13 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   function arrows(list) {
-    const lines = list.map(({ from, to, bends = [] }) => drawnLine([from, ...bends, to]));
-    const passing = [...marks.filter(({ kind }) => kind === 'arrow').map(({ line }) => line), ...lines].map(passingOver);
-    list.forEach((one, index) => drawArrow(one, lines[index], passing));
+    const drawnArrows = list.map(({ from, to, bends = [] }) => arrowOnPage([from, ...bends, to]));
+    const passing = [...marks.filter(({ kind }) => kind === 'arrow'), ...drawnArrows].map(({ line }) => passingOver(line));
+    list.forEach((one, index) => drawArrow(one, drawnArrows[index], passing));
   }
 
-  // One of `arrows`, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
-  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [], joins }, pageLine, passing) {
+  // One of `arrows`, `onPage` being what the page draws for it (`arrowOnPage`), its label clear of `passing` if it can be.
+  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [], joins }, onPage, passing) {
     const strokeColor = color ?? ARROW_COLOR;
     const path = [from, ...bends, to];
     const drawn = handDrawnPoints(path);
@@ -306,17 +305,17 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
     }
     const labelBox = label ? labelPlace(path, label, passing) : undefined;
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
-    keep({ kind: 'arrow', from, to, bends, joins, line: pageLine, labelBox });
+    keep({ kind: 'arrow', from, to, bends, joins, ...onPage, labelBox });
   }
 
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
   /**
-   * Whether `line`, the line of an arrow that joins `joins` (`{ from, to }`), passes over a thing of the page it does not
-   * join, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
+   * Whether an arrow that joins `joins` (`{ from, to }`) along `path` (`[start, ...bends, end]`) passes over a thing of the
+   * page, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
    */
-  const passesOverThing = (joins, line) => crossingsOf([...marks, { kind: 'arrow', joins, line }])
+  const passesOverThing = (joins, path) => crossingsOf([...marks, { kind: 'arrow', joins, ...arrowOnPage(path) }])
     .some((crossing) => isOverThing(crossing) && crossing.from === joins.from && crossing.to === joins.to);
 
   /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */

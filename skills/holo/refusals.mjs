@@ -8,7 +8,8 @@
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
 // a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere when it is a thing), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
 // along it; `placed` is where whoever placed its column says to fix it), a line { kind }, an arrow { kind, from, to, bends, joins, line, labelBox } (the points it passes, in order,
-// between `from` and `to`, the points of the line the page draws for it, and the box its label stands in, when it has one;
+// between `from` and `to`, the points of the line the page draws for it, with bends the parts of that line that can pass back
+// over its ends (`back`, `arrowOnPage` in drawn-line.mjs), and the box its label stands in, when it has one;
 // `joins` is { from, to, label, placed }: the names of the two things it joins, its label in the text and, when its bends are not the
 // text's, where they are fixed).
 // A mark that is a thing of a text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
@@ -236,7 +237,7 @@ const thingsJudged = (marks) => marks.filter(isThing).flatMap((mark) => mark.box
 
 // The arrows of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its label and its mark.
 const arrowsJudged = (marks) => ofKind(marks, 'arrow')
-  .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, label: mark.joins.label, line: mark.line, labelBox: mark.labelBox, mark }));
+  .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, label: mark.joins.label, line: mark.line, back: mark.back, labelBox: mark.labelBox, mark }));
 
 // Each arrow of a text, or its label, that passes over what it does not join, as `crossingsAmong` (strokes.mjs) judges
 // it, by names (`crossingNamed`) and with the marks of the arrow, of the thing it passes over (none for a label) and of

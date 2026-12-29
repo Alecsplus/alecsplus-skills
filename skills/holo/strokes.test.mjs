@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawnLine } from './drawn-line.mjs';
+import { arrowOnPage, drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
 import { covers, coversWritten, crosses, crossingsAmong, distanceToClear, overlaps, passingOver, strokesOf } from './strokes.mjs';
 
@@ -70,6 +70,39 @@ test('an arrow passes over the things it does not join; a fence, the two things 
   const intoFence = { from: 'A', to: 'F', line: drawnLine([[25, 25], [375, 25]]) };
   const over = (crossings) => crossings.map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
   assert.deepEqual(over(crossingsAmong(things, [across, intoFence])), ['A-B over K', 'A-B over P', 'A-F over K']);
+  // Between a thing and a fence that holds it the line runs inside the fence, among what else stands there.
+  const toItsFence = { from: 'B', to: 'F', line: drawnLine([[375, 25], [180, 25]]) };
+  const fromItsFence = { from: 'F', to: 'B', line: drawnLine([[180, 25], [375, 25]]) };
+  const fenceInFence = { from: 'G', to: 'F', line: drawnLine([[220, 25], [430, 25]]) };
+  assert.deepEqual(over(crossingsAmong(things, [toItsFence, fromItsFence, fenceInFence])), ['B-F over P', 'F-B over P', 'G-F over B']);
+});
+
+test('an arrow with bends that comes back over one of the two things it joins passes over it; leaving the one and reaching the other it does not', () => {
+  const things = [['A', 0], ['B', 300]].map(([name, x]) => ({ name, kind: 'card', fence: null, box: { x, y: 0, width: 100, height: 50 } }));
+  const joining = (from, to, path) => ({ from, to, ...arrowOnPage(path) });
+  const clean = joining('A', 'B', [[50, 50], [50, 100], [350, 100], [350, 50]]);
+  // Out of the bottom of A, round its left, and across it to B; then the same way walked from B.
+  const round = [[50, 50], [50, 100], [-60, 100], [-60, 25], [300, 25]];
+  const said = crossingsAmong(things, [clean, joining('A', 'B', round), joining('B', 'A', [...round].reverse())])
+    .map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
+  assert.deepEqual(said, ['A-B over A', 'B-A over A']);
+});
+
+test('an arrow with bends to a fence, or from it, passes over what stands in the fence wherever its line does, on its first stretch and its last too', () => {
+  const things = [
+    { name: 'A', kind: 'card', fence: null, box: { x: 0, y: 0, width: 50, height: 50 } },
+    { name: 'F', kind: 'fence', fence: null, box: { x: 100, y: -50, width: 300, height: 150 } },
+    { name: 'G', kind: 'fence', fence: 'F', box: { x: 110, y: -10, width: 100, height: 70 } },
+    { name: 'B', kind: 'card', fence: 'G', box: { x: 130, y: 0, width: 50, height: 50 } },
+    { name: 'C', kind: 'card', fence: 'F', box: { x: 250, y: 0, width: 50, height: 50 } },
+  ];
+  const joining = (from, to, path) => ({ from, to, ...arrowOnPage(path) });
+  // From A across B to a bend, then across C to the far side of F; the last goes round F and lands on that side.
+  const through = [[50, 25], [215, 25], [400, 25]];
+  const around = [[25, 50], [25, 200], [500, 200], [500, 25], [400, 25]];
+  const said = crossingsAmong(things, [joining('A', 'F', through), joining('F', 'A', [...through].reverse()), joining('A', 'F', around)])
+    .map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
+  assert.deepEqual(said, ['A-F over B', 'A-F over C', 'F-A over B', 'F-A over C']);
 });
 
 test('an arrow passes over the start and the end of a text, the things the text calls start and end, when it does not join them', () => {
@@ -176,7 +209,9 @@ function crossingsAmongEachStroke(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
   const obstacles = things.filter(({ kind }) => ['card', 'slot', 'person', 'claude', 'text'].includes(kind));
   return arrows.flatMap((arrow) => {
-    const joined = (name) => [name, ...fencesAround(name, (held) => fenceOf.get(held))].some((holder) => holder === arrow.from || holder === arrow.to);
+    const around = (name) => fencesAround(name, (held) => fenceOf.get(held));
+    const joined = (name) => [name, ...around(name)].some((holder) => (holder === arrow.from && !around(arrow.to).includes(holder))
+      || (holder === arrow.to && !around(arrow.from).includes(holder)));
     const strokes = strokesOf(arrow.line);
     return obstacles.filter(({ name, box }) => !joined(name) && strokes.some((stroke) => crosses(box, stroke)))
       .map((over) => ({ arrow, part: 'line', over }));
