@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawCommand } from './draw.mjs';
-import { readPositionLines } from './flowchart-positions.mjs';
+import { positionLines, readPositionLines } from './flowchart-positions.mjs';
 import { textOf } from './texts-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
@@ -56,6 +56,9 @@ export function printedBy(directory, ...args) {
   assert.equal(status, 0, output);
   return output;
 }
+
+/** An SVG as draw.mjs wrote it before the zone, carrying the positions `positions` in its metadata. */
+export const svgBeforeTheZone = (positions) => `<svg><metadata><holo-places version="1">\n${positionLines(positions).map((line) => `${JSON.stringify(line)}\n`).join('')}</holo-places></metadata></svg>`;
 
 const textBeside = (svgPath) => svgPath.replace(/\.svg$/, '.holo.md');
 /** The positions the zone of the text beside the SVG at `svgPath` carries, as the flowchart reads them. */
