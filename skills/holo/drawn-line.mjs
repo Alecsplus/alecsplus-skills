@@ -57,7 +57,7 @@ export const drawnLine = (path) => curveThrough(handDrawnPoints(path));
  */
 export function arrowOnPage(path) {
   const line = drawnLine(path);
-  return path.length > 2 ? { line, back: { from: line.slice(STEPS), to: line.slice(0, -STEPS) } } : { line };
+  return path.length > 2 ? { line, back: { from: line.slice(CURVE_STEPS), to: line.slice(0, -CURVE_STEPS) } } : { line };
 }
 
 /** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
