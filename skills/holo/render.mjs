@@ -9,6 +9,7 @@ import rough from './vendor/rough.esm.mjs';
 import { processSurroundings } from './command.mjs';
 import { HAND_FONT_FAMILY, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 import { signatureUnder } from './signature.mjs';
+import { stampMetadata } from './stamp.mjs';
 import { escapeXml } from './xml.mjs';
 
 const MARGIN = 20;
@@ -125,13 +126,13 @@ function boundsOf(elements) {
 
 /**
  * The drawing a page of holo gives (`drawingFor`, holo.mjs) as a self-contained SVG: { svg, width, height, background }.
- * The drawing holds at least one element, and is signed when it names its text (`holo.textName`). A drawing with no element,
+ * The drawing holds at least one element, and is signed and stamped when it names its text (`holo.signed`). A drawing with no element,
  * or with one of a type holo does not draw, throws; a character no font file has is said on `stderr`.
  */
 export function renderSvg(drawing, { stderr } = processSurroundings()) {
-  const { elements, appState: { viewBackgroundColor: background }, holo: { textName } } = drawing;
+  const { elements, appState: { viewBackgroundColor: background }, holo: { signed } } = drawing;
   assert(elements.length > 0, 'render.mjs: the drawing has no element: there is nothing to size the SVG to');
-  const printed = textName === undefined ? elements : [...elements, signatureUnder(boundsOf(elements), textName)];
+  const printed = signed === undefined ? elements : [...elements, ...signatureUnder(boundsOf(elements), signed)];
   const groups = printed.map((element) => {
     const opacity = element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
     return `<g${opacity}>${shapeMarkup(element)}</g>`;
@@ -144,6 +145,7 @@ export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const { css, uncovered } = embeddedFonts(printed.filter(({ type }) => type === 'text'));
   uncovered.forEach((missing) => stderr(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
+    + `${signed === undefined ? '' : stampMetadata(signed)}`
     + `${css === '' ? '' : `<style>${css}</style>`}`
     + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}</svg>`;
   return { svg, width, height, background };

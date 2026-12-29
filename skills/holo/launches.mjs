@@ -6,7 +6,7 @@
 
 import { assertSvgPositionsRead, readSvgPositions } from './positions.mjs';
 import { Refusal } from './refusal.mjs';
-import { isSigned } from './signature.mjs';
+import { isStamped } from './stamp.mjs';
 import { assertZoneReads, isZoneOfSvg, isZoneOfText } from './zone.mjs';
 
 const drawn = ({ svgPath }) => [svgPath];
@@ -30,11 +30,11 @@ const LAUNCHES = {
   // A zone of another text: drawn again from its positions, and the command says the text was ahead of the drawing.
   changed: (launch) => ({ ...fromZone(launch), ending: saving([`the text had changed since ${launch.svgPath} was drawn: drawn again`, ...drawn(launch)]) }),
   // A zone of the text as it is now, its SVG beside it and nothing given: nothing to write, the command says so; but a drawing that holo now makes
-  // otherwise, as one whose fence has a card under its name or one that does not sign it with this text, is drawn again, or the command would say what
+  // otherwise, as one whose fence has a card under its name or one that does not carry the stamp of this text, is drawn again, or the command would say what
   // no file has.
   settled: (launch) => ({
     ...fromZone(launch),
-    ending: (isChanged) => (isChanged || !isSigned(launch.svg.toString('utf8'), launch.textName)
+    ending: (isChanged) => (isChanged || !isStamped(launch.svg.toString('utf8'), { textName: launch.textName, drawn: launch.zone.drawn })
       ? { saves: true, opening: drawn(launch) }
       : { saves: false, opening: [`unchanged: ${launch.svgPath}`] }),
   }),

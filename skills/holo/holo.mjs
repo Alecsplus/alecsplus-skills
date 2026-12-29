@@ -41,15 +41,16 @@ export function spokenSentence({ says, sources }) {
 }
 
 /**
- * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals, and `textName` is the file name
- * of that text, which the drawing carries to be signed with it (render.mjs).
+ * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals, and `signed` is that text as the
+ * drawing carries it to be signed and stamped with (render.mjs): `{ textName, drawn }`, its file name and the imprint of
+ * what it draws (zone.mjs).
  * Each card, segment, fence, slot, person, Claude mark, figure and bullseye is a thing of the text, and is given the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed: without it the page stops. A text and a dot are given it when
  * they are a thing, and none when they are not (a message of a sequence, the point of a moment).
  */
-export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
+export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   const elements = [];
   const marks = [];
   const keep = (mark) => marks.push(knownMark(mark));
@@ -329,7 +330,7 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
   function drawingFor(path, seen = []) {
     assertDrawable(path, { says, sources, marks, seen }, writtenIn);
     return {
-      type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources, ...(textName && { textName }) },
+      type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources, ...(signed && { signed }) },
       appState: { viewBackgroundColor: '#121212' }, elements,
     };
   }

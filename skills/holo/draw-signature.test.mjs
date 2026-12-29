@@ -21,20 +21,23 @@ test('a page of blocks of more types is signed once, with the name of its text a
   });
 });
 
-test('a drawing saved with no signature takes it the first time it is opened, everything where it was, and from then on it is unchanged', () => {
+test('a drawing saved before holo signed and stamped it takes both the first time it is opened, everything where it was, and from then on it is unchanged', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     printedBy(directory, 'store.holo.md', '--no-png', '--move', 'B', '400', '300');
     const [textPath, svgPath] = ['store.holo.md', 'store.svg'].map((name) => join(directory, name));
     const signed = readFileSync(svgPath, 'utf8');
-    const unsigned = signed.replace(/<g><text [^>]*>holo · [^<]*<\/text><\/g>(?=<\/svg>)/, '');
-    assert.notEqual(unsigned, signed);
-    const { text, zone } = readZone(readFileSync(textPath, 'utf8'), textPath);
+    const stamped = readFileSync(textPath, 'utf8');
+    // The stamp is the last but two the drawing holds: its ring and its code, then the signature.
+    const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/(<g>(?:(?!<g>).)*<\/g>){3}(?=<\/svg>)/, '');
+    assert.doesNotMatch(unsigned, /<metadata|holo ·/);
+    const { text, zone } = readZone(stamped, textPath);
     writeFileSync(svgPath, unsigned);
-    writeFileSync(textPath, withZone(text, unsigned, zone.lines.map(({ line }) => line)));
+    writeFileSync(textPath, withZone(text, unsigned, zone.lines.map(({ line }) => line)).replace(/\nstamp [0-9a-f]{4}(?=\n<!--)/, ''));
     const places = placesIn(svgPath);
     assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^store\.svg\nsays: /);
     assert.equal(readFileSync(svgPath, 'utf8'), signed);
+    assert.equal(readFileSync(textPath, 'utf8'), stamped);
     assert.deepEqual(placesIn(svgPath), places);
     assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^unchanged: store\.svg\n/);
   });

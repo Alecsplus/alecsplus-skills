@@ -1,16 +1,22 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
-// [--bend <from> <to> [<label>] [<x>,<y> ...]]...`. This file reads the command line; what a drawing does is drawing.mjs.
+// [--bend <from> <to> [<label>] [<x>,<y> ...]]...`, or `node draw.mjs <name>.holo.md --check`, which only says whether the
+// drawing is still the text. This file reads the command line; what a drawing does is drawing.mjs, a check check.mjs.
 // Imported, it gives `drawCommand`: the command run in the directory, with the environment and the two outputs it is given
 // (command.mjs), ending with the code the command ends with.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { checkStamp } from './check.mjs';
 import { isLaunchedAsCommand, processSurroundings } from './command.mjs';
-import { draw } from './drawing.mjs';
 import { Refusal } from './refusal.mjs';
 
-const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated)';
-const FLAGS = ['--no-png', '--excalidraw'];
+const CHECK = '--check';
+const isCommand = isLaunchedAsCommand(import.meta.url);
+// What draws is loaded for a launch that may draw: a check launched answers without it (check.mjs).
+const { draw } = isCommand && process.argv.includes(CHECK) ? {} : await import('./drawing.mjs');
+
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated), or node draw.mjs <name>.holo.md --check';
+const FLAGS = ['--no-png', '--excalidraw', CHECK];
 const POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
 /** What `--move` takes, `{ name, x, y, size }`, or null when its words are not a move. */
@@ -52,16 +58,20 @@ function sorted(args) {
   return { loose, flags, worded };
 }
 
-/** What the command line asks: the text, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
+/** What the command line asks: the text, whether only to check it, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
 function commandOf(args, directory) {
   const { loose, flags, worded } = sorted(args);
   const asked = (flag) => worded.filter((each) => each.flag === flag).map(({ words }) => WORDED[flag](words));
   const [moves, bends] = ['--move', '--bend'].map(asked);
   const [textPath] = loose;
-  const formed = !moves.includes(null) && !bends.includes(null) && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
+  const check = flags.includes(CHECK);
+  // A check draws and writes nothing, so it goes with the text alone.
+  const askedTooMuch = check && (flags.length > 1 || worded.length > 0);
+  const formed = !askedTooMuch && !moves.includes(null) && !bends.includes(null) && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
   return {
     textPath,
     base: textPath?.slice(0, -'.holo.md'.length),
+    check,
     png: !flags.includes('--no-png'),
     excalidraw: flags.includes('--excalidraw'),
     moves,
@@ -70,11 +80,11 @@ function commandOf(args, directory) {
   };
 }
 
-/** The code the command ends with once it has drawn, or said why it could not: 0 or 1. */
+/** The code the command ends with once it has drawn or checked, or said why it could not: 0 or 1. */
 function drawFromCommandLine(args, surroundings) {
   const command = commandOf(args, surroundings.directory);
   if (command.problem === undefined) {
-    draw(command, surroundings);
+    (command.check ? checkStamp : draw)(command, surroundings);
   } else {
     surroundings.stderr(`draw.mjs: ${command.problem}\n`);
   }
@@ -92,7 +102,7 @@ function reportRefusal(error, stderr) {
 
 /**
  * Runs `node draw.mjs <args>` in the directory of `surroundings`, with its environment and its two outputs (command.mjs), and gives the
- * code it ends with: 0, or 1 when the command line is wrong or a Refusal stopped the drawing. What is not a Refusal goes up as it is.
+ * code it ends with: 0, or 1 when the command line is wrong or a Refusal stopped the drawing, as a broken stamp is one. What is not a Refusal goes up as it is.
  */
 export function drawCommand(args, surroundings) {
   let status;
@@ -104,6 +114,6 @@ export function drawCommand(args, surroundings) {
   return status;
 }
 
-if (isLaunchedAsCommand(import.meta.url)) {
+if (isCommand) {
   process.exitCode = drawCommand(process.argv.slice(2), processSurroundings());
 }

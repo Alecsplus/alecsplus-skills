@@ -20,11 +20,14 @@ test('a drawing writes the zone at the bottom of the text, with the imprint of t
     assert.equal(drawn.status, 0, drawn.output);
     const written = readFileSync(textPath, 'utf8');
     const svg = readFileSync(join(directory, 'store.svg'), 'utf8');
-    assert.ok(written.startsWith(`${markdown}\n${OPENING}\n`));
+    const zone = written.slice(markdown.length).split('\n');
+    assert.ok(written.startsWith(markdown));
+    assert.match(zone[1], /^stamp [0-9a-f]{4}$/);
+    assert.equal(zone[2], OPENING);
     assert.ok(written.endsWith('\n-->\n'));
-    assert.equal(JSON.parse(written.slice(markdown.length).split('\n')[2]).svg, sha256(svg));
+    assert.equal(JSON.parse(zone[3]).svg, sha256(svg));
     assert.deepEqual([...placesIn(join(directory, 'store.svg')).boxes.keys()], ['A', 'B']);
-    assert.doesNotMatch(svg, /<metadata|holo-places/);
+    assert.doesNotMatch(svg, /holo-places/);
     assert.equal(drawIn(directory, 'store.holo.md', '--move', 'B', '400', '300', '--no-png').status, 0);
     assert.equal(readZone(readFileSync(textPath, 'utf8'), textPath).text, markdown);
   });

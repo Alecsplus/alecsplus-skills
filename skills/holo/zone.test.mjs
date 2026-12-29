@@ -19,7 +19,9 @@ test('the zone is written at the bottom of the text, opening with its line, and 
   [textOf(...block), `${textOf(...block)}\nProse at the end, with no line break after it.`, ''].forEach((text) => {
     const written = withZone(text, svg, lines);
     assert.ok(written.startsWith(text));
-    assert.equal(written.slice(text.length).split('\n')[1], OPENING);
+    const [, stamp, opening] = written.slice(text.length).split('\n');
+    assert.equal(stamp, `stamp ${readZone(written, 'store.holo.md').zone.drawn.slice(0, 4)}`);
+    assert.equal(opening, OPENING);
     assert.ok(written.endsWith('\n-->\n'));
     assert.deepEqual(readZone(written, 'store.holo.md'), { text, zone: { drawn: readZone(written, 'store.holo.md').zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
   });
@@ -29,7 +31,7 @@ test('the lines of a zone are read whatever keys they carry: what they say is th
   const anyLines = [{ block: 'store', anything: [1, 2] }, { said: 'x --> y' }];
   assert.deepEqual(readZone(withZone(textOf(...block), svg, anyLines), 'store.holo.md').zone.lines, numbered(anyLines));
   const bare = withZone(textOf(...block), svg, []);
-  assert.equal(bare.slice(textOf(...block).length).split('\n').length, 5);
+  assert.equal(bare.slice(textOf(...block).length).split('\n').length, 6);
   assert.deepEqual(readZone(bare, 'store.holo.md').zone.lines, []);
 });
 

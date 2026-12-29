@@ -1,7 +1,9 @@
-// The zone of holo: an HTML comment at the bottom of a holo text, which draw.mjs writes again at every drawing. Whoever
-// reads the rendered markdown does not see it; Claude reads it with the text. Its first line is the imprints of what was
-// drawn: `drawn`, of the head and the blocks of the text (holo-text.mjs), and `svg`, of the SVG written; then come the
-// lines of the positions of the drawing, one object of JSON per line, which only the drawer reads (positions.mjs):
+// The zone of holo: what draw.mjs writes again at the bottom of a holo text at every drawing, the line of its stamp
+// (stamp.mjs), which whoever reads the rendered markdown sees, and an HTML comment, which they do not and Claude reads with
+// the text. The first line of the comment is the imprints of what was drawn: `drawn`, of the head and the blocks of the
+// text (drawn-part.mjs), and `svg`, of the SVG written; then come the lines of the positions of the drawing, one object of
+// JSON per line, which only the drawer reads (positions.mjs):
+//   stamp 7f3a
 //   <!-- holo: written by draw.mjs, do not edit
 //   {"drawn":"<SHA-256 of the head and the blocks>","svg":"<SHA-256 of the SVG>"}
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
@@ -12,14 +14,17 @@ import { createHash } from 'node:crypto';
 import { drawnPartOf } from './drawn-part.mjs';
 import { readJsonLines } from './positions.mjs';
 import { Refusal } from './refusal.mjs';
+import { STAMP_FORM, stampSaid } from './stamp.mjs';
 
 const OPENING = '<!-- holo: written by draw.mjs, do not edit';
 const CLOSING = '-->';
-// The zone as `withZone` writes it, with the line break before it: what is left around it is the text as it was.
-const ZONE = new RegExp(`\\n${OPENING.replace(/[.]/g, '\\.')}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
+// The zone as `withZone` writes it, with the line break before it: what is left around it is the text as it was. The zone of
+// a holo drawn before the stamp has no line of it.
+const ZONE = new RegExp(`\\n(?:${STAMP_FORM}\\n)?${OPENING.replace(/[.]/g, '\\.')}\\n([\\s\\S]*?)\\n${CLOSING}(?:\\n|$)`, 'g');
 
 const imprintOf = (written) => createHash('sha256').update(written).digest('hex');
-const drawnImprintOf = (text) => imprintOf(drawnPartOf(text));
+/** The imprint of what of the text `text` (as `readZone` gives it) is drawn. */
+export const drawnImprintOf = (text) => imprintOf(drawnPartOf(text));
 // In a line of JSON a `>` stands only inside a string, where \u003e is the same character to JSON.parse: so no line
 // closes the comment of the zone before its end, whatever words a label or a name holds.
 const zoneSafe = (line) => line.replace(/>/g, '\\u003e');
@@ -90,6 +95,7 @@ export function isZoneOfSvg(zone, svg) {
 
 /** The text `text` (as `readZone` gives it) with, at the bottom, the zone of the SVG `svg` drawn from it and of the lines of its positions `lines`. */
 export function withZone(text, svg, lines) {
-  const imprints = JSON.stringify({ drawn: drawnImprintOf(text), svg: imprintOf(svg) });
-  return `${text}\n${[OPENING, imprints, ...lines.map((line) => zoneSafe(JSON.stringify(line))), CLOSING].join('\n')}\n`;
+  const drawn = drawnImprintOf(text);
+  const imprints = JSON.stringify({ drawn, svg: imprintOf(svg) });
+  return `${text}\n${[stampSaid(drawn), OPENING, imprints, ...lines.map((line) => zoneSafe(JSON.stringify(line))), CLOSING].join('\n')}\n`;
 }
