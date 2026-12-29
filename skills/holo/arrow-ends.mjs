@@ -48,12 +48,15 @@ function linesToward(lines, from, target) {
     : lines.flat().sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
-/** The point of the parts of a thing where an arrow toward `target` leaves it: on the part nearest the target, on the `lines` the part is drawn by when it has them. */
+/**
+ * The point of a thing where an arrow toward `target` leaves it: on the `lines` its parts are drawn by, seen from the middle of the whole
+ * thing, so an arrow from its side meets the part that stands at that height; when it has none, on the border of the part nearest the target.
+ */
 function endOn(parts, shift, target) {
-  return parts.map((part) => {
-    const from = centre(part).map((value, axis) => value + shift[axis]);
-    return part.lines === undefined ? borderToward(part, from, target) : linesToward(part.lines, from, target);
-  }).sort((one, other) => distance(one, target) - distance(other, target))[0];
+  const lines = parts.flatMap((part) => part.lines ?? []);
+  const middleOf = (box) => centre(box).map((value, axis) => value + shift[axis]);
+  return lines.length > 0 ? linesToward(lines, middleOf(bounds(parts)), target)
+    : parts.map((part) => borderToward(part, middleOf(part), target)).sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
 

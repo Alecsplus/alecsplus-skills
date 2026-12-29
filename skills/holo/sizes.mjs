@@ -89,16 +89,21 @@ export function claudeParts(caption) {
   return [{ x: -outer, y: -outer, width: 2 * outer, height: 2 * outer }, { x: right - words.width, y: top, ...words }];
 }
 
+const borderOf = ({ x, y, width, height }) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height], [x, y]];
+
 /**
- * Where `page.figure(x, y, strokes, caption)` draws, as boxes relative to (x, y): the figure, with the `lines` an arrow lands on, its strokes,
- * then its caption, centred under it, whose box starts where the figure ends: no arrow passes between the two.
+ * Where `page.figure(x, y, strokes, caption)` draws, as boxes relative to (x, y), each with the `lines` an arrow lands on: the figure, with its
+ * strokes, then its caption, centred under it, with the border of its words. The box of the caption starts where the figure ends, above
+ * its words: no arrow passes between the two, and none lands there.
  */
 export function figureParts(strokes, caption) {
   const figure = strokesBox(strokes);
-  const words = measure(caption, CAPTION_SIZE);
+  const size = measure(caption, CAPTION_SIZE);
+  const bottom = figure.y + figure.height;
+  const words = { x: figure.x + (figure.width - size.width) / 2, y: bottom + FIGURE_NAME_GAP, ...size };
   return [
     { ...figure, lines: strokes.map(({ points }) => points) },
-    { x: figure.x + (figure.width - words.width) / 2, y: figure.y + figure.height, width: words.width, height: FIGURE_NAME_GAP + words.height },
+    { ...words, y: bottom, height: FIGURE_NAME_GAP + words.height, lines: [borderOf(words)] },
   ];
 }
 

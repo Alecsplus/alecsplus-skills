@@ -6,7 +6,7 @@ import { FIGURES } from './figures.mjs';
 import { CARD_COLOR } from './colors.mjs';
 import { holo } from './holo.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
-import { figureParts } from './sizes.mjs';
+import { CAPTION_SIZE, figureParts, measure } from './sizes.mjs';
 import { footprint } from './thing-room.mjs';
 import { arrow, named } from './things-for-tests.mjs';
 import { says, sources, assertNotRefused, assertRefused } from './drawn-by-hand-for-tests.mjs';
@@ -82,6 +82,29 @@ test('an arrow lands on the strokes of a figure from above and from its side, an
     assert.ok(distanceToOutline(body, end) <= 1, `from (${x}, ${y}) it ends at ${end}`);
   }
   assert.equal(endFrom(box.x + width / 2 - 40, 900)[1], Math.round(box.y + height));
+});
+
+test('an arrow from the side of a figure lands on its strokes, or on the border of the words of its name, never on the empty page around them, however long the name', () => {
+  const beside = (name) => ({ name, kind: 'card', text: 'row', parent: null, style: {} });
+  for (const [text, isOnStrokes] of [['db', true], ['the orders', true], ['the orders of every shop', true], ['the orders of every shop since the first year', true],
+    ['the orders\nof every shop\nsince\nthe first\nyear', false], ['the orders\nof every shop\nsince\nthe first\nyear\nof all\nthe years', false]]) {
+    const things = [beside('A'), database(text), beside('B')];
+    const { width, height } = footprint(things[1]);
+    const box = { x: 500, y: 300, width, height };
+    const [middle, top] = [box.x + width / 2, box.y - 2];
+    const words = measure(text, CAPTION_SIZE);
+    const [left, right, above, below] = [middle - words.width / 2, middle + words.width / 2, box.y + height - words.height, box.y + height];
+    const drawn = [strokes[0].points.map(([x, y]) => [middle - 50 + x, top + y]), [[left, above], [right, above], [right, below], [left, below], [left, above]]];
+    for (const down of [0, -60, 60, -150, 150]) {
+      const besideAt = (x) => ({ x, y: box.y + height / 2 - 25 + down, width: 80, height: 50 });
+      const [[, end], [start]] = arrowEnds([arrow('A', 'D'), arrow('D', 'B')], things, new Map([['A', besideAt(0)], ['D', box], ['B', besideAt(1200)]]));
+      for (const point of [end, start]) {
+        const [toStrokes, toWords] = drawn.map((outline) => distanceToOutline(outline, point));
+        const isLanded = down === 0 && isOnStrokes ? toStrokes <= 1 : Math.min(toStrokes, toWords) <= 1;
+        assert.ok(isLanded, `"${text}", ${down} px down: ${point} is ${toStrokes} px from the strokes, ${toWords} px from the words`);
+      }
+    }
+  }
 });
 
 test('nothing stands over the name of a figure and no arrow passes over it: the two are one thing', () => {

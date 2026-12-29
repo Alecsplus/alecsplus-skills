@@ -70,8 +70,11 @@ export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
 // The database drawn as a figure with its name under it, no more as a card with its words inside, brings them to 44, 136 and 95: it is
 // narrower than its card was, so arrows and labels pass beside it more often. In the second half the names of fences go from 48 to 51 (in the
 // first from 48 to 44): a database takes 58 px more down the page, a drawing 12 on average, and longer arrows pass over more of it.
+// An arrow from the side of a database lands on its strokes or on the words of its name, no more on the empty page beside them: that brings
+// them to 43, 136 and 96, as many names as before the database was a figure. The one name more is in seed 43 alone, where the arrow from n6 to
+// n13 no more passes over a thing: it is turned around it, as detours.mjs does, and covers the name of a fence.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and databases passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [25, 66, 44], 2: [19, 70, 51] },
+  atMost: { 1: [24, 66, 45], 2: [19, 70, 51] },
 };
