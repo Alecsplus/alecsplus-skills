@@ -6,8 +6,8 @@
 // arrow, and brings nothing new on the page (no other arrow over anything, no label over another); when none does, the
 // arrow stays as it is and the command says what it passes over. What a detour passes over is what the page says
 // (crossingsAmong, strokes.mjs). A bend so placed is written in the drawing as one of --bend is.
-// The arrows go around the things first, each judged on the page of the arrows between the same two things alone, the
-// only ones whose lines move with it since they stand side by side (arrow-ends.mjs), on a page that has no names of
+// The arrows go around the things first, each judged on the page of the arrows between the same two things and of those that
+// arrive where it does, the only ones whose lines move with it since they stand side by side (arrow-ends.mjs), on a page that has no names of
 // fences: a line over a thing hides the thing, over a name a word, so a detour around a thing that passes over a name
 // is good, and the names wait for the next turn, which never costs a thing; then those that pass over the label of
 // another arrow or over the name of a fence go around them, judged on the page of those arrows and of the arrows whose
@@ -16,12 +16,12 @@
 // every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it judges
 // one detour for each arrow at most; judging every detour on it leaves more arrows over things and takes twice the time.
 import { pairOf } from './arrow-ends.mjs';
-import { bounds } from './thing-room.mjs';
+import { bounds, centre } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there
 
-const centre = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+
 const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + Math.hypot(point[0] - points[index][0], point[1] - points[index][1]), 0);
 
 /**
@@ -47,10 +47,10 @@ function detoursAround(from, to, around) {
 // What the line of `arrow` passes over, of crossings as `crossingsOf` (refusals.mjs) gives them.
 const lineOf = (arrow) => (crossing) => crossing.label === undefined && crossing.from === arrow.from && crossing.to === arrow.to;
 
-/** The page of the arrows between the same two things as `arrow` and of those `alsoOn` picks: `(arrows) => arrows`. */
+/** The page of the arrows whose lines move with that of `arrow`, and of those `alsoOn` picks: `(arrows) => arrows`. */
 function pageAround(arrow, alsoOn = () => false) {
   const pair = pairOf(arrow);
-  return (all) => all.filter((other) => pairOf(other) === pair || alsoOn(other));
+  return (all) => all.filter((other) => pairOf(other) === pair || other.to === arrow.to || alsoOn(other));
 }
 
 /**

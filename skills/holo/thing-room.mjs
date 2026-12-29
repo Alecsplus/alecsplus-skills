@@ -29,6 +29,8 @@ export function boundsOn(axes, boxes) {
 }
 /** The smallest box of the page around these boxes; a box of nothing at (0, 0) for none. */
 export const bounds = (boxes) => boundsOn(PAGE_AXES, boxes);
+/** The middle of a box, `[x, y]`. */
+export const centre = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 
 /**
  * The room a thing that is not a fence takes: its width and height, the parts an arrow lands on (relative to its
