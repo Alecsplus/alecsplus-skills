@@ -45,6 +45,14 @@ test('a plugin.json that cannot be read stops the command and is named', () => {
   });
 });
 
+test('a texts.json that cannot be read stops the command and is named', () => {
+  const fixture = setup();
+  const textsPath = join(fixture.root, 'texts.json');
+  writeFileSync(fixture.transcript, `${JSON.stringify(assistant('Principi: SIMPLE → z', new Date().toISOString()))}\n`);
+  writeFileSync(textsPath, '{ "_version": ');
+  assert.throws(() => run(fixture, ['--texts', textsPath]), (error) => error.stderr.includes(`Cannot read ${textsPath}: `));
+});
+
 test('nothing to measure without any principles file', () => {
   const fixture = setup();
   assert.throws(() => execFileSync('node', [reportPath, '--way', 'none', '--global', 'none', '--no-open', '--data-dir', join(fixture.root, 'data'), '--projects-dir', fixture.projectsDirectory], { encoding: 'utf8', stdio: 'pipe' }), /status 1|Command failed/);

@@ -26,5 +26,5 @@ export function setup() {
 export function run(fixture, extraArguments = []) {
   return execFileSync('node', [reportPath, '--way', join(fixture.root, 'way.md'), '--global', join(fixture.root, 'global.md'),
     '--tie', 'the principles do not decide', '--data-dir', join(fixture.root, 'data'), '--projects-dir', fixture.projectsDirectory,
-    '--cwd', fixture.cwd, '--no-open', ...extraArguments], { encoding: 'utf8' });
+    '--cwd', fixture.cwd, '--no-open', ...extraArguments], { encoding: 'utf8', stdio: 'pipe' });
 }
