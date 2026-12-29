@@ -18,7 +18,7 @@ test('the signature is tiny and of one dark gray, in a font of the system whose 
   assert.match(signature.markup, / font-family='[^']*monospace' font-size="6" fill="#4d4d4d" /);
 });
 
-test('the box of the signature is one line of its letters right under the drawing, and holds its words in the widest of those fonts', () => {
-  assert.deepEqual([signature.y, signature.height, signature.x + signature.width], [BOTTOM, 7.5, RIGHT]);
+test('the box of the signature is one line of its letters, 8 under the drawing, and holds its words in the widest of those fonts', () => {
+  assert.deepEqual([signature.y, signature.height, signature.x + signature.width], [BOTTOM + 8, 7.5, RIGHT]);
   assert.ok(signature.x <= RIGHT - WORDS.length * WIDEST_LETTER * 6);
 });

@@ -44,10 +44,11 @@ test('a drawing of a text is signed at its bottom right, under everything: the p
   assert.ok(signed.svg.includes('>holo · store.holo.md · aaaa</text>'));
   const [anchor, baseline, size] = signatureIn(signed.svg);
   assert.equal(anchor, 300);
-  assert.ok(baseline - size / 2 > 55, `baseline ${baseline}, size ${size}`);
-  // The line is 7.5 high, and each page is rounded up to whole pixels.
+  // The card ends at 55: the line stands 8 under it.
+  assert.ok(baseline - size / 2 > 55 + 8, `baseline ${baseline}, size ${size}`);
+  // 8 of room and a line 7.5 high, and each page is rounded up to whole pixels.
   assert.equal(signed.width, plain.width);
-  assert.ok(Math.abs(signed.height - plain.height - 7.5) < 1, `${plain.height} then ${signed.height}`);
+  assert.ok(Math.abs(signed.height - plain.height - 15.5) < 1, `${plain.height} then ${signed.height}`);
   assert.ok(baseline < boxOfSvg(signed.svg)[1] + signed.height);
 });
 

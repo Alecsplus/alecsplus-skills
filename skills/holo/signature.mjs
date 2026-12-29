@@ -13,18 +13,21 @@ const LETTER_WIDTH = 0.65;
 /** How far under the middle of its letters a line stands, for a size of 1: half a capital of those fonts. */
 const BASELINE_DROP = 0.35;
 const SIGNATURE_SIZE = 6;
+/** Between what the drawing holds and the line, so that the line never sticks to a box at its bottom right. */
+const SIGNATURE_GAP = 8;
 
 /**
  * What signs a drawing with the text `{ textName, drawn }`, its file name and the imprint of what it draws: its SVG `markup`
- * and the box `{ x, y, width, height }` it takes, one line of its letters right under the box `[left, top, right, bottom]` of
- * what the drawing holds, ending at its right side.
+ * and the box `{ x, y, width, height }` it takes, one line of its letters `SIGNATURE_GAP` under the box
+ * `[left, top, right, bottom]` of what the drawing holds, ending at its right side.
  */
 export function signatureUnder([, , right, bottom], { textName, drawn }) {
   const words = `holo · ${textName} · ${stampCode(drawn)}`;
   const width = words.length * LETTER_WIDTH * SIGNATURE_SIZE;
   const height = LINE_HEIGHT * SIGNATURE_SIZE;
-  const baseline = bottom + height / 2 + BASELINE_DROP * SIGNATURE_SIZE;
+  const top = bottom + SIGNATURE_GAP;
+  const baseline = top + height / 2 + BASELINE_DROP * SIGNATURE_SIZE;
   const markup = `<text x="${right}" y="${baseline}" font-family='${COMPUTER_FONT_FAMILY}' font-size="${SIGNATURE_SIZE}" `
     + `fill="${SIGNATURE_GRAY}" text-anchor="end" xml:space="preserve">${escapeXml(words)}</text>`;
-  return { x: right - width, y: bottom, width, height, markup };
+  return { x: right - width, y: top, width, height, markup };
 }
