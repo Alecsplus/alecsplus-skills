@@ -172,14 +172,15 @@ function becomeAnotherKind(sheet, thing, size, context) {
  * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `namesOfMoves`, the names of the things
  * a --move of the launch places, take their width back, to grow again from where it puts them (`roomForNames`);
  * and `kept` the names of the things, and of the entries of the legends, that stand where the drawing before put them, those whose words changed their size there among them.
+ * When nothing of the drawing before stays, what is new starts at `corner`, the top left corner of the drawing (`Sheet`).
  * What the drawing says of all this changes.mjs decides, from the places.
  */
-export function placeAgain(text, before, namesOfMoves = new Set()) {
+export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
   const { things, arrows } = text;
   const byName = new Map(things.map((thing) => [thing.name, thing]));
   const tree = treeOf(things);
   const context = { layout: placeThings(text), tree, arrows, byName, direction: DIRECTIONS[text.direction ?? 'TB'] };
-  const kept = new Sheet(byName);
+  const kept = new Sheet(byName, new Map(), new Map(), corner);
   const isAnotherKind = ({ name, kind }) => kindNamed(kind).takesPlaceOf.includes(before.boxes.get(name)?.kind);
   const standing = things.filter((thing) => thing.kind !== 'legend' && (before.boxes.get(thing.name)?.kind === thing.kind || isAnotherKind(thing)));
   standing.forEach((thing) => {
