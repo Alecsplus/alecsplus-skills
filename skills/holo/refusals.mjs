@@ -7,8 +7,8 @@
 // a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
 // a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere when it is a thing), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
-// along it; `placed` is where whoever placed its column says to fix it), a line { kind }, an arrow { kind, name, from, to, bends, joins, line, labelBox } (the points it passes, in order,
-// between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one;
+// along it; `placed` is where whoever placed its column says to fix it), a line { kind }, an arrow { kind, from, to, bends, joins, line, labelBox } (the points it passes, in order,
+// between `from` and `to`, the points of the line the page draws for it, and the box its label stands in, when it has one;
 // `joins` is { from, to, label, placed }: the names of the two things it joins, its label in the text and, when its bends are not the
 // text's, where they are fixed).
 // A mark that is a thing of a text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
@@ -84,7 +84,7 @@ const unknownSaid = (mark) => (!isThing(mark) && Object.hasOwn(THING_LANDINGS, m
  */
 export function knownMark(mark) {
   assert(Object.hasOwn(landingsOf(mark), mark.kind), unknownSaid(mark));
-  if (mark.kind === 'arrow') assert(mark.joins !== undefined, `${arrowName(mark)} does not say what it joins: give it "joins: { from, to }", the names of the two things`);
+  assert(mark.kind !== 'arrow' || mark.joins !== undefined, 'an arrow does not say what it joins: give it "joins: { from, to }", the names of the two things');
   return mark;
 }
 
@@ -94,7 +94,6 @@ export function knownMark(mark) {
  * in no box.
  */
 export const marksJudged = (marks) => marks.flatMap(({ boxes = [], ...mark }) => boxes.map((box) => ({ ...mark, kind: kindSaid(mark), box })));
-const arrowName = ({ name, from, to }) => (name ? `arrow "${name}"` : `arrow from (${from.join(', ')}) to (${to.join(', ')})`);
 
 function missingSentence({ says, sources }) {
   const hasSources = Array.isArray(sources) && sources.length > 0 && sources.every(filled);
@@ -169,7 +168,7 @@ function arrowsPointingAtNothing({ marks }) {
   const lands = (point) => marks.some((mark) => landingsOf(mark)[mark.kind](mark, point));
   return ofKind(marks, 'arrow').flatMap((arrow) => [['start', arrow.from], ['end', arrow.to]]
     .filter(([, point]) => !lands(point))
-    .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [arrow, ...joinedBy(marks, arrow)] })));
+    .map(([end, point]) => ({ problem: `${arrowJoining(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [arrow, ...joinedBy(marks, arrow)] })));
 }
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,

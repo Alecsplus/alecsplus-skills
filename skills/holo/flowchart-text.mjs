@@ -56,8 +56,8 @@ const PROPERTIES = {
   fill: (value) => colour(value),
   stroke: (value) => colour(value),
   color: (value) => colour(value),
-  opacity: (value) => (/^(0|1|0?\.\d+|1\.0+)$/.test(value) ? Math.round(Number(value) * 100) : undefined),
-  'font-size': (value) => fontSize(value),
+  opacity: (value) => percent(aboveZero(value, /^(0|1|0?\.\d+|1\.0+)$/)),
+  'font-size': (value) => aboveZero(value, /^\d+(\.\d+)?px$/),
 };
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
@@ -78,10 +78,15 @@ function colour(value) {
   return full === undefined ? undefined : `#${full.toLowerCase()}`;
 }
 
-// Words of size zero are not seen: it is no size.
-function fontSize(value) {
-  const size = /^\d+(\.\d+)?px$/.test(value) ? Number.parseFloat(value) : 0;
-  return size > 0 ? size : undefined;
+// The number `value` says when it is written as `form` and is above zero: at zero nothing is seen of what the text has.
+function aboveZero(value, form) {
+  const number = form.test(value) ? Number.parseFloat(value) : 0;
+  return number > 0 ? number : undefined;
+}
+
+// An opacity of the text, from 0 to 1, as holo keeps it, from 0 to 100.
+function percent(opacity) {
+  return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
 /** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word. */
@@ -100,7 +105,7 @@ function propertiesOf(list, line, problems) {
     const [key, value = ''] = pair.split(':').map((part) => part.trim());
     const read = PROPERTIES[key]?.(value);
     if (!(key in PROPERTIES)) problems.push(at(line, `holo does not draw "${key}"; it reads ${Object.keys(PROPERTIES).join(', ')}`));
-    else if (read === undefined) problems.push(at(line, `"${pair}": colours are #rgb or #rrggbb, opacity goes from 0 to 1, font-size is in px`));
+    else if (read === undefined) problems.push(at(line, `"${pair}": colours are #rgb or #rrggbb, opacity is above 0 and at most 1, font-size is above 0, in px`));
     else style[STYLE_NAMES[key]] = read;
   }
   return style;

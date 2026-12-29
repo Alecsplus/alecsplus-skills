@@ -313,8 +313,8 @@ test('a thing of a text outside the fence the text puts it in, or inside one the
 test('an arrow whose end lands on no element is refused, naming the arrow and the end', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 300, 'MySQL row', { thing: named('A') });
-  page.arrows([{ from: [300, 30], to: [600, 30], label: 'becomes', joins }]);
-  assertRefused(page, /arrow "becomes": its end \(600, 30\) lands on no element/);
+  page.arrows([{ from: [300, 30], to: [600, 30], label: 'becomes', joins: { ...joins, label: 'becomes' } }]);
+  assertRefused(page, /arrow from "A" to "B" labelled "becomes": its end \(600, 30\) lands on no element/);
 });
 
 test('an arrow that ends on a legend sample is refused', () => {
@@ -800,7 +800,7 @@ test('every problem is listed in one refusal', () => {
   page.card(0, 0, 300, 'MySQL row', { thing: named('A') });
   page.card(100, 20, 300, 'Mongo document', { thing: named('B') });
   page.arrows([{ from: [300, 30], to: [600, 30], joins }]);
-  assertRefused(page, /overlap[\s\S]*arrow from \(300, 30\) to \(600, 30\): its end/);
+  assertRefused(page, /overlap[\s\S]*arrow from "A" to "B": its end \(600, 30\)/);
 });
 
 test('a correct drawing carries its sentence and its sources', () => {
@@ -952,7 +952,7 @@ test('an arrow landing on nothing is refused as before on a page that has bars a
   page.bar(0, 0, 70, 100, { name: 'oct' });
   page.trace([[0, 100], [100, 40]], { name: 'line' });
   page.arrows([{ from: [10, 50], to: [300, 300], joins }]);
-  assertRefused(page, /arrow from \(10, 50\) to \(300, 300\): its start \(10, 50\) lands on no element/);
+  assertRefused(page, /arrow from "A" to "B": its start \(10, 50\) lands on no element/);
 });
 
 test('an arrow lands on a lifeline anywhere along it, and on nothing beside it or below its end', () => {

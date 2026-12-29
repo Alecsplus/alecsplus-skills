@@ -298,7 +298,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     }
     const labelBox = label ? labelPlace(path, label, passing) : undefined;
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
-    keep({ kind: 'arrow', name: label, from, to, bends, joins, line: pageLine, labelBox });
+    keep({ kind: 'arrow', from, to, bends, joins, line: pageLine, labelBox });
   }
 
   function legend(x, y, items) {
