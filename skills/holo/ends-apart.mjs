@@ -74,9 +74,14 @@ function placesApart(here, { box, side: { axis } }) {
 
 const keyOf = ({ index, side }) => `${index} ${side}`;
 
-/** The `ends` of `arrows`, as `endsApart` gives them, only those `isParted` picks being parted. */
-function partedAmong(ends, arrows, landingOf, isParted) {
-  const all = endsOf(arrows, ends).filter(isParted);
+/**
+ * The `ends` of `arrows` (`[start, end]` each, in whole pixels), those that run side by side at a thing from or to different things, one of
+ * them at least arriving, standing `APART` along its side, in the order they stood, or as far as the side lets them; every other as it is.
+ * `landingOf(name, point)` is what an arrow that ends there stands on, `{ box, onto }`: its box, and `onto(toward, point)`, where an
+ * arrow between `toward` and the `point` of a side of the box ends.
+ */
+export function endsApart(ends, arrows, landingOf) {
+  const all = endsOf(arrows, ends);
   const beside = all.filter((one) => all.some((other) => areEndsToldApart(one, other))).map((one) => {
     const landing = landingOf(one.thing, one.point);
     const side = sideOf(landing.box, one.point);
@@ -92,14 +97,3 @@ function partedAmong(ends, arrows, landingOf, isParted) {
   }));
   return ends.map((pair, index) => pair.map((point, side) => moved.get(keyOf({ index, side })) ?? point));
 }
-
-/**
- * The `ends` of `arrows` (`[start, end]` each, in whole pixels), those that run side by side at a thing from or to different things, one of
- * them at least arriving, standing `APART` along its side, in the order they stood, or as far as the side lets them; every other as it is.
- * `landingOf(name, point)` is what an arrow that ends there stands on, `{ box, onto }`: its box, and `onto(toward, point)`, where an
- * arrow between `toward` and the `point` of a side of the box ends.
- */
-export const endsApart = (ends, arrows, landingOf) => partedAmong(ends, arrows, landingOf, () => true);
-
-/** The same, only where two arrows with no bends arrive: so a detour moves no end but those of the arrows that arrive where its own does (detours.mjs). */
-export const arrivalsApart = (ends, arrows, landingOf) => partedAmong(ends, arrows, landingOf, (one) => isArrival(one) && !(arrows[one.index].bends?.length > 0));

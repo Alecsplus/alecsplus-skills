@@ -87,22 +87,25 @@ test('in a first drawing an arrow that arrives at a thing and one a detour turns
   assert.ok(nearest(lines[arriving], lines[leaving]) >= 16, String(nearest(lines[arriving], lines[leaving])));
 });
 
-test('on the page the ends of two arrows stand apart, but not when the line of one would so pass over a thing', () => {
-  const arrows = [{ from: 'A', to: 'T', bends: [] }, { from: 'T', to: 'B', bends: [] }];
-  const drawnWith = (more) => {
-    const boxes = new Map([...ABOVE, ...more]);
-    const things = [...ABOVE_THINGS, ...[...more.keys()].map(card)];
-    const page = drawText({ things, arrows }, { boxes, legends: [] }, () => holo({ says: 'a', sources: ['a:1'] }));
-    const [arriving, leaving] = page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'arrow');
-    return { crossings: page.crossings(), apart: leaving.x - arriving.x - arriving.points.at(-1)[0] };
-  };
-  const open = drawnWith(new Map());
-  assert.ok(open.apart >= 22, String(open.apart));
-  // A card whose side stands between the line of the arrow that arrives and where that line would stand apart.
-  const [aimed, parted] = [arrowPaths, partedPaths].map((paths) => drawnLine(paths(arrows, ABOVE_THINGS, ABOVE)[0]).find(([, y]) => y > 560)[0]);
-  const closed = drawnWith(new Map([['C', boxAt((aimed + parted) / 2 - 100, 500, 100, 70)]]));
-  assert.deepEqual(closed.crossings, []);
-  assert.ok(closed.apart < 22, String(closed.apart));
+test('on the page the ends of two arrows stand apart, two that arrive as one that arrives and one that leaves, but not when the line of one would so pass over a thing', () => {
+  for (const [from, to] of [['T', 'B'], ['B', 'T']]) {
+    const arrows = [{ from: 'A', to: 'T', bends: [] }, { from, to, bends: [] }];
+    const drawnWith = (more) => {
+      const boxes = new Map([...ABOVE, ...more]);
+      const things = [...ABOVE_THINGS, ...[...more.keys()].map(card)];
+      const page = drawText({ things, arrows }, { boxes, legends: [] }, () => holo({ says: 'a', sources: ['a:1'] }));
+      const drawnArrows = page.drawingFor('topic.excalidraw', page.crossings()).elements.filter(({ type }) => type === 'arrow');
+      const [end, otherEnd] = drawnArrows.map(({ x, points }, index) => x + points.at(arrows[index].to === 'T' ? -1 : 0)[0]);
+      return { crossings: page.crossings(), apart: otherEnd - end };
+    };
+    const open = drawnWith(new Map());
+    assert.ok(open.apart >= 22, String(open.apart));
+    // A card whose side stands between the line of the arrow from A and where that line would stand apart.
+    const [aimed, parted] = [arrowPaths, partedPaths].map((paths) => drawnLine(paths(arrows, ABOVE_THINGS, ABOVE)[0]).find(([, y]) => y > 560)[0]);
+    const closed = drawnWith(new Map([['C', boxAt((aimed + parted) / 2 - 100, 500, 100, 70)]]));
+    assert.deepEqual(closed.crossings, [], `${from} to ${to}`);
+    assert.ok(closed.apart < 22, String(closed.apart));
+  }
 });
 
 test('two arrows that come side by side from inside a fence to the fence land apart on its border', () => {

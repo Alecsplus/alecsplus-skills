@@ -2,7 +2,7 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths, arrowPathsAmong, pathsApart } from './arrow-ends.mjs';
+import { arrowPaths, arrowPathsAmong, pathsApart, pathsApartAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { sameCrossing } from './refusals.mjs';
 import { footprint } from './thing-room.mjs';
@@ -29,11 +29,15 @@ const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arro
 });
 
 /** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
-export const linesOn = (things, { boxes }) => (arrows) => pathsApart(arrowPaths(arrows, things, boxes), arrows, things, boxes).map((path) => drawnLine(path));
+export function linesOn(things, { boxes }) {
+  const pathsOf = pathsApartAmong(things, boxes);
+  return (arrows) => pathsOf(arrows).map((path) => drawnLine(path));
+}
 
 /**
  * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `arrowPaths` gives it, its ends apart from those beside them
  * (`pathsApart`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
+ * The one place where the page parts ends, at a first drawing and at one made again: what was free stays free.
  */
 function pathsOnPage(page, arrows, things, boxes) {
   const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));

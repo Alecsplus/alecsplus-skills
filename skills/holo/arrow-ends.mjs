@@ -2,7 +2,7 @@
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
 // points of its `bends` when the arrow has them, which Claude gives in the command (`--bend`).
 import { drawnLine } from './drawn-line.mjs';
-import { arrivalsApart, endsApart } from './ends-apart.mjs';
+import { endsApart } from './ends-apart.mjs';
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { contains, distance, passingOver } from './strokes.mjs';
 import { FILLED_KINDS } from './thing-kinds.mjs';
@@ -135,31 +135,36 @@ function straightEnds(together, names, { partsByName, barringBut }) {
 /**
  * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things of a flowchart block (as
  * `readFlowchart` gives them) placed in `boxes` (by name). Arrows that join the same two things, in either
- * direction, run side by side instead of one on the other, a label apart if they carry one; those that come side by side from different
- * things to one land apart on it (`arrivalsApart`, ends-apart.mjs). An arrow with `bends`
+ * direction, run side by side instead of one on the other, a label apart if they carry one; those that join one thing to different
+ * ones are parted by `pathsApart`, for the page to judge before it takes them (flowchart-page.mjs). An arrow with `bends`
  * (`[[x, y], ...]`, in the order it passes them) leaves toward its first bend and arrives from its last, and takes no
  * place among those side by side. `ground`, `groundAmong` of those things, is given by who asks more than once.
  */
 export function arrowEnds(arrows, things, boxes, ground = groundAmong(things, boxes)) {
   const pairs = arrows.map(pairOf);
-  const ends = arrows.map((arrow, index) => {
+  return arrows.map((arrow, index) => {
     const together = arrows.filter((other, otherIndex) => pairs[otherIndex] === pairs[index] && bendsOf(other).length === 0);
     return bendsOf(arrow).length > 0 ? bentEnds(arrow, ground.partsByName) : straightEnds(together, [arrow.from, arrow.to].sort(), ground)[together.indexOf(arrow)];
   });
-  return arrivalsApart(ends, arrows, landingAmong(ground));
 }
 
 /** What gives the points each arrow passes among `things` placed in `boxes`, `(arrows) => paths`: `[start, ...bends, end]` in whole pixels for each, in the same order. */
-export function arrowPathsAmong(things, boxes) {
-  const ground = groundAmong(things, boxes);
+export function arrowPathsAmong(things, boxes, ground = groundAmong(things, boxes)) {
   return (arrows) => arrowEnds(arrows, things, boxes, ground).map(([start, end], index) => [start, ...bendsOf(arrows[index]).map((bend) => bend.map(Math.round)), end]);
 }
 
 /** The points each of `arrows` passes, as `arrowPathsAmong` gives them, for who asks once. */
 export const arrowPaths = (arrows, things, boxes) => arrowPathsAmong(things, boxes)(arrows);
 
-/** The `paths` of `arrows`, as `arrowPaths` gives them, those that leave too, and those with bends, ending apart from the ones beside them (`endsApart`, ends-apart.mjs). */
-export function pathsApart(paths, arrows, things, boxes) {
-  const ends = endsApart(paths.map((path) => [path[0], path.at(-1)]), arrows, landingAmong(groundAmong(things, boxes)));
+/** The `paths` of `arrows`, as `arrowPaths` gives them, ending apart from the ones beside them (`endsApart`, ends-apart.mjs). `ground` as `arrowEnds` takes it. */
+export function pathsApart(paths, arrows, things, boxes, ground = groundAmong(things, boxes)) {
+  const ends = endsApart(paths.map((path) => [path[0], path.at(-1)]), arrows, landingAmong(ground));
   return paths.map((path, index) => [ends[index][0], ...path.slice(1, -1), ends[index][1]]);
+}
+
+/** What gives the points each arrow passes among `things` placed in `boxes`, its ends apart from the ones beside them: `(arrows) => pathsApart(...)`, for however many are asked about. */
+export function pathsApartAmong(things, boxes) {
+  const ground = groundAmong(things, boxes);
+  const pathsOf = arrowPathsAmong(things, boxes, ground);
+  return (arrows) => pathsApart(pathsOf(arrows), arrows, things, boxes, ground);
 }
