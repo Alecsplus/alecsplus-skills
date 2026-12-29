@@ -9,7 +9,8 @@
 // with its line in the file, so nothing is drawn by half.
 import { STROKE_WORDS, readStroke, strokesBox } from './figure-strokes.mjs';
 import { isNameOfHoloFigure } from './figures.mjs';
-import { MARKS, isMermaidWord } from './flowchart-text.mjs';
+import { MARKS } from './flowchart-text.mjs';
+import { isTakenAsClassName } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
 /** The line that opens the box of a figure, with what it gives for a name. */
@@ -65,7 +66,7 @@ export function readDescribedFigures(lines, boxes) {
       : MARKS.has(name) ? `"${name}" is already a mark of holo, and not a figure: give the figure another name`
         : figures.has(name) ? `the figure "${name}" is described again, after line ${figures.get(name).line}: one name, one figure` : undefined;
     const { strokes, problems: ofStrokes } = box.isClosed ? drawnIn(name, box, lines) : { strokes: [], problems: [at(line, `the box of the figure "${name}" has no closing \`\`\``)] };
-    const unreadable = isMermaidWord(name) ? [at(line, `Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`)] : [];
+    const unreadable = isTakenAsClassName(name) ? [at(line, `Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`)] : [];
     problems.push(...(refused === undefined ? [...unreadable, ...ofStrokes] : [at(line, refused)]));
     if (refused === undefined) figures.set(name, { name, line, strokes });
   }

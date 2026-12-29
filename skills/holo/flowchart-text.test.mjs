@@ -6,6 +6,7 @@ import { problemOfUnreadLink } from './flowchart-links.mjs';
 import { FIGURES } from './figures.mjs';
 
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
+const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
 
 // What a refusal says of a figure holo has not: those it has, each as it is written, and the box to describe it in.
 const FIGURES_HAD = 'database (@{ shape: cyl }), document database (:::documents), procedure (:::procedure), clock (:::clock), wait (:::wait), stop (:::stop), '
@@ -416,4 +417,47 @@ test('a name declared twice with the same shape is one thing; with another shape
   assert.deepEqual(problemsOf('A{"x"}', 'A{"x"}'), []);
   const block = ['A{"x"}', 'A["x"]'];
   assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[1])}: "A" is declared again, differently from line ${lineOf(block, block[0])}: one name, one thing`]);
+});
+
+// Whether the name `name` is refused on the line `written` of the `block`.
+const isRefused = (name, block, written) => problemsOf(...block).includes(`line ${lineOf(block, written)}: ${takenSaid(name)}`);
+// Each way of writing the name `n` in a block, with the lines of the block where it is written that way.
+const NAMED_AS = {
+  declared: (n) => [[`${n}["w"]`], [0]],
+  'at the start of an arrow': (n) => [[`${n}["w"]`, 'q["w"]', `${n} --> q`], [2]],
+  'at the end of an arrow': (n) => [[`${n}["w"]`, 'q["w"]', `q-->${n}`], [2]],
+  'before a tight link': (n) => [[`${n}["w"]`, 'q["w"]', `${n}-->q`], [2]],
+  'in a class': (n) => [[`${n}["w"]`, `class ${n} slot`], [1]],
+  'first of a list of classes': (n) => [['q["w"]', `${n}["w"]`, `class ${n},q slot`], [2]],
+  'in a style': (n) => [[`${n}["w"]`, `style ${n} fill:#000`], [1]],
+  'a subgraph': (n) => [[`subgraph ${n}`, 'q["w"]', 'end'], [0]],
+  'a classDef': (n) => [['q["w"]', `classDef ${n} fill:#000`, `class q ${n}`], [1, 2]],
+  'the class of a thing': (n) => [[`q["w"]:::${n}`, `classDef ${n} fill:#000`], [0, 1]],
+};
+// The ways Mermaid does not read each name in, tried on Mermaid 11.17.2 and 12.2.0; in every other way it reads it.
+const EVERY_WAY = Object.keys(NAMED_AS);
+const AFTER_A_SPACE = ['at the start of an arrow', 'at the end of an arrow', 'in a class', 'in a style', 'a subgraph', 'a classDef', 'the class of a thing'];
+const REFUSED_IN = [
+  ...['graph', 'flowchart', 'subgraph', 'style', 'linkStyle', 'classDef', 'class', '1graph'].map((name) => [name, EVERY_WAY.filter((way) => way !== 'a subgraph')]),
+  ...['end', 'interpolate', '_self', '_blank', '_parent', '_top', '1end'].map((name) => [name, EVERY_WAY]),
+  ...['click', 'href', 'call', '1click'].map((name) => [name, AFTER_A_SPACE]),
+  ['default', ['a subgraph']],
+  ...['Graph', 'callback', 'ending', 'endx', 'directions', 'direction', 'mydirection', 'accTitle', 'accDescr', 'v'].map((name) => [name, []]),
+];
+
+test('a name is refused with its line where Mermaid reads it as a word of its own, and read where Mermaid reads it', () => {
+  for (const [name, refusedIn] of REFUSED_IN) {
+    for (const [way, written] of Object.entries(NAMED_AS)) {
+      const [block, at] = written(name);
+      for (const index of at) assert.equal(isRefused(name, block, block[index]), refusedIn.includes(way), `${name}, ${way}: ${block[index]}`);
+    }
+  }
+});
+
+test('a name Mermaid takes together with what follows it is refused only when that follows it', () => {
+  assert.ok(isRefused('accDescr', ['accDescr{"w"}'], 'accDescr{"w"}'));
+  assert.ok(isRefused('xdirection', ['q["w"]', 'xdirection["w"]', 'q --> xdirection', 'TBr["w"]'], 'q --> xdirection'));
+  assert.ok(isRefused('direction', ['q["w"]', 'class q direction', 'LR["w"]', 'classDef direction fill:#000'], 'class q direction'));
+  assert.deepEqual(problemsOf('subgraph end["w"]', 'q["w"]', 'end'), []);
+  assert.deepEqual(problemsOf('q["w"]', 'xdirection["w"]', 'xdirection --> q', 'TBr["w"]', 'classDef xdirection fill:#000', 'class q xdirection'), []);
 });

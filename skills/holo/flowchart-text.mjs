@@ -15,10 +15,13 @@
 //   a --> b, a -.-> b, a --- b, a <--> b, a --x b, a ==> b, with |label| or |"label"|
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
+// A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
+// (mermaid-words.mjs).
 
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, missingFigureSaid, nodeOf } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
-import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf } from './flowchart-chains.mjs';
+import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf } from './flowchart-chains.mjs';
+import { isTakenByMermaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
@@ -40,11 +43,6 @@ const madeByClass = (name, described) => (described.has(name) ? figureMade(name)
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
 const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
-// The words the lexer of Mermaid takes for its own wherever a flowchart has a name (tried on 11.17.2 and 12.2.0). One that ends in "direction"
-// is read as such with the line after it, when that starts with TB, LR and the like, and the things on both lines are lost.
-const MERMAID_WORD = /^(?:graph|flowchart|subgraph|end|style|linkStyle|classDef|class|click|href|call|interpolate|_self|_blank|_parent|_top|.*direction)$/;
-/** Whether Mermaid reads `name`, written in a flowchart as the name of a class, as a word of its own. */
-export const isMermaidWord = (name) => MERMAID_WORD.test(name);
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
 // (`CHAIN_READS`), and a link it does not read is refused.
@@ -55,15 +53,15 @@ const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
 const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
-  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
+  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`, 'd'),
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
-  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
+  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`, 'd'),
   arrow: READ_ROW,
   refusedLink: ANY_ROW,
-  classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`),
-  class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`),
-  style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`),
+  classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`, 'd'),
+  class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`, 'd'),
+  style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`, 'd'),
   linkStyle: /^linkStyle\s+(\d+(?:,\d+)*)\s+(.+)$/,
 };
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -152,6 +150,28 @@ function statementsOf(written, problems) {
   }
   inside.forEach(({ name, line }) => problems.push(at(line, `subgraph "${name}" has no end`)));
   return statements;
+}
+
+// The match groups of each statement that hold names; a row of links has its groups of names instead.
+const NAME_GROUPS = { subgraph: [1], thing: [1, 3], classDef: [1], class: [1, 2], style: [1] };
+
+/** Where a statement writes names, each span as `[start, end]` in its text. */
+const nameSpansOf = ({ kind, match, text }) => (kind === 'arrow' ? groupSpansOf(text) : (NAME_GROUPS[kind] ?? []).map((group) => match.indices[group]).filter(Boolean));
+
+/**
+ * A name Mermaid takes for a word of its own, where the statement writes it, is a problem on its line. The name of a
+ * figure `described` in the text is refused at its box, and its uses with it.
+ */
+function refuseMermaidWords(statements, described, problems) {
+  statements.forEach((statement, index) => {
+    const { kind, text, line } = statement;
+    const nextText = statements[index + 1]?.text ?? '';
+    const taken = nameSpansOf(statement)
+      .flatMap(([start, end]) => [...text.slice(start, end).matchAll(new RegExp(NAME, 'g'))]
+        .map((found) => ({ name: found[0], after: `${text.slice(start + found.index + found[0].length)}\n${nextText}` })))
+      .filter(({ name, after }) => !described.has(name) && isTakenByMermaid(name, after, kind === 'subgraph'));
+    new Set(taken.map(({ name }) => name)).forEach((name) => problems.push(at(line, `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`)));
+  });
 }
 
 /** The direction of the block, the word after `flowchart` (undefined when its first line is not that); a problem when it is not. */
@@ -289,6 +309,7 @@ export function readFlowchart(written, named = (name) => name, described = new M
   const problems = [];
   const direction = directionOf(written, problems);
   const statements = statementsOf(direction === undefined ? written : written.slice(1), problems);
+  refuseMermaidWords(statements, described, problems);
   const declared = declarationsOf(statements, problems);
   const arrows = arrowsOf(statements, declared, problems);
   const fenceDirections = fenceDirectionsOf(statements, declared, arrows, problems);
