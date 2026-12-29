@@ -2,7 +2,7 @@
 // judgment of what it passes over (strokes.mjs), so that what is said crossed is what is seen crossed (MEASURED in THE-WAY.md).
 
 import { CURVE_STEPS, curveThrough } from './curve.mjs';
-import { distanceToClear, passingOver } from './strokes.mjs';
+import { distance, distanceToClear, passingOver } from './strokes.mjs';
 
 // An arrow is drawn by hand, never with a ruler: with no bends it bows to its left by a twentieth of its length, 36 px at
 // most, a light arc and not a belly; with bends it passes smoothly through them. Both are Excalidraw's curved arrow.
@@ -19,7 +19,6 @@ export const LABEL_REACH = LABEL_BESIDE + BOW_AT_MOST;
 // first; never in the fifth of the stretch near an end, where it would look the card's.
 const LABEL_SLIDES = [0.3, 0.7, 0.2, 0.8];
 
-const lengthOf = ([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay);
 
 /** The unit step to the left of the way from `from` to `to`, the side an arrow with no bends bows to; (0, 0) for no way. */
 const leftOf = ([ax, ay], [bx, by]) => {
@@ -43,7 +42,7 @@ export function handDrawnPoints(path) {
 
 /** The index of the longest stretch of `path`, `[start, ...bends, end]`; the first of those equally long. */
 export function longestStretchIndex(path) {
-  const lengths = path.slice(1).map((point, index) => lengthOf([path[index], point]));
+  const lengths = path.slice(1).map((point, index) => distance(path[index], point));
   return lengths.indexOf(Math.max(...lengths));
 }
 
@@ -60,14 +59,11 @@ export function arrowOnPage(path) {
   return path.length > 2 ? { line, back: { from: line.slice(CURVE_STEPS), to: line.slice(0, -CURVE_STEPS) } } : { line };
 }
 
-/** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
-export function drawnStretch(path, index) {
-  const line = drawnLine(path);
-  return path.length > 2 ? line.slice(index * CURVE_STEPS, (index + 1) * CURVE_STEPS + 1) : line;
-}
+/** Of `line`, the line the page draws along `path` (`drawnLine`), stretch `index`: with bends, the points of that stretch; with none, the whole arc. */
+export const drawnStretch = (path, index, line = drawnLine(path)) => (path.length > 2 ? line.slice(index * CURVE_STEPS, (index + 1) * CURVE_STEPS + 1) : line);
 
 /**
- * The places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of `width` ×
+ * The places the label of the arrow along `path` can stand, one by one as they are asked for, each `{ x, y, width, height }` for a label of `width` ×
  * `height`, the one it takes when nothing is in the way first; all by the longest stretch of the arrow, on its two sides,
  * square to the straight line between the two points of the stretch, whichever way it goes: 14 px from it, the side toward
  * the right of the page first, when it goes down the page more than across; 8 px when it goes across, the upper side first
@@ -84,13 +80,14 @@ export function drawnStretch(path, index) {
  * Last come the same places laid flat, in the same order, for a slanting arrow whose label, square to it, climbs or
  * drops out of the room there is: beside the arrow at its height when it goes down the page more than across, above or
  * below it when it goes across.
+ * `drawn` is the line of the arrow (`drawnLine`), given by who has it already.
  */
-export function labelBoxes(path, { width, height }) {
+export function* labelBoxes(path, { width, height }, drawn = drawnLine(path)) {
   const bends = path.length > 2;
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
   const steep = Math.abs(end[1] - start[1]) > Math.abs(end[0] - start[0]);
-  const line = drawnStretch(path, index);
+  const line = drawnStretch(path, index, drawn);
   const [x, y] = bends ? line[CURVE_STEPS / 2] : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   const [bowX, bowY] = bends ? [0, 0] : bowOf(start, end);
   const left = leftOf(start, end);
@@ -100,12 +97,16 @@ export function labelBoxes(path, { width, height }) {
   const passing = passingOver(line);
   const sides = leftFirst ? [left, right] : [right, left];
   const flat = sides.map(([acrossX, acrossY]) => (steep ? [Math.sign(acrossX), 0] : [0, Math.sign(acrossY)]));
-  const besideAt = (ways) => (share) => ways.map((away) => {
+  const besideAt = (share, away) => {
     const [alongX, alongY] = [x + (end[0] - start[0]) * (share - 0.5), y + (end[1] - start[1]) * (share - 0.5)];
     const placed = (distance) => ({ x: alongX + away[0] * distance - width / 2, y: alongY + away[1] * distance - height / 2, width, height });
     const distance = gap + Math.max(0, bowX * away[0] + bowY * away[1]) + Math.abs(away[0]) * width / 2 + Math.abs(away[1]) * height / 2;
     const beside = placed(distance);
     return passing(beside) ? placed(distance + distanceToClear(line, beside, away) + gap) : beside;
-  });
-  return [sides, flat].flatMap((ways) => [0.5, ...LABEL_SLIDES].flatMap(besideAt(ways)));
+  };
+  for (const ways of [sides, flat]) {
+    for (const share of [0.5, ...LABEL_SLIDES]) {
+      for (const away of ways) yield besideAt(share, away);
+    }
+  }
 }

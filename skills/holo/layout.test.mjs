@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, drawn, holds } from './drawings-for-tests.mjs';
+import { FIGURES } from './figures.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
@@ -121,6 +122,17 @@ test('two scenes no arrow joins stand side by side, the same things in the same 
     assert.deepEqual([a.x - one.x, a.y - one.y], [b.x - two.x, b.y - two.y], first);
   }
   assert.ok(holds(two, boxes.get('N')));
+});
+
+test('the same words in a card of one scene and in a choice or a figure of the other are two things, each of its own size', () => {
+  const { places: { boxes } } = drawn(textOf(
+    'subgraph one["today"]', 'A["the oven lights the lamp"]', 'end',
+    'subgraph two["tomorrow"]', 'B{"the oven lights the lamp"}', 'end',
+    'subgraph three["one day"]', 'C[("the oven lights the lamp")]', 'end',
+  ));
+  const sizeOf = (thing) => { const { width, height } = footprint({ kind: 'card', text: 'the oven lights the lamp', style: {}, ...thing }); return { width, height }; };
+  const sizes = ['A', 'B', 'C'].map((name) => { const { width, height } = boxes.get(name); return { width, height }; });
+  assert.deepEqual(sizes, [sizeOf({}), sizeOf({ shape: 'diamond' }), sizeOf({ kind: 'figure', figure: FIGURES.database.strokes })]);
 });
 
 test('scenes inside scenes keep each fence around its own things, also when an inner fence has the name of an outer one', () => {

@@ -1,9 +1,9 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
-import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
-import { labelPlaceAmong, passingOver } from './strokes.mjs';
+import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
 import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
@@ -262,32 +262,57 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   const arrowLabels = () => marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
 
   /**
-   * Where the label `content` of the arrow along `path` stands: of the places beside its longest stretch (`labelBoxes`,
-   * drawn-line.mjs), the one `labelPlaceAmong` (strokes.mjs) takes around what is drawn on the page, as the checks judge
-   * it (`marksJudged`), and the labels drawn before it, `passing` being what each line on the page passes over, its own
-   * arrow's too.
+   * The marks of arrows drawn together (`arrows`), as the page keeps them once it draws them, one for each of `list`: what it draws
+   * (`arrowOnPage`, drawn-line.mjs) and the box its label stands in. Of the places beside its longest stretch (`labelBoxes`, drawn-line.mjs), a label takes the one
+   * `labelPlaceAmong` (strokes.mjs) gives around what is drawn on the page, as the checks judge it (`marksJudged`), the labels of the
+   * arrows before it, and every line, its own arrow's too.
    */
-  function labelPlace(path, content, passing) {
-    return labelPlaceAmong(labelBoxes(path, measure(content, ARROW_LABEL_SIZE)), { things: marksJudged(marks), labels: arrowLabels(), passing });
+  function arrowMarks(list) {
+    const onPage = list.map(({ from, to, bends = [] }) => arrowOnPage([from, ...bends, to]));
+    const passing = [...marks.filter(({ kind }) => kind === 'arrow'), ...onPage].map(({ line }) => passingOver(line));
+    const things = marksJudged(marks);
+    const labels = arrowLabels();
+    return list.map(({ from, to, bends = [], label, joins }, index) => {
+      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), onPage[index].line), { things, labels, passing }) : undefined;
+      if (label) labels.push(labelBox);
+      return { kind: 'arrow', from, to, bends, joins, ...onPage[index], labelBox };
+    });
+  }
+
+  /**
+   * The marks `placed` of arrows drawn together (`arrowMarks`), the label of each that stands nearer another arrow where it is read as of its own
+   * (`placeOfItsOwn`, strokes.mjs). Once every label has its place, and not before, so that none takes the place of one that has no other: nothing
+   * more is covered.
+   */
+  function labelsByTheirOwn(placed) {
+    const things = marksJudged(marks);
+    return placed.reduce((current, { from, to, bends, line, labelBox }, index) => {
+      const others = [...marks.filter(({ kind }) => kind === 'arrow'), ...current.filter((_, other) => other !== index)];
+      const own = () => placeOfItsOwn(labelBox, labelBoxes([from, ...bends, to], labelBox, line), line, {
+        things, labels: others.flatMap((other) => other.labelBox ?? []), passing: others.map((other) => passingOver(other.line)),
+      });
+      return labelBox === undefined ? current : current.map((mark, at) => (at === index ? { ...mark, labelBox: own() } : mark));
+    }, placed);
   }
 
   /**
    * Arrows drawn together, in order, each `{ from, to, ...options }`: from `from` to `to`, through the points of `bends` in order,
    * its `stroke` solid, dotted or thick and what stands at its `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head
-   * at its end and none at its start, by default); its label beside the middle of its longest stretch (`labelPlace`), clear of
-   * the lines of the arrows on the page and of all of these, its own and those drawn after it, its box kept with the arrow as
-   * `labelBox`.
+   * at its end and none at its start, by default); its label beside the middle of its longest stretch (`arrowMarks`), clear of
+   * the lines of the arrows on the page and of all of these, its own and those drawn after it, and nearer its own than any other
+   * (`labelsByTheirOwn`), its box kept with the arrow as `labelBox`.
    * Each always takes `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   function arrows(list) {
-    const drawnArrows = list.map(({ from, to, bends = [] }) => arrowOnPage([from, ...bends, to]));
-    const passing = [...marks.filter(({ kind }) => kind === 'arrow'), ...drawnArrows].map(({ line }) => passingOver(line));
-    list.forEach((one, index) => drawArrow(one, drawnArrows[index], passing));
+    labelsByTheirOwn(arrowMarks(list)).forEach((mark, index) => {
+      drawArrow(list[index], mark.labelBox);
+      keep(mark);
+    });
   }
 
-  // One of `arrows`, `onPage` being what the page draws for it (`arrowOnPage`), its label clear of `passing` if it can be.
-  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [], joins }, onPage, passing) {
+  // One of `arrows`, with its label in `labelBox`.
+  function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [] }, labelBox) {
     const strokeColor = color ?? ARROW_COLOR;
     const path = [from, ...bends, to];
     const drawn = handDrawnPoints(path);
@@ -304,20 +329,15 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
         unmarkedLine([point[0] - CROSS_REACH, point[1] - slope * CROSS_REACH], [point[0] + CROSS_REACH, point[1] + slope * CROSS_REACH], { color: strokeColor, width: ARROW_STROKES[stroke].width });
       }
     }
-    const labelBox = label ? labelPlace(path, label, passing) : undefined;
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
-    keep({ kind: 'arrow', from, to, bends, joins, ...onPage, labelBox });
   }
 
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
-  /**
-   * Whether an arrow that joins `joins` (`{ from, to }`) along `path` (`[start, ...bends, end]`) passes over a thing of the
-   * page, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
-   */
-  const passesOverThing = (joins, path) => crossingsOf([...marks, { kind: 'arrow', joins, ...arrowOnPage(path) }])
-    .some((crossing) => isOverThing(crossing) && crossing.from === joins.from && crossing.to === joins.to);
+  /** What `crossings` would give with the arrows `list` drawn too, as `arrows` takes them, before their labels go by their own (`labelsByTheirOwn`), which covers nothing more; they are not drawn. */
+  const crossingsWith = (list) => crossingsOf([...marks, ...arrowMarks(list)]);
+
 
   /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */
   const clashes = (seen) => clashesOf({ says, sources, marks, seen });
@@ -334,5 +354,5 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, crossingsWith, clashes, arrowLabels, drawingFor };
 }

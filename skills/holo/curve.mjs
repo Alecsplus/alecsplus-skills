@@ -7,17 +7,18 @@
 // at 1000 px. Even, so the middle of a stretch is one of them.
 export const CURVE_STEPS = 16;
 
-const bezier = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-const along = ([start, first, second, end], t) => [bezier(start[0], first[0], second[0], end[0], t), bezier(start[1], first[1], second[1], end[1], t)];
+// How much each of the four points of a Bézier curve weighs at each of the `CURVE_STEPS` points of a stretch.
+const WEIGHTS = Array.from({ length: CURVE_STEPS }, (_, index) => (index + 1) / CURVE_STEPS)
+  .map((t) => [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3]);
+const weighed = ([ofStart, ofFirst, ofSecond, ofEnd], start, first, second, end) => ofStart * start + ofFirst * first + ofSecond * second + ofEnd * end;
 
 /** The curve through `points`, three at least, `[[x, y], ...]` from the first to the last, in `CURVE_STEPS` points to a stretch. */
 export function curveThrough(points) {
   const doubled = [points[0], ...points, points.at(-1)];
-  const steps = Array.from({ length: CURVE_STEPS }, (_, index) => (index + 1) / CURVE_STEPS);
   return [points[0], ...points.slice(1).flatMap((end, index) => {
     const [before, start, , after] = doubled.slice(index, index + 4);
-    const controls = [start, [0, 1].map((axis) => start[axis] + (end[axis] - before[axis]) / 6),
-      [0, 1].map((axis) => end[axis] - (after[axis] - start[axis]) / 6), end];
-    return steps.map((t) => along(controls, t));
+    const first = [0, 1].map((axis) => start[axis] + (end[axis] - before[axis]) / 6);
+    const second = [0, 1].map((axis) => end[axis] - (after[axis] - start[axis]) / 6);
+    return WEIGHTS.map((weights) => [weighed(weights, start[0], first[0], second[0], end[0]), weighed(weights, start[1], first[1], second[1], end[1])]);
   })];
 }

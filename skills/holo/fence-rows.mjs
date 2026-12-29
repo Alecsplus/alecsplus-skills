@@ -34,9 +34,8 @@ function apartOf(fences, isJoined) {
 
 /** The rows, each the names of its fences: the longest first, and a fence in one only. */
 function rowsOf({ shares, isJoined }) {
-  const sharedIn = ({ thing, way, parent }) => JSON.stringify([thing, way, parent]);
-  const candidates = [...new Set(shares.map(sharedIn))]
-    .map((shared) => [...new Set(shares.filter((share) => sharedIn(share) === shared).map(({ fence }) => fence))]);
+  const sharedIn = shares.map(({ thing, way, parent }) => JSON.stringify([thing, way, parent]));
+  const candidates = [...new Set(sharedIn)].map((shared) => [...new Set(shares.filter((_, index) => sharedIn[index] === shared).map(({ fence }) => fence))]);
   const rows = [];
   const longestLeft = () => candidates.map((fences) => apartOf(fences.filter((fence) => !rows.flat().includes(fence)), isJoined))
     .reduce((longest, fences) => (fences.length > longest.length ? fences : longest), []);

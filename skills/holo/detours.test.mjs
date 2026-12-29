@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detoured } from './detours.mjs';
-import { bentOverThingOn, drawText } from './flowchart-page.mjs';
+import { crossingsOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
-import { newPageOf } from './drawings-for-tests.mjs';
+import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
-import { isOverThing } from './refusals.mjs';
+
 import { textOf } from './texts-for-tests.mjs';
 
 // A column of three cards, A on B on C, 100 px wide, and the ring that goes back up it from C to A, over B.
@@ -41,7 +41,7 @@ test('a detour that brings another arrow over a thing is not taken', () => {
   assert.deepEqual(detoured(ring, boxes, bringing)[2].bends, [[-30, 125]]);
 });
 
-test('an arrow that passes over the label of another on the whole page is turned around it, when the whole page finds the detour clean', () => {
+test('an arrow that passes over the label of another on the whole page is turned around it, by the first detour the whole page finds clean too, of the first few it is asked about', () => {
   const label = { kind: 'label', from: 'A', to: 'B', label: 'reads', box: { x: 200, y: 300, width: 60, height: 20 } };
   // On the left of that label, the label of the arrow from C to A would stand where the arrow from A to B passes.
   const own = { kind: 'label', from: 'C', to: 'A', label: 'writes', box: { x: 0, y: 0, width: 60, height: 20 } };
@@ -50,7 +50,18 @@ test('an arrow that passes over the label of another on the whole page is turned
     ...(arrows.length === ring.length && overOwn(bends) ? [{ from: 'A', to: 'B', over: own }] : []),
   ]);
   assert.deepEqual(detoured(ring, boxes, page(() => false))[2].bends, [[110, 310]]);
-  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, []);
+  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, [[230, 210]]);
+  const asked = [];
+  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.length > 0 && asked.push(bends) > 0))[2].bends, []);
+  assert.equal(asked.length, 6);
+});
+
+test('an arrow that jumps over a thing goes around the label of the arrow between that thing and the next', () => {
+  const { crossings, text } = drawn(textOf('market["the market<br>and the shops"]', 'subgraph kitchen["the bakery"]', 'trays["the trays of the day<br>for the shops"]',
+    'ask["one question a time<br>«what does the cake<br>need»<small>it opens the book to answer</small>"]', 'dough["Ada<br>makes the dough"]', 'oven["Bruno<br>bakes and checks"]', 'end',
+    'trays -->|go on show at| market', 'market ==>|orders a cake| dough', 'ask -.->|tells| dough', 'ask -.->|tells| oven', 'dough ==>|the dough is ready| oven'));
+  assert.deepEqual(crossings, []);
+  assert.ok(text.arrows.find(({ from, to }) => from === 'ask' && to === 'oven').bends.length > 0);
 });
 
 test('an arrow whose line passes over its own label is not turned around it: the label moves with the arrow', () => {
@@ -71,26 +82,25 @@ test('an arrow that passes over the name of a fence, and over no thing, is turne
   assert.deepEqual(detoured(ring, boxes, overName)[0].bends, [[110, 70]]);
 });
 
-test('a detour whose line is known to pass over a thing is not drawn', () => {
-  const drawn = [];
-  const counted = (arrows) => { drawn.push(...arrows.map(({ bends }) => bends)); return judged()(arrows); };
-  const overOnTheRight = ({ bends }) => onTheRight(bends);
-  assert.deepEqual(detoured(ring, boxes, counted, [], overOnTheRight)[2].bends, [[-30, 125]]);
-  assert.deepEqual(drawn.filter(onTheRight), []);
+test('a detour whose line alone passes over something is not judged with the arrows beside it', () => {
+  const beside = { from: 'C', to: 'A', bends: [[400, 125]] };
+  const together = [];
+  const counted = (arrows) => { if (arrows.length > 1) together.push(...arrows.map(({ bends }) => bends)); return judged((bends) => onTheRight(bends) && bends[0][0] < 400)(arrows); };
+  assert.deepEqual(detoured([...ring, beside], boxes, counted, [beside])[2].bends, [[-30, 125]]);
+  assert.deepEqual(together.filter((bends) => onTheRight(bends) && bends !== beside.bends), []);
 });
 
-test('what the shortcut of the detours knows of a bent arrow is what the page says once it has drawn it', () => {
+test('what an arrow passes over among things already drawn is what the page says once it has drawn it', () => {
   const read = readHoloText(textOf('A["MySQL row"]', 'B["two Mongo documents"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { diagram: { things } } = read.blocks[0];
   const places = placeThings(read.blocks[0].diagram);
-  const overThingOn = bentOverThingOn(things, places, newPageOf(read));
+  const crossingsWith = crossingsOn(things, places, newPageOf(read));
   const b = places.boxes.get('B');
   // Bends about the side of the card between the two, where the curve drawn and the straight lines between the points part.
   for (let beside = -30; beside <= 30; beside += 3) {
     for (let above = -60; above <= 60; above += 12) {
       const arrow = { from: 'A', to: 'C', bends: [[b.x + b.width + beside, b.y + above]] };
-      const isSaid = drawText({ things, arrows: [arrow] }, places, newPageOf(read)).crossings().some(isOverThing);
-      assert.equal(overThingOn(arrow), isSaid, JSON.stringify(arrow.bends));
+      assert.deepEqual(crossingsWith([arrow]), drawText({ things, arrows: [arrow] }, places, newPageOf(read)).crossings(), JSON.stringify(arrow.bends));
     }
   }
 });

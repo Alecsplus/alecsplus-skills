@@ -2,7 +2,9 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths } from './arrow-ends.mjs';
+import { arrowPaths, arrowPathsAmong, pathsApart } from './arrow-ends.mjs';
+import { drawnLine } from './drawn-line.mjs';
+import { sameCrossing } from './refusals.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -18,14 +20,40 @@ function drawThing(page, thing, box, placed) {
   kind.draw(page, thing, kind.isFigure ? figureAt(thing, box) : box, { name: thing.name, fence: thing.parent, placed });
 }
 
+
+/** The arrows of a text as the page draws them (`arrows`, holo.mjs), each along its path of `paths`; `bentIn` as `drawText` takes it. */
+const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arrow, index) => {
+  const { from, to, stroke, start, end, label, color } = arrow;
+  const path = paths[index];
+  return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrow, arrows) } };
+});
+
+/** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
+export const linesOn = (things, { boxes }) => (arrows) => pathsApart(arrowPaths(arrows, things, boxes), arrows, things, boxes).map((path) => drawnLine(path));
+
 /**
- * Whether the line the page of `drawText` draws for a bent arrow passes over a thing it does not join, `(arrow) => boolean`,
- * the things standing in `places`. The things are drawn once, for however many arrows are asked about: the line of a bent
- * arrow is the same whatever other arrows its page has (arrow-ends.mjs).
+ * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `arrowPaths` gives it, its ends apart from those beside them
+ * (`pathsApart`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
  */
-export function bentOverThingOn(things, places, newPage) {
+function pathsOnPage(page, arrows, things, boxes) {
+  const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));
+  const aimed = arrowPaths(arrows, things, boxes);
+  const moved = pathsApart(aimed, arrows, things, boxes).map((path, index) => ({ path, index })).filter(({ path, index }) => String(path) !== String(aimed[index]));
+  return moved.reduce(({ paths, crossings }, { path, index }) => {
+    const parted = paths.map((other, at) => (at === index ? path : other));
+    const after = crossingsAlong(parted);
+    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: parted, crossings: after } : { paths, crossings };
+  }, { paths: aimed, crossings: moved.length > 0 ? crossingsAlong(aimed) : [] }).paths;
+}
+
+/**
+ * What arrows pass over among `things` that stand in `places`, `(arrows) => crossings`, as the page `drawText` draws with them says it, before it
+ * parts their ends, which brings nothing new (`pathsOnPage`). The things are drawn once, for however many arrows are asked about.
+ */
+export function crossingsOn(things, places, newPage) {
   const page = drawText({ things, arrows: [] }, places, newPage);
-  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, arrowPaths([arrow], things, places.boxes)[0]);
+  const pathsOf = arrowPathsAmong(things, places.boxes);
+  return (arrows) => page.crossingsWith(drawnAlong(arrows, pathsOf(arrows)));
 }
 
 /**
@@ -44,9 +72,6 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
     const [{ name: entry }] = items;
     page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
   }
-  page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
-    const { from, to, stroke, start, end, label, color } = arrows[index];
-    return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };
-  }));
+  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, boxes), bentIn));
   return page;
 }

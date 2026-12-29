@@ -7,19 +7,27 @@ import { FILLED_KINDS } from './thing-kinds.mjs';
 // (refusals.mjs) and the place of a label (holo.mjs, drawn-line.mjs). The label of an arrow is one of the things the page
 // keeps clear, and it keeps clear of them too, of the name of a fence, of the border of a fence and of every line.
 
+/** How far two points, `[x, y]`, are from each other. */
+export const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
+
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
 
 // A box may have an `outline`, the points of the convex shape drawn in it, when that leaves its corners empty (`judgedByOutline`,
 // card-shapes.mjs): then what passes over it or overlaps it is judged on the outline.
 
-/** Whether the segment from `from` to `to` passes through the inside of `box`, not only along its border. */
-export function crosses(box, [from, to]) {
+/** Whether the segment from `from` to `to` lies wholly on one side of `box`, left, right, above or below: most do, and need no more judging. */
+const isBeside = ({ x, y, width, height }, [from, to]) => (from[0] <= x && to[0] <= x) || (from[0] >= x + width && to[0] >= x + width)
+  || (from[1] <= y && to[1] <= y) || (from[1] >= y + height && to[1] >= y + height);
+
+function crossesBox(box, [from, to]) {
   const [enterX, leaveX] = spanAlong(box.x, box.width, from[0], to[0]);
   const [enterY, leaveY] = spanAlong(box.y, box.height, from[1], to[1]);
-  const crossesBox = Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
-  return crossesBox && (box.outline === undefined || convexMeet(box.outline, [from, to]));
+  return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
 }
+
+/** Whether the segment `stroke`, `[from, to]`, passes through the inside of `box`, not only along its border. */
+export const crosses = (box, stroke) => !isBeside(box, stroke) && crossesBox(box, stroke) && (box.outline === undefined || convexMeet(box.outline, stroke));
 
 const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
 
@@ -98,29 +106,81 @@ export const passingOver = (line) => {
   return (box) => !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke));
 };
 
+/** What judges the boxes of a label among the same `things`, `labels` and `passing`, however many are asked about: `{ covers, coversWritten }`, each `(box) => boolean`, as the two below say them. */
+function judgedAmong({ things, labels, passing }) {
+  const written = writtenAmong(things, labels.map((label) => ({ box: label })));
+  const fences = fencesAmong(things);
+  return {
+    covers: (box) => underLabel(box, written, fences).length > 0 || passing.some((passesOver) => passesOver(box)),
+    coversWritten: (box) => writtenUnder(box, written).length > 0,
+  };
+}
+
 /**
  * Whether the box of a label `box` overlaps one of `things` (`{ kind, box }`) an arrow may not pass over, the name of a
  * fence of `things` (`nameBox`) or one of the boxes `labels`, stands across the border of a fence of `things`, or a line
  * drawn on the page passes over it, `passing`
  * being what each line passes over (`passingOver`).
  */
-export const covers = (box, { things, labels, passing }) => underLabel(box, writtenAmong(things, labels.map((label) => ({ box: label }))), fencesAmong(things)).length > 0
-  || passing.some((passesOver) => passesOver(box));
+export const covers = (box, around) => judgedAmong(around).covers(box);
 
 /**
  * Whether the box of a label `box` overlaps something written or drawn filled: one of `things` an arrow may not pass over,
  * the name of a fence of `things` (`nameBox`) or one of the boxes `labels`. A line over it, or the border of a fence across
  * it, is not: a label with a line over it is still read, and one over a word is not.
  */
-export const coversWritten = (box, { things, labels }) => writtenUnder(box, writtenAmong(things, labels.map((label) => ({ box: label })))).length > 0;
+export const coversWritten = (box, around) => judgedAmong(around).coversWritten(box);
 
 /**
- * Where a label stands, of the `places` it may stand in, in the order it prefers them (`labelBoxes`, drawn-line.mjs): the
+ * Where a label stands, of the `places` it may stand in, in the order it prefers them (`labelBoxes`, drawn-line.mjs), asked no further than it needs: the
  * first that `covers` nothing around it (`around`, as `covers` takes it); else the first that `coversWritten` nothing,
  * since a label with a line over it is still read and one over a word, a thing or another label is not; else the first.
  */
-export const labelPlaceAmong = (places, around) => places.find((place) => !covers(place, around))
-  ?? places.find((place) => !coversWritten(place, around)) ?? places[0];
+export function labelPlaceAmong(places, around) {
+  const judged = judgedAmong(around);
+  const covered = [];
+  let free;
+  for (const place of places) {
+    free = judged.covers(place) ? undefined : place;
+    if (free !== undefined) break;
+    covered.push(place);
+  }
+  return free ?? covered.find((place) => !judged.coversWritten(place)) ?? covered[0];
+}
+
+/** How far `box` is from the line drawn through the points `line`, which does not pass over it. */
+function distanceFrom(line, { x, y, width, height }) {
+  const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]];
+  const toBox = ([pointX, pointY]) => Math.hypot(Math.max(x - pointX, 0, pointX - x - width), Math.max(y - pointY, 0, pointY - y - height));
+  const toStroke = ([from, to], corner) => {
+    const way = [to[0] - from[0], to[1] - from[1]];
+    const share = dot([corner[0] - from[0], corner[1] - from[1]], way) / (dot(way, way) || 1);
+    const along = Math.min(1, Math.max(0, share));
+    return distance([from[0] + along * way[0], from[1] + along * way[1]], corner);
+  };
+  return Math.min(...line.map(toBox), ...strokesOf(line).flatMap((stroke) => corners.map((corner) => toStroke(stroke, corner))));
+}
+
+const widenedBy = (margin, { x, y, width, height }) => ({ x: x - margin, y: y - margin, width: width + 2 * margin, height: height + 2 * margin });
+
+// How many times farther than its own line every other must be from a label for it to be read as of its own: twice, else as far at least.
+const TIMES_FARTHER = [2, 1];
+
+/**
+ * Where a label that stands in `standing` (`labelPlaceAmong`) is read as of its own arrow, whose line is `own`, and not of another: there when every
+ * other line is `TIMES_FARTHER`, else in the first of its `places` where every other is and that `covers` nothing `around` it (as `covers` takes it,
+ * `passing` the lines but its own); in `standing` when there is none, or when it covers something, since then none of its places was free.
+ */
+export function placeOfItsOwn(standing, places, own, around) {
+  const { covers: isCovered } = judgedAmong({ ...around, passing: [passingOver(own), ...around.passing] });
+  const isItsOwn = (times) => (place) => {
+    const reach = widenedBy(times * distanceFrom(own, place), place);
+    return !around.passing.some((passesOver) => passesOver(reach));
+  };
+  const stays = isCovered(standing) || isItsOwn(TIMES_FARTHER[0])(standing);
+  const free = stays ? [] : [standing, ...places].filter((place) => !isCovered(place));
+  return TIMES_FARTHER.map((times) => free.find(isItsOwn(times))).find((place) => place !== undefined) ?? standing;
+}
 
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
