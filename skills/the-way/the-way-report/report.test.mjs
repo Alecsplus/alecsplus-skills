@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { assistant, reportPath, run, setup } from './report-for-tests.mjs';
 
 test('--print-texts prints the texts as JSON with title and version', () => {
@@ -28,6 +28,21 @@ test('--texts translates the dashboard when the version matches, stays english w
   assert.match(stale, /is from old, current .*: translate again/);
   assert.ok(readFileSync(pagePath, 'utf8').includes('<h1>How much the principles weigh</h1>'));
   assert.match(run(fixture), /Texts: english/);
+});
+
+test('a plugin.json that cannot be read stops the command and is named', () => {
+  [null, '{ "version": '].forEach((content) => {
+    const { root } = setup();
+    const scripts = join(root, 'plugin', 'skills', 'the-way', 'the-way-report');
+    const manifest = join(root, 'plugin', '.claude-plugin', 'plugin.json');
+    cpSync(dirname(reportPath), scripts, { recursive: true });
+    mkdirSync(dirname(manifest), { recursive: true });
+    if (content !== null) {
+      writeFileSync(manifest, content);
+    }
+    assert.throws(() => execFileSync('node', [join(scripts, 'report.mjs'), '--print-texts'], { encoding: 'utf8', stdio: 'pipe' }),
+      (error) => error.stderr.includes(`Cannot read ${manifest}: `));
+  });
 });
 
 test('nothing to measure without any principles file', () => {
