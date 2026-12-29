@@ -1,5 +1,7 @@
 // The 1000 texts generated from a seed each, and what the tests on them ask of their first drawing and of the drawing again: used by the
-// flowchart-generated-*.test.mjs, one file for each thing asked, so that `node --test` runs them at the same time.
+// flowchart-generated-*.test.mjs, one file for each thing asked, and along BT, LR and RL one for each half of the seeds, so that `node --test`
+// runs them at the same time.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawingOf } from './flowchart.mjs';
 import { readHoloText } from './holo-text.mjs';
@@ -63,19 +65,32 @@ export function assertFencesHoldTheirs(text, boxes, where) {
   }
 }
 
-// What the 1000 first drawings of the texts `textOf(seed)` have: each passes every measure (`drawn` is refused otherwise), and each fence
-// holds its own things and no other; how many have an arrow over a thing, a label covered, the name of a fence covered.
-export function firstDrawingsOf(textOfSeed) {
+// The first drawings of the texts `textOfSeed(seed)` of the seeds `firstSeed` to `lastSeed`: each passes every measure (`drawn` is refused
+// otherwise).
+function drawnSeeds(textOfSeed, firstSeed, lastSeed) {
+  return Array.from({ length: lastSeed - firstSeed + 1 }, (_, index) => {
+    const seed = firstSeed + index;
+    return { seed, ...drawn(textOfSeed(seed)) };
+  });
+}
+
+// That in each of `drawings` each fence holds its own things and no other; how many have an arrow over a thing, a label covered, the name of a
+// fence covered.
+function countsOf(drawings) {
   const counts = { crossed: 0, labelsCrossed: 0, namesCrossed: 0 };
-  for (let seed = 1; seed <= 1000; seed += 1) {
-    const { text, places: { boxes }, crossings } = drawn(textOfSeed(seed));
-    const overName = ({ over }) => over.kind === 'fence name';
+  const overName = ({ over }) => over.kind === 'fence name';
+  for (const { seed, text, places: { boxes }, crossings } of drawings) {
     counts.crossed += crossings.some(isOverThing) ? 1 : 0;
     counts.labelsCrossed += crossings.some((crossing) => !isOverThing(crossing) && !overName(crossing)) ? 1 : 0;
     counts.namesCrossed += crossings.some(overName) ? 1 : 0;
     assertFencesHoldTheirs(text, boxes, `seed ${seed}`);
   }
   return counts;
+}
+
+// What the 1000 first drawings of the texts `textOfSeed(seed)` have.
+export function firstDrawingsOf(textOfSeed) {
+  return countsOf(drawnSeeds(textOfSeed, 1, 1000));
 }
 
 // The three counts of `firstDrawingsOf` against their ceilings `[crossed, labelsCrossed, namesCrossed]`; `where` says which texts, when it is not all of them.
@@ -111,4 +126,18 @@ export function assertNeverRefusedInSeeds(firstSeed, lastSeed) {
       assert.doesNotThrow(() => drawingOf(read.blocks[0].diagram, carried, {}, 'topic.svg', newPageOf(read)), `seed ${seed}, ${changed.name}`);
     }
   }
+}
+
+// The seeds of each of the two halves of the 1000.
+const HALVES = { 1: [1, 500], 2: [501, 1000] };
+
+/**
+ * Declares the test of the first drawings of the half `half` (1 or 2) of the seeds of a kind of generated text, one of those of
+ * generated-ceilings-for-tests.mjs.
+ */
+export function testFirstDrawings({ title, textOfSeed, atMost, where }, half) {
+  const [firstSeed, lastSeed] = HALVES[half];
+  test(`${title} (seeds ${firstSeed} to ${lastSeed})`, () => {
+    assertCrossingsAtMost(countsOf(drawnSeeds(textOfSeed, firstSeed, lastSeed)), atMost[half], where);
+  });
 }
