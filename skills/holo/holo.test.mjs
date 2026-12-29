@@ -1,48 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { drawnLine } from './drawn-line.mjs';
 import { strokesOf, crosses, overlaps, passingOver } from './strokes.mjs';
 import { holo, cardHeight, cardWidth, fenceLabelBox, personParts, claudeParts, legendSize } from './holo.mjs';
 import { FILLED_KINDS, THING_KINDS } from './thing-kinds.mjs';
 
-const helperUrl = new URL('./holo.mjs', import.meta.url).href;
 const says = 'the Patatine are one row in MySQL';
 const sources = ['db/schema.sql:42'];
 
-function inTemporaryDirectory(use) {
-  const directory = mkdtempSync(join(tmpdir(), 'holo-'));
-  try {
-    use(join(directory, 'topic.excalidraw'));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
 function assertRefused(page, expected) {
-  inTemporaryDirectory((path) => {
-    assert.throws(() => page.drawingFor(path), expected);
-    assert.throws(() => page.save(path), expected);
-    assert.equal(existsSync(path), false);
-  });
+  assert.throws(() => page.drawingFor('topic.excalidraw'), expected);
 }
 
+// The page gives its drawing, which draw.mjs then saves.
 function assertSaved(page) {
-  inTemporaryDirectory((path) => {
-    page.save(path);
-    assert.equal(existsSync(path), true);
-  });
+  assert.doesNotThrow(() => page.drawingFor('topic.excalidraw'));
 }
 
 test('without the sentence and its sources nothing is saved, and the refusal says both are missing', () => {
   assertRefused(holo(), /no sentence[\s\S]*no sources/);
 });
 
-test('a refusal says to fix where the drawing is written: the script, or the text it is drawn from', () => {
-  assertRefused(holo({ says }), /holo did not save .*; fix the script, not the check/);
+test('a refusal says to fix the text the drawing is drawn from, with the name the page is given for it', () => {
+  assertRefused(holo({ says }), /holo did not save topic\.excalidraw; fix the text, not the check/);
   assertRefused(holo({ says, writtenIn: 'the text topic.holo.md' }), /fix the text topic\.holo\.md, not the check:\n- no sources/);
 });
 
@@ -129,18 +109,6 @@ test('a multi-line text is measured by its longest line', () => {
   const oneLine = holo({ says, sources });
   oneLine.card(0, 0, 150, 'one row in MySQL');
   assertRefused(oneLine, /card "one row in MySQL"/);
-});
-
-test('the drawing for a path is the one save writes there, and getting it writes nothing', () => {
-  const page = holo({ says, sources });
-  page.fence(0, 0, 400, 200, 'the store keeps');
-  page.card(20, 50, 300, 'MySQL row', { color: '#5e2a4b', corner: 'store' });
-  inTemporaryDirectory((path) => {
-    const drawing = page.drawingFor(path);
-    assert.equal(existsSync(path), false);
-    page.save(path);
-    assert.equal(readFileSync(path, 'utf8'), JSON.stringify(drawing, null, 2));
-  });
 });
 
 test('the height of a card is known before drawing it, with its corner word and size', () => {
@@ -354,9 +322,7 @@ function arrowBetweenAAndB(page, { label, bends, placed, ...drawnAs } = {}) {
 function elementsOfArrow(options = {}) {
   const page = holo({ says, sources });
   arrowBetweenAAndB(page, options);
-  let elements;
-  inTemporaryDirectory((path) => { elements = page.drawingFor(path).elements; });
-  return elements;
+  return page.drawingFor('topic.excalidraw').elements;
 }
 
 test('an arrow with no option is drawn as it always was: solid, 2 px, a head at its end and none at its start', () => {
@@ -702,7 +668,7 @@ test('arrows drawn together keep their labels clear of the lines of each other, 
   assert.ok(label.x + label.width <= 100, JSON.stringify(label));
 });
 
-test('an arrow drawn by a script, which says no things, is not judged for what it passes over', () => {
+test('an arrow that does not say what it joins is not judged for what it passes over', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'one row');
   page.card(0, 140, 200, 'between');
@@ -756,7 +722,7 @@ test('an arrow with no bends is drawn as a light arc, the curved arrow of Excali
   assert.ok(long.aside > short.aside && long.aside <= 36, `aside ${long.aside}`);
 });
 
-test('Claude is the terracotta burst of twelve rays with its caption on the left, as the scripts drew it line by line', () => {
+test('Claude is the terracotta burst of twelve rays with its caption on the left, the same as drawn line by line', () => {
   const lineByLine = holo({ says, sources });
   for (let ray = 0; ray < 12; ray += 1) {
     const angle = (ray / 12) * 2 * Math.PI, length = 26 - (ray % 2) * 6;
@@ -815,23 +781,13 @@ test('every problem is listed in one refusal', () => {
   assertRefused(page, /overlap[\s\S]*arrow from \(300, 30\) to \(600, 30\): its end/);
 });
 
-test('a correct drawing is saved with its sentence and sources, and save prints the sentence', () => {
-  inTemporaryDirectory((path) => {
-    const script = `
-      import { holo } from ${JSON.stringify(helperUrl)};
-      const page = holo({ says: ${JSON.stringify(says)}, sources: ${JSON.stringify(sources)} });
-      page.fence(0, 0, 400, 200, 'the store keeps');
-      page.card(20, 50, 300, 'MySQL row');
-      page.person(500, 40, 'the cashier');
-      page.arrow([320, 70], [500, 60], { label: 'reads' });
-      page.save(${JSON.stringify(path)});
-    `;
-    const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
-    const drawing = JSON.parse(readFileSync(path, 'utf8'));
-    assert.deepEqual(drawing.holo, { says, sources });
-    assert.ok(output.includes(`says: ${says}`), output);
-    assert.ok(output.includes(`source: ${sources[0]}`), output);
-  });
+test('a correct drawing carries its sentence and its sources', () => {
+  const page = holo({ says, sources });
+  page.fence(0, 0, 400, 200, 'the store keeps');
+  page.card(20, 50, 300, 'MySQL row');
+  page.person(500, 40, 'the cashier');
+  page.arrow([320, 70], [500, 60], { label: 'reads' });
+  assert.deepEqual(page.drawingFor('topic.excalidraw').holo, { says, sources });
 });
 
 const SHAPES = ['diamond', 'cylinder', 'document', 'cloud'];
@@ -996,7 +952,7 @@ test('a lifeline standing under a word is refused with both named, and a word be
   const under = holo({ says, sources });
   under.lifeline(100, 0, 100, { name: 'A', placed: '--move A 80 0' });
   under.text(80, 40, 'reads');
-  assertRefused(under, /fix the script or --move A 80 0, not the check:\n- lifeline "A" passes over text "reads"/);
+  assertRefused(under, /fix the text or --move A 80 0, not the check:\n- lifeline "A" passes over text "reads"/);
   const beside = holo({ says, sources });
   beside.lifeline(100, 0, 100, { name: 'A' });
   beside.text(110, 40, 'reads');
@@ -1009,12 +965,10 @@ test('a lifeline is drawn dashed, and an arrow can have a filled head or an open
   page.arrow([100, 200], [300, 200], { end: 'triangle' });
   page.arrow([100, 250], [300, 250], { end: 'arrow' });
   page.lifeline(300, 50, 400, { name: 'B' });
-  inTemporaryDirectory((path) => {
-    const { elements } = page.drawingFor(path);
-    const [firstLine] = elements.filter(({ type }) => type === 'line');
-    assert.deepEqual([firstLine.strokeStyle, firstLine.x, firstLine.y, firstLine.points], ['dashed', 100, 50, [[0, 0], [0, 350]]]);
-    assert.deepEqual(elements.filter(({ type }) => type === 'arrow').map(({ endArrowhead }) => endArrowhead), ['triangle', 'arrow']);
-  });
+  const { elements } = page.drawingFor('topic.excalidraw');
+  const [firstLine] = elements.filter(({ type }) => type === 'line');
+  assert.deepEqual([firstLine.strokeStyle, firstLine.x, firstLine.y, firstLine.points], ['dashed', 100, 50, [[0, 0], [0, 350]]]);
+  assert.deepEqual(elements.filter(({ type }) => type === 'arrow').map(({ endArrowhead }) => endArrowhead), ['triangle', 'arrow']);
 });
 
 test('a dot is drawn filled and centred where it is put, and an arrow lands on it and on nothing beside it', () => {
@@ -1025,12 +979,10 @@ test('a dot is drawn filled and centred where it is put, and an arrow lands on i
     sheet.arrow([100, 80], to, { end: 'triangle' });
     return sheet;
   };
-  inTemporaryDirectory((path) => {
-    const sheet = holo({ says, sources });
-    sheet.dot(100, 80, { name: 'start' });
-    const [dot] = sheet.drawingFor(path).elements.filter(({ type }) => type === 'ellipse');
-    assert.deepEqual([dot.x + dot.width / 2, dot.y + dot.height / 2, dot.backgroundColor === dot.strokeColor, dot.backgroundColor !== 'transparent'], [100, 80, true, true]);
-  });
+  const alone = holo({ says, sources });
+  alone.dot(100, 80, { name: 'start' });
+  const [dot] = alone.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'ellipse');
+  assert.deepEqual([dot.x + dot.width / 2, dot.y + dot.height / 2, dot.backgroundColor === dot.strokeColor, dot.backgroundColor !== 'transparent'], [100, 80, true, true]);
   assertSaved(page([300, 86]));
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });
@@ -1043,14 +995,12 @@ test('a bullseye is a filled dot inside a ring, both centred where it is put, an
     sheet.arrow([100, 80], to);
     return sheet;
   };
-  inTemporaryDirectory((path) => {
-    const sheet = holo({ says, sources });
-    sheet.bullseye(100, 80, { name: 'end' });
-    const [ring, dot] = sheet.drawingFor(path).elements.filter(({ type }) => type === 'ellipse');
-    const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
-    assert.deepEqual([...centreOf(ring), ...centreOf(dot)], [100, 80, 100, 80]);
-    assert.deepEqual([ring.backgroundColor, ring.width > dot.width, dot.backgroundColor === dot.strokeColor], ['transparent', true, true]);
-  });
+  const alone = holo({ says, sources });
+  alone.bullseye(100, 80, { name: 'end' });
+  const [ring, dot] = alone.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'ellipse');
+  const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+  assert.deepEqual([...centreOf(ring), ...centreOf(dot)], [100, 80, 100, 80]);
+  assert.deepEqual([ring.backgroundColor, ring.width > dot.width, dot.backgroundColor === dot.strokeColor], ['transparent', true, true]);
   assertSaved(page([290, 80]));
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });

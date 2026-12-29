@@ -11,9 +11,8 @@
 // between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); a person or Claude
-// of a text is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
-// as any text is (the caption of a figure a script drew is a text of its own, a word of the script); the title of a block has `placed` itself,
-// which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
+// is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
+// as any text is; the title of a block has `placed` itself, which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
 // An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
 // and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
@@ -106,7 +105,7 @@ function segmentsNotSeen({ marks }) {
 
 const pairSaid = (mark, other) => (kindSaid(mark) === kindSaid(other) ? `${kindSaid(mark)}s "${mark.name}" and "${other.name}"` : `${kindSaid(mark)} "${mark.name}" and ${kindSaid(other)} "${other.name}"`);
 
-// No two filled things may stand one over the other, whatever they are. A text no thing of a text owns is a script's word: left out.
+// No two filled things may stand one over the other, whatever they are. A text that is no thing (a message of a sequence, the words of a chart) is left out.
 function overlappingThings({ marks }) {
   const things = ofKind(marks, ...FILLED_MARKS).filter(({ kind, thing }) => kind !== 'text' || thing !== undefined);
   return things.flatMap((thing, index) => things.slice(index + 1).filter((other) => overlapSeen(thing, other))
@@ -161,8 +160,8 @@ const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"
 const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
-// a mark over a mark of another, refused as two cards that overlap. What a script drew names nothing, so its arrows are
-// judged by no one.
+// a mark over a mark of another, refused as two cards that overlap. An arrow with no `joins`
+// has no things to be named by, so is judged by no one.
 function coveredTitles({ marks }) {
   const titles = ofKind(marks, 'title');
   const boxed = ofKind(marks, ...SOLID_KINDS);
@@ -218,8 +217,9 @@ export const crossingNamed = ({ arrow, part, over }) => {
   return { ...(part === 'label' ? labelOf(arrow) : { from: arrow.from, to: arrow.to }), over: { kind, ...OVERS[kind].named(over) } };
 };
 
-// The things of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its mark. What a script
-// drew names nothing, so is judged by no one. A thing drawn in more boxes is one item for each.
+// The things of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its mark. What is
+// no thing (the dot of a moment, the words of a chart) has no name, so is judged by no one. A thing drawn in more boxes is
+// one item for each.
 const thingsJudged = (marks) => marks.filter(({ thing }) => thing !== undefined).flatMap((mark) => mark.boxes
   .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark })));
 
@@ -266,7 +266,7 @@ function arrowsOverThings({ marks, seen }) {
 }
 
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
-// and the reader only looks at the drawing. Marks drawn by a script, which say no thing, are left alone.
+// and the reader only looks at the drawing. Marks of no thing are left alone.
 function thingsWhereTheTextDoesNotPutThem({ marks }) {
   const ofText = marks.filter(({ thing }) => thing !== undefined);
   const fences = new Map(ofKind(ofText, 'fence').map((fence) => [fence.thing.name, fence]));
@@ -359,7 +359,7 @@ function assertFixed(path, fixes) {
 
 /**
  * Throws a Refusal listing every problem at once when there is any, so nothing is saved at `path`;
- * `writtenIn` is where whoever wrote the drawing fixes them ("the script", "the text topic.holo.md").
+ * `writtenIn` is where whoever wrote the drawing fixes them ("the text topic.holo.md").
  */
 export function assertNoProblems(path, writtenIn, problems) {
   assertFixed(path, problems.map((problem) => ({ problem, fixedIn: writtenIn })));

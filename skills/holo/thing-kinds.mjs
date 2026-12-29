@@ -24,7 +24,7 @@
 //   fence           it holds other things: laid out, drawn and widened around them and its name
 //   card            its shapes (card-shapes.mjs) and its corner word
 //   segment         refused when it has no width or no height (`segmentsNotSeen`, refusals.mjs)
-//   text            also the words a script writes, which are no thing (refusals.mjs)
+//   text            also words that are no thing: a message of a sequence, the title of a timeline, the words of a chart (refusals.mjs)
 //   start           its mark, a dot, is also the point of a moment, which is no thing (refusals.mjs)
 // What is written to make a card, a segment, a person, a start is the grammar of the text (flowchart-nodes.mjs, flowchart-text.mjs,
 // state-text.mjs). A legend entry, `legend` where the text is read, is no kind: it stands in its legend, not in a place of its own.

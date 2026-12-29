@@ -1,8 +1,5 @@
-// Builds an .excalidraw file from a script: holo({ says, sources }) returns a page that collects elements,
-// save() checks them (refusals.mjs) and writes them with the sentence the drawing says and where the source says so.
-import { writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+// The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
+// (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
@@ -30,7 +27,6 @@ const ARROW_STROKES = { solid: { style: 'solid', width: 2 }, dotted: { style: 'd
 const ARROWHEADS = { arrow: 'arrow', triangle: 'triangle' };
 /** How far from where an arrow ends each of the two strokes of a cross at its end reaches, along each axis. */
 const CROSS_REACH = 9;
-const renderPath = fileURLToPath(new URL('./render.mjs', import.meta.url));
 
 function lightTint(color) {
   const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
@@ -45,13 +41,13 @@ export function spokenSentence({ says, sources }) {
 }
 
 /**
- * A page to draw on; `writtenIn` names where the drawing is written, for its refusals: the script, or the text it comes from.
- * A drawing made from a text gives each card, segment, fence, slot, person, Claude mark, text, dot and bullseye the option
+ * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals.
+ * Each card, segment, fence, slot, person, Claude mark, text, dot and bullseye that is a thing of the text is given the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed.
  */
-export function holo({ says, sources, background = '#121212', writtenIn = 'the script' } = {}) {
+export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   const elements = [];
   const marks = [];
   const keep = (mark) => marks.push(knownMark(mark));
@@ -89,18 +85,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     return element;
   }
 
-  /**
-   * Writes the caption of a figure from `at` and gives the box its figure's mark keeps for it (`captionBox`) when the figure
-   * is a thing of a text, so the checks judge figure and caption as one thing (refusals.mjs). The caption of a figure a script
-   * drew, which has no thing, is a word of the script: a text of its own, and the figure keeps no box for it.
-   */
-  function figureCaption([x, y], content, options, thing) {
-    const drawnByAScript = thing === undefined;
-    const element = (drawnByAScript ? text : unmarkedText)(x, y, content, options);
-    return drawnByAScript ? undefined : boxOf(element);
-  }
-
-  /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it keeps one (`figureCaption`). */
+  /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it has one: the checks judge the two as one thing (refusals.mjs). */
   function markFigure(kind, caption, figure, captionBox, thing) {
     keep({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
   }
@@ -152,7 +137,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     keep({ kind: 'fence', name: label, boxes: [{ x, y, width, height }], nameBox, words: [{ text: label, width: nameBox.width, room: x + width - nameBox.x }], thing });
   }
 
-  /** A segment, a stretch of a bar: a filled rectangle with no words, which only a drawing made from a text has, so its name is that of its `thing`. */
+  /** A segment, a stretch of a bar: a filled rectangle with no words, so its name is that of its `thing`. */
   function segment(x, y, width, height, { color = CARD_COLOR, opacity = 100, thing }) {
     add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
     keep({ kind: 'segment', name: thing.name, boxes: [{ x, y, width, height }], thing });
@@ -238,9 +223,9 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
 
   /**
    * The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one).
-   * It gives the box of its caption as `figureCaption` does.
+   * It gives the box of its caption, when it has one.
    */
-  function drawPerson(x, y, caption, color = '#e6e6e6', thing = undefined) {
+  function drawPerson(x, y, caption, color = '#e6e6e6') {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -249,11 +234,11 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    return caption ? figureCaption(personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color }, thing) : undefined;
+    return caption ? boxOf(unmarkedText(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color })) : undefined;
   }
 
   function person(x, y, caption, { color, thing } = {}) {
-    const captionBox = drawPerson(x, y, caption, color, thing);
+    const captionBox = drawPerson(x, y, caption, color);
     const [figure] = personParts(caption);
     markFigure('person', caption, { ...figure, x: x + figure.x, y: y + figure.y }, captionBox, thing);
   }
@@ -265,7 +250,7 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
       const angle = (ray / rays) * 2 * Math.PI, length = outer - (ray % 2) * shortBy;
       unmarkedLine([x + inner * Math.cos(angle), y + inner * Math.sin(angle)], [x + length * Math.cos(angle), y + length * Math.sin(angle)], { color, width: 5 });
     }
-    const captionBox = figureCaption(claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' }, thing);
+    const captionBox = boxOf(unmarkedText(...claudeCaptionEnd(x, y), caption, { size: CAPTION_SIZE, color, align: 'right' }));
     const [burst] = claudeParts(caption);
     markFigure('claude', caption, { ...burst, x: x + burst.x, y: y + burst.y }, captionBox, thing);
   }
@@ -360,23 +345,16 @@ export function holo({ says, sources, background = '#121212', writtenIn = 'the s
   const clashes = (seen) => clashesOf({ says, sources, marks, seen });
 
   /**
-   * The drawing `save` writes to `path`, checked first (refusals.mjs): throws listing every problem; writes nothing.
+   * The drawing to be written at `path`, checked first (refusals.mjs): throws listing every problem; writes nothing.
    * The arrows of a holo text may pass over what `seen` has, as `crossings` gives it: whoever draws has been told of it.
    */
   function drawingFor(path, seen = []) {
     assertDrawable(path, { says, sources, marks, seen }, writtenIn);
     return {
       type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources },
-      appState: { viewBackgroundColor: background }, elements,
+      appState: { viewBackgroundColor: '#121212' }, elements,
     };
   }
 
-  function save(path, { render = false } = {}) {
-    writeFileSync(path, JSON.stringify(drawingFor(path), null, 2));
-    if (render) process.stdout.write(execFileSync(process.execPath, [renderPath, path], { encoding: 'utf8' }));
-    process.stdout.write(spokenSentence({ says, sources }));
-    return path;
-  }
-
-  return { measure, text, card, segment, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor, save };
+  return { text, card, segment, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor };
 }

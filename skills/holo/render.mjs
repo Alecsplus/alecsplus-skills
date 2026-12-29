@@ -1,13 +1,11 @@
-#!/usr/bin/env node
-// Renders a drawing to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG.
-// Imported, it gives renderSvg and writePng; launched as `node render.mjs <file.excalidraw> [--no-png]`, it writes them beside the file.
+// Renders a drawing to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG: a module for draw.mjs, the only command that draws.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
 import rough from './vendor/rough.esm.mjs';
-import { isLaunchedAsCommand, processSurroundings } from './command.mjs';
+import { processSurroundings } from './command.mjs';
 import { cssFontFamily, embeddedFonts, uncoveredSentence } from './fonts.mjs';
 
 const MARGIN = 20;
@@ -16,11 +14,6 @@ const SCALE = 2;
 const WINDOW_EXTRA_HEIGHT = 200; // headless Chrome paints a viewport shorter than --window-size; the PNG is cropped back after
 const BROWSER_NAMES = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
 const generator = rough.generator();
-
-function fail(message) {
-  process.stderr.write(`render.mjs: ${message}\n`);
-  process.exit(1);
-}
 
 function escapeXml(text) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -215,7 +208,7 @@ function cropPngRows(png, rows) {
  * Writes what renderSvg returned as a PNG at `pngPath` (from the directory of `surroundings`) through a headless Chrome, and says on
  * `stdout` the path or why it did not.
  */
-export function writePng({ svg, width, height, background }, pngPath, surroundings = processSurroundings()) {
+export function writePng({ svg, width, height, background }, pngPath, surroundings) {
   const { directory, stdout } = surroundings;
   const say = (line) => stdout(`${line}\n`);
   const browser = findBrowser(surroundings);
@@ -238,23 +231,3 @@ export function writePng({ svg, width, height, background }, pngPath, surroundin
     rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 }
-
-function renderFromCommandLine([inputPath, ...flags]) {
-  if (!inputPath) fail('usage: node render.mjs <file.excalidraw> [--no-png]');
-  if (!existsSync(inputPath)) fail(`file not found: ${inputPath}`);
-  let drawing;
-  try {
-    drawing = JSON.parse(readFileSync(inputPath, 'utf8'));
-  } catch (error) {
-    fail(`${inputPath} is not valid JSON: ${error.message}`);
-  }
-  if (!Array.isArray(drawing.elements)) fail(`${inputPath} has no "elements" list: not an Excalidraw file`);
-
-  const result = renderSvg(drawing);
-  const basePath = inputPath.replace(/\.[^./\\]*$/, '') || inputPath;
-  writeFileSync(`${basePath}.svg`, result.svg);
-  console.log(`${basePath}.svg`);
-  if (!flags.includes('--no-png')) writePng(result, `${basePath}.png`);
-}
-
-if (isLaunchedAsCommand(import.meta.url)) renderFromCommandLine(process.argv.slice(2));
