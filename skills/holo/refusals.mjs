@@ -50,15 +50,14 @@ const FILLED_MARKS = marksOfKinds(({ isFilled }) => isFilled);
 const BORDER_MARKS = marksOfKinds(({ isFilled }) => !isFilled);
 
 // Where an arrow end may land, by kind of mark: on a filled thing anywhere, on a fence only at its border
-// (its interior is empty page), on a line or an arrow at one of its two ends (a bend or a fork), on a lifeline anywhere along
-// it, on the title of a block nowhere (it names the block, not a thing an arrow joins).
+// (its interior is empty page), on a lifeline anywhere along it, on the title of a block nowhere (it names the block, not a
+// thing an arrow joins), on a line, an arrow, a bar or a trace nowhere.
 const reachesArea = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point)
   && (box.outline === undefined || overlaps(grown(pointBox(point), ARROW_REACH), box)));
 const reachesBorder = ({ boxes }, point) => boxes.some((box) => holds(grown(box, ARROW_REACH), point) && !holds(grown(box, -ARROW_REACH), point));
-const reachesEnd = ({ from, to }, point) => [from, to].some((end) => holds(grown(pointBox(end), ARROW_REACH), point));
 const LANDINGS = {
   ...Object.fromEntries(FILLED_MARKS.map((mark) => [mark, reachesArea])), ...Object.fromEntries(BORDER_MARKS.map((mark) => [mark, reachesBorder])),
-  line: reachesEnd, arrow: reachesEnd, lifeline: reachesArea, title: () => false, bar: () => false, trace: () => false,
+  line: () => false, arrow: () => false, lifeline: reachesArea, title: () => false, bar: () => false, trace: () => false,
 };
 // The start and the end of a state are a dot and a bullseye on the page; whoever reads the text calls them start and end,
 // and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. A mark no thing owns keeps its kind.
@@ -151,9 +150,9 @@ function thingsCrossingFences({ marks }) {
 }
 
 function arrowsPointingAtNothing({ marks }) {
-  const lands = (arrow, point) => marks.some((mark) => mark !== arrow && LANDINGS[mark.kind](mark, point));
+  const lands = (point) => marks.some((mark) => LANDINGS[mark.kind](mark, point));
   return ofKind(marks, 'arrow').flatMap((arrow) => [['start', arrow.from], ['end', arrow.to]]
-    .filter(([, point]) => !lands(arrow, point))
+    .filter(([, point]) => !lands(point))
     .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [] })));
 }
 

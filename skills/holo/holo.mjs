@@ -262,8 +262,13 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   }
 
   /**
-   * Arrows drawn together, in order, each `{ from, to, ...options }` as `arrow` takes it: the label of each keeps clear of
-   * the lines of the arrows on the page and of all of these, its own and those drawn after it.
+   * Arrows drawn together, in order, each `{ from, to, ...options }`: from `from` to `to`, through the points of `bends` in order,
+   * its `stroke` solid, dotted or thick and what stands at its `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head
+   * at its end and none at its start, by default); its label beside the middle of its longest stretch (`labelPlace`), clear of
+   * the lines of the arrows on the page and of all of these, its own and those drawn after it, its box kept with the arrow as
+   * `labelBox`.
+   * Each always takes `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
+   * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   function arrows(list) {
     const lines = list.map(({ from, to, bends = [] }) => drawnLine([from, ...bends, to]));
@@ -271,16 +276,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     list.forEach((one, index) => drawArrow(one, lines[index], passing));
   }
 
-  /**
-   * An arrow from `from` to `to`, through the points of `bends` in order, its `stroke` solid, dotted or thick and what stands at its
-   * `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head at its end and none at its start, by default); its label beside the middle of its longest stretch
-   * (`labelPlace`), its box kept with the arrow as `labelBox`.
-   * It always takes `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
-   * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
-   */
-  const arrow = (from, to, options = {}) => arrows([{ from, to, ...options }]);
-
-  // An arrow as `arrow` draws it, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
+  // One of `arrows`, `pageLine` being the line the page draws for it, its label clear of `passing` if it can be.
   function drawArrow({ from, to, stroke = 'solid', start = null, end = 'arrow', color, label, bends = [], joins }, pageLine, passing) {
     const strokeColor = color ?? ARROW_COLOR;
     const path = [from, ...bends, to];
@@ -342,5 +338,5 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, arrow, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, legend, blockTitle, crossings, clashes, arrowLabels, drawingFor };
 }

@@ -758,17 +758,18 @@ test('inside a fence an arrow lands on its border, not on its empty interior', (
   assertRefused(interior, /its start \(120, 60\) lands on no element[\s\S]*its end \(500, 400\) lands on no element/);
 });
 
-test('a bent connection and a fork land on the ends of their lines and arrows', () => {
-  const page = holo({ says, sources });
-  page.card(0, 0, 200, 'MySQL row', { thing: named('A') });
-  page.line([200, 20], [260, 20]);
-  page.line([260, 20], [260, 200]);
-  page.arrows([{ from: [260, 200], to: [400, 200], joins }]);
-  page.arrows([{ from: [260, 200], to: [400, 300], joins: { from: 'A', to: 'C' } }]);
-  page.arrows([{ from: [100, 54], to: [260, 200], joins }]);
-  page.card(400, 180, 200, 'shop document', { thing: named('B') });
-  page.card(400, 280, 200, 'kitchen document', { thing: named('C') });
-  assertNotRefused(page);
+test('an arrow end on the end of a line or of another arrow lands on no element', () => {
+  const onLine = holo({ says, sources });
+  onLine.card(0, 0, 200, 'MySQL row', { thing: named('A') });
+  onLine.line([200, 20], [260, 20]);
+  onLine.card(400, 0, 200, 'shop document', { thing: named('B') });
+  onLine.arrows([{ from: [260, 20], to: [400, 20], joins }]);
+  assertRefused(onLine, /its start \(260, 20\) lands on no element/);
+  const onArrow = holo({ says, sources });
+  onArrow.card(0, 0, 200, 'MySQL row', { thing: named('A') });
+  onArrow.card(400, 180, 200, 'shop document', { thing: named('B') });
+  onArrow.arrows([{ from: [100, 54], to: [260, 200], joins }, { from: [260, 200], to: [400, 200], joins }]);
+  assertRefused(onArrow, /its end \(260, 200\) lands on no element[\s\S]*its start \(260, 200\) lands on no element/);
 });
 
 test('every problem is listed in one refusal', () => {
