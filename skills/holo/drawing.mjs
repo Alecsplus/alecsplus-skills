@@ -7,8 +7,7 @@
 // it holds (blocks.mjs). Then it writes in the text its zone (zone.mjs), with the lines of the positions the drawer gives,
 // beside the text `<name>.svg`, only the drawing, signed and stamped with the text (render.mjs), `<name>.png` for Claude
 // to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are left as they are, with
-// `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there, nothing is given and the drawing has
-// no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not;
+// `unchanged: <name>.svg` said, when nobody changed (who-changed.mjs), nothing is given and the drawing has no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not;
 // it prints the lines the text has to say (each figure it describes in the place of one of holo, described-figures.mjs),
 // those each drawer says, block after block (what changed in the drawing, what it passes over: each drawer's own,
 // flowchart.mjs for the flowchart), and the sentence and its sources.
