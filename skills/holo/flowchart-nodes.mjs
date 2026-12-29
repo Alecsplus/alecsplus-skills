@@ -2,20 +2,21 @@
 // mermaid@12.4.1, the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md), and what each makes of the thing:
 //   name["words"] name[words]            a card; with only spaces for words, a segment (flowchart-text.mjs)
 //   name{"words"}                        a card with the shape of a diamond: a choice
-//   name[("words")]                      a card with the shape of a cylinder: where data stands
-//   name@{ shape: <short name>, label: "words" }   the shape named: diam, cyl, doc (a document), cloud, or person and text,
-//                                        which make the thing a person and a note, as `:::persona` and `:::text` do
+//   name[("words")]                      a database, a figure with its name under it
+//   name@{ shape: <short name>, label: "words" }   the shape named: diam, doc (a document), cloud; the figure Mermaid gives that short
+//                                        name (figures.mjs); or person and text, which make the thing a person and a note, as `:::persona` and `:::text` do
 // Nothing between the brackets, not even a space, is refused: Mermaid does not read it.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
+import { FIGURES } from './figures.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`). */
+/** What holo reads, by the short name of the shape in Mermaid: its aliases there, its brackets when it has them, and what it makes of the thing (`shape` of a card, or `kind`, a figure with the strokes of its row). */
 export const NODE_SHAPES = {
   diam: { aliases: ['decision', 'diamond', 'question'], brackets: ['{', '}'], makes: { shape: 'diamond' } },
-  cyl: { aliases: ['cylinder', 'database', 'db'], brackets: ['[(', ')]'], makes: { shape: 'cylinder' } },
+  ...Object.fromEntries(Object.values(FIGURES).map(({ node: { short, ...node }, strokes }) => [short, { ...node, makes: { kind: 'figure', figure: strokes } }])),
   doc: { aliases: ['document'], makes: { shape: 'document' } },
   cloud: { aliases: [], makes: { shape: 'cloud' } },
   person: { aliases: [], makes: { kind: 'person' } },
@@ -48,8 +49,8 @@ export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap
 ]));
 
 /**
- * What the written `tail` of a node (what follows its name) says: `{ words, shape, kind }`, its words with its tags as written,
- * the `shape` of the card it makes, or the `kind` of thing it makes instead, none of them for a plain card; or `{ problem }`,
+ * What the written `tail` of a node (what follows its name) says: `{ words, shape, kind, figure }`, its words with its tags as written,
+ * the `shape` of the card it makes, or the `kind` of thing it makes instead and, for a figure, its strokes, none of them for a plain card; or `{ problem }`,
  * what to say of the `line` it is written in when holo does not read it.
  */
 export function nodeOf(tail, line) {

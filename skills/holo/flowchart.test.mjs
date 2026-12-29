@@ -4,10 +4,11 @@ import { drawingOf, flowchartDrawer } from './flowchart.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
+import { FIGURES } from './figures.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
-import { ORIGIN } from './thing-room.mjs';
+import { ORIGIN, partsAt } from './thing-room.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
@@ -240,21 +241,25 @@ test('a first drawing carried right because a label stands left of its things st
   assert.throws(() => placed.bentIn({ from: 'A', to: 'nobody', bends: [] }, arrows), { name: 'AssertionError', message: /who placed .*"to":"nobody"/ });
 });
 
-test('a text with a diamond, a cylinder, a document and a cloud draws each as its shape, with the arrows ending on their outlines and the plain cards as before', () => {
+test('a text with a diamond, a database, a document and a cloud draws each as its shape or its figure, with the arrows ending on what is drawn and the plain cards as before', () => {
   const { elements, places } = drawn(textOf(
     'ask{"go on?"}', 'base[("the store")]', 'paper@{ shape: doc, label: "the report" }', 'sky@{ shape: cloud, label: "the net" }', 'plain["a card"]',
     'ask -->|yes| base', 'base --> paper', 'paper --> sky', 'sky --> plain',
   ));
-  assert.equal(elements.filter(({ type }) => type === 'line').length, 5, 'four bodies and the rim of the cylinder');
+  assert.equal(elements.filter(({ type }) => type === 'line').length, 3 + FIGURES.database.strokes.length, 'three cards of a shape and the strokes of the database');
   assert.equal(elements.filter(({ type }) => type === 'rectangle').length, 1, 'the plain card');
-  const outline = (name) => {
+  const outlineOfCard = (name) => {
     const { x, y } = places.boxes.get(name);
-    const shape = { ask: 'diamond', base: 'cylinder', paper: 'document', sky: 'cloud' }[name];
+    const shape = { ask: 'diamond', paper: 'document', sky: 'cloud' }[name];
     return CARD_SHAPES[shape].outline(places.boxes.get(name).width, places.boxes.get(name).height).map(([across, down]) => [x + across, y + down]);
   };
+  const base = places.boxes.get('base');
+  const [{ lines: [body] }] = partsAt({ kind: 'figure', text: 'the store', figure: FIGURES.database.strokes }, base);
+  const outline = (name) => (name === 'base' ? body : outlineOfCard(name));
   for (const [index, [from, to]] of [['ask', 'base'], ['base', 'paper'], ['paper', 'sky']].entries()) {
     const { start, end } = arrowsOf(elements)[index];
-    assert.ok(distanceToOutline(outline(from), start) < 2, `${from}: the arrow leaves ${start}`);
+    const leaves = from === 'base' ? Math.abs(start[1] - (base.y + base.height)) : distanceToOutline(outline(from), start);
+    assert.ok(leaves < 2, `${from}: the arrow leaves ${start}, a database from under its name`);
     assert.ok(distanceToOutline(outline(to), end) < 2, `${to}: the arrow arrives ${end}`);
   }
 });

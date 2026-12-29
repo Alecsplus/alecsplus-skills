@@ -1,5 +1,5 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
-// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, segments, fences, slots, persons, Claude marks and texts,
+// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, segments, fences, slots, persons, Claude marks, figures and texts,
 // `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them, and a
 // box by the `outline` drawn in it when it has one (strokes.mjs).
 // A card and a fence also have { words: [{ text, width, room }] } (each text it holds, a fence its name, and the width it leaves that text), a fence also
@@ -13,7 +13,7 @@
 // text's, where they are fixed).
 // A mark that is a thing of a text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing). Every mark of a kind
-// of thing (thing-kinds.mjs) is one, but for those `NO_THING_LANDINGS` has too, which may be none. A person or Claude
+// of thing (thing-kinds.mjs) is one, but for those `NO_THING_LANDINGS` has too, which may be none. A person, Claude or a figure
 // is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
 // as any text is; the title of a block has `placed` itself, which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.

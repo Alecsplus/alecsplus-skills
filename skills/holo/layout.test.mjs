@@ -144,7 +144,7 @@ test('the legend stands above the drawing, where the block declares it among the
 
 test('a card with a shape takes the room its shape needs for its words, and an arrow lands on its outline', () => {
   const plain = { name: 'A', kind: 'card', text: 'MySQL row', parent: null, style: {} };
-  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) {
+  for (const shape of ['diamond', 'document', 'cloud']) {
     const thing = { ...plain, shape };
     assert.deepEqual([footprint(thing).width, footprint(thing).height], [cardWidth('MySQL row', { shape }), cardHeight('MySQL row', { shape })], shape);
     assert.deepEqual(outlineAt(thing, { x: 10, y: 20, width: 100, height: 50 })[0].map(Math.round).length, 2, shape);

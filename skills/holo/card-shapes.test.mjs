@@ -4,7 +4,7 @@ import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 import { distanceToOutline, insideOutline } from './outlines-for-tests.mjs';
 
 const WORDS = [{ width: 18, height: 22.5 }, { width: 99, height: 22.5 }, { width: 264, height: 67.5 }, { width: 40, height: 112.5 }, { width: 400, height: 22.5 }];
-const NEW_SHAPES = ['diamond', 'cylinder', 'document', 'cloud'];
+const NEW_SHAPES = ['diamond', 'document', 'cloud'];
 
 test('the plain card is the card of every drawing: its words and a padding of 16 px around them', () => {
   assert.equal(PADDING, 16);

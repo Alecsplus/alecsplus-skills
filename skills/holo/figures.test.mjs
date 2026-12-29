@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { arrowEnds } from './arrow-ends.mjs';
+import { readStrokes, strokesBox } from './figure-strokes.mjs';
+import { FIGURES } from './figures.mjs';
+import { CARD_COLOR } from './colors.mjs';
+import { holo } from './holo.mjs';
+import { distanceToOutline } from './outlines-for-tests.mjs';
+import { figureParts } from './sizes.mjs';
+import { footprint } from './thing-room.mjs';
+import { arrow, named } from './things-for-tests.mjs';
+import { says, sources, assertNotRefused, assertRefused } from './drawn-by-hand-for-tests.mjs';
+
+const { strokes } = FIGURES.database;
+const database = (text, style = {}) => ({ name: 'D', kind: 'figure', text, figure: strokes, parent: null, style });
+const elementsOf = (page) => page.drawingFor('topic.excalidraw').elements;
+
+// The elements of a database called `text`, drawn alone at (100, 200).
+function drawnDatabase(text, options = {}) {
+  const page = holo({ says, sources });
+  page.figure(100, 200, strokes, text, { ...options, thing: named('D') });
+  return elementsOf(page);
+}
+
+test('the strokes of a figure are read a line each, in their order: a shape is closed and filled, a curve is neither', () => {
+  assert.deepEqual(readStrokes('\n  shape 0,0 10,0 5,8.5\n  curve 1,2 3,4\n'), [
+    { points: [[0, 0], [10, 0], [5, 8.5], [0, 0]], isFilled: true, isCurved: false },
+    { points: [[1, 2], [3, 4]], isFilled: false, isCurved: true },
+  ]);
+  assert.deepEqual(strokesBox(readStrokes('shape 10,5 20,5 15,40\ncurve 2,30 18,30')), { x: 2, y: 5, width: 18, height: 35 });
+});
+
+test('a stroke holo does not have stops it, by its word and its line', () => {
+  assert.throws(() => readStrokes('shape 0,0 9,0 9,9\nblob 1,2'), { message: 'holo has no stroke "blob" in "blob 1,2": it has shape, curve' });
+});
+
+test('every figure stands in its square and is about as large as the others, its longest side over 90 px', () => {
+  for (const [name, figure] of Object.entries(FIGURES)) {
+    const { x, y, width, height } = strokesBox(figure.strokes);
+    assert.ok(x >= 0 && y >= 0 && x + width <= 100 && y + height <= 100, `${name} goes out of its square`);
+    assert.ok(Math.max(width, height) > 90, `${name} is ${width} by ${height}`);
+  }
+});
+
+test('a figure is as large whatever its name, which stands under it, centred, on a line for each it has', () => {
+  for (const name of ['db', 'the orders of every shop since the first year', 'the orders\nof today\nand of yesterday']) {
+    const [figure, caption] = figureParts(strokes, name);
+    assert.deepEqual([figure.width, figure.height], [92, 96], name);
+    assert.equal(caption.x + caption.width / 2, figure.x + figure.width / 2, name);
+    assert.equal(caption.y, figure.y + figure.height, `${name}: nothing passes between the two`);
+    const { width, height } = footprint(database(name));
+    assert.deepEqual([width, height], [Math.max(figure.width, caption.width), caption.y + caption.height - figure.y], name);
+    const written = drawnDatabase(name).filter(({ type }) => type === 'text');
+    assert.deepEqual(written.map(({ text, textAlign, x, y, height: tall }) => [text, textAlign, x, y + tall]), [[name, 'center', 100 + caption.x, 200 + caption.y + caption.height]]);
+    assert.ok(written[0].y > 200 + figure.y + figure.height, `${name}: the words stand off the figure`);
+  }
+});
+
+test('a figure is drawn by hand: its body full of its colour, every stroke lighter than it; the gray of a card when the text gives none', () => {
+  for (const [options, color, light] of [[{ color: '#5e2a4b' }, '#5e2a4b', '#bfaab7'], [{}, CARD_COLOR, '#aaadb3']]) {
+    const lines = drawnDatabase('the orders', options).filter(({ type }) => type === 'line');
+    assert.deepEqual(lines.map(({ backgroundColor }) => backgroundColor), [color, 'transparent', 'transparent', 'transparent']);
+    assert.deepEqual(lines.map(({ polygon = false }) => polygon), [true, false, false, false]);
+    for (const { strokeColor, roughness } of lines) assert.deepEqual([strokeColor, roughness], [light, 1]);
+  }
+});
+
+test('the opacity of a figure dims it and its name together', () => {
+  assert.deepEqual([...new Set(drawnDatabase('the orders', { opacity: 45 }).map(({ opacity }) => opacity))], [45]);
+});
+
+test('an arrow lands on the strokes of a figure from above and from its side, and on its name from below', () => {
+  const text = 'the orders of every shop since the first year';
+  const things = [database(text), { name: 'A', kind: 'card', text: 'row', parent: null, style: {} }];
+  const { width, height } = footprint(things[0]);
+  const box = { x: 400, y: 400, width, height };
+  const endFrom = (x, y) => arrowEnds([arrow('A', 'D')], things, new Map([['D', box], ['A', { x, y, width: 80, height: 50 }]]))[0][1];
+  const [left, top] = [box.x + (width - 100) / 2, box.y - 2];
+  const body = strokes[0].points.map(([x, y]) => [left + x, top + y]);
+  for (const [x, y] of [[box.x + width / 2 - 40, 0], [0, 0], [900, 100]]) {
+    const end = endFrom(x, y);
+    assert.ok(distanceToOutline(body, end) <= 1, `from (${x}, ${y}) it ends at ${end}`);
+  }
+  assert.equal(endFrom(box.x + width / 2 - 40, 900)[1], Math.round(box.y + height));
+});
+
+test('nothing stands over the name of a figure and no arrow passes over it: the two are one thing', () => {
+  const [, caption] = figureParts(strokes, 'the orders of every shop since the first year');
+  const at = { ...caption, x: 400 + caption.x, y: 200 + caption.y };
+  const withDatabase = (draw) => {
+    const page = holo({ says, sources });
+    page.figure(400, 200, strokes, 'the orders of every shop since the first year', { thing: named('D') });
+    draw(page);
+    return page;
+  };
+  assertRefused(withDatabase((page) => page.card(at.x - 30, at.y - 20, 60, 'w', { thing: named('C') })), /figure "the orders of every shop since the first year" and card "w" overlap/);
+  const middle = at.y + at.height / 2;
+  const crossed = (down) => withDatabase((page) => {
+    page.card(at.x - 300, middle + down - 27, 100, 'a', { thing: named('A') });
+    page.card(at.x + at.width + 200, middle + down - 27, 100, 'b', { thing: named('B') });
+    page.arrows([{ from: [at.x - 200, middle + down], to: [at.x + at.width + 200, middle + down], joins: { from: 'A', to: 'B' } }]);
+  });
+  assertRefused(crossed(20), /arrow from "A" to "B" passes over figure "D"/);
+  assertNotRefused(crossed(120));
+});

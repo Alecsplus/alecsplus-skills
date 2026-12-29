@@ -8,8 +8,8 @@ import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
 import {
-  BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
-  boxOf, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
+  BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, FIGURE_NAME_GAP, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
+  boxOf, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, figureParts, measure, personCaptionAt, personParts,
 } from './sizes.mjs';
 
 export { CARD_COLOR } from './colors.mjs';
@@ -43,7 +43,7 @@ export function spokenSentence({ says, sources }) {
 
 /**
  * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals.
- * Each card, segment, fence, slot, person, Claude mark and bullseye is a thing of the text, and is given the option
+ * Each card, segment, fence, slot, person, Claude mark, figure and bullseye is a thing of the text, and is given the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed: without it the page stops. A text and a dot are given it when
@@ -87,7 +87,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     return element;
   }
 
-  /** Marks a figure ('person' or 'claude') drawn in the box `figure`, with the box of its caption when it has one: the checks judge the two as one thing (refusals.mjs). */
+  /** Marks a figure ('person', 'claude' or 'figure') drawn in the box `figure`, with the box of its caption when it has one: the checks judge the two as one thing (refusals.mjs). */
   function markFigure(kind, caption, figure, captionBox, thing) {
     keep({ kind, name: caption, boxes: [figure, captionBox].filter((box) => box !== undefined), captionBox, thing });
   }
@@ -101,20 +101,13 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     });
   }
 
-  /** The body of a card of a shape with an outline: a closed line filled with its colour, and the lines inside it. */
-  function shapedBody(x, y, width, height, form, { color, opacity }) {
-    path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
-    for (const points of form.details?.(width, height) ?? []) {
-      path(x, y, points, { strokeColor: lightTint(color), strokeWidth: 2, roughness: 1, opacity });
-    }
-  }
 
   /** A card, `width` wide and as high as its words and its shape need (`cardHeight`), or `height` when whoever placed it gives one. */
   function card(x, y, width, content, { color = CARD_COLOR, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape, width }), thing } = {}) {
     const form = CARD_SHAPES[shape];
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
-    if (form.outline) shapedBody(x, y, width, height, form, { color, opacity });
+    if (form.outline) path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
     const judged = form.judgedByOutline ? { outline: form.outline(width, height).map(([across, down]) => [x + across, y + down]) } : {};
     const room = form.inner(width, height, words);
@@ -249,6 +242,22 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     markFigure('claude', caption, { ...burst, x: x + burst.x, y: y + burst.y }, captionBox, thing);
   }
 
+  /**
+   * A figure drawn by its `strokes` (figure-strokes.mjs), the top left corner of their square at (x, y), its caption centred under it: its shapes
+   * full of `color`, every stroke in its light tint. One mark for the checks, as `person`.
+   */
+  function figure(x, y, strokes, caption, { color = CARD_COLOR, opacity = 100, thing } = {}) {
+    for (const { points, isFilled, isCurved } of strokes) {
+      path(x, y, points, {
+        strokeColor: lightTint(color), strokeWidth: 2, roughness: 1, opacity,
+        ...(isFilled ? { polygon: true, backgroundColor: color } : {}), ...(isCurved ? { roundness: { type: 2 } } : {}),
+      });
+    }
+    const [drawn, name] = figureParts(strokes, caption).map((part) => ({ ...boxOf(part), x: x + part.x, y: y + part.y }));
+    unmarkedText(name.x + name.width / 2, name.y + FIGURE_NAME_GAP, caption, { size: CAPTION_SIZE, opacity, align: 'center' });
+    markFigure('figure', caption, drawn, name, thing);
+  }
+
   /** The boxes where the labels of the arrows drawn on the page stand. */
   const arrowLabels = () => marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
 
@@ -325,5 +334,5 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
 }

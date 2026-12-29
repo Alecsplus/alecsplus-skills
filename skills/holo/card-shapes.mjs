@@ -1,5 +1,5 @@
-// The shapes a card can have: `plain`, the card of every drawing, and the four a reader of Mermaid knows by their shape,
-// the diamond (a choice), the cylinder (where data stands), the document and the cloud. Everything that changes with the
+// The shapes a card can have: `plain`, the card of every drawing, and the three a reader of Mermaid knows by their shape,
+// the diamond (a choice), the document and the cloud. A database is no card but a figure (figures.mjs). Everything that changes with the
 // shape is here, a row for each, and nowhere else: a new shape is a new row (Strategy pattern). A row says, for a card of
 // the `width` and `height` given:
 //   around(words)           the size that holds the words, `words` being `{ width, height }` as `measure` (holo.mjs) gives them
@@ -9,17 +9,16 @@
 //                           `around` gives the narrowest card whose room is the width of the words, rounded up
 //   centred                 whether the words are centred in that box, else they stand at its top left
 //   outline(width, height)  the points of its contour, closed, from the top left corner of the card; none: a rounded rectangle
-//   details(width, height)  lines drawn inside the contour, each a list of points; none for most
+
 //   judgedByOutline         whether the measures judge the card by its outline, which must be convex, since it leaves the corners of
 //                           its box empty; else by the box
 // An arrow lands on the outline, not on the box around it (arrow-ends.mjs).
 
 export const PADDING = 16;
 
-const RIM = 10;       // the height of the rim of the cylinder, half the height of the ellipse that closes it
 const WAVE = 8;       // how far the bottom of the document rises and falls
 const LOBES = 8;      // the bumps of the cloud
-const STEPS = 24;     // the points of each curve of an outline
+const STEPS = 24;     // the points of each half of the bottom of the document
 const DIAMOND_RATIO = 2;       // how many times wider than tall a diamond is: one for all, so a choice looks the same whatever its words
 const DIAMOND_ROUNDING = 0.25; // how much of each side the rounding of a corner takes, as Excalidraw rounds its diamond
 const DIAMOND_FILL = 1 - DIAMOND_ROUNDING / 4; // how much of the box of the diamond with sharp corners the rounded one fills
@@ -28,11 +27,6 @@ const CORNER_STEPS = 10;       // the points of each rounded corner: few, since 
 const rounded = (value) => Math.ceil(value);
 const half = (value) => value / 2;
 
-/** The points of the ellipse of the radii given, centred on (x, y), from the angle `from` to the angle `to`. */
-const arc = ([x, y], [radiusX, radiusY], from, to) => Array.from({ length: STEPS + 1 }, (_, step) => {
-  const angle = from + ((to - from) * step) / STEPS;
-  return [x + radiusX * Math.cos(angle), y + radiusY * Math.sin(angle)];
-});
 const closed = (points) => [...points, points[0]];
 
 /** The points `points` stretched so they touch the four sides of a box of `width` by `height`. */
@@ -81,16 +75,7 @@ export const CARD_SHAPES = {
     judgedByOutline: true,
     outline: (width, height) => ROUNDED_DIAMOND.map(([x, y]) => [x * width, y * height]),
   },
-  cylinder: {
-    around: ({ width, height }) => ({ width: rounded(width) + 2 * PADDING, height: rounded(height) + 3 * RIM + 12 }),
-    inner: (width, height) => ({ x: PADDING, y: 2 * RIM + 6, width: width - 2 * PADDING, height: height - 3 * RIM - 12 }),
-    centred: true,
-    outline: (width, height) => closed([
-      ...arc([half(width), RIM], [half(width), RIM], Math.PI, 2 * Math.PI),
-      ...arc([half(width), height - RIM], [half(width), RIM], 0, Math.PI),
-    ]),
-    details: (width) => [arc([half(width), RIM], [half(width), RIM], 0, Math.PI)],
-  },
+
   document: {
     around: ({ width, height }) => ({ width: rounded(width) + 2 * PADDING, height: rounded(height) + 2 * PADDING + 2 * WAVE }),
     inner: (width, height) => ({ x: PADDING, y: PADDING, width: width - 2 * PADDING, height: height - 2 * PADDING - 2 * WAVE }),

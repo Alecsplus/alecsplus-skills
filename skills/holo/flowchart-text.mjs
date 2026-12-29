@@ -8,8 +8,8 @@
 //   name["text"] or name[text], optionally :::kind   a thing: a card, or one of KINDS (`<br>` breaks a line;
 //                                                   a final `<small>…</small>` is a card's corner word; with only spaces
 //                                                   for words it is a segment, a stretch of a bar); name{…}, name[(…)]
-//                                                   and name@{ shape: …, label: "…" } give it the shape the form says
-//                                                   (flowchart-nodes.mjs)
+//                                                   and name@{ shape: …, label: "…" } give it the shape the form says,
+//                                                   or make it a figure (flowchart-nodes.mjs)
 //   subgraph name["label"] … end                      a fence around the things declared inside; only things go inside,
 //                                                   and `direction` with TB, BT, LR or RL, the direction of what it holds
 //   a --> b, a -.-> b, a --- b, a <--> b, a --x b, a ==> b, with |label| or |"label"|
@@ -171,10 +171,10 @@ function declarationsOf(statements, problems) {
   for (const { kind, match, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
     const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
-    const { shape, kind: madeKind } = node ?? {};
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind };
+    const { shape, kind: madeKind, figure } = node ?? {};
+    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figure };
     const before = declared.get(thing.name);
-    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind'].every((field) => before[field] === thing[field]);
+    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figure'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
     if (!before) declared.set(thing.name, thing);
   }
@@ -230,7 +230,7 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
       else problems.push(at(line, `linkStyle ${index}, but the block has ${arrows.length} arrows, counted from 0`));
     }
   }
-  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind }) => {
+  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figure }) => {
     const given = classes.get(name);
     given.filter(([className]) => !(className in KINDS) && !classDefs.has(className))
       .forEach(([className, classLine]) => problems.push(at(classLine, `class "${className}" has no classDef`)));
@@ -244,7 +244,7 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
     if (kind === 'legend' && parent !== null) problems.push(at(line, `"${name}" is a legend entry inside the fence "${parent}": a legend belongs to the drawing, not to a fence`));
     const style = Object.assign({}, ...given.map(([className]) => classDefs.get(className)), styles.get(name));
     const direction = fenceDirections.get(name);
-    return { name, kind, text, corner, parent, style, ...(shape === undefined ? {} : { shape }), ...(direction === undefined ? {} : { direction }) };
+    return { name, kind, text, corner, parent, style, ...(shape === undefined ? {} : { shape }), ...(figure === undefined ? {} : { figure }), ...(direction === undefined ? {} : { direction }) };
   });
 }
 
@@ -253,9 +253,9 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
  * no blank line and no comment): `{ things, arrows, direction, problems }`.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
- * card, segment, slot, person, claude, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
+ * card, segment, slot, person, claude, figure, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
  * the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
- * also has `shape`, one of diamond, cylinder, document, cloud, and a fence that says its direction has `direction`, its
+ * also has `shape`, one of diamond, document, cloud, a figure has `figure`, the strokes it is drawn by (figures.mjs), and a fence that says its direction has `direction`, its
  * word (TB, BT, LR or RL); its style has the
  * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, stroke, start, end, label, color }`, its `stroke` solid, dotted or thick and `start` and `end` what stands at
  * each end (null, 'arrow' or 'cross'),

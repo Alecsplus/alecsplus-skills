@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readHoloText } from './holo-text.mjs';
 import { lineOf, textWith } from './texts-for-tests.mjs';
 import { problemOfUnreadLink } from './flowchart-links.mjs';
+import { FIGURES } from './figures.mjs';
 
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
 
@@ -279,9 +280,20 @@ test('the shapes holo draws are read with brackets where Mermaid has them and wi
   ));
   assert.deepEqual(problems, []);
   assert.deepEqual(things.map(({ name, kind, shape, text }) => [name, kind, shape, text]), [
-    ['choice', 'card', 'diamond', 'go on?\nor stop'], ['plain', 'card', 'diamond', 'go on'], ['base', 'card', 'cylinder', 'the store'], ['basic', 'card', 'cylinder', 'the store'],
-    ['paper', 'card', 'document', 'the report'], ['sky', 'card', 'cloud', 'the net'], ['also', 'card', 'diamond', 'a choice'], ['dbase', 'card', 'cylinder', 'a base'],
+    ['choice', 'card', 'diamond', 'go on?\nor stop'], ['plain', 'card', 'diamond', 'go on'], ['base', 'figure', undefined, 'the store'], ['basic', 'figure', undefined, 'the store'],
+    ['paper', 'card', 'document', 'the report'], ['sky', 'card', 'cloud', 'the net'], ['also', 'card', 'diamond', 'a choice'], ['dbase', 'figure', undefined, 'a base'],
   ]);
+  assert.deepEqual(things.filter(({ figure }) => figure !== undefined).map(({ name, figure }) => [name, figure === FIGURES.database.strokes]), [['base', true], ['basic', true], ['dbase', true]]);
+});
+
+test('a database takes no corner word and no other mark, each a problem with its line; its colour and its opacity are those the text gives', () => {
+  const block = ['A[("the store<br><small>every time</small>")]', 'B[("the store")]:::slot'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[0])}: "A" is a figure: only a card has a corner word`,
+    `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: figure and slot`,
+  ]);
+  const { blocks: [{ diagram: { things: [base] } }] } = readHoloText(textWith('base[("the store")]', 'classDef mine fill:#5e2a4b', 'class base mine', 'style base opacity:0.45'));
+  assert.deepEqual(base.style, { fill: '#5e2a4b', opacity: 45 });
 });
 
 test('a card with no shape has none: the card of today is read as it was, with no key for a shape', () => {

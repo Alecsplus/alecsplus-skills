@@ -69,7 +69,7 @@ test('a card with a shape renders filled with its colour, as a card does, and a 
     return renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"');
   };
   assert.equal(filledWith({ color: '#5e2a4b' }), true);
-  for (const shape of ['diamond', 'cylinder', 'document', 'cloud']) assert.equal(filledWith({ color: '#5e2a4b', shape }), true, shape);
+  for (const shape of ['diamond', 'document', 'cloud']) assert.equal(filledWith({ color: '#5e2a4b', shape }), true, shape);
   const page = newPage();
   page.line([0, 0], [100, 0], { color: '#5e2a4b' });
   assert.equal(renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"'), false);

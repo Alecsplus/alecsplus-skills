@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { holo, fenceLabelBox } from './holo.mjs';
 import { crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
 import { FILLED_KINDS, THING_KINDS } from './thing-kinds.mjs';
-import { named } from './things-for-tests.mjs';
+import { named, thingOfAnyKind } from './things-for-tests.mjs';
 import { says, sources, assertRefused, assertNotRefused, joins } from './drawn-by-hand-for-tests.mjs';
 
 test('without the sentence and its sources the page is refused, and the refusal says both are missing', () => {
@@ -137,7 +137,7 @@ test('a segment half in a fence is refused as a card is', () => {
 
 // A thing of a kind, drawn from (200, 100) as a drawing of a text draws it, in the fence `fence` its text puts it in, placed there by
 // a --move: whatever the kind, y = 120 runs through it.
-const drawThing = (page, kind, fence) => THING_KINDS[kind].draw(page, { name: 'ok', text: 'ok', style: {} }, { x: 200, y: 100, width: 60, height: 40 },
+const drawThing = (page, kind, fence) => THING_KINDS[kind].draw(page, thingOfAnyKind('ok'), { x: 200, y: 100, width: 60, height: 40 },
   named('ok', fence, '--move ok 200 100'));
 
 for (const kind of FILLED_KINDS) {
@@ -148,8 +148,9 @@ for (const kind of FILLED_KINDS) {
       drawThing(page, kind, inFence);
       return page;
     };
-    // The fence starts at half the thing, so the caption of a person or of Claude, above there, stays wholly outside it.
-    assertRefused(withFenceFrom(120), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"$`));
+    // The fence starts at half the thing, so the caption of a person or of Claude, above there, stays wholly outside it; the name of a figure,
+    // under it, stays wholly inside, which is refused too.
+    assertRefused(withFenceFrom(120), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"(\\n|$)`));
     assertNotRefused(withFenceFrom(0, 'store'));
     assertNotRefused(withFenceFrom(400));
   });
