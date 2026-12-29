@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { titleCorner } from './blocks.mjs';
 import { blockTitleRoom } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
-import { bottom, textNamed, titledFlowchart } from './blocks-for-tests.mjs';
-import { drawn, placeOf } from './pages-for-tests.mjs';
+import { bottom, titledFlowchart } from './blocks-for-tests.mjs';
+import { drawn, placeOf, wordNamed } from './pages-for-tests.mjs';
 import { stradaPageText as textOf } from './texts-for-tests.mjs';
 
 // The lines of the things of a drawing, without the line of the place of each block, which carries no kind.
@@ -22,21 +22,21 @@ test('a page of two blocks draws them one below the other in the order of the te
   assert.ok(placeOfStrada.y === first.y && bottom(placeOfStrada) === bottom(placeOf({ positions }, 'la strada.B')), JSON.stringify(positions));
   assert.equal(first.y, 20 + blockTitleRoom('la strada'));
   assert.ok(second.y - blockTitleRoom('quanto aspetti') > bottom(placeOf({ positions }, 'la strada.B')), JSON.stringify(positions));
-  const [strada, aspetti] = ['la strada', 'quanto aspetti'].map((words) => textNamed(drawing, words));
+  const [strada, aspetti] = ['la strada', 'quanto aspetti'].map((words) => wordNamed(drawing, words));
   assert.ok(bottom(strada) <= first.y && bottom(aspetti) <= second.y);
   assert.deepEqual(saying, []);
 });
 
 test('the title of a block is written larger than the name of a fence, and that larger than the words of a card', () => {
   const { drawing } = drawn(textOf(titledFlowchart('la strada', 'subgraph prima["1. prima"]', 'A["ticket"]', 'end'), titledFlowchart('quanto aspetti', 'B["one week"]')));
-  const [title, fence, card] = ['la strada', '1. prima', 'ticket'].map((words) => textNamed(drawing, words).fontSize);
+  const [title, fence, card] = ['la strada', '1. prima', 'ticket'].map((words) => wordNamed(drawing, words).fontSize);
   assert.ok(title > fence && fence > card, JSON.stringify({ title, fence, card }));
 });
 
 test('a page of one block is drawn as before the blocks, its title not drawn; with a title its lines carry its block, after a line of its own that says where the block stands', () => {
   const untitled = drawn(textOf(['flowchart TB', 'A["ticket"]'])).positions;
   const alone = drawn(textOf(titledFlowchart('la strada', 'A["ticket"]')));
-  assert.equal(textNamed(alone.drawing, 'la strada'), undefined);
+  assert.equal(wordNamed(alone.drawing, 'la strada'), undefined);
   assert.deepEqual(untitled.map(({ block, name }) => [block, name]), [[undefined, 'A']]);
   const [{ name, kind, ...box }] = untitled;
   assert.deepEqual(alone.positions, [{ block: 'la strada', ...box }, ...untitled.map((line) => ({ block: 'la strada', ...line }))]);
@@ -54,7 +54,7 @@ test('the title of a block whose labels stand above its things, but away from th
     'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8'];
   const { drawing, positions } = drawn(textOf(lines, titledFlowchart('sotto', 'W["one week"]')));
   const [place, ...things] = positions.filter(({ block }) => block === 'sopra');
-  const title = textNamed(drawing, 'sopra');
+  const title = wordNamed(drawing, 'sopra');
   const top = Math.min(...things.map(({ y }) => y));
   assert.ok(place.y < top, JSON.stringify(positions));
   assert.deepEqual([title.x, title.y], [Math.min(...things.map(({ x }) => x)), top - blockTitleRoom('sopra')]);

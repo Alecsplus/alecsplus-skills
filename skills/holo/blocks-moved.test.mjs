@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { blockTitleRoom } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import { ORIGIN } from './thing-room.mjs';
-import { ASPETTI_MOVED, textNamed, titledFlowchart } from './blocks-for-tests.mjs';
-import { drawn, moving, placeOf } from './pages-for-tests.mjs';
+import { ASPETTI_MOVED, titledFlowchart } from './blocks-for-tests.mjs';
+import { drawn, moving, placeOf, wordNamed } from './pages-for-tests.mjs';
 import { stradaPageText as textOf } from './texts-for-tests.mjs';
 
 // A holo text of the block `uno`, of the lines `lines`, and of another below it.
@@ -174,7 +174,7 @@ test('--move with the title of a block puts the corner of its title and its thin
     const { drawing, positions } = drawn(markdown, first, moveBlock(title, 400, 450));
     const things = positions.filter(({ block, kind }) => block === title && kind !== undefined);
     if (things.length === 0) things.push(blockPlaceOf(positions, title)); // a chart has no thing of its own
-    const written = textNamed(drawing, title);
+    const written = wordNamed(drawing, title);
     assert.deepEqual([written.x, Math.min(...things.map(({ x }) => x))], [400, 400], `${title} ${direction}: title and things across the page`);
     assert.equal(written.y, 450, `${title} ${direction}: the title down the page`);
   }
