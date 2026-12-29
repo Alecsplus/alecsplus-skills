@@ -5,12 +5,13 @@ import { FENCE_ROW } from './fence-rows.mjs';
 
 /**
  * The page in which a layout works, for `things` with their rows of fences among them (`withFenceRows`): the things by name, the
- * children of each fence and of each row (null: the top), the arrows, the order.
+ * children of each fence and of each row (null: the top), the arrows, the order, and `room`, how far each of some things, by name, stands from
+ * the one before it, along its column or its lane, more than the layout leaves (widening.mjs).
  */
-export function contextOf(things, arrows) {
+export function contextOf(things, arrows, room = new Map()) {
   const childrenOf = new Map([[null, []], ...things.map(({ name }) => [name, []])]);
   things.forEach((thing) => childrenOf.get(thing.parent).push(thing));
-  return { byName: new Map(things.map((thing) => [thing.name, thing])), childrenOf, arrows, order: new Map(things.map(({ name }, index) => [name, index])) };
+  return { byName: new Map(things.map((thing) => [thing.name, thing])), childrenOf, arrows, room, order: new Map(things.map(({ name }, index) => [name, index])) };
 }
 
 export const isRow = ({ kind }) => kind === FENCE_ROW;
@@ -21,6 +22,9 @@ export const namesUnder = (thing, context) => [...(isRow(thing) ? [] : [thing.na
 
 /** Whether a thing holds a row of fences, at any depth. */
 export const hasRow = (thing, context) => isRow(thing) || context.childrenOf.get(thing.name).some((child) => hasRow(child, context));
+
+/** How much more room than the layout leaves the things `names`, which start at one place, have before them. */
+export const roomBefore = (names, { room }) => names.reduce((sum, name) => sum + (room.get(name) ?? 0), 0);
 
 /** The direction what a fence holds is laid out along: the one it says, else the one it stands in. */
 export const directionIn = (fence, around) => DIRECTIONS[fence.direction] ?? around;

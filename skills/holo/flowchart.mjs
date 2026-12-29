@@ -3,7 +3,7 @@
 //
 // How it is drawn: the first time as layout.mjs lays it out, each arrow that passes over a thing, or then over the label
 // of another or the name of a fence, turned around it when a detour clears it (detours.mjs), its bends kept as those of
-// --bend; then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
+// --bend, and with more room where something is still covered (widening.mjs); then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
 // with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow pass through points
 // (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in
 // later drawings (bends.mjs); then the name of each fence takes the room it needs (fence-names.mjs). Then it is drawn on the
@@ -25,6 +25,7 @@ import { moveThing, placeAgain } from './place-again.mjs';
 import { cornerOf, positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
+import { widened } from './widening.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
 // The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
@@ -34,12 +35,15 @@ const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sam
 const ALONE = { x: ORIGIN, y: ORIGIN };
 const NOT_SHIFTED = { x: 0, y: 0 };
 
+/** Where layout.mjs lays out each thing of `text`, its top left corner `at`, with `room` as `placeThings` takes it. */
+const laidOut = (text, at, room) => shiftedPlaces(placeThings(text, room), at.x - ORIGIN, at.y - ORIGIN);
+
 /**
- * The first drawing of `text` before anything is moved: where layout.mjs lays each thing out, its top left corner `at`;
+ * The first drawing of `text` before anything is moved: each thing where `places` puts it;
  * when `anew`, each thing that stands in no fence is said new, as a drawing made again says what it did not have.
  */
-const firstPlaces = (text, at, anew) => ({
-  places: shiftedPlaces(placeThings(text), at.x - ORIGIN, at.y - ORIGIN),
+const firstPlaces = (text, places, anew) => ({
+  places,
   stood: { boxes: new Map(), legends: [] },
   steps: [],
   widened: [],
@@ -55,8 +59,20 @@ const firstPlaces = (text, at, anew) => ({
 const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, crossingsOn(text.things, places, newPage), bentNow,
   bentOverThingOn(text.things, places, newPage));
 
+/** The first drawing of `text` from `at`, made wider where something on it is covered: `{ places, arrows }`, as `widened` (widening.mjs) gives them. */
+const widenedFirst = (text, at, newPage) => widened(text.things, (room) => {
+  const places = laidOut(text, at, room);
+  const crossingsWith = crossingsOn(text.things, places, newPage);
+  return {
+    places,
+    straight: () => crossingsWith(text.arrows).length,
+    drawn: () => { const arrows = detouredIn(text, places, [], newPage); return { arrows, crossings: crossingsWith(arrows) }; },
+  };
+});
+
 /**
- * Where each thing stands: as laid out the first time (`firstPlaces`) from `at`, said new when `anew`, else where the drawing before (`before`, as `readPositionLines` gives it) puts it; then moved.
+ * Where each thing stands: as laid out the first time (`firstPlaces`) from `at`, said new when `anew`, and made wider where something is covered (`widenedFirst`) unless
+ * `moves` or `bentNow` hold something, given for the drawing as laid out; else where the drawing before (`before`, as `readPositionLines` gives it) puts it; then moved.
  * `moves` are the `--move` of this drawing, applied in order; `bentNow` is the arrows of `text` that any `--bend` bent in it.
  * `text` is the text as placed: a first drawing turns its arrows around what they pass over once the things stand where they stand moved.
  * `changes` is what the drawing says of where they stand (changes.mjs).
@@ -68,7 +84,9 @@ const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, pla
  */
 function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = false, movedBy, cornerGiven, keptArrows, isGivenElsewhere = false } = {}) {
   const namesOfMoves = new Set(moves.map(({ name }) => name));
-  const { places: again, kept, stood, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
+  const wide = before === undefined && moves.length === 0 && bentNow.length === 0 ? widenedFirst(text, at, newPage) : undefined;
+  const { places: again, kept, stood, steps, widened: fencesWidened, ...why } = before === undefined ? firstPlaces(text, wide?.places ?? laidOut(text, at), anew)
+    : placeAgain(text, before, namesOfMoves);
   const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
     return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
@@ -76,7 +94,8 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
   const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { namesOfMoves, bentNow });
   const byRules = { stood, steps: { before: steps, after: room.steps } };
   const expected = cornerGiven === undefined ? byRules : carriedRigid(byRules, before, keptArrows, cornerGiven);
-  const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
+  assert(wide === undefined || places === wide.places, 'the layout leaves a fence no room for its name');
+  const arrows = before === undefined ? wide?.arrows ?? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
   const thing = placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byMove);
@@ -91,7 +110,7 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
     text: { ...text, arrows },
     places,
     beforeRoom: places === asGiven ? undefined : { text: { ...text, arrows: moved }, places: asGiven, ...fixedInDrawing(moved) },
-    changes: changesOf(text.things, places, { ...why, ...expected, placed: again, moves, widened: [...widened, ...room.widened] }),
+    changes: changesOf(text.things, places, { ...why, ...expected, placed: again, moves, widened: [...fencesWidened, ...room.widened] }),
     ...fixedInDrawing(carried, arrows),
   };
 }

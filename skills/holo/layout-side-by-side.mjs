@@ -3,7 +3,7 @@
 import { withFenceRows } from './fence-rows.mjs';
 import { fenceBlock, keptRoom, laidOut, laidOutBlock } from './layout-blocks.mjs';
 import { frameBoxAt } from './layout-column.mjs';
-import { contextOf, directionIn, hasRow, heldIn, namesUnder } from './layout-things.mjs';
+import { contextOf, directionIn, hasRow, heldIn, namesUnder, roomBefore } from './layout-things.mjs';
 import { fenceRoom } from './thing-room.mjs';
 
 const FENCE_GAP = 40; // between two fences side by side
@@ -52,7 +52,9 @@ export function scenesBlock(scenes, context, direction, unitBlock) {
     .map((arrow) => ({ ...arrow, from: keyOf.get(arrow.from), to: keyOf.get(arrow.to) }));
   // The scenes laid out as one keep the rows they have; scenes with none get none from being merged.
   const haveRows = scenes.some((scene) => hasRow(scene, context));
-  const mergedContext = contextOf(haveRows ? withFenceRows(merged, arrows) : merged, arrows);
+  // What is one in the scenes has before it the most room any of them has.
+  const room = [...keyOf].reduce((most, [name, key]) => most.set(key, Math.max(most.get(key) ?? 0, roomBefore([name], context))), new Map());
+  const mergedContext = contextOf(haveRows ? withFenceRows(merged, arrows) : merged, arrows, room);
   const inside = unitBlock(mergedContext.childrenOf.get(null), mergedContext, directionIn(scenes[0], direction));
   const broadest = Math.max(...scenes.map((scene) => direction.frameSize(fenceBlock(scene, inside)).breadth));
   const variants = scenes.map((scene) => {

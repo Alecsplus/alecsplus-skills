@@ -3,6 +3,7 @@
 // the direction (directions.mjs), and take the unit, the column and the sides as `unitOf`, `columnOf` and `sidesOf` of
 // layout.mjs give them.
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
+import { roomBefore } from './layout-things.mjs';
 import { COLUMN_GAP, LANE_GAP, boundsOn, fenceRoom } from './thing-room.mjs';
 
 /** The anchor of what stands before the column: titles, the legend, what nothing ties. */
@@ -87,7 +88,8 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
       last.border = spans.get(closing).end;
     }
     const opening = around.filter((fence) => !open.includes(fence));
-    let start = Math.max(opening.length > 0 ? along - COLUMN_GAP / 2 : along, clearOfBorders(last, opening.reduce((room, fence) => room + roomOf(fence).alongStart, 0), direction));
+    const moreRoom = index === 0 ? 0 : roomBefore([...opening, name], context);
+    let start = moreRoom + Math.max(opening.length > 0 ? along - COLUMN_GAP / 2 : along, clearOfBorders(last, opening.reduce((room, fence) => room + roomOf(fence).alongStart, 0), direction));
     for (const fence of opening) {
       spans.set(fence, { start });
       start += roomOf(fence).alongStart;
@@ -104,7 +106,7 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
       // Its arrows cross the gap about halfway between its middle and its anchor's, which moves half as far as it does.
       const anchorMiddle = start + column.sizes.get(name).length / 2;
       const crossesAt = (along) => (along + side.size.length / 2 + anchorMiddle) / 2;
-      const sideAlong = Math.max(start, earliest, clearOfPrevious, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
+      const sideAlong = roomBefore([side.thing.name], context) + Math.max(start, earliest, clearOfPrevious, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
       const stretches = side.labelsAlong.map(([from, to]) => ({ side, along: crossesAt(sideAlong) + from, length: to - from }));
       alongs.set(side.thing.name, sideAlong);
       laneEnd.set(key, Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));

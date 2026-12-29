@@ -258,10 +258,11 @@ function unitBlock(items, context, direction) {
 /**
  * Where every thing of a flowchart block stands, `{ things, arrows }` as `readFlowchart` gives them:
  * `{ boxes, legends }`, with `boxes` a box
- * `{ x, y, width, height }` by name for every thing but legend entries, and `legends` the legends `{ x, y, items }`.
+ * `{ x, y, width, height }` by name for every thing but legend entries, and `legends` the legends `{ x, y, items }`. `room` is how far
+ * some things stand from the one before them more than the rules above leave, by name (`contextOf`, layout-things.mjs): none, when not given.
  */
-export function placeThings({ things, arrows, direction = 'TB' }) {
-  const context = contextOf(withFenceRows(things, arrows), arrows);
+export function placeThings({ things, arrows, direction = 'TB' }, room) {
+  const context = contextOf(withFenceRows(things, arrows), arrows, room);
   const out = { boxes: new Map(), legends: [] };
   unitBlock(context.childrenOf.get(null), context, DIRECTIONS[direction]).placeAt(ORIGIN, ORIGIN, out);
   return out;
