@@ -287,14 +287,18 @@ export class Sheet {
     });
   }
 
-  /** A new legend entry joins the legend of the drawing, which grows; with none, it starts one at the bottom. Says whether it joined one. */
-  addLegendEntry(entry) {
+  /**
+   * A new legend entry joins the legend of the drawing, which grows, or takes the box `emptied` of the one that lost every entry it had; with
+   * neither, it starts one at the bottom. Says whether there was one.
+   */
+  addLegendEntry(entry, emptied) {
     const key = this.legends.keys().next().value;
-    const was = key === undefined ? this.bottomPlace(null) : this.boxes.get(key);
+    const was = key === undefined ? emptied : this.boxes.get(key);
+    const { x, y } = was ?? this.bottomPlace(null);
     const items = key === undefined ? [entry] : [...this.legends.get(key), entry];
-    this.setLegend(items, was.x, was.y);
-    this.makeRoom(legendKey(items), key === undefined ? arrivedAt(this.boxes.get(legendKey(items))) : was);
-    return key !== undefined;
+    this.setLegend(items, x, y);
+    this.makeRoom(legendKey(items), was ?? arrivedAt(this.boxes.get(legendKey(items))));
+    return was !== undefined;
   }
 
   /** How far each end of the box `key` went along `axis` from where the sheet `before` has it, further than `by`. */

@@ -31,7 +31,7 @@ export function bentOverThingOn(things, places, newPage) {
 /**
  * The page of a flowchart block: its things and arrows, as `readFlowchart` gives them (the arrows with their `bends`, if
  * any), drawn on the blank page `newPage()` gives, where `placeThings` puts each thing; `placedIn` gives, by the name of a
- * thing, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
+ * thing, or of an entry for its legend, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
  * text places it; `bentIn` gives the same for the bends of an arrow of the text (a --bend), when it has any.
  */
 export function drawText({ things, arrows }, { boxes, legends }, newPage, placedIn = () => undefined, bentIn = () => undefined) {
@@ -40,7 +40,10 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
     drawThing(page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
-  for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })));
+  for (const { x, y, items } of legends) {
+    const [{ name: entry }] = items;
+    page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
+  }
   page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
     const { from, to, stroke, start, end, label, color } = arrows[index];
     return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };

@@ -1,12 +1,12 @@
 // The page of a holo text: its blocks (holo-text.mjs) one below the other in the order of the text, each placed and
 // drawn by the drawer of its type (by the contract at the top of drawers.mjs), on one page measured once
 // (MEASURED). With more than one block, each is named by its title, written above it with its subtitle, a line parts
-// a block from the one below (page-words.mjs), and every name the command
+// a block from the one below (page-words.mjs), one legend above them all has the entries of each (page-legend.mjs), and every name the command
 // reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a --move or a --bend that says a
 // name alone is given the block that alone has it.
 // The lines of the positions of a block with a title, alone or not, each carry the key `block`, its title, which the
 // command adds when it saves them and takes away before the drawer reads them, after a line of its own that says where
-// the block stands on the page, `{ block, x, y, width, height }`. A block is the drawing before's by its title: it has
+// the block stands on the page, `{ block, x, y, width, height }`; the one line of the legend of a page of more blocks carries no `block`. A block is the drawing before's by its title: it has
 // the lines of its title, and on a page of one block those with no block too, written when it had none. A title
 // changed is a block new.
 // Where each block stands on the page block-places.mjs says.
@@ -16,6 +16,7 @@ import { placedBlocks } from './block-places.mjs';
 import { drawerFor } from './drawers.mjs';
 import { blockTitleBox, blockTitleRoom } from './holo.mjs';
 import { namingOf, savedNamingOf } from './holo-text.mjs';
+import { LEGEND_BLOCK, withLegendApart } from './page-legend.mjs';
 import { lineProblem } from './positions.mjs';
 import { Refusal, bendSaid, moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
@@ -23,20 +24,31 @@ import { bounds } from './thing-room.mjs';
 
 const PLACE_KEYS = ['x', 'y', 'width', 'height'];
 
-/** The blocks of the text `read` with what the page needs of each: its drawer, its naming, the room of its title. */
+/**
+ * The blocks of the text `read` with what the page needs of each: its drawer, its naming, the names a --move or a --bend can say in it, the room
+ * of its title, and how the command says it (`said`); with more than one, the block of the legend of the page first (page-legend.mjs).
+ */
 function pageOf(read) {
   const titled = read.blocks.length > 1;
-  return read.blocks.map((block) => ({
-    ...block,
-    drawer: drawerFor(block.type),
-    named: namingOf(block.title, read.blocks.length),
-    titleRoom: titled ? blockTitleRoom(block.title, block.subtitle) : 0,
-  }));
+  const blocks = read.blocks.map((block) => {
+    const drawer = drawerFor(block.type);
+    return {
+      ...block, drawer,
+      said: block.title,
+      named: namingOf(block.title, read.blocks.length),
+      names: drawer.names(block.diagram),
+      titleRoom: titled ? blockTitleRoom(block.title, block.subtitle) : 0,
+    };
+  });
+  return titled ? [LEGEND_BLOCK, ...blocks] : blocks;
 }
 
-/** Throws the Refusal of the `lines` of the drawing before on a page of more blocks when one carries no block: whose it is, is not guessed. */
+/**
+ * Throws the Refusal of the `lines` of the drawing before on a page of more blocks when one carries no block and is not the legend of the page:
+ * whose it is, is not guessed.
+ */
 function assertEveryLineHasBlock(page, lines) {
-  const unowned = page.length > 1 && lines.some(({ line }) => line?.block === undefined);
+  const unowned = page.length > 1 && lines.some(({ line }) => line?.block === undefined && line?.kind !== 'legend');
   if (unowned) throw new Refusal('the positions in the zone carry no block: draw the page with its first block titled, then add the others');
 }
 
@@ -51,7 +63,7 @@ const withoutBlock = (line) => {
 
 /**
  * The lines of the drawing before, `{ number, line }` as the command read them, that are each block's: those that carry
- * its title as `block`, and on a page of one block those that carry none. `{ place, lines, named }` for each block:
+ * its title as `block`, and on a page of one block those that carry none, which on a page of more are of its legend. `{ place, lines, named }` for each block:
  * `place` the line of where it stood, `lines` its drawer's, both with `block` taken away, and how the block names now
  * each name they say (`savedNamingOf`: its own as `<title>.<name>` on a page of more blocks and alone on a page of one, a
  * whole name of another block as it is); undefined for a block
@@ -60,7 +72,7 @@ const withoutBlock = (line) => {
 function linesOfBlocks(page, lines) {
   assertEveryLineHasBlock(page, lines);
   return page.map(({ title }) => {
-    const own = lines.filter(({ line }) => line?.block === undefined || (title !== undefined && line.block === title));
+    const own = lines.filter(({ line }) => line?.block === title || (page.length === 1 && line?.block === undefined));
     const keyless = ({ number, line }) => ({ number, line: line?.block === undefined ? line : withoutBlock(line) });
     return own.length === 0 ? undefined : {
       place: own.filter(({ line }) => isPlaceLine(line)).map(keyless)[0],
@@ -101,24 +113,24 @@ function assertOneBlockHas(name, found, did) {
   if (found.length !== 1) throw new Refusal(`draw.mjs did not ${did} anything: ${problem}`);
 }
 
+/** The whole names of the things `name` says on a page of more blocks, `{ whole, index }` with the index of the block: the name itself in a block that has it whole, else the one it has alone there. */
+const thingsNamed = (page, name) => page.flatMap(({ names, named }, index) => (names.includes(name) ? [name] : names.filter((each) => each === named(name)))
+  .map((whole) => ({ whole, index })));
+
 /**
- * The whole name, `<title>.<name>`, of the thing `name` says on a page of more blocks, with the index of its block: the
- * name itself when a block has it whole, else the one block that has it alone. Throws a Refusal, with the whole names to
- * choose from, when no block or more than one has it.
+ * The whole name, `<title>.<name>`, of the thing `name` says on a page of more blocks, with the index of its block, or, of an entry of a legend,
+ * what `drawnAs` (page-legend.mjs) says is drawn for it. Throws a Refusal, with the whole names to choose from, when no block or more than one has it.
  */
-function wholeName(page, name, did) {
-  const found = page.flatMap((block, index) => {
-    const names = block.drawer.names(block.diagram);
-    return [name, block.named(name)].filter((each) => names.includes(each)).slice(0, 1).map((whole) => ({ whole, index }));
-  });
+function wholeName({ page, drawnAs }, name, did) {
+  const found = thingsNamed(page, name);
   assertOneBlockHas(name, found, did);
-  return found[0];
+  return drawnAs.get(found[0].whole) ?? found[0];
 }
 
 /** Throws the Refusal of a `--move` that names a block, when `name` is also the name of a thing or a size is given: the block takes only where it stands. */
 function assertBlockMovable(page, { name, size }) {
-  const things = page.flatMap((block) => block.drawer.names(block.diagram).filter((each) => [name, block.named(name)].includes(each)).slice(0, 1));
-  const choices = things.map((whole) => `"${whole}"`).join(', ');
+  const things = thingsNamed(page, name);
+  const choices = things.map(({ whole }) => `"${whole}"`).join(', ');
   const problem = things.length > 0 ? `"${name}" is the title of a block and a name of a thing: name the thing as one of ${choices}, or give the block another title`
     : size.length > 0 ? `"${name}" is a block: it takes x and y` : undefined;
   if (problem !== undefined) throw new Refusal(`draw.mjs did not move anything: ${problem}`);
@@ -126,9 +138,9 @@ function assertBlockMovable(page, { name, size }) {
 
 /**
  * What draw.mjs is given, `{ moves, bends }`, shared among the blocks it names, `{ moves, bends, block }` each, in order, each name whole on a page of
- * more blocks; `block` is the last `--move` that names the block by its title (`moves` have those that name its things).
+ * more blocks (`wholeName`); `block` is the last `--move` that names the block by its title (`moves` have those that name its things).
  */
-function givenToBlocks(page, given) {
+function givenToBlocks({ page, drawnAs }, given) {
   const ofBlocks = page.map(() => ({ moves: [], bends: [], block: undefined }));
   const titled = ({ name }) => page.findIndex(({ title }) => title === name);
   given.moves.filter((move) => titled(move) >= 0).forEach((move) => {
@@ -137,7 +149,7 @@ function givenToBlocks(page, given) {
   });
   for (const [kind, { names, did }] of Object.entries(GIVEN_KINDS)) {
     for (const one of given[kind].filter((each) => kind !== 'moves' || titled(each) < 0)) {
-      const wholes = page.length > 1 ? names.map((key) => wholeName(page, one[key], did)) : names.map((key) => ({ whole: one[key], index: 0 }));
+      const wholes = page.length > 1 ? names.map((key) => wholeName({ page, drawnAs }, one[key], did)) : names.map((key) => ({ whole: one[key], index: 0 }));
       ofBlocks[wholes[0].index][kind].push({ ...one, ...Object.fromEntries(names.map((key, index) => [key, wholes[index].whole])) });
     }
   }
@@ -196,20 +208,22 @@ function clashesAmong(page, placed, given, newPage) {
  * command read them (`{ lines, problems }`, undefined at a first drawing), whose problems `refuseBefore` refuses, and
  * with `given`, `{ moves, bends }` as the command line gives them. `{ drawing, positions, saying }`: the drawing,
  * measured once on the whole page (a Refusal is thrown when it fails a measure), the lines of the positions to save,
- * block after block, those of a block with a title after the line of its place, and the lines to say, block after block;
+ * block after block, the legend of a page of more first, those of a block with a title after the line of its place, and the lines to say, block after block;
  * and `isChanged`, whether any of them says that a thing or a block does not stand as the drawing before had it: what the drawers say of the arrows is said each time.
  */
 export function drawPage(read, { newPage, before, refuseBefore, given, svgPath }) {
-  const page = pageOf(read);
-  const saved = before === undefined ? undefined : positionsBefore(page, before, refuseBefore);
-  const ofBlocks = givenToBlocks(page, given);
+  const asWritten = pageOf(read);
+  const asSaved = before === undefined ? undefined : positionsBefore(asWritten, before, refuseBefore);
+  const { page, saved, drawnAs } = asWritten.length > 1 ? withLegendApart(asWritten, asSaved) : { page: asWritten, saved: asSaved, drawnAs: new Map() };
+  const ofBlocks = givenToBlocks({ page, drawnAs }, given);
   const blocks = placedBlocks(page, saved, ofBlocks, { newPage, clashesAmong: (placed, asked) => clashesAmong(page, placed, asked, newPage) });
   const { sheet, drawn, seen } = drawnTogether(page, blocks.map(({ placed }) => placed), ofBlocks, newPage);
-  sheet.blockRules(drawn.map(({ room }) => room));
+  const roomsOf = (isOne) => drawn.filter((_, index) => isOne(page[index])).map(({ room }) => room);
+  sheet.blockRules(roomsOf(({ isLegend }) => !isLegend), roomsOf(({ isLegend }) => isLegend));
   const said = drawn.map(({ positions, saying, sayingOfArrows = [] }, index) => {
-    const { title } = page[index];
+    const { title, said } = page[index];
     const { placed: { box: { x, y, width, height } }, isMoved } = blocks[index];
-    const moved = isMoved ? [`moved: ${title}, in a provisional place so the blocks before it have room`] : [];
+    const moved = isMoved ? [`moved: ${said}, in a provisional place so the blocks before it have room`] : [];
     const lines = title === undefined ? positions : [{ x, y, width, height }, ...positions].map((line) => ({ block: title, ...line }));
     return { positions: lines, changes: [...moved, ...saying], sayingOfArrows };
   });

@@ -13,7 +13,7 @@ import {
 } from './sizes.mjs';
 
 export { CARD_COLOR } from './colors.mjs';
-export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts } from './sizes.mjs';
+export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendHeight, legendSize, measure, personParts } from './sizes.mjs';
 
 const FENCE_COLOR = '#1f4e8c';
 /**

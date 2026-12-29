@@ -75,11 +75,11 @@ export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(f
 
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
 
-// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `FILLED_KINDS`, then
+// What is written or drawn filled on the page, each `{ box }`: the `things` (`{ kind, box }`) of `FILLED_KINDS` and the legends, then
 // `labels`, then the name of each fence of `things` that gives the box it is written in (`nameBox`), as
 // `{ kind: 'fence name', name, box }` with the name of its fence.
 const writtenAmong = (things, labels) => [
-  ...things.filter(({ kind }) => FILLED_KINDS.has(kind)),
+  ...things.filter(({ kind }) => FILLED_KINDS.has(kind) || kind === 'legend'),
   ...labels,
   ...fencesAmong(things).filter(({ nameBox }) => nameBox !== undefined).map((fence) => ({ ...fence, kind: 'fence name', box: fence.nameBox })),
 ];
@@ -125,7 +125,7 @@ export const labelPlaceAmong = (places, around) => places.find((place) => !cover
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
  * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join,
- * over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`, or over the name of a fence, any fence,
+ * over a legend, one of `things` too, over the label of an arrow, its own too, `{ kind: 'label', box, arrow }`, or over the name of a fence, any fence,
  * `{ kind: 'fence name', name, box }`; then, label by label, the label of an arrow (`part` 'label') over an item of
  * `things` an arrow may not pass over, one of the two its arrow joins too, over the label of an arrow before it, over the
  * name of a fence, and over the border of a fence of `things`, the fence given as `over`.

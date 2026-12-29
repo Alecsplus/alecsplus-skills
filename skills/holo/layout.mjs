@@ -6,7 +6,7 @@
 //   the rest on the right; a thing tied to nothing stands beside the last one of the column declared before it;
 // - a fence wraps its things with a margin, nested too, and its label, at its top left in every direction, stays clear
 //   of the column the arrows come down; a fence that says its own direction is placed whole, as one thing;
-// - the titles and the legend stand above the drawing, down the page, in every direction;
+// - the titles and the legend, that of a page of one block (page-legend.mjs), stand above the drawing, down the page, in every direction;
 // - two or more scenes, sibling fences no arrow crosses, stand side by side, the same things in the same place;
 // - sibling fences that all end in one thing, or that one thing sends to, stand in a row across the column (fence-rows.mjs), side
 //   by side in the order of the text and as long as the longest, and what they share comes after the row, or before it;
