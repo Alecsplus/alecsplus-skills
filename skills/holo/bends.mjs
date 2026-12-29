@@ -2,7 +2,8 @@
 // an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
 // another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
 // changing the words of the only arrow between two things does not lose them. The drawing saves the label of every
-// arrow it bent; a bend no arrow of the text takes is given back as dropped, so the command can say it.
+// arrow it bent, and which it is of those the text names alike, with the same things and label (`nth`, from the second on):
+// each bend saved is of one arrow only. A bend no arrow of the text takes is given back as dropped, so the command can say it.
 import { Refusal } from './refusals.mjs';
 
 const sameThings = (one, other) => one.from === other.from && one.to === other.to;
@@ -16,11 +17,22 @@ export function nameOfArrow(arrow, arrows) {
   return { from, to, label: between(arrows, arrow).length > 1 ? arrow.label : undefined };
 }
 
-// What the drawing kept for `arrow`: the entry of its label, or, when it is the only arrow between its things, the entry of those
-// things whatever its label (the words of the only arrow may have changed since).
+/** Which `arrow` is of those of `arrows` named as it is, with the same things and label: 1 for the first. */
+const nthOf = (arrow, arrows) => between(arrows, arrow).filter(({ label }) => label === arrow.label).indexOf(arrow) + 1;
+
+/** Those of `arrows` that have bends as the drawing saves them, `{ from, to, label, nth, bends }`, for `withBends` to give each its own; `nth` only from the second named alike on. */
+export const bentToSave = (arrows) => arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => {
+  const { from, to, label, bends } = arrow;
+  const nth = nthOf(arrow, arrows);
+  return { from, to, label, ...(nth > 1 && { nth }), bends };
+});
+
+// What the drawing kept for `arrow`: the entry of its label and its `nth`, or, when it is the only arrow between its things, the entry of those
+// things whatever its label (the words of the only arrow may have changed since). An entry with no `nth` counts those before it.
 function keptFor(arrow, arrows, kept) {
   const entries = between(kept, arrow);
-  return entries.find(({ label }) => label === arrow.label) ?? (between(arrows, arrow).length === 1 ? entries[0] : undefined);
+  return entries.find((entry) => entry.label === arrow.label && (entry.nth ?? nthOf(entry, kept)) === nthOf(arrow, arrows))
+    ?? (between(arrows, arrow).length === 1 ? entries[0] : undefined);
 }
 
 /**

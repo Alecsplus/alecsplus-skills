@@ -5,12 +5,14 @@
 //   {"name":"F","kind":"fence","x":0,"y":0,"width":400,"height":300}
 //   {"kind":"legend","names":["k1","k2"],"x":20,"y":-80,"width":210}      (a legend: its entries and its box)
 //   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent with --bend)
+//   {"kind":"arrow","from":"A","to":"B","nth":2,"bends":[[300,40]]}      (the second of the arrows from A to B with that label, or none: bends.mjs)
 //   {"kind":"crossing","from":"A","to":"B","over":"C"}      (an arrow from A to B passes over C, and draw.mjs said so)
 // The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
 // and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
 // has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new:
 // an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
+import { bentToSave } from './bends.mjs';
 import { legendSize } from './holo.mjs';
 import { bounds } from './thing-room.mjs';
 import { isOverThing } from './refusals.mjs';
@@ -31,7 +33,7 @@ export function positionsOf({ boxes, legends }, things, arrows = [], crossings =
       return [name, { kind, x, y, width, height }];
     })),
     legends: legends.map(({ x, y, items }) => ({ names: items.map(({ name }) => name), x, y, width: legendSize(items).width })),
-    arrows: arrows.filter(({ bends = [] }) => bends.length > 0).map(({ from, to, label, bends }) => ({ from, to, label, bends })),
+    arrows: bentToSave(arrows),
     crossings: crossings.filter(isOverThing).map(({ from, to, over }) => ({ from, to, over: { kind: 'thing', name: over.name } })),
   };
 }
@@ -83,6 +85,7 @@ const NEEDS = {
   ],
   arrow: [
     [(entry) => isName(entry.from) && isName(entry.to) && (entry.label === undefined || isName(entry.label)), 'an arrow needs "from" and "to", the things it joins, and its "label" if it has one'],
+    [(entry) => entry.nth === undefined || (Number.isInteger(entry.nth) && entry.nth > 1), 'its "nth" is which it is of the arrows named alike, 2 or more'],
     [(entry) => Array.isArray(entry.bends) && entry.bends.length > 0 && entry.bends.every(isPoint), 'it needs "bends", its points, each as [x, y] numbers'],
   ],
   crossing: [
@@ -103,7 +106,7 @@ function lineProblem(line) {
 const positionsIn = (lines, named) => ({
   boxes: new Map(lines.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [named(name), box])),
   legends: lines.filter(({ kind }) => kind === 'legend').map(({ names, x, y, width }) => ({ names: names.map(named), x, y, width })),
-  arrows: lines.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, bends }) => ({ from: named(from), to: named(to), label, bends })),
+  arrows: lines.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, nth, bends }) => ({ from: named(from), to: named(to), label, ...(nth !== undefined && { nth }), bends })),
   crossings: lines.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from: named(from), to: named(to), over: { kind: 'thing', name: named(over) } })),
 });
 
@@ -112,7 +115,7 @@ const positionsIn = (lines, named) => ({
  * them), each name they say called as `named` calls it now (itself, unless the block was named otherwise when they were
  * saved): `{ positions, problems }`. `positions` is `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name
  * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by the command,
- * `[{ from, to, label, bends }]`, and `crossings` the things the arrows passed over, as `crossingsOf` (refusals.mjs) gives
+ * `[{ from, to, label, nth, bends }]` as `bentToSave` (bends.mjs) gives them, and `crossings` the things the arrows passed over, as `crossingsOf` (refusals.mjs) gives
  * them, `[{ from, to, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
  * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what the command moved would
  * be lost, and the command says where it read them.
