@@ -28,8 +28,7 @@ export const moving = (...moves) => ({ moves: moves.map(([name, x, y, ...size]) 
 /** The line the drawn page saves for the thing `name`. */
 export const placeOf = ({ positions }, name) => positions.find((line) => line.name === name);
 
-/** The box of a thing of a drawing, with nothing else of it. */
-export const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+export { boxOf } from './sizes.mjs';
 /** The cards of a drawing: its rectangles of the colour of a card. */
 export const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 /** The arrows of a drawing. */

@@ -24,6 +24,7 @@
 
 import { SAME, columnLines, isNew, placeColumns, readColumnLines } from './columns.mjs';
 import { ARROW_LABEL_SIZE, CARD_COLOR, measure } from './holo.mjs';
+import { boxOf } from './sizes.mjs';
 import { bounds, footprint } from './thing-room.mjs';
 import { SEQUENCE_READS, readSequence } from './sequence-text.mjs';
 
@@ -171,7 +172,7 @@ function layOut({ events }, columns) {
     const cuts = rows.filter(({ cut }) => cut !== undefined && x > cut.across[0] && x < cut.across[1]).map(({ cut }) => cut.down);
     return { name: column.name, placed: column.placed, x, stretches: stretchesOf(starts[index], bottom, cuts) };
   });
-  const heads = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
+  const heads = columns.map(boxOf);
   const lifelineBoxes = lifelines.flatMap(({ x, stretches }) => stretches.map(([from, to]) => ({ x, y: from, width: 0, height: to - from })));
   return { columns, rows, lifelines, box: bounds([...heads, ...lifelineBoxes, ...rows.flatMap(({ boxes }) => boxes)]) };
 }
