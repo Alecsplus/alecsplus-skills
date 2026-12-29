@@ -1,13 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readHoloText } from './holo-text.mjs';
+import { diagramReaderSaying } from './texts-for-tests.mjs';
 
-// A holo text whose one block is the lines `block`; the first of them is on line 7 of the text.
-const pageOf = (...block) => ['Says: the plugin went out in two months', '', 'Sources:', '- .claude-plugin/plugin.json:3', '', '```mermaid', ...block, '```', ''].join('\n');
-const readOf = (...block) => {
-  const { blocks: [{ diagram }], problems } = readHoloText(pageOf(...block));
-  return { diagram, problems };
-};
+const readOf = diagramReaderSaying('the plugin went out in two months', '.claude-plugin/plugin.json:3');
 const VERSIONS = [
   'timeline', 'title le versioni del plugin', 'section ottobre', '8 ott 2026 : 0.1.0, la prima', '19 ott : 1.0.0', ': 1.0.1',
   'section novembre', '3 nov : 1.2.0', '5 nov : 1.3.0 : 1.3.1', '17 nov : 1.4.1',

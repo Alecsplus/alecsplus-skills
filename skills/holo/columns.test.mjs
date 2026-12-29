@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { bounds } from './thing-room.mjs';
+import { NOTHING_GIVEN } from './pages-for-tests.mjs';
 
 // Columns as plain as they come: boxes 10 high, 20 apart in a first drawing, each hanging on its middle. How near they
 // may stand drawn again is what the text says (`room`), else as near as they stand.
@@ -18,7 +19,6 @@ const BOXES = {
   roomOf: ({ room }, { columns, gaps }) => room ?? { least: gaps, fixed: columns.map(() => true), said: [] },
   layOut: (read, columns) => ({ columns, box: bounds(columns.map(({ x, y, width, height }) => ({ x, y, width, height }))) }),
 };
-const NOTHING_GIVEN = { moves: [], bends: [] };
 const placesOf = ({ columns }) => columns.map(({ name, x, y }) => [name, x, y]);
 const savedAt = (...boxes) => new Map(boxes.map(([name, x, y, width]) => [name, { kind: 'box', x, y, width, height: 10 }]));
 

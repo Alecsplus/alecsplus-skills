@@ -13,19 +13,20 @@ import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { EVOLVO, textAlong, textOf } from './texts-for-tests.mjs';
 import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
+import { wordNamed } from './pages-for-tests.mjs';
 
 
 const arrowsOf = (elements) => elements.filter(({ type }) => type === 'arrow')
   .map(({ x, y, points }) => ({ start: [x, y], end: [x + points.at(-1)[0], y + points.at(-1)[1]] }));
-const textNamed = (elements, content) => elements.find(({ type, text }) => type === 'text' && text === content);
+
 
 test('the label of an arrow down the column stands beside it; the label of an arrow across stands above it', () => {
   const { elements } = drawn(textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["shop init"]', 'A -->|becomes| B', 'C -->|"is read by"| B'));
   const [down, across] = arrowsOf(elements);
-  const besideDown = textNamed(elements, 'becomes');
+  const besideDown = wordNamed({ elements }, 'becomes');
   assert.ok(besideDown.x > down.start[0], 'beside, right of the arrow');
   assert.ok(besideDown.y > down.start[1] && besideDown.y + besideDown.height < down.end[1], 'between its ends');
-  const aboveAcross = textNamed(elements, 'is read by');
+  const aboveAcross = wordNamed({ elements }, 'is read by');
   assert.ok(aboveAcross.y + aboveAcross.height <= Math.min(across.start[1], across.end[1]), 'above the arrow');
 });
 
@@ -34,7 +35,7 @@ test('the line drawn for an arrow that the first drawing bends round a card neve
     'A -->|becomes| B', 'B -->|is copied to| C', 'C -->|invalidates the row| A'));
   const back = elements.find(({ type, points }) => type === 'arrow' && points.at(-1)[1] < 0);
   const line = drawnLine(back.points.map(([x, y]) => [back.x + x, back.y + y]));
-  const label = textNamed(elements, 'invalidates the row');
+  const label = wordNamed({ elements }, 'invalidates the row');
   const inside = line.filter(([x, y]) => x > label.x && x < label.x + label.width && y > label.y && y < label.y + label.height);
   assert.deepEqual(inside, []);
 });
@@ -46,9 +47,9 @@ test('colours, opacity, corner words, sizes and dashes reach the page as the blo
   ));
   const card = elements.find(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === '#5e2a4b');
   assert.equal(card.opacity, 45);
-  assert.equal(textNamed(elements, 'every time').opacity, 45);
-  assert.deepEqual([textNamed(elements, 'the Patatine').fontSize, textNamed(elements, 'the Patatine').strokeColor], [30, '#9a9a9a']);
-  assert.equal(textNamed(elements, 'the cashier').strokeColor, '#f4d9a8');
+  assert.equal(wordNamed({ elements }, 'every time').opacity, 45);
+  assert.deepEqual([wordNamed({ elements }, 'the Patatine').fontSize, wordNamed({ elements }, 'the Patatine').strokeColor], [30, '#9a9a9a']);
+  assert.equal(wordNamed({ elements }, 'the cashier').strokeColor, '#f4d9a8');
   const [dotted, solid] = elements.filter(({ type }) => type === 'arrow');
   assert.deepEqual([dotted.strokeStyle, solid.strokeStyle, solid.strokeColor], ['dotted', 'solid', '#cc3333']);
 });
@@ -56,7 +57,7 @@ test('colours, opacity, corner words, sizes and dashes reach the page as the blo
 test('the label of an arrow is grey, and its arrow is not, when the block gives the arrow no colour; it takes the colour the block gives', () => {
   const { elements } = drawn(textOf('A["ticket"]', 'B["piece"]', 'A -->|becomes| B', 'B -->|goes back to| A', 'linkStyle 1 stroke:#cc3333'));
   const [plain, coloured] = elements.filter(({ type }) => type === 'arrow');
-  const colourOf = (words) => textNamed(elements, words).strokeColor;
+  const colourOf = (words) => wordNamed({ elements }, words).strokeColor;
   assert.deepEqual([colourOf('becomes'), plain.strokeColor], ['#a8b0bc', '#f2f2f2']);
 
   assert.deepEqual([colourOf('goes back to'), coloured.strokeColor], ['#cc3333', '#cc3333']);
@@ -166,7 +167,7 @@ test('the label of an arrow with bends stands above its longest stretch, or besi
   assert.ok(acrossLabel.y + acrossLabel.height <= aMiddle && Math.abs(acrossLabel.x + acrossLabel.width / 2 - (a.x + a.width + stretchAcross / 2)) <= 1, 'above the middle of the first stretch');
   const nearRight = Math.max(a.x + a.width, b.x + b.width) + 40;
   const down = drawnWith([[nearRight, aMiddle], [nearRight, bMiddle]]);
-  const downLabel = textNamed(down, 'becomes');
+  const downLabel = wordNamed({ elements: down }, 'becomes');
   assert.ok(downLabel.x > nearRight && downLabel.y > aMiddle && downLabel.y + downLabel.height < bMiddle, 'beside the stretch down the column, between its ends');
 });
 

@@ -1,4 +1,5 @@
-// The holo texts the tests share, and the forms they write them in.
+// The holo texts the tests share, the forms they write them in and how one is read.
+import { readHoloText } from './holo-text.mjs';
 
 const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.sql:42\n';
 
@@ -10,6 +11,22 @@ export const textOf = (...block) => textAlong('TB', ...block);
 
 /** What writes the holo text of the blocks `blocks`, each the lines inside it, with prose between them, that says `says` from `source`. */
 export const pageTextSaying = (says, source) => (...blocks) => [`Says: ${says}`, '', 'Sources:', `- ${source}`, '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
+
+/** What reads one block, the lines inside it, in a holo text that says `says` from `source`: its diagram and the problems of the text. The first line inside the block is line 7 of that text. */
+export const diagramReaderSaying = (says, source) => (...block) => {
+  const { blocks: [{ diagram }], problems } = readHoloText([`Says: ${says}`, '', 'Sources:', `- ${source}`, '', '```mermaid', ...block, '```', ''].join('\n'));
+  return { diagram, problems };
+};
+
+/** The lines of the sequence block of a ticket that goes down the strada. */
+export const ROAD = [
+  'sequenceDiagram', 'autonumber', 'actor A as Alessandro', 'participant S as la sessione', 'participant L as la lettura', 'participant P',
+  'A->>S: /implementa-ticket 04', 'S->>L: leggi il codice', 'Note right of L: legge il codice', 'L-->>S: costo e domande',
+  'Note over S,L: una lettura sola', 'Note left of A: guarda', 'S-)P: scrivi il pezzo', 'P->>R: rileggi', 'R-->>S: va bene',
+];
+
+/** The lines of the xychart-beta block of the commits of the plugin, month by month. */
+export const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
 
 /** The holo text of the blocks of the strada: `pageTextSaying` what most tests of a page of blocks say. */
 export const stradaPageText = pageTextSaying('a ticket goes down the strada', 'SKILL.md:9');

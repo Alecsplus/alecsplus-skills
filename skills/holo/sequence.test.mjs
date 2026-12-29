@@ -7,14 +7,9 @@ import { blockTitleRoom } from './holo.mjs';
 import { arrows, boxOf, cards, drawn, moving, placeOf, wordNamed, words } from './pages-for-tests.mjs';
 import { sequenceDrawer } from './sequence.mjs';
 import { overlaps } from './strokes.mjs';
-import { stradaPageText as textOf, titled } from './texts-for-tests.mjs';
+import { ROAD, stradaPageText as textOf, titled } from './texts-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
-const ROAD = [
-  'sequenceDiagram', 'autonumber', 'actor A as Alessandro', 'participant S as la sessione', 'participant L as la lettura', 'participant P',
-  'A->>S: /implementa-ticket 04', 'S->>L: leggi il codice', 'Note right of L: legge il codice', 'L-->>S: costo e domande',
-  'Note over S,L: una lettura sola', 'Note left of A: guarda', 'S-)P: scrivi il pezzo', 'P->>R: rileggi', 'R-->>S: va bene',
-];
 const TRIO = ['sequenceDiagram', 'participant A', 'participant B', 'participant C', 'A->>B: one', 'B->>C: two'];
 // The words between S and C ask more room than their cards: a --move can put C nearer than they ask.
 const CROWD = ['sequenceDiagram', 'participant A', 'participant S', 'participant C', 'actor U', 'A->>S: one', 'S->>C: two', 'C->>U: three', 'Note over S,C: a note', 'U-->>A: back'];

@@ -6,8 +6,8 @@ import { COLUMN_GAP } from './thing-room.mjs';
 import { ARROW_LABEL_SIZE, cardHeight, legendSize, measure } from './holo.mjs';
 import { apart, holds } from './drawings-for-tests.mjs';
 import { crowded, drawnBefore, placedBefore, rightOf, topDownFlowchartOf } from './placed-again-for-tests.mjs';
+import { bottom } from './blocks-for-tests.mjs';
 
-const bottom = ({ y, height }) => y + height;
 
 test('a new card an arrow brings down the column goes below what ties it, and what is below it in the column comes down as much as needed', () => {
   const old = topDownFlowchartOf('K["shop init"]', 'C["MySQL row"]', 'D["Mongo document"]', 'S["the night shift"]', 'K --> C', 'C --> D', 'S --> C');
