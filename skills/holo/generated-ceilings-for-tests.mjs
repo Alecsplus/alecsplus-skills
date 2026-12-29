@@ -80,12 +80,13 @@ export const RL = along('RL', { 1: [21, 60, 24], 2: [13, 63, 27] });
 // 97: the things have changed size and what turns the arrows around them has not been fitted to it, so these are counts to win back.
 // Two things of a lane stand apart by what the label of the arrow between them asks (layout-column.mjs), and a label with no free place
 // square to its arrow is laid flat beside it (drawn-line.mjs). For TB, BT, LR, RL and the shapes, in this order, the arrows over a thing,
-// the labels and the names covered go from 49, 135, 94; 47, 137, 83; 33, 140, 70; 34, 129, 52; 41, 136, 98 to 47, 119, 89; 46, 121, 81;
-// 33, 138, 69; 34, 123, 51; 41, 126, 93. In seeds 887 and 973 along LR a name is covered that was not: a label laid flat no more stands
-// across a border, so a detour that would put it there again is not taken, and its arrow stays over the name. With seed 566, where a name is
-// no more covered, the second half of LR goes from 35 names to 36.
+// the labels and the names covered go from 49, 135, 94; 47, 137, 83; 33, 140, 70; 34, 129, 52; 45, 144, 97 to 47, 119, 89; 46, 121, 81;
+// 33, 138, 69; 34, 123, 51; 46, 130, 92. The one arrow more over a thing of the shapes is in seed 464, where n16 comes down to make room
+// for a label and the arrow from n3 to it comes to pass over n13. In seeds 887 and 973 along LR a name is covered that was not: a label
+// laid flat no more stands across a border, so a detour that would put it there again is not taken, and its arrow stays over the name. With
+// seed 566, where a name is no more covered, the second half of LR goes from 35 names to 36.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
-  atMost: { 1: [23, 69, 47], 2: [22, 75, 50] },
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
+  atMost: { 1: [24, 62, 45], 2: [22, 68, 47] },
 };
