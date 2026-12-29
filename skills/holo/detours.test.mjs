@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detoured as detouredAlong } from './detours.mjs';
 import { drawnLine } from './drawn-line.mjs';
-import { crossingsOn, drawText } from './flowchart-page.mjs';
+import { arrowsJudgedOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
@@ -110,7 +110,7 @@ test('what an arrow passes over among things already drawn is what the page says
   const read = readHoloText(textOf('A["MySQL row"]', 'B["two Mongo documents"]', 'C["shop init"]', 'A --> B', 'B --> C'));
   const { diagram: { things } } = read.blocks[0];
   const places = placeThings(read.blocks[0].diagram);
-  const crossingsWith = crossingsOn(things, places, newPageOf(read));
+  const { crossingsWith } = arrowsJudgedOn(things, places, newPageOf(read));
   const b = places.boxes.get('B');
   // Bends about the side of the card between the two, where the curve drawn and the straight lines between the points part.
   for (let beside = -30; beside <= 30; beside += 3) {

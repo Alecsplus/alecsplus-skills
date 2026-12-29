@@ -88,6 +88,7 @@ function placesApart(here, { box, side: { axis } }) {
 }
 
 const keyOf = ({ index, side }) => `${index} ${side}`;
+const sideKeyOf = (thing, { x, y, width, height }, { axis, isFarther }) => `${[x, y, width, height, axis, isFarther]} ${thing}`;
 
 /**
  * The `ends` of `arrows` (`[start, end]` each, in whole pixels), those that run side by side at a thing from or to different things, one of
@@ -104,7 +105,7 @@ export function endsApart(ends, arrows, landingOf) {
   const standing = all.filter(({ thing }) => shared.has(thing)).map((one) => {
     const landing = landingOf(one.thing, one.point);
     const side = sideOf(landing.box, one.point);
-    return { ...one, landing: { ...landing, side }, sideKey: JSON.stringify([one.thing, landing.box, side]) };
+    return { ...one, landing: { ...landing, side }, sideKey: sideKeyOf(one.thing, landing.box, side) };
   });
   const moved = new Map([...new Set(standing.map(({ sideKey }) => sideKey))].flatMap((key) => {
     const here = standing.filter(({ sideKey }) => sideKey === key);
