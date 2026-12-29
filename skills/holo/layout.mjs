@@ -127,7 +127,7 @@ function fenceBlock(fence, inside) {
 }
 
 /** The width and height of the legend of these legend entries of a holo text, each shown as a card of its colour. */
-export const legendFootprint = (items) => legendSize(items.map(({ text }) => ({ sample: 'card', text })));
+export const legendFootprint = (items) => legendSize(items);
 /**
  * The gap between a thing and what stands beside it, across a column going `direction` (a drawing made again,
  * place-again.mjs, asks it to the left or right on the page: across a column going down), wide enough for the labels of

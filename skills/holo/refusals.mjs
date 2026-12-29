@@ -7,14 +7,14 @@
 // a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
 // a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
-// along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, line, labelBox } (the points it passes, in order,
-// between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one).
+// along it; `placed` is where whoever placed its column says to fix it), a line { kind, from, to }, an arrow { kind, name, from, to, bends, joins, line, labelBox } (the points it passes, in order,
+// between `from` and `to`, the points of the line the page draws for it, and the box its label `name` stands in, when it has one;
+// `joins` is { from, to, label, placed }: the names of the two things it joins, its label in the text and, when its bends are not the
+// text's, where they are fixed).
 // A mark drawn from a holo text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
 // and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing); a person or Claude
 // is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
 // as any text is; the title of a block has `placed` itself, which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
-// An arrow drawn from a holo text also has { joins: { from, to, label, placed } }: the names of the two things it joins, its label in the text
-// and, when its bends are not the text's, where they are fixed.
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each; what stands in a
 // fence not its own gives that fence too, `inside`, which is no place to fix it.
@@ -67,11 +67,13 @@ const kindSaid = ({ kind, thing }) => (thing === undefined ? kind : KIND_OF_MARK
 
 /**
  * `mark` as it is, for the page to keep, once the checks know its kind: that of a mark of `THING_KINDS` when a thing of a text owns it, else
- * any of `LANDINGS`. A kind no table has stops the program here, or the checks would pass over the mark and say nothing.
+ * any of `LANDINGS`. A kind no table has stops the program here, as does an arrow that does not say what it joins, or the checks would
+ * pass over the mark and say nothing.
  */
 export function knownMark(mark) {
   const isKnown = Object.hasOwn(mark.thing === undefined ? LANDINGS : KIND_OF_MARK, mark.kind);
   assert(isKnown, `no kind of thing has the mark "${mark.kind}": write it as the "mark" of its row (thing-kinds.mjs), or, for a mark that is no thing, in LANDINGS (refusals.mjs)`);
+  assert(mark.kind !== 'arrow' || mark.joins !== undefined, `${arrowName(mark)} does not say what it joins: give it "joins: { from, to }", the names of the two things`);
   return mark;
 }
 
@@ -160,12 +162,11 @@ const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"
 const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
-// a mark over a mark of another, refused as two cards that overlap. An arrow with no `joins`
-// has no things to be named by, so is judged by no one.
+// a mark over a mark of another, refused as two cards that overlap.
 function coveredTitles({ marks }) {
   const titles = ofKind(marks, 'title');
   const boxed = ofKind(marks, ...SOLID_KINDS);
-  const arrows = ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined);
+  const arrows = ofKind(marks, 'arrow');
   const passesOver = (title) => (arrow) => title.boxes.some((box) => passingOver(arrow.line)(box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, box)));
   return titles.flatMap((title, index) => [
     ...[...titles.slice(index + 1), ...boxed].filter((other) => marksOverlap(title, other))
@@ -224,7 +225,7 @@ const thingsJudged = (marks) => marks.filter(({ thing }) => thing !== undefined)
   .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark })));
 
 // The arrows of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its label and its mark.
-const arrowsJudged = (marks) => ofKind(marks, 'arrow').filter(({ joins }) => joins !== undefined)
+const arrowsJudged = (marks) => ofKind(marks, 'arrow')
   .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, label: mark.joins.label, line: mark.line, labelBox: mark.labelBox, mark }));
 
 // Each arrow of a text, or its label, that passes over what it does not join, as `crossingsAmong` (strokes.mjs) judges
