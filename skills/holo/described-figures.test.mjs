@@ -102,6 +102,15 @@ test('a figure cannot take the name of a mark of holo that is no figure', () => 
   }
 });
 
+test('a figure cannot take a name Mermaid reads as a word of its own, and only the name is refused, not the thing drawn by it', () => {
+  const words = ['graph', 'flowchart', 'subgraph', 'end', 'style', 'linkStyle', 'classDef', 'class', 'click', 'href', 'call', 'interpolate', '_self', '_blank', '_parent', '_top', 'direction', 'mydirection'];
+  for (const name of words) {
+    const text = textOf(boxOf(name, ...TILL), blockOf(`a["x"]:::${name}`));
+    assert.deepEqual(problemsOf(text), [`line ${lineIn(text, `\`\`\`figure ${name}`)}: Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`]);
+  }
+  for (const name of ['Graph', 'callback', 'ending', 'directions', 'default']) assert.deepEqual(problemsOf(textOf(boxOf(name, ...TILL), blockOf(`a["x"]:::${name}`))), [], name);
+});
+
 test('a described figure no block uses is refused with its line; with another problem in the text only that one is said, which may be the thing that uses it', () => {
   const unused = textOf(boxOf('till', ...TILL), blockOf('a["x"]'));
   assert.deepEqual(problemsOf(unused), [`line ${lineIn(unused, '```figure till')}: no block uses the figure "till": write :::till after a thing, or take its box away`]);

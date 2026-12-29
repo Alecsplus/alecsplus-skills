@@ -40,6 +40,11 @@ const madeByClass = (name, described) => (described.has(name) ? figureMade(name)
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
 const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
+// The words the lexer of Mermaid takes for its own wherever a flowchart has a name (tried on 11.17.2 and 12.2.0). One that ends in "direction"
+// is read as such with the line after it, when that starts with TB, LR and the like, and the things on both lines are lost.
+const MERMAID_WORD = /^(?:graph|flowchart|subgraph|end|style|linkStyle|classDef|class|click|href|call|interpolate|_self|_blank|_parent|_top|.*direction)$/;
+/** Whether Mermaid reads `name`, written in a flowchart as the name of a class, as a word of its own. */
+export const isMermaidWord = (name) => MERMAID_WORD.test(name);
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
 // (`CHAIN_READS`), and a link it does not read is refused.

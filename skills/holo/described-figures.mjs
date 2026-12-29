@@ -9,7 +9,7 @@
 // with its line in the file, so nothing is drawn by half.
 import { STROKE_WORDS, readStroke, strokesBox } from './figure-strokes.mjs';
 import { isNameOfHoloFigure } from './figures.mjs';
-import { MARKS } from './flowchart-text.mjs';
+import { MARKS, isMermaidWord } from './flowchart-text.mjs';
 import { at } from './problem-at.mjs';
 
 /** The line that opens the box of a figure, with what it gives for a name. */
@@ -52,8 +52,8 @@ function drawnIn(name, { opening, first, last }, lines) {
 /**
  * The figures the `boxes` of a text describe, in the order of its `lines`: `{ figures, problems }`. A box is `{ opening, first, last, isClosed }`, the
  * line that opens it and its first and last line inside, counted from 0. A figure is `{ name, line, strokes }`, the line of its box in the
- * file and what it is drawn by, as `readStrokes` gives the strokes of one of holo; one whose strokes do not all read is there too, so that what
- * names it is not refused for that.
+ * file and what it is drawn by, as `readStrokes` gives the strokes of one of holo; one whose strokes do not all read, or whose name is a word of
+ * Mermaid, is there too, so that what names it is not refused for that.
  */
 export function readDescribedFigures(lines, boxes) {
   const figures = new Map();
@@ -65,7 +65,8 @@ export function readDescribedFigures(lines, boxes) {
       : MARKS.has(name) ? `"${name}" is already a mark of holo, and not a figure: give the figure another name`
         : figures.has(name) ? `the figure "${name}" is described again, after line ${figures.get(name).line}: one name, one figure` : undefined;
     const { strokes, problems: ofStrokes } = box.isClosed ? drawnIn(name, box, lines) : { strokes: [], problems: [at(line, `the box of the figure "${name}" has no closing \`\`\``)] };
-    problems.push(...(refused === undefined ? ofStrokes : [at(line, refused)]));
+    const unreadable = isMermaidWord(name) ? [at(line, `Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`)] : [];
+    problems.push(...(refused === undefined ? [...unreadable, ...ofStrokes] : [at(line, refused)]));
     if (refused === undefined) figures.set(name, { name, line, strokes });
   }
   return { figures: [...figures.values()], problems };
