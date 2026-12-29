@@ -5,7 +5,7 @@ import { drawnLine } from './drawn-line.mjs';
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { contains, passingOver } from './strokes.mjs';
 import { FILLED_KINDS } from './thing-kinds.mjs';
-import { bounds, partsAt } from './thing-room.mjs';
+import { bounds, nameBoxAt, partsAt } from './thing-room.mjs';
 
 const PARALLEL_SPACING = 14; // between two arrows that join the same two things, plus the height of their labels
 const NOT_SHIFTED = [0, 0];
@@ -74,10 +74,10 @@ const bentEnds = ({ from, to, bends }, partsByName) => inWholePixels(
  * The ends of each of `together`, the arrows with no bends between the two things `names` (sorted), side by side, in their order.
  * Each thing is seen at its middle. But a fence that holds the other is seen at a point of its border, since from inside it
  * an arrow reaches it there and not on the way to its own middle: of the point of each side nearest the middle of the other,
- * the nearest that all of `together` reach passing over none of `others`, the parts of the other things, judged on the lines
- * the page draws (MEASURED in THE-WAY.md); the nearest when none is free, and the measure says it.
+ * the nearest that all of `together` reach passing over none of `barring`, the parts of the other things and the names of
+ * the fences, judged on the lines the page draws (MEASURED in THE-WAY.md); the nearest when none is free, and the measure says it.
  */
-function straightEnds(together, names, partsByName, others) {
+function straightEnds(together, names, partsByName, barring) {
   const boxes = names.map((name) => bounds(partsByName.get(name)));
   const middles = new Map(names.map((name, index) => [name, centre(boxes[index])]));
   const holding = boxes.findIndex((box, index) => contains(box, boxes[1 - index]));
@@ -98,7 +98,7 @@ function straightEnds(together, names, partsByName, others) {
       return inWholePixels([start, endOf(to, start)]);
     });
   };
-  const isFree = (way) => !endsSeen(way).some((ends) => others.some(passingOver(drawnLine(ends))));
+  const isFree = (way) => !endsSeen(way).some((ends) => barring.some(passingOver(drawnLine(ends))));
 
   return endsSeen((ways.length > 1 ? ways.find(isFree) : undefined) ?? ways[0]);
 }
@@ -114,13 +114,15 @@ export function arrowEnds(arrows, things, boxes) {
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   const partsByName = new Map(drawn.map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
   const filled = drawn.filter(({ kind }) => FILLED_KINDS.has(kind));
+  // A line over the name of a fence hides it, whatever the arrow joins (`crossingsAmong`, strokes.mjs).
+  const fenceNames = drawn.filter(({ kind }) => kind === 'fence').map((fence) => nameBoxAt(fence, boxes.get(fence.name)));
 
   const pairs = arrows.map(pairOf);
   return arrows.map((arrow, index) => {
     const together = arrows.filter((other, otherIndex) => pairs[otherIndex] === pairs[index] && bendsOf(other).length === 0);
     const names = [arrow.from, arrow.to].sort();
-    const others = filled.filter(({ name }) => !names.includes(name)).flatMap(({ name }) => partsByName.get(name));
-    return bendsOf(arrow).length > 0 ? bentEnds(arrow, partsByName) : straightEnds(together, names, partsByName, others)[together.indexOf(arrow)];
+    const barring = [...filled.filter(({ name }) => !names.includes(name)).flatMap(({ name }) => partsByName.get(name)), ...fenceNames];
+    return bendsOf(arrow).length > 0 ? bentEnds(arrow, partsByName) : straightEnds(together, names, partsByName, barring)[together.indexOf(arrow)];
   });
 }
 

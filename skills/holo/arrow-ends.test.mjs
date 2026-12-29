@@ -51,9 +51,10 @@ test('an arrow from a thing to the fence that holds it leaves by the side of the
 });
 
 test('the arrows there and back between a fence and a thing it holds run side by side, also when its border nearest the thing is not on the way to its middle', () => {
-  const near = new Map([['F', store], ['A', { x: 40, y: 20, width: 100, height: 60 }]]);
+  // Right of the name of the store, which would bar the top.
+  const near = new Map([['F', store], ['A', { x: 200, y: 20, width: 100, height: 60 }]]);
   const [there, back] = arrowEnds([arrow('A', 'F'), arrow('F', 'A')], [fenceHolding('F'), card('A')], near);
-  assert.deepEqual([there, back], [[[83, 20], [83, 0]], [[97, 0], [97, 20]]]);
+  assert.deepEqual([there, back], [[[243, 20], [243, 0]], [[257, 0], [257, 20]]]);
 });
 
 // The store with a thing high in it, so its sides are, the nearest first: top, left, right, bottom; `wall` stands across the way to one of them.
@@ -81,6 +82,15 @@ test('between a thing and the fence that holds it the arrow takes the nearest si
     assert.deepEqual(barred(sides, [arrow('A', 'F')]), [[start, end]], `barred: ${sides}`);
     assert.deepEqual(barred(sides, [arrow('F', 'A')]), [[end, start]], `barred, from the fence: ${sides}`);
   }
+});
+
+test('the name of the fence bars a side as a thing does; the nearest side, over the name, when no other is free', () => {
+  // Nearest the top, which the name of the store stands on; then nearest the left, which is clear.
+  const underName = { x: 40, y: 50, width: 100, height: 40 };
+  const around = (walled) => arrowEnds([arrow('A', 'F')], [fenceHolding('F'), card('A'), ...walled.map((name) => ({ ...card(name), parent: 'F' }))],
+    new Map([['F', store], ['A', underName], ['left', { x: 0, y: 40, width: 30, height: 60 }], ['right', walls.right], ['bottom', walls.bottom]]));
+  assert.deepEqual(around([]), [[[40, 70], [0, 70]]]);
+  assert.deepEqual(around(['left', 'right', 'bottom']), [[[90, 50], [90, 0]]]);
 });
 
 test('a side of the fence is free when the arrow passes only over the empty corner of a diamond, as the measure judges it', () => {
