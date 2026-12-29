@@ -1,0 +1,125 @@
+// Where each thing of a column stands in a first drawing, once layout.mjs has chosen the column, what stands beside it
+// and the size of each: first along the column (`stackAlong`), then across it (`spreadAcross`). Both work in the frame of
+// the direction (directions.mjs), and take the unit, the column and the sides as `unitOf`, `columnOf` and `sidesOf` of
+// layout.mjs give them.
+import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
+import { COLUMN_GAP, LANE_GAP, boundsOn, fenceRoom } from './thing-room.mjs';
+
+/** The anchor of what stands before the column: titles, the legend, what nothing ties. */
+export const HEAD = -1;
+const LABEL_CLEARANCE = 20; // between the label of a fence and the column that comes down through it
+
+const FRAME_AXES = [['along', 'length'], ['across', 'breadth']];
+/** The box of the frame that starts at `along` and `across`. */
+export const frameBoxAt = ([along, across], { length, breadth }) => ({ along, across, length, breadth });
+/** The smallest box of the frame around these boxes; a box of nothing at (0, 0) for none. */
+export const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
+
+/** The size in the frame of `direction` the label of an arrow of the column takes beside it, with room from the arrow. */
+const labelSize = (label, direction) => {
+  const { length, breadth } = direction.frameSize(measure(label, ARROW_LABEL_SIZE));
+  return { length, breadth: breadth + 30 };
+};
+
+/**
+ * Along the column: each column fence opening before its first thing and closing after its last and its lanes; each
+ * side thing level with its anchor, after the one before it in its lane and the labels of its arrows. Gives each placed
+ * thing where it stands along, each column fence its `start` and `end` along, the boxes of the frame the labels of the
+ * column's arrows take beside it, and `besideLabels`, the stretches along the labels of the side things' arrows take.
+ */
+export function stackAlong({ arrows, context, standsFor, fencesAround, direction }, column, sides) {
+  const alongs = new Map();
+  const spans = new Map();
+  const laneEnd = new Map();
+  const lane = (container, side) => `${container}\u0000${side}`;
+  const labels = [];
+  const besideLabels = [];
+  const roomOf = (fence) => fenceRoom(context.byName.get(fence), direction);
+  const close = (fence, along) => {
+    const span = spans.get(fence);
+    const inside = [
+      ...column.names.filter((name) => fencesAround(name).includes(fence)).map((name) => alongs.get(name) + column.sizes.get(name).length),
+      ...['acrossStart', 'acrossEnd'].map((side) => laneEnd.get(lane(fence, side)) ?? -Infinity),
+      ...[...column.fences].filter((other) => fencesAround(other).includes(fence)).map((other) => spans.get(other).end),
+    ];
+    const room = roomOf(fence);
+    span.end = Math.max(Math.max(...inside) + room.alongEnd, span.start + room.least.length);
+    return Math.max(along, span.end + COLUMN_GAP);
+  };
+  let along = 0;
+  const open = [];
+  column.names.forEach((name, index) => {
+    const around = fencesAround(name);
+    while (open.length > 0 && !around.includes(open.at(-1))) along = close(open.pop(), along);
+    const opening = around.filter((fence) => !open.includes(fence));
+    let start = opening.length > 0 ? along - COLUMN_GAP / 2 : along;
+    for (const fence of opening) {
+      spans.set(fence, { start });
+      start += roomOf(fence).alongStart;
+      open.push(fence);
+    }
+    alongs.set(name, start);
+    for (const side of sides.filter(({ container, anchor }) => anchor === index && (container === null || around.includes(container)))) {
+      const floor = side.container === null ? -Infinity : spans.get(side.container).start + roomOf(side.container).alongStart;
+      const earliest = Math.max((laneEnd.get(lane(side.container, side.side)) ?? -Infinity) + LANE_GAP, floor);
+      // Its arrows cross the gap about halfway between its middle and its anchor's, which moves half as far as it does.
+      const anchorMiddle = start + column.sizes.get(name).length / 2;
+      const crossesAt = (along) => (along + side.size.length / 2 + anchorMiddle) / 2;
+      const sideAlong = Math.max(start, earliest, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
+      const stretches = side.labelsAlong.map(([from, to]) => ({ side, along: crossesAt(sideAlong) + from, length: to - from }));
+      alongs.set(side.thing.name, sideAlong);
+      laneEnd.set(lane(side.container, side.side), Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));
+      besideLabels.push(...stretches);
+    }
+    const next = column.names[index + 1];
+    const between = arrows.filter(({ from, to, label }) => label && [standsFor.get(from), standsFor.get(to)].sort().join() === [name, next].sort().join())
+      .map(({ label }) => labelSize(label, direction));
+    const labelLength = Math.max(0, ...between.map(({ length }) => length));
+    const end = start + column.sizes.get(name).length;
+    along = end + Math.max(COLUMN_GAP, labelLength + 2 * LANE_GAP);
+    between.forEach(({ breadth }) => labels.push({
+      ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, direction.labelAcross(breadth)], { length: labelLength, breadth }),
+    }));
+  });
+  while (open.length > 0) along = close(open.pop(), along);
+  return { alongs, spans, labels, besideLabels };
+}
+
+/**
+ * Across the column: the column in the middle, each lane beside what it stands next to, column fences from the innermost
+ * out, each wrapping what it holds, its name clear of the column when the column passes over it.
+ * Gives each placed thing where it stands across, and each column fence its box of the frame.
+ */
+export function spreadAcross({ context, fencesAround, direction }, column, sides, { alongs, spans, labels }) {
+  const acrosses = new Map(column.names.map((name) => [name, -column.sizes.get(name).breadth / 2]));
+  const fenceBoxes = new Map();
+  const boxOf = (name, size) => frameBoxAt([alongs.get(name), acrosses.get(name)], size);
+  const depth = (fence) => fencesAround(fence).length;
+  for (const container of [...[...column.fences].sort((one, other) => depth(other) - depth(one)), null]) {
+    const direct = (name) => (fencesAround(name).at(-1) ?? null) === container;
+    const held = [
+      ...column.names.filter(direct).map((name) => boxOf(name, column.sizes.get(name))),
+      ...[...column.fences].filter(direct).map((fence) => fenceBoxes.get(fence)),
+    ];
+    const lanes = sides.filter((side) => side.container === container && side.anchor !== HEAD);
+    for (const side of lanes) {
+      const along = alongs.get(side.thing.name);
+      const beside = [...held, ...labels].filter((box) => box.along < along + side.size.length + LANE_GAP / 2 && along - LANE_GAP / 2 < box.along + box.length);
+      acrosses.set(side.thing.name, side.side === 'acrossEnd'
+        ? Math.max(0, ...beside.map((box) => box.across + box.breadth)) + side.gap
+        : Math.min(0, ...beside.map((box) => box.across)) - side.gap - side.size.breadth);
+    }
+    if (container !== null) {
+      const room = fenceRoom(context.byName.get(container), direction);
+      const ownLabels = labels.filter(({ ends }) => ends.every((name) => fencesAround(name).includes(container)));
+      const contents = frameBounds([...held, ...ownLabels, ...lanes.map((side) => boxOf(side.thing.name, side.size))]);
+      const inFence = column.names.map((name) => fencesAround(name).includes(container));
+      const crossed = direction.crossesName({ comesIn: inFence.indexOf(true) > 0, goesOut: inFence.lastIndexOf(true) < inFence.length - 1 });
+      const startEdge = Math.min(contents.across - room.acrossStart, crossed ? -(room.least.breadth + LABEL_CLEARANCE) : Infinity);
+      const endEdge = Math.max(contents.across + contents.breadth + room.acrossEnd, startEdge + room.least.breadth);
+      const { start, end } = spans.get(container);
+      fenceBoxes.set(container, frameBoxAt([start, startEdge], { length: end - start, breadth: endEdge - startEdge }));
+    }
+  }
+  return { acrosses, fenceBoxes };
+}

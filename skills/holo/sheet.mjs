@@ -7,7 +7,7 @@ import { holo, legendSize } from './holo.mjs';
 import { sameCrossing } from './refusals.mjs';
 import {
   BELOW_LABEL, COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, headerOf, labelFits, labelRoom, nameBoxAt,
-} from './layout.mjs';
+} from './thing-room.mjs';
 import { overlaps } from './strokes.mjs';
 
 const bottomOf = ({ y, height }) => y + height;

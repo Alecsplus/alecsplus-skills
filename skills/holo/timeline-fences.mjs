@@ -7,7 +7,7 @@
 
 import { SAME } from './columns.mjs';
 import { fenceLabelBox } from './holo.mjs';
-import { bounds } from './layout.mjs';
+import { bounds } from './thing-room.mjs';
 import { overlaps } from './strokes.mjs';
 
 /** How far the side of the fence of a section stands from the moments it holds. */

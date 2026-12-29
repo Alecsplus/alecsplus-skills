@@ -10,77 +10,22 @@
 // - two or more scenes, sibling fences no arrow crosses, stand side by side, the same things in the same place;
 // - a card is as wide as its words; the label of an arrow down the column stands beside it, and the label of an arrow
 //   from what stands beside it has its room where the drawing writes it, along the column when the column goes sideways.
-// The steps work in the frame of the direction, along the column and across it, and turn it into the page at the end.
+// The steps work in the frame of the direction, along the column and across it (layout-column.mjs), and turn it into the page at the end.
 // Every thing is placed in a column or in a lane beside it, below the one before, so none overlaps another and none
 // crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go. An arrow that passes
 // over a thing it does not join stays where it is laid out too: the first drawing turns it around that thing with a bend
 // (detours.mjs), and draw.mjs says by name the ones no detour clears, for Claude to retouch with --move or --bend.
 import { DIRECTIONS, DOWN } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
-import { ARROW_LABEL_SIZE, fenceLabelBox, legendSize, measure } from './holo.mjs';
-import { CARD_SHAPES } from './card-shapes.mjs';
+import { ARROW_LABEL_SIZE, legendSize, measure } from './holo.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
+import { HEAD, frameBounds, frameBoxAt, spreadAcross, stackAlong } from './layout-column.mjs';
 import { kindNamed } from './thing-kinds.mjs';
+import { COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, fenceRoom, footprint, headerOf, labelRoom } from './thing-room.mjs';
 
-/** The room the first drawing leaves, which a drawing made again keeps for what it adds. */
-export const ORIGIN = 20;
-export const COLUMN_GAP = 60;      // between two things of the column: the arrow between them
-export const LANE_GAP = 24;        // between two things one above the other beside the column
-export const SIDE_GAP = 80;        // between the column and what stands beside it, if no label asks for more
-export const FENCE_MARGIN = 24;    // between the border of a fence and what it holds
-export const BELOW_LABEL = 14;     // between the label of a fence and what it holds
-const LABEL_CLEARANCE = 20; // between the label of a fence and the column that comes down through it
 const SCENE_GAP = 40;
-const HEAD = -1;            // the anchor of what stands before the column: titles, the legend, what nothing ties
 
 const boxAt = ([x, y], { width, height }) => ({ x, y, width, height });
-const frameBoxAt = ([along, across], { length, breadth }) => ({ along, across, length, breadth });
-const shifted = (box, dx, dy) => ({ ...box, x: box.x + dx, y: box.y + dy });
-
-const PAGE_AXES = [['x', 'width'], ['y', 'height']];
-const FRAME_AXES = [['along', 'length'], ['across', 'breadth']];
-/** The smallest box around these boxes, on two axes, each `[where a box starts, how far it reaches]`; a box of nothing at 0 for none. */
-function boundsOn(axes, boxes) {
-  const ends = axes.map(([start, size]) => [Math.min(...boxes.map((box) => box[start])), Math.max(...boxes.map((box) => box[start] + box[size]))]);
-  const [[first, firstEnd], [second, secondEnd]] = boxes.length === 0 ? [[0, 0], [0, 0]] : ends;
-  const [[firstStart, firstSize], [secondStart, secondSize]] = axes;
-  return { [firstStart]: first, [secondStart]: second, [firstSize]: firstEnd - first, [secondSize]: secondEnd - second };
-}
-/** The smallest box of the page around these boxes; a box of nothing at (0, 0) for none. */
-export const bounds = (boxes) => boundsOn(PAGE_AXES, boxes);
-const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
-
-/**
- * The room a thing that is not a fence takes: its width and height, the parts an arrow lands on (relative to its
- * top left corner), and `at`, where the page's call puts it (for a person and Claude, the figure, not the corner).
- * A card is at least `leastWidth` wide; the other kinds take no width.
- */
-export function footprint(thing, leastWidth = 0) {
-  const parts = kindNamed(thing.kind).parts(thing, leastWidth);
-  const { x, y, width, height } = bounds(parts);
-  return { width, height, parts: parts.map((part) => shifted(part, -x, -y)), at: [-x, -y] };
-}
-
-/** The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person or Claude, else the box. */
-export function partsAt(thing, box) {
-  return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => shifted(part, box.x, box.y)) : [box];
-}
-
-
-/** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
-export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
-
-/** Whether the height of a thing follows the width it is given: a card whose shape keeps a proportion. */
-export const heightFollowsWidth = (thing) => CARD_SHAPES[thing.shape ?? 'plain'].heightFor !== undefined;
-
-/** How far below the top of a fence what it holds starts, `gap` below its label. */
-export const headerOf = (fence, gap = BELOW_LABEL) => { const label = fenceLabelBox(fence.text); return label.y + label.height + gap; };
-/** The box the label of a fence that stands in `box` is written in, on the page. */
-export const nameBoxAt = (fence, box) => shifted(fenceLabelBox(fence.text), box.x, box.y);
-/** Whether a fence `width` wide holds its label: it ends within the right border. */
-export const labelFits = (fence, width) => { const label = fenceLabelBox(fence.text); return label.x + label.width <= width; };
-/** How wide a fence is laid out to hold its label, with a margin after it. */
-export const labelRoom = (fence) => { const label = fenceLabelBox(fence.text); return label.x + label.width + 14; };
 
 /** The page in which a layout works: the things by name, the children of each fence (null: the top), the arrows, the order. */
 function contextOf(things, arrows) {
@@ -153,16 +98,6 @@ const laidOutBlock = (laid, direction) => placedBlock(laid.map(({ block, ...box 
 const boxBlock = (name, { width, height }) => ({ width, height, placeAt: (x, y, out) => out.boxes.set(name, { x, y, width, height }) });
 /** A block that writes nothing: room kept free of the page, for the label of an arrow. */
 const keptRoom = ({ width, height }) => ({ width, height, placeAt: () => {} });
-
-/**
- * The room a fence the column goes through keeps around what it holds, in the frame of `direction`: its sides
- * (`alongStart`, `alongEnd`, `acrossStart`, `acrossEnd`), its name on top and a margin on the others, and `least`, the
- * length and breadth it cannot go below and still hold its name.
- */
-const fenceRoom = (fence, direction) => ({
-  ...direction.frameSides({ top: headerOf(fence), right: FENCE_MARGIN, bottom: FENCE_MARGIN, left: FENCE_MARGIN }),
-  least: direction.frameSize({ width: labelRoom(fence), height: 0 }),
-});
 
 /** Whether a thing stands beside the column of the arrows, never in it, as its kind says. */
 const isBesideColumn = (thing) => kindNamed(thing.kind).isBesideColumn;
@@ -289,115 +224,6 @@ function sidesOf({ items, arrows, context, standsFor, fencesAround, direction },
         .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
     };
   });
-}
-
-/** The size in the frame of `direction` the label of an arrow of the column takes beside it, with room from the arrow. */
-const labelSize = (label, direction) => {
-  const { length, breadth } = direction.frameSize(measure(label, ARROW_LABEL_SIZE));
-  return { length, breadth: breadth + 30 };
-};
-
-/**
- * Along the column: each column fence opening before its first thing and closing after its last and its lanes; each
- * side thing level with its anchor, after the one before it in its lane and the labels of its arrows. Gives each placed
- * thing where it stands along, each column fence its `start` and `end` along, the boxes of the frame the labels of the
- * column's arrows take beside it, and `besideLabels`, the stretches along the labels of the side things' arrows take.
- */
-function stackAlong({ arrows, context, standsFor, fencesAround, direction }, column, sides) {
-  const alongs = new Map();
-  const spans = new Map();
-  const laneEnd = new Map();
-  const lane = (container, side) => `${container}\u0000${side}`;
-  const labels = [];
-  const besideLabels = [];
-  const roomOf = (fence) => fenceRoom(context.byName.get(fence), direction);
-  const close = (fence, along) => {
-    const span = spans.get(fence);
-    const inside = [
-      ...column.names.filter((name) => fencesAround(name).includes(fence)).map((name) => alongs.get(name) + column.sizes.get(name).length),
-      ...['acrossStart', 'acrossEnd'].map((side) => laneEnd.get(lane(fence, side)) ?? -Infinity),
-      ...[...column.fences].filter((other) => fencesAround(other).includes(fence)).map((other) => spans.get(other).end),
-    ];
-    const room = roomOf(fence);
-    span.end = Math.max(Math.max(...inside) + room.alongEnd, span.start + room.least.length);
-    return Math.max(along, span.end + COLUMN_GAP);
-  };
-  let along = 0;
-  const open = [];
-  column.names.forEach((name, index) => {
-    const around = fencesAround(name);
-    while (open.length > 0 && !around.includes(open.at(-1))) along = close(open.pop(), along);
-    const opening = around.filter((fence) => !open.includes(fence));
-    let start = opening.length > 0 ? along - COLUMN_GAP / 2 : along;
-    for (const fence of opening) {
-      spans.set(fence, { start });
-      start += roomOf(fence).alongStart;
-      open.push(fence);
-    }
-    alongs.set(name, start);
-    for (const side of sides.filter(({ container, anchor }) => anchor === index && (container === null || around.includes(container)))) {
-      const floor = side.container === null ? -Infinity : spans.get(side.container).start + roomOf(side.container).alongStart;
-      const earliest = Math.max((laneEnd.get(lane(side.container, side.side)) ?? -Infinity) + LANE_GAP, floor);
-      // Its arrows cross the gap about halfway between its middle and its anchor's, which moves half as far as it does.
-      const anchorMiddle = start + column.sizes.get(name).length / 2;
-      const crossesAt = (along) => (along + side.size.length / 2 + anchorMiddle) / 2;
-      const sideAlong = Math.max(start, earliest, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
-      const stretches = side.labelsAlong.map(([from, to]) => ({ side, along: crossesAt(sideAlong) + from, length: to - from }));
-      alongs.set(side.thing.name, sideAlong);
-      laneEnd.set(lane(side.container, side.side), Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));
-      besideLabels.push(...stretches);
-    }
-    const next = column.names[index + 1];
-    const between = arrows.filter(({ from, to, label }) => label && [standsFor.get(from), standsFor.get(to)].sort().join() === [name, next].sort().join())
-      .map(({ label }) => labelSize(label, direction));
-    const labelLength = Math.max(0, ...between.map(({ length }) => length));
-    const end = start + column.sizes.get(name).length;
-    along = end + Math.max(COLUMN_GAP, labelLength + 2 * LANE_GAP);
-    between.forEach(({ breadth }) => labels.push({
-      ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, direction.labelAcross(breadth)], { length: labelLength, breadth }),
-    }));
-  });
-  while (open.length > 0) along = close(open.pop(), along);
-  return { alongs, spans, labels, besideLabels };
-}
-
-/**
- * Across the column: the column in the middle, each lane beside what it stands next to, column fences from the innermost
- * out, each wrapping what it holds, its name clear of the column when the column passes over it.
- * Gives each placed thing where it stands across, and each column fence its box of the frame.
- */
-function spreadAcross({ context, fencesAround, direction }, column, sides, { alongs, spans, labels }) {
-  const acrosses = new Map(column.names.map((name) => [name, -column.sizes.get(name).breadth / 2]));
-  const fenceBoxes = new Map();
-  const boxOf = (name, size) => frameBoxAt([alongs.get(name), acrosses.get(name)], size);
-  const depth = (fence) => fencesAround(fence).length;
-  for (const container of [...[...column.fences].sort((one, other) => depth(other) - depth(one)), null]) {
-    const direct = (name) => (fencesAround(name).at(-1) ?? null) === container;
-    const held = [
-      ...column.names.filter(direct).map((name) => boxOf(name, column.sizes.get(name))),
-      ...[...column.fences].filter(direct).map((fence) => fenceBoxes.get(fence)),
-    ];
-    const lanes = sides.filter((side) => side.container === container && side.anchor !== HEAD);
-    for (const side of lanes) {
-      const along = alongs.get(side.thing.name);
-      const beside = [...held, ...labels].filter((box) => box.along < along + side.size.length + LANE_GAP / 2 && along - LANE_GAP / 2 < box.along + box.length);
-      acrosses.set(side.thing.name, side.side === 'acrossEnd'
-        ? Math.max(0, ...beside.map((box) => box.across + box.breadth)) + side.gap
-        : Math.min(0, ...beside.map((box) => box.across)) - side.gap - side.size.breadth);
-    }
-    if (container !== null) {
-      const room = fenceRoom(context.byName.get(container), direction);
-      const ownLabels = labels.filter(({ ends }) => ends.every((name) => fencesAround(name).includes(container)));
-      const contents = frameBounds([...held, ...ownLabels, ...lanes.map((side) => boxOf(side.thing.name, side.size))]);
-      const inFence = column.names.map((name) => fencesAround(name).includes(container));
-      const crossed = direction.crossesName({ comesIn: inFence.indexOf(true) > 0, goesOut: inFence.lastIndexOf(true) < inFence.length - 1 });
-      const startEdge = Math.min(contents.across - room.acrossStart, crossed ? -(room.least.breadth + LABEL_CLEARANCE) : Infinity);
-      const endEdge = Math.max(contents.across + contents.breadth + room.acrossEnd, startEdge + room.least.breadth);
-      const { start, end } = spans.get(container);
-      fenceBoxes.set(container, frameBoxAt([start, startEdge], { length: end - start, breadth: endEdge - startEdge }));
-    }
-  }
-  return { acrosses, fenceBoxes };
 }
 
 /**

@@ -24,7 +24,7 @@
 
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
-import { bounds } from './layout.mjs';
+import { bounds } from './thing-room.mjs';
 import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
 import { LINE_BEFORE, lineThrough } from './timeline-line.mjs';
 import { naturalLefts, roomOf } from './timeline-room.mjs';

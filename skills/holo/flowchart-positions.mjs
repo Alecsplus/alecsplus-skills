@@ -12,7 +12,7 @@
 // an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { legendSize } from './holo.mjs';
-import { bounds } from './layout.mjs';
+import { bounds } from './thing-room.mjs';
 import { isOverThing } from './refusals.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
