@@ -2,16 +2,21 @@
 import { CHARTS_SCRIPT } from './dashboard-script-charts.mjs';
 import { COUNTS_SCRIPT } from './dashboard-script-counts.mjs';
 
-// The one markup of the "i" button and its box; the page and the script both use this function.
+// The two functions the page builder and the page script share: the script gets their source, under the same names.
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"]/g, function (character) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]; });
+}
+
+// The one markup of the "i" button and its box.
 export function infoMarkup(texts, key, side, labelKey) {
-  const escape = function (text) { return String(text).replace(/[&<>"]/g, function (character) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]; }); };
-  return '<span class="infoWrap ' + side + '"><button type="button" class="info" aria-label="' + escape(texts[labelKey || 'infoLabel']) + '">i</button><span class="infoText" role="tooltip">' + escape(texts[key]) + '</span></span>';
+  return '<span class="infoWrap ' + side + '"><button type="button" class="info" aria-label="' + escapeHtml(texts[labelKey || 'infoLabel']) + '">i</button><span class="infoText" role="tooltip">' + escapeHtml(texts[key]) + '</span></span>';
 }
 
 export const CLIENT_SCRIPT = String.raw`
 (function () {
 const ledger = JSON.parse(document.getElementById('ledger').textContent);
 const texts = ledger.texts;
+const escapeHtml = ${escapeHtml};
 const infoMarkup = ${infoMarkup};
 const NOT_IN_A_FILE = 'not in a file';
 const DAY = 86400000;
@@ -34,7 +39,6 @@ const state = { mode: 'shares', level: 'all', kind: 'all', unit: 'week', preset:
 let current = null;
 const element = function (id) { return document.getElementById(id); };
 const isoDay = function (time) { return new Date(time).toISOString().slice(0, 10); };
-const escapeHtml = function (text) { return String(text).replace(/[&<>"]/g, function (character) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]; }); };
 const fill = function (template, values) { return template.replace(/\{(\w+)\}/g, function (placeholder, key) { return String(values[key]); }); };
 const fillHtml = function (template, values) { return escapeHtml(template).replace(/\{(\w+)\}/g, function (placeholder, key) { return values[key]; }); };
 const increase = function (counts, key, amount) { counts[key] = (counts[key] || 0) + amount; };
@@ -72,12 +76,7 @@ function renderQuantities() {
 }
 function nameHtml(name, level) { return (level === 'global' ? globalMark() : '') + '<b class="name" data-level="' + escapeHtml(level) + '">' + escapeHtml(name) + '</b>'; }
 function rowSpark(row, list) {
-  const values = list.map(function (bucket) { return row.perBucket[bucket] || 0; });
-  const maximum = Math.max.apply(null, values.concat([1]));
-  const count = Math.max(list.length, 1);
-  const bands = list.map(function (bucket, index) { return '<rect class="band" x="' + round(100 / count * index) + '" y="0" width="' + round(100 / count) + '" height="20"><title>' + escapeHtml(bucketLabel(bucket) + ': ' + values[index]) + '</title></rect>'; }).join('');
-  const points = values.map(function (value, index) { return round(xPercent(index, count)) + ',' + round(18 - 16 * value / maximum); });
-  return '<svg viewBox="0 0 100 20" preserveAspectRatio="none" width="110" height="20" aria-hidden="true"><polyline class="rowSpark" points="' + (points.length === 1 ? points[0] + ' ' + points[0] : points.join(' ')) + '"/>' + bands + '</svg>';
+  return sparkline(list, list.map(function (bucket) { return row.perBucket[bucket] || 0; }), 'rowSpark', 110);
 }
 function renderPrinciples(total, list) {
   const rows = Object.keys(total.rows).map(function (id) { return total.rows[id]; });
@@ -111,12 +110,8 @@ function renderUnknown(total) {
 function renderWay(total, list) {
   element('wayTiles').innerHTML = WAY_TILES.map(function (tile) {
     const values = list.map(function (bucket) { const runs = (total.buckets[bucket] || emptyBucket()).skills; return tile.skills.reduce(function (sum, skill) { return sum + (runs[skill] || 0); }, 0); });
-    const maximum = Math.max.apply(null, values.concat([1]));
-    const count = Math.max(list.length, 1);
-    const points = values.map(function (value, index) { return round(xPercent(index, count)) + ',' + round(18 - 16 * value / maximum); });
-    const bands = list.map(function (bucket, index) { return '<rect class="band" x="' + round(100 / count * index) + '" y="0" width="' + round(100 / count) + '" height="20"><title>' + escapeHtml(bucketLabel(bucket) + ': ' + values[index]) + '</title></rect>'; }).join('');
     return '<div class="wayTile' + (tile.dashed ? ' dashed' : '') + '"><span class="name">' + escapeHtml(texts[tile.label]) + '</span><div class="row"><span class="count">' + values.reduce(function (sum, value) { return sum + value; }, 0) + '</span>'
-      + '<svg viewBox="0 0 100 20" preserveAspectRatio="none" width="70" height="20" aria-hidden="true"><polyline class="spark' + (tile.dashed ? ' dashed' : '') + '" points="' + (points.length === 1 ? points[0] + ' ' + points[0] : points.join(' ')) + '"/>' + bands + '</svg></div></div>';
+      + sparkline(list, values, 'spark' + (tile.dashed ? ' dashed' : ''), 70) + '</div></div>';
   }).join('');
 }
 function answersIn(folder) {
