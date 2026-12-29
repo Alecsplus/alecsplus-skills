@@ -7,8 +7,8 @@ import { blockTitleRoom, holo } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { Refusal } from './refusals.mjs';
 import { assertZoneReads, readZone, withZone } from './zone.mjs';
-import { bottom, textNamed, titledFlowchart } from './blocks-for-tests.mjs';
-import { NOTHING_GIVEN, drawn, placeOf } from './pages-for-tests.mjs';
+import { bottom, titledFlowchart } from './blocks-for-tests.mjs';
+import { NOTHING_GIVEN, drawn, placeOf, wordNamed } from './pages-for-tests.mjs';
 import { stradaPageText as textOf } from './texts-for-tests.mjs';
 
 test('a mark of a block over a mark of another is refused as two cards that overlap, by the --move that brought it', () => {
@@ -84,7 +84,7 @@ test('a refusal that comes from positions saved says the --move to give with the
 test('an arrow of a block bent over the title of another is refused, by the bend that brought it', () => {
   const markdown = textOf(titledFlowchart('in cima', 'A["one"]', 'E["two"]', 'A --> E'), titledFlowchart('la strada', 'C["ticket"]'));
   const { drawing, positions } = drawn(markdown);
-  const title = textNamed(drawing, 'la strada');
+  const title = wordNamed(drawing, 'la strada');
   const over = [placeOf({ positions }, 'in cima.A').x + 10, title.y + title.height / 2];
   assert.throws(() => drawn(markdown, positions, { moves: [], bends: [{ from: 'in cima.A', to: 'in cima.E', label: undefined, points: [over] }] }), (error) => error instanceof Refusal
     && /fix the bends of the arrow \(--bend "in cima\.A" "in cima\.E" [^\n]*, not the check:\n- arrow from "in cima\.A" to "in cima\.E" passes over title "la strada"/.test(error.message));
