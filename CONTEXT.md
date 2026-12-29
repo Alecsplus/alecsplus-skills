@@ -3,12 +3,16 @@
 Una riga per parola, nata quando nasce. Le parole di holo valgono nella skill `holo`.
 
 - **blocco** (holo): un disegno Mermaid di un tipo solo sulla pagina di un holo (ticket 05, 16 dic 2026).
-- **titolo del blocco** (holo): il nome del blocco, il `title:` nel frontmatter del suo Mermaid, disegnato piccolo sopra (ticket 05).
+- **titolo del blocco** (holo): il nome del blocco, il `title:` nel frontmatter del suo Mermaid; in una pagina di più blocchi è la scritta più grande, sopra il blocco (ticket 05, 85).
+- **frase del blocco** (holo): il `subtitle:` nel frontmatter, la frase piccola e grigia sotto il nome del blocco (ticket 85).
 - **zona di holo** (holo): il commento HTML in fondo al `.holo.md`, scritto da `draw.mjs`, con le posizioni delle cose e le impronte di testo e SVG; Claude la legge, il sapiens no (ticket 07, 16 dic 2026).
 - **impronta** (holo): l'hash con cui `draw.mjs` riconosce il testo e l'SVG da cui ha disegnato (ticket 07).
 - **destinatario** (holo): per chi è disegnato il holo, detto da chi lo chiede o intuito dalla richiesta; sceglie i segni (ticket 06, 16 dic 2026).
 - **disegnatore** (holo): il pezzo di holo che legge un tipo di Mermaid, decide le posizioni e lo disegna a mano; uno per tipo (ticket 08, 16 dic 2026).
-- **forma della carta** (holo): the shape of a card besides the plain one — diamond, cylinder, document, cloud — which changes its size for its words, how it is drawn and where an arrow lands on it (its outline), and is read from Mermaid's `{ }`, `[( )]` or `@{ shape: … }` (ticket 48, 17 dic 2026).
+- **forma della carta** (holo): the shape of a card besides the plain one, today only the diamond, which changes its size for its words, how it is drawn and where an arrow lands on it (its outline), and is read from Mermaid's `{ }` or `@{ shape: diam }` (ticket 48, 81).
+- **figura** (holo): una cosa che si riconosce a vista, disegnata coi suoi tratti e col nome sotto, senza larghezza; il database è una figura; le figure di holo stanno in `figures.mjs` (ticket 81).
+- **figura descritta** (holo): una figura che holo non ha, scritta nel `.holo.md` in un riquadro ```` ```figure nome ````, fuori dai blocchi (ticket 86).
+- **fila di recinti** (holo): recinti fratelli senza frecce fra loro che finiscono nella stessa cosa, o partono da lei; nel primo disegno stanno affiancati, lunghi uguali (`fence-rows.mjs`).
 - **segmento** (holo): a card with no words, `name[" "]` in a flowchart: a stretch of a bar, a thin filled rectangle whose width and height are given in the command (`--move`) and stay; `page.segment` in the code (23 dic 2026).
 - **link** (holo): what joins two things in a flowchart, written `-->`, `-.->`, `---`, `<-->`, `--x` or `==>`; each is a row of one table (`skills/holo/flowchart-links.mjs`) with its Mermaid name, its stroke (solid, dotted, thick) and what stands at each end (nothing, a head, a cross); the cross is drawn as two short strokes, since Excalidraw has no such head. A row of links may be a chain (`a --> b --> c`) or a group (`a & b --> c`) and a label may be written in line (`a -- reads --> b`); each reads as the separate links it stands for (ticket 50, 17 dic 2026).
 - **partecipante** (holo): a column of a sequence: its card, or its person when it is an actor, the dashed lifeline that hangs under it and the ends of its messages; `--move <participant> <x> <y>` puts its head there and it stays there in the drawings after (ticket 53, 17 dic 2026).
