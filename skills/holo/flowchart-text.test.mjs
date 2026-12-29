@@ -231,13 +231,19 @@ test('what a mark cannot be or have is a problem with its line', () => {
     `line ${lineOf(block, block[2])}: a label holds words, <br> and a final <small> corner word; no other tag`,
     `line ${lineOf(block, block[6])}: "K" is a legend entry: an arrow goes between things`,
     `line ${lineOf(block, block[7])}: an arrow from "A" to itself cannot be drawn straight`,
-    `line ${lineOf(block, block[8])}: "fill:red": colours are #rgb or #rrggbb, opacity goes from 0 to 1, font-size is in px`,
+    `line ${lineOf(block, block[8])}: "fill:red": colours are #rgb or #rrggbb, opacity is above 0 and at most 1, font-size is above 0, in px`,
     `line ${lineOf(block, block[8])}: holo does not draw "stroke-width"; it reads fill, stroke, color, opacity, font-size`,
     `line ${lineOf(block, block[9])}: linkStyle 5, but the block has 2 arrows, counted from 0`,
     `line ${lineOf(block, block[0])}: "A" is given two kinds of mark: person and slot`,
     `line ${lineOf(block, block[3])}: "C" is a text: only a card has a corner word`,
     `line ${lineOf(block, block[4])}: class "typo" has no classDef`,
   ]);
+});
+
+test('a font size or an opacity of zero, which would draw what the text has and nobody sees, is refused with its line', () => {
+  const block = ['A["the Patatine"]:::text', 'style A font-size:0px,opacity:0,opacity:0.0'];
+  assert.deepEqual(problemsOf(...block), ['font-size:0px', 'opacity:0', 'opacity:0.0']
+    .map((pair) => `line ${lineOf(block, block[1])}: "${pair}": colours are #rgb or #rrggbb, opacity is above 0 and at most 1, font-size is above 0, in px`));
 });
 
 test('a card with no words, corner word or shape is a segment, with its style; with a mark, a shape or a corner word it is what that says', () => {

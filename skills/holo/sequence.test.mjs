@@ -269,6 +269,13 @@ test('a participant moved so a lifeline passes under a verb is refused, saying w
   assert.throws(() => drawn(text, first.positions, moving(['B', near.x + 60, near.y])), /fix the text t\.holo\.md or --move B [\d.]+ [\d.]+, not the check:\n- lifeline "[AB]" passes over text "a verb that cannot fit"/);
 });
 
+test('a message left in empty space by where its participant stands is refused saying the --move that put it there, or the saved positions of the two it joins', () => {
+  const text = textOf(['sequenceDiagram', 'participant A as the cashier', 'participant B as the store', 'A->>B: hello there']);
+  assert.throws(() => drawn(text, undefined, moving(['B', 129, 313])), { message: /; fix --move B 129 313, not the check:\n- arrow from "A" to "B" labelled "hello there": its end \(190, 134\) lands on no element$/ });
+  const low = drawn(text).positions.map((line) => (line.name === 'B' ? { ...line, y: 313 } : line));
+  assert.throws(() => drawn(text, low), { message: /; fix the position of A \(--move A <x> <y>\) or the position of B \(--move B <x> <y>\), not the check:\n- arrow from "A" to "B" labelled "hello there": its end / });
+});
+
 test('a sequence on a page of more blocks is named by its title, goes below the block before it, and a --move of its title carries it whole', () => {
   const road = titled('la strada', 'flowchart TB', 'X["ticket"]');
   const talk = titled('chi parla', ...TRIO);
