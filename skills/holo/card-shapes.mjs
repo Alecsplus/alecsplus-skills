@@ -8,11 +8,9 @@
 //   inner(width, height, words)  the box, from the top left corner of the card, the words stand in; its width is the room they have:
 //                           `around` gives the narrowest card whose room is the width of the words, rounded up
 //   centred                 whether the words are centred in that box, else they stand at its top left
-//   outline(width, height)  the points of its contour, closed, from the top left corner of the card; none: a rounded rectangle
-
-//   judgedByOutline         whether the measures judge the card by its outline, which must be convex, since it leaves the corners of
-//                           its box empty; else by the box
-// An arrow lands on the outline, not on the box around it (arrow-ends.mjs).
+//   outline(width, height)  the points of its contour, closed and convex, from the top left corner of the card; none: a rounded rectangle
+// A card with an outline leaves the corners of its box empty: an arrow lands on the outline, not on the box (arrow-ends.mjs), and the
+// measures judge it by the outline (`judgedBox`).
 
 export const PADDING = 16;
 
@@ -50,8 +48,8 @@ const paddedInDiamond = ({ width, height }) => [rounded(width) + PADDING, rounde
 
 /** The points of the outline of a card of `shape` that stands in `box`, on the page; undefined for a shape with none. */
 export const outlineOn = (shape, box) => CARD_SHAPES[shape].outline?.(box.width, box.height).map(([across, down]) => [box.x + across, box.y + down]);
-/** The box of a card of `shape` as the measures judge it: with the points of its outline when `judgedByOutline`. */
-export const judgedBox = (shape, box) => (CARD_SHAPES[shape].judgedByOutline ? { ...box, outline: outlineOn(shape, box) } : box);
+/** The box of a card of `shape` as the measures judge it: with the points of its outline when it has one. */
+export const judgedBox = (shape, box) => (CARD_SHAPES[shape].outline ? { ...box, outline: outlineOn(shape, box) } : box);
 
 export const CARD_SHAPES = {
   plain: {
@@ -74,7 +72,6 @@ export const CARD_SHAPES = {
       return { x: half(width - room), y: half(height - words.height), width: room, height: words.height };
     },
     centred: true,
-    judgedByOutline: true,
     outline: (width, height) => ROUNDED_DIAMOND.map(([x, y]) => [x * width, y * height]),
   },
 };
