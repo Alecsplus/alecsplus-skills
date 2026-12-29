@@ -154,14 +154,26 @@ test('a corner word gets the room it is drawn in, up to 12 px from the right edg
   assertNotRefused(page);
 });
 
-test('the corner word of a card is the light tint of its colour, or holo grey when the card has none', () => {
+test('the corner word of a card is the light tint of its colour, the default one when none is chosen', () => {
   const cornerColorOf = (options) => {
     const page = holo({ says, sources });
     page.card(0, 0, 200, 'Patatine', { corner: 'store', ...options, thing: named('A') });
     return page.drawingFor('topic.excalidraw').elements.find((element) => element.text === 'store').strokeColor;
   };
-  assert.equal(cornerColorOf({}), '#9a9a9a');
+  assert.equal(cornerColorOf({}), '#aaadb3');
   assert.equal(cornerColorOf({ color: '#5e2a4b' }), '#bfaab7');
+});
+
+test('a card, a fence and a legend entry given no colour take the default one of holo', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'Patatine', { thing: named('A') });
+  page.fence(0, 100, 300, 200, 'the store keeps', { thing: named('F') });
+  page.legend(400, 0, [{ text: 'slate: the store' }]);
+  const rectangles = page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'rectangle');
+  const coloursOf = ({ strokeColor, backgroundColor }) => [strokeColor, backgroundColor];
+  assert.deepEqual(rectangles.map(coloursOf), [
+    ['#2b3340', '#2b3340'], ['transparent', '#1f4e8c'], ['#1f4e8c', 'transparent'], ['#2b3340', '#2b3340'],
+  ]);
 });
 
 test('two cards overlapping are refused, naming both; cards touching at an edge are not refused', () => {
