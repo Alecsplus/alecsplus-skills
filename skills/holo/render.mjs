@@ -1,4 +1,5 @@
 // Renders a drawing to a hand-drawn SVG (rough.js) and, when a Chrome is found, to a PNG: a module for draw.mjs, the only command that draws.
+import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -118,18 +119,18 @@ function elementBounds(element) {
 
 /**
  * The drawing a page of holo gives (`drawingFor`, holo.mjs) as a self-contained SVG: { svg, width, height, background }.
- * An element of a type holo does not draw throws; a character no font file has is said on `stderr`.
+ * The drawing holds at least one element. A drawing with none, or with one of a type holo does not draw, throws; a
+ * character no font file has is said on `stderr`.
  */
 export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const { elements, appState: { viewBackgroundColor: background } } = drawing;
+  assert(elements.length > 0, 'render.mjs: the drawing has no element: there is nothing to size the SVG to');
   const groups = elements.map((element) => {
     const opacity = element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
     return `<g${opacity}>${shapeMarkup(element)}</g>`;
   });
   const bounds = elements.map(elementBounds);
-  const [boundsLeft, boundsTop, boundsRight, boundsBottom] = bounds.length
-    ? [0, 1, 2, 3].map((side) => (side < 2 ? Math.min : Math.max)(...bounds.map((box) => box[side])))
-    : [0, 0, 0, 0];
+  const [boundsLeft, boundsTop, boundsRight, boundsBottom] = [0, 1, 2, 3].map((side) => (side < 2 ? Math.min : Math.max)(...bounds.map((box) => box[side])));
   const left = boundsLeft - MARGIN;
   const top = boundsTop - MARGIN;
   const width = Math.ceil(boundsRight + MARGIN - left);

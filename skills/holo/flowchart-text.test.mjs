@@ -37,6 +37,31 @@ test('every kind of thing is read with its words, its corner word and its style 
   ]);
 });
 
+const NO_THING = 'the flowchart has no thing: a["the cashier"]';
+// A page of one block for each `[title, ...lines]` of `blocks`.
+const pageOfBlocks = (...blocks) => ['Says: a', '', 'Sources:', '- a:1', '',
+  ...blocks.flatMap(([title, ...lines]) => ['```mermaid', '---', `title: ${title}`, '---', ...lines, '```', ''])].join('\n');
+
+test('a flowchart with no thing is refused with the line of the block, in every direction, also with only comments or a title', () => {
+  for (const direction of ['TB', 'TD', 'BT', 'LR', 'RL']) {
+    const page = pageOfBlocks(['the road', `flowchart ${direction}`, '%% nothing yet']);
+    assert.deepEqual(readHoloText(page).problems, [`line 10: ${NO_THING}`], direction);
+  }
+});
+
+test('each block with no thing is refused on its own line, a flowchart and a state diagram, and one beside a full block', () => {
+  assert.deepEqual(readHoloText(pageOfBlocks(['one', 'flowchart TB'], ['two', 'stateDiagram-v2'])).problems, [
+    `line 10: ${NO_THING}`,
+    'line 17: the state diagram has no state: s1, or a transition [*] --> s1',
+  ]);
+  assert.deepEqual(readHoloText(pageOfBlocks(['one', 'flowchart TB', 'a[b]'], ['two', 'flowchart LR'])).problems, [`line 18: ${NO_THING}`]);
+});
+
+test('a flowchart with only an empty subgraph or only a legend entry is not empty', () => {
+  assert.deepEqual(problemsOf('subgraph store', 'end'), []);
+  assert.deepEqual(problemsOf('key["plum"]:::legend'), []);
+});
+
 test('a class statement gives a class to several things, and a style line wins over a class', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith('one["1"]', 'two["2"]', 'class one,two number', 'classDef number fill:#2b3340,font-size:30px', 'style two fill:#5a1f1f'));
   assert.deepEqual(problems, []);

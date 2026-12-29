@@ -61,7 +61,8 @@ const TRANSITION = { stroke: LINKS['-->'].stroke, start: LINKS['-->'].start, end
  * state is a `card` with its words, or its name when it has none; the start is a thing of kind `start` named `root_start`,
  * the end one of kind `end` named `root_end`, both with `[*]` for words; none stands in a fence and none has a style. An
  * arrow is `{ from, to, stroke, start, end, label }`, a transition drawn as a flowchart draws `-->`, in the order written.
- * `direction` is TB. The block is drawn only when `problems` is empty: each says the line to fix.
+ * `direction` is TB. A block with no state and no other problem is one itself. The block is drawn only when `problems` is
+ * empty: each says the line to fix.
  */
 export function readState(written, named = (name) => name) {
   const [opening, ...rest] = written;
@@ -101,6 +102,8 @@ export function readState(written, named = (name) => name) {
     else if (kind === undefined) problem(line, `holo does not read "${text}"`);
     else READ[kind](match, line);
   }
+  // Only with no other problem: a line already refused may be the state the block writes.
+  if (things.size === 0 && problems.length === 0) problem(opening.line, 'the state diagram has no state: s1, or a transition [*] --> s1');
   return {
     things: [...things.values()].map(({ name, kind }) => ({
       name: named(name), kind, text: kind === 'card' ? words.get(name)?.text ?? name : STARTS_OR_ENDS, parent: null, style: {},

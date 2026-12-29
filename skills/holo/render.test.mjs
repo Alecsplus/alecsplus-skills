@@ -9,7 +9,11 @@ import { Refusal } from './refusals.mjs';
 
 const fontFaces = (svg) => svg.match(/@font-face \{ font-family: \w+;[^}]*\}/g) ?? [];
 const newPage = () => holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
-const emptyDrawing = () => newPage().drawingFor('topic.svg');
+const wordlessDrawing = () => {
+  const page = newPage();
+  page.line([0, 0], [100, 0]);
+  return page.drawingFor('topic.svg');
+};
 const textDrawing = (text) => {
   const page = newPage();
   page.text(0, 0, text);
@@ -34,7 +38,11 @@ test('a drawing of Latin letters carries the one Latin file of the hand font, an
 });
 
 test('a drawing with no text carries no font', () => {
-  assert.deepEqual(fontFaces(renderSvg(emptyDrawing()).svg), []);
+  assert.deepEqual(fontFaces(renderSvg(wordlessDrawing()).svg), []);
+});
+
+test('a drawing with no element stops, with an error that is not a refusal', () => {
+  assert.throws(() => renderSvg(newPage().drawingFor('topic.svg')), (error) => !(error instanceof Refusal) && error.message.includes('no element'));
 });
 
 test('a letter of another group brings the file of that group, in the same order whatever the text order', () => {
@@ -85,7 +93,7 @@ function fakeBrowser(directory, exitCode) {
 
 function writePngIn(directory, browserPath, pngPath) {
   const said = [];
-  writePng(renderSvg(emptyDrawing()), pngPath, { directory, environment: { HOLO_BROWSER: browserPath, PATH: '' }, stdout: (text) => said.push(text), stderr: () => {} });
+  writePng(renderSvg(wordlessDrawing()), pngPath, { directory, environment: { HOLO_BROWSER: browserPath, PATH: '' }, stdout: (text) => said.push(text), stderr: () => {} });
   return said.join('');
 }
 
