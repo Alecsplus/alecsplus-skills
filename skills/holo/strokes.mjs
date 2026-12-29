@@ -42,12 +42,14 @@ export function distanceToClear(line, box, way) {
   const middle = [box.x + box.width / 2, box.y + box.height / 2];
   const leaving = strokesOf(line).map(([from, to]) => {
     const spans = [[1, 0], [0, 1], [from[1] - to[1], to[0] - from[0]]].map((axis) => {
-      const [low, high] = [dot(from, axis), dot(to, axis)].sort((one, other) => one - other);
+      const [start, end, at] = [dot(from, axis), dot(to, axis), dot(middle, axis)];
+      const low = Math.min(start, end);
       const reach = (Math.abs(axis[0]) * box.width + Math.abs(axis[1]) * box.height) / 2;
-      return spanAlong(low - reach, high - low + 2 * reach, dot(middle, axis), dot(middle, axis) + dot(way, axis));
+      return spanAlong(low - reach, Math.max(start, end) - low + 2 * reach, at, at + dot(way, axis));
     });
-    const [enter, leave] = [Math.max(...spans.map(([start]) => start)), Math.min(...spans.map(([, end]) => end))];
-    return enter < leave ? leave : -Infinity;
+    const [[enterX, leaveX], [enterY, leaveY], [enterSquare, leaveSquare]] = spans;
+    const leave = Math.min(leaveX, leaveY, leaveSquare);
+    return Math.max(enterX, enterY, enterSquare) < leave ? leave : -Infinity;
   });
   return Math.max(...leaving);
 }
@@ -85,21 +87,27 @@ export const crossesBorder = (box, fence) => overlaps(box, fence) && !contains(f
 
 const fencesAmong = (things) => things.filter(({ kind }) => kind === 'fence');
 
-// What gives, for the labels `labels` of a page, what is written or drawn filled on it, each `{ box }`: the `things` (`{ kind, box }`) of
-// `FILLED_KINDS` and the legends, then `labels`, then the name of each fence of `things` that gives the box it is written in (`nameBox`), as
-// `{ kind: 'fence name', name, box }` with the name of its fence. The things are looked at once, for however many labels are asked about.
+// What gives what is written or drawn filled on a page where something is, `isOver(box)` saying whether it is over a box, `(isOver) => (labels) => written`,
+// each `{ box }`: of the `things` (`{ kind, box }`) those of `FILLED_KINDS` and the legends, then of the labels `labels` of the page, then of the names of the
+// fences of `things` that give the box they are written in (`nameBox`), as `{ kind: 'fence name', name, box }` with the name of its fence. The things
+// are judged once, for however many labels are asked about.
 function writtenAmong(things) {
   const drawn = things.filter(({ kind }) => FILLED_KINDS.has(kind) || kind === 'legend');
   const names = fencesAmong(things).filter(({ nameBox }) => nameBox !== undefined).map((fence) => ({ ...fence, kind: 'fence name', box: fence.nameBox }));
-  return (labels) => [...drawn, ...labels, ...names];
+  return (isOver) => {
+    const under = (written) => written.filter(({ box }) => isOver(box));
+    const [drawnUnder, namesUnder] = [under(drawn), under(names)];
+    return (labels) => [...drawnUnder, ...under(labels), ...namesUnder];
+  };
 }
 
-// What of `written` (as `writtenAmong` gives it) the box of a label overlaps.
-const writtenUnder = (box, written) => written.filter((other) => overlaps(box, other.box));
-
-// What the box of a label stands on, but the lines: what it overlaps of `written`, then the `fences` across whose border
-// it stands.
-const underLabel = (box, written, fences) => [...writtenUnder(box, written), ...fences.filter((fence) => crossesBorder(box, fence.box))];
+// What gives what the box of a label stands on among `things`, but the lines, `(box) => { written, borders }`, each box judged once: `written(labels)` what it
+// overlaps (`writtenAmong`), and `borders` the fences across whose border it stands.
+function underLabelAmong(things) {
+  const writtenUnder = writtenAmong(things);
+  const fences = fencesAmong(things);
+  return remembered((box) => ({ written: writtenUnder((other) => overlaps(box, other)), borders: fences.filter((fence) => crossesBorder(box, fence.box)) }));
+}
 
 /** Whether the line drawn through the points `line` (`drawnLine`) passes over a box: a judgment of boxes, `(box) => boolean`. */
 export const passingOver = (line) => {
@@ -114,17 +122,13 @@ export const passingOver = (line) => {
  * the two `(box) => boolean`, as the two below say them.
  */
 function judgedAmong(things) {
-  const writtenWith = writtenAmong(things);
-  const fences = fencesAmong(things);
-  const coversOfThings = remembered((box) => {
-    const written = writtenUnder(box, writtenWith([])).length > 0;
-    return { written, any: written || fences.some((fence) => crossesBorder(box, fence.box)) };
-  });
+  const underLabel = underLabelAmong(things);
   return ({ labels, passing }) => {
-    const coversLabel = (box) => labels.some((label) => overlaps(box, label));
+    const labelsAround = labels.map((label) => ({ box: label }));
+    const coversWritten = (box) => underLabel(box).written(labelsAround).length > 0;
     return {
-      covers: (box) => coversOfThings(box).any || coversLabel(box) || passing.some((passesOver) => passesOver(box)),
-      coversWritten: (box) => coversOfThings(box).written || coversLabel(box),
+      covers: (box) => underLabel(box).borders.length > 0 || coversWritten(box) || passing.some((passesOver) => passesOver(box)),
+      coversWritten,
     };
   };
 }
@@ -223,14 +227,10 @@ export const crossingsAmong = (things, arrows) => crossingsJudgedAmong(things)(a
 export function crossingsJudgedAmong(things) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
   const fenceNamed = (name) => fenceOf.get(name);
-  const writtenWith = writtenAmong(things);
-  const fences = fencesAmong(things);
+  const underLabel = underLabelAmong(things);
+  const writtenUnder = writtenAmong(things);
   // Whose line it is, and what that excuses, is judged after.
-  const judgedOnce = remembered((line) => {
-    const passesOver = passingOver(line);
-    const underLine = new Set(writtenWith([]).filter(({ box }) => passesOver(box)));
-    return (over) => (over.kind === 'label' ? passesOver(over.box) : underLine.has(over));
-  });
+  const underLine = remembered((line) => writtenUnder(passingOver(line)));
 
   /** What says whether the line of `arrow`, which passes over something, may not: `(over) => boolean`. */
   const isNotExcused = (arrow) => {
@@ -245,13 +245,14 @@ export function crossingsJudgedAmong(things) {
   };
   return (arrows) => {
     const labels = arrows.filter(({ labelBox }) => labelBox !== undefined).map((arrow) => ({ kind: 'label', box: arrow.labelBox, arrow }));
-    const obstacles = writtenWith(labels);
     const lines = arrows.flatMap((arrow) => {
-      const under = obstacles.filter(judgedOnce(arrow.line));
+      const under = underLine(arrow.line)(labels);
       return (under.length > 0 ? under.filter(isNotExcused(arrow)) : []).map((over) => ({ arrow, part: 'line', over }));
     });
-    const coveredLabels = labels.flatMap((label, index) => underLabel(label.box, writtenWith(labels.slice(0, index)), fences)
-      .map((over) => ({ arrow: label.arrow, part: 'label', over })));
+    const coveredLabels = labels.flatMap((label, index) => {
+      const { written, borders } = underLabel(label.box);
+      return [...written(labels.slice(0, index)), ...borders].map((over) => ({ arrow: label.arrow, part: 'label', over }));
+    });
     return [...lines, ...coveredLabels];
   };
 }

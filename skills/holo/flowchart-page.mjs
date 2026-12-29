@@ -59,7 +59,7 @@ function pathsOnPage(page, arrows, things, boxes) {
  * ends apart, as `drawnLine` (drawn-line.mjs) gives them. The things are drawn once, for however many arrows are asked about.
  */
 export function arrowsJudgedOn(things, places, newPage) {
-  const crossingsWithDrawn = drawText({ things, arrows: [] }, places, newPage).crossingsWithArrows();
+  const crossingsWithDrawn = thingsDrawn(things, places, newPage).crossingsWithArrows();
   const { aimed, apart } = pathsAmong(things, places.boxes);
   const lineOf = remembered(drawnLine, String);
   return {
@@ -74,7 +74,14 @@ export function arrowsJudgedOn(things, places, newPage) {
  * thing, or of an entry for its legend, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
  * text places it; `bentIn` gives the same for the bends of an arrow of the text (a --bend), when it has any.
  */
-export function drawText({ things, arrows }, { boxes, legends }, newPage, placedIn = () => undefined, bentIn = () => undefined) {
+export function drawText({ things, arrows }, places, newPage, placedIn = () => undefined, bentIn = () => undefined) {
+  const page = thingsDrawn(things, places, newPage, placedIn);
+  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, places.boxes), bentIn));
+  return page;
+}
+
+/** The page of `drawText` before its arrows are drawn. */
+function thingsDrawn(things, { boxes, legends }, newPage, placedIn = () => undefined) {
   const page = newPage();
   const drawn = things.filter(({ kind }) => kind !== 'legend');
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
@@ -84,6 +91,5 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
     const [{ name: entry }] = items;
     page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
   }
-  page.arrows(drawnAlong(arrows, pathsOnPage(page, arrows, things, boxes), bentIn));
   return page;
 }

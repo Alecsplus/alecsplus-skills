@@ -27,7 +27,6 @@ import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
-import { remembered } from './remembered.mjs';
 import { widened } from './widening.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
@@ -65,8 +64,8 @@ const firstPlaces = (text, places, anew) => ({
 /** The first drawing of `text` from `corner`, made wider where something on it is covered: `{ places, arrows }`, as `widened` (widening.mjs) gives them, and `judged`, what judges arrows on it (`arrowsJudgedOn`). */
 const widenedFirst = (text, corner, newPage) => widened(text, (room) => {
   const places = laidOut(text, corner, room);
-  // Not every drawing laid out is looked at: the page is drawn for the first that asks.
-  const judgedHere = remembered(() => arrowsJudgedOn(text.things, places, newPage));
+  // Judged anew for each of the two: few of the drawings laid out are drawn, and to keep the page of every one costs more than to draw those few again.
+  const judgedHere = () => arrowsJudgedOn(text.things, places, newPage);
   return {
     places,
     straight: () => judgedHere().crossingsWith(text.arrows).length,
