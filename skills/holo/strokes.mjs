@@ -134,10 +134,11 @@ export const labelPlaceAmong = (places, around) => places.find((place) => !cover
  * drawn-line.mjs; none: an arrow with no bends) and the box its label is drawn in (none: no label); `things`
  * are `{ name, kind, fence, box }`, with the name of the
  * fence the text puts a thing in (null: none) and the box it is drawn in, a fence also `nameBox`, the box its name is
- * written in (none: its name is not judged). An arrow joins its two things, what stands in a fence it joins, at any
- * depth: it passes over none of them, but over one of the two when its line comes `back` over it. And when one of the two is
- * a fence that holds the other, the arrow runs inside it, and passes over what else stands there. The name of a fence
- * is read by everyone, so no arrow is excused from it.
+ * written in (none: its name is not judged). An arrow with no bends joins its two things and what stands in a fence it
+ * joins, at any depth: it passes over none of them. But when one of the two is a fence that holds the other, the arrow
+ * runs inside it, and passes over what else stands there. An arrow with bends can go anywhere: it joins its two things
+ * alone, and passes over one of them when its line comes `back` over it. The name of a fence is read by everyone, so no
+ * arrow is excused from it.
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
@@ -147,10 +148,12 @@ export function crossingsAmong(things, arrows) {
   const lines = arrows.flatMap((arrow) => {
     const ends = [arrow.from, arrow.to];
     const joined = ends.filter((end) => !ends.some((other) => fencesAround(other, fenceNamed).includes(end)));
-    const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => joined.includes(holder));
+    const hasBends = arrow.back !== undefined;
+    const joinsThing = (name) => (hasBends ? ends.includes(name)
+      : [name, ...fencesAround(name, fenceNamed)].some((holder) => joined.includes(holder)));
     const passesOver = passingOver(arrow.line);
     const excused = (over) => FILLED_KINDS.has(over.kind) && joinsThing(over.name);
-    const passesBackOver = (over) => arrow.back !== undefined
+    const passesBackOver = (over) => hasBends
       && ['from', 'to'].some((end) => over.name === arrow[end] && passingOver(arrow.back[end])(over.box));
     return obstacles.filter((over) => (excused(over) ? passesBackOver(over) : passesOver(over.box))).map((over) => ({ arrow, part: 'line', over }));
   });

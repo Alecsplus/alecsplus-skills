@@ -88,6 +88,23 @@ test('an arrow with bends that comes back over one of the two things it joins pa
   assert.deepEqual(said, ['A-B over A', 'B-A over A']);
 });
 
+test('an arrow with bends to a fence, or from it, passes over what stands in the fence wherever its line does, on its first stretch and its last too', () => {
+  const things = [
+    { name: 'A', kind: 'card', fence: null, box: { x: 0, y: 0, width: 50, height: 50 } },
+    { name: 'F', kind: 'fence', fence: null, box: { x: 100, y: -50, width: 300, height: 150 } },
+    { name: 'G', kind: 'fence', fence: 'F', box: { x: 110, y: -10, width: 100, height: 70 } },
+    { name: 'B', kind: 'card', fence: 'G', box: { x: 130, y: 0, width: 50, height: 50 } },
+    { name: 'C', kind: 'card', fence: 'F', box: { x: 250, y: 0, width: 50, height: 50 } },
+  ];
+  const joining = (from, to, path) => ({ from, to, ...arrowOnPage(path) });
+  // From A across B to a bend, then across C to the far side of F; the last goes round F and lands on that side.
+  const through = [[50, 25], [215, 25], [400, 25]];
+  const around = [[25, 50], [25, 200], [500, 200], [500, 25], [400, 25]];
+  const said = crossingsAmong(things, [joining('A', 'F', through), joining('F', 'A', [...through].reverse()), joining('A', 'F', around)])
+    .map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
+  assert.deepEqual(said, ['A-F over B', 'A-F over C', 'F-A over B', 'F-A over C']);
+});
+
 test('an arrow passes over the start and the end of a text, the things the text calls start and end, when it does not join them', () => {
   const things = [
     { name: 'A', kind: 'card', fence: null, box: { x: 0, y: 0, width: 50, height: 50 } },
