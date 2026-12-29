@@ -25,7 +25,7 @@ import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
 import { boxBlock, fenceBlock, keptRoom, laidOut, laidOutBlock, leafBlock, legendBlock, placedBlock } from './layout-blocks.mjs';
 import { chainOf } from './layout-chain.mjs';
-import { HEAD, frameBounds, frameBoxAt, laneOf, spreadAcross, stackAlong } from './layout-column.mjs';
+import { HEAD, frameBounds, frameBoxAt, gapFor, labelSize, laneOf, reachToColumn, spreadAcross, stackAlong } from './layout-column.mjs';
 import { rowBlock, scenesBlock } from './layout-side-by-side.mjs';
 import { contextOf, directionIn, isRow, namesUnder } from './layout-things.mjs';
 import { kindNamed } from './thing-kinds.mjs';
@@ -156,12 +156,16 @@ function sidesOf({ items, arrows, context, standsFor, meetings, fencesAround, di
   });
   const inOrder = beforeTheirRows(standing, meetings);
   const laneOfName = new Map(inOrder.flatMap((side) => [...side.inside].map((name) => [name, laneOf(side)])));
-  return inOrder.map((side) => ({
-    ...side,
-    gap: sideGap(side.crossing, direction),
-    labelsAlong: side.crossing.filter(({ other, label }) => label && laneOfName.get(other) !== laneOf(side))
-      .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
-  }));
+  return inOrder.map((side) => {
+    const isAlongLane = ({ other }) => laneOfName.get(other) === laneOf(side);
+    const acrossGap = side.crossing.filter((arrow) => !isAlongLane(arrow));
+    return {
+      ...side,
+      gap: Math.max(sideGap(acrossGap, direction), ...side.crossing.filter(isAlongLane).filter(({ label }) => label).map(({ label }) => reachToColumn(side, label, direction))),
+      labelsAlong: acrossGap.filter(({ label }) => label)
+        .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
+    };
+  });
 }
 
 /**
@@ -188,21 +192,42 @@ function columnLayout(items, arrows, context, direction) {
   const column = columnOf(unit);
   const sides = sidesOf(unit, column);
   const stacked = stackAlong(unit, column, sides);
-  const { acrosses, fenceBoxes } = spreadAcross(unit, column, sides, stacked);
+  const { acrosses, fenceBoxes, laneLabelBoxes } = spreadAcross(unit, column, sides, stacked);
   const at = (name) => [stacked.alongs.get(name), acrosses.get(name)];
   const laid = [
     ...column.names.map((name) => laidOut(column.blocks.get(name), at(name), direction)),
     ...sides.filter(({ anchor }) => anchor !== HEAD).map(({ thing, block }) => laidOut(block, at(thing.name), direction)),
     ...[...fenceBoxes].map(([name, box]) => ({ block: boxBlock(name, direction.pageBox(box)), ...box })),
-    ...stacked.labels.map(({ ends, ...box }) => ({ block: keptRoom(direction.pageBox(box)), ...box })),
+    ...[...stacked.labels.map(({ ends, ...box }) => box), ...laneLabelBoxes].map((box) => ({ block: keptRoom(direction.pageBox(box)), ...box })),
     ...stacked.besideLabels.map(({ side, along, length }) => {
       const across = side.side === 'acrossEnd' ? acrosses.get(side.thing.name) - side.gap : acrosses.get(side.thing.name) + side.size.breadth;
       const box = frameBoxAt([along, across], { length, breadth: side.gap });
       return { block: keptRoom(direction.pageBox(box)), ...box };
     }),
   ];
-  const head = sides.filter(({ anchor }) => anchor === HEAD).map(({ thing, block }) => ({ order: context.order.get(thing.name), block }));
+  const head = sides.filter(({ anchor }) => anchor === HEAD).map(({ thing, ...side }) => ({ ...side, order: context.order.get(thing.name) }));
   return { laid, head };
+}
+
+/**
+ * What stands before the column, one under the other down the page in every direction: `{ placed, height }`, its blocks and the room kept
+ * for the labels of the arrows between two that follow, each at its place, and how high it all is. A `heading` is `{ block }`, with what
+ * it holds (`inside`) and its arrows (`crossing`) when it is a thing an arrow can name, as `sidesOf` gives them.
+ */
+function stackedHeading(heading) {
+  const placed = [];
+  let height = 0;
+  heading.forEach(({ block, crossing = [] }, index) => {
+    const before = heading[index - 1];
+    const labels = crossing.filter(({ other, label }) => label && before?.inside?.has(other)).map(({ label }) => labelSize(label, DOWN));
+    const top = before === undefined ? 0 : height + gapFor(labels, LANE_GAP);
+    const middle = before === undefined ? 0 : (before.block.width + block.width) / 4;
+    placed.push({ block, x: 0, y: top }, ...labels.map(({ length, breadth }) => ({
+      block: keptRoom(DOWN.pageBox({ length, breadth })), x: middle + DOWN.labelAcross(breadth), y: (height + top - length) / 2,
+    })));
+    height = top + block.height;
+  });
+  return { placed, height };
 }
 
 /**
@@ -225,14 +250,9 @@ function unitBlock(items, context, direction) {
   const body = frameBounds(laid);
   const after = body.along + body.length + (laid.length > 0 ? COLUMN_GAP : 0);
   const drawing = [...laid, ...(scenes.length > 0 ? [laidOut(scenesBlock(scenes, context, direction, unitBlock), [after, body.across], direction)] : [])];
-  const stacked = [];
-  let top = 0;
-  for (const { block } of heading) {
-    stacked.push({ block, x: 0, y: top });
-    top += block.height + LANE_GAP;
-  }
-  const headingHeight = stacked.length === 0 ? 0 : top - LANE_GAP + COLUMN_GAP;
-  return placedBlock([...stacked, ...(drawing.length > 0 ? [{ block: laidOutBlock(drawing, direction), x: 0, y: headingHeight }] : [])]);
+  const { placed, height } = stackedHeading(heading);
+  const top = placed.length === 0 ? 0 : height + COLUMN_GAP;
+  return placedBlock([...placed, ...(drawing.length > 0 ? [{ block: laidOutBlock(drawing, direction), x: 0, y: top }] : [])]);
 }
 
 /**
