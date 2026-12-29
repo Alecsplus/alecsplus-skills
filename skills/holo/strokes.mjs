@@ -104,8 +104,9 @@ const underLabel = (box, written, fences) => [...writtenUnder(box, written), ...
 /** Whether the line drawn through the points `line` (`drawnLine`) passes over a box: a judgment of boxes, `(box) => boolean`. */
 export const passingOver = (line) => {
   const rectangle = rectangleAround(line);
-  const strokes = strokesOf(line);
-  return (box) => !isApart(box, rectangle) && strokes.some((stroke) => crosses(box, stroke));
+  // Most lines are apart from every box they are asked about.
+  let strokes;
+  return (box) => !isApart(box, rectangle) && (strokes ??= strokesOf(line)).some((stroke) => crosses(box, stroke));
 };
 
 /**
@@ -115,12 +116,15 @@ export const passingOver = (line) => {
 function judgedAmong(things) {
   const writtenWith = writtenAmong(things);
   const fences = fencesAmong(things);
+  const coversOfThings = remembered((box) => {
+    const written = writtenUnder(box, writtenWith([])).length > 0;
+    return { written, any: written || fences.some((fence) => crossesBorder(box, fence.box)) };
+  });
   return ({ labels, passing }) => {
-    const written = writtenWith(labels.map((label) => ({ box: label })));
-    const coversWritten = (box) => written.some((other) => overlaps(box, other.box));
+    const coversLabel = (box) => labels.some((label) => overlaps(box, label));
     return {
-      covers: (box) => coversWritten(box) || fences.some((fence) => crossesBorder(box, fence.box)) || passing.some((passesOver) => passesOver(box)),
-      coversWritten,
+      covers: (box) => coversOfThings(box).any || coversLabel(box) || passing.some((passesOver) => passesOver(box)),
+      coversWritten: (box) => coversOfThings(box).written || coversLabel(box),
     };
   };
 }

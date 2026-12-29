@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { remembered } from './remembered.mjs';
+import { remembered, replayed } from './remembered.mjs';
 
 test('what is asked again is made once, by its key when it has one and by what is asked itself when not, also when nothing was made of it', () => {
   const made = [];
@@ -11,6 +11,17 @@ test('what is asked again is made once, by its key when it has one and by what i
   const path = [1, 2];
   [path, path, [1, 2]].forEach(remembered(make));
   assert.deepEqual(made.slice(2), [[1, 2], [1, 2]]);
+});
+
+test('items gone through again are the same, each made once and none before it is asked for', () => {
+  const made = [];
+  const items = replayed((function* () { for (const item of ['A', 'B', 'C']) { made.push(item); yield { item }; } }()));
+  const firstOf = (all) => { const [first] = all; return first; };
+  assert.equal(firstOf(items), firstOf(items));
+  assert.deepEqual(made, ['A']);
+  assert.deepEqual([[...items], [...items]].map((all) => all.map(({ item }) => item)), [['A', 'B', 'C'], ['A', 'B', 'C']]);
+  assert.deepEqual(made, ['A', 'B', 'C']);
+  assert.deepEqual([...replayed([][Symbol.iterator]())], []);
 });
 
 test('two that remember share nothing', () => {

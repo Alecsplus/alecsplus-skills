@@ -13,3 +13,14 @@ export function remembered(make, keyOf = (asked) => asked) {
     return madeByKey.get(key);
   };
 }
+
+/** The items of the iterator `items` as many times as they are gone through, each asked of it once, and only when someone gets that far. */
+export function replayed(items) {
+  const given = [];
+  const hasAt = (index) => {
+    const next = index < given.length ? { done: true } : items.next();
+    if (!next.done) given.push(next.value);
+    return index < given.length;
+  };
+  return { * [Symbol.iterator]() { for (let index = 0; hasAt(index); index += 1) yield given[index]; } };
+}

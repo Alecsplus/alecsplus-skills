@@ -27,6 +27,7 @@ import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
+import { remembered } from './remembered.mjs';
 import { widened } from './widening.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
@@ -67,11 +68,15 @@ const alongNone = (things, arrows, places, newPage, fixed) => detouredApart(arro
 /** The first drawing of `text` from `corner`, made wider where something on it is covered: `{ places, arrows }`, as `widened` (widening.mjs) gives them. */
 const widenedFirst = (text, corner, newPage) => widened(text, (room) => {
   const places = laidOut(text, corner, room);
-  const crossingsWith = crossingsOn(text.things, places, newPage);
+  // Not every drawing laid out is looked at: the page is drawn for the first that asks.
+  const pageJudged = remembered(() => crossingsOn(text.things, places, newPage));
   return {
     places,
-    straight: () => crossingsWith(text.arrows).length,
-    drawn: () => { const arrows = detoured(text.arrows, places.boxes, crossingsWith, linesOn(text.things, places)); return { arrows, crossings: crossingsWith(arrows) }; },
+    straight: () => pageJudged()(text.arrows).length,
+    drawn: () => {
+      const arrows = detoured(text.arrows, places.boxes, pageJudged(), linesOn(text.things, places));
+      return { arrows, crossings: pageJudged()(arrows) };
+    },
   };
 });
 

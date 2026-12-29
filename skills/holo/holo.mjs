@@ -3,7 +3,7 @@
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
 import { assertDrawable, clashesOf, crossingsOf, crossingsWithMore, knownMark, marksJudged } from './refusals.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
-import { remembered } from './remembered.mjs';
+import { remembered, replayed } from './remembered.mjs';
 import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
 import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
@@ -274,15 +274,15 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
     // An arrow asked about again with the same points is drawn the same.
     const drawnOnce = remembered((path) => {
       const drawn = arrowOnPage(path);
-      return { drawn, passesOver: passingOver(drawn.line) };
+      return { drawn, passesOver: passingOver(drawn.line), placesOf: remembered((label) => replayed(labelBoxes(path, measure(label, ARROW_LABEL_SIZE), drawn.line))) };
     }, String);
     return (list) => {
       const onPage = list.map(({ from, to, bends = [] }) => drawnOnce([from, ...bends, to]));
       const passing = [...passingBefore, ...onPage.map(({ passesOver }) => passesOver)];
       const labels = arrowLabels();
       return list.map(({ from, to, bends = [], label, joins }, index) => {
-        const { drawn } = onPage[index];
-        const labelBox = label ? placeOfLabel(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), drawn.line), { labels, passing }) : undefined;
+        const { drawn, placesOf } = onPage[index];
+        const labelBox = label ? placeOfLabel(placesOf(label), { labels, passing }) : undefined;
         if (label) labels.push(labelBox);
         return { kind: 'arrow', from, to, bends, joins, ...drawn, labelBox };
       });
