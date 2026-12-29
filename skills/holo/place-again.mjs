@@ -112,7 +112,8 @@ function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)
       .map((side) => ({ at: BESIDE[side](sheet.boxes.get(anchor), size, gap), pushesDown: PUSHES_DOWN.has(side), where: `beside ${anchor}` }));
   });
   // The bottom of a sheet that has a legend alone is below it, while the corner may be free.
-  const atCorner = { at: sheet.corner, pushesDown: false, where: atTheBottom(root.parent) };
+  // Nothing standing, no fence is on the sheet for `root` to be in: the corner is the top of the drawing.
+  const atCorner = { at: sheet.corner, pushesDown: false, where: 'at the top' };
   const tries = context.isNothingStanding && anchors.length === 0 ? [atCorner] : beside;
   const placing = (trial, where) => ({ sheet: trial, where, crossingsAnew: trial.countCrossingsAnew(before, context.arrows) });
   const roomy = [];

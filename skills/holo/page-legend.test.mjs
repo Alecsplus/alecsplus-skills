@@ -123,6 +123,8 @@ test('the names of the only entry and of the only thing changed together, the le
   const below = drawn(legendBelow('k', 'A["ticket"]'));
   const again = drawn(legendBelow('j', 'N["ticket"]'), below.positions);
   assert.deepEqual([cornerOf(placeOf(again, 'N')), cornerOf(legendsOf(again)[0])], [cornerOf(placeOf(below, 'A')), cornerOf(legendsOf(below)[0])]);
+  assert.deepEqual(again.saying, ['new: N, in a provisional place at the top', 'new: j, in a provisional place in the legend']);
+  assert.deepEqual(drawn(legendBelow('k', 'N["ticket"]'), below.positions).saying, ['new: N, in a provisional place at the top']);
 });
 
 test('a legend whose entries all changed their names makes way for a card that grows, as one that kept them does', () => {

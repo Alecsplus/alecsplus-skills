@@ -74,7 +74,8 @@ const wentOneWay = (start, end) => Math.min(start, end) > SAME || Math.max(start
 /**
  * The drawing being made: a box for every thing and legend placed so far, by key (a thing's name, or a legend key).
  * Every change happens on a copy, so a place that is not free leaves nothing behind.
- * `corner` is the top left corner of the drawing while nothing stands on it.
+ * `corner` is the top left corner of the drawing: where a sheet with nothing on it starts, and where what is new goes
+ * first when no thing of the drawing before stays, a legend standing or not (place-again.mjs).
  */
 export class Sheet {
   constructor(byName, boxes = new Map(), legends = new Map(), corner = { x: ORIGIN, y: ORIGIN }) {

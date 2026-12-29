@@ -52,7 +52,7 @@ test('with a block moved, what takes the corner of a thing gone from the text is
   const gone = 'in a provisional place so the block starts where --move puts it, without what is gone';
   assert.deepEqual(saidOfUno(movedAfter(all, flow('B["row"]', 'C["row"]', 'B --> C'))), [`moved: uno.B, ${gone}`, `moved: uno.C, ${gone}`]);
   assert.deepEqual(saidOfUno(movedAfter(all, flow('A["row"]', 'B["row"]', 'A --> B'))), []);
-  assert.deepEqual(saidOfUno(movedAfter(all, flow('N["new"]'))), ['new: uno.N, in a provisional place at the bottom']);
+  assert.deepEqual(saidOfUno(movedAfter(all, flow('N["new"]'))), ['new: uno.N, in a provisional place at the top']);
 });
 
 test('with a block and a fence of it moved, what stands elsewhere only since a new thing takes the corner of the block when the fence is not moved is said moved for what is new, also when the name of the fence takes room where the command puts it', () => {
