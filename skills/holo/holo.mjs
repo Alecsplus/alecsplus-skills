@@ -5,7 +5,7 @@ import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJu
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
-import { CARD_COLOR, DASHED_GRAY } from './colors.mjs';
+import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
 import {
   BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, FIGURE_NAME_GAP, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
@@ -34,7 +34,6 @@ function lightTint(color) {
   const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
   return `#${channels.map((channel) => Math.round(channel + (255 - channel) * 0.6).toString(16).padStart(2, '0')).join('')}`;
 }
-
 
 /** What a saved drawing prints, for Claude to hand over word for word: the sentence it says, then each source, a line each. */
 export function spokenSentence({ says, sources }) {
@@ -216,7 +215,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     keep({ kind: 'bullseye', name, boxes: [box], thing });
   }
 
-  function person(x, y, caption, { color = '#e6e6e6', thing } = {}) {
+  function person(x, y, caption, { color = INK, thing } = {}) {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -334,5 +333,5 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
 }

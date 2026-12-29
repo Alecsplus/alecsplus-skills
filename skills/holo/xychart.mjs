@@ -10,6 +10,7 @@
 // over a bar or over the words beside it; the value of a category stands above whatever is highest in its width, its bar or
 // the line, so the line passes under no word. The page measures it all (refusals.mjs): words in their column, bars apart.
 
+import { DASHED_GRAY, INK } from './colors.mjs';
 import { CARD_COLOR, measure } from './holo.mjs';
 import { ORIGIN, bounds } from './thing-room.mjs';
 import { XYCHART_READS, readXychart } from './xychart-text.mjs';
@@ -25,8 +26,7 @@ const VALUE_GAP = 6;
 const CATEGORY_GAP = 10;
 const AXIS_TITLE_GAP = 4;
 const SIZES = { title: 18, axis: 13, value: 18, category: 16 };
-const INK = '#e6e6e6';
-const GRAY = '#9a9a9a';
+
 const LINE_COLOR = '#f2f2f2';
 const ALONE = { x: ORIGIN, y: ORIGIN };
 const NOT_SHIFTED = { x: 0, y: 0 };
@@ -90,10 +90,10 @@ function layOut({ title, xTitle, yTitle, categories, range, bar, line }) {
   const parts = [
     axisPart([axisX, plotTop - AXIS_OVERSHOOT], [axisX, baseline]),
     axisPart([axisX, baseline], [plotEnd, baseline]),
-    ...ticks.map(({ value, words }) => wordsPart(axisX - TICK_GAP, baseline - heightOf(value) - measure(words, SIZES.axis).height / 2, words, { size: SIZES.axis, color: GRAY, align: 'right' })),
+    ...ticks.map(({ value, words }) => wordsPart(axisX - TICK_GAP, baseline - heightOf(value) - measure(words, SIZES.axis).height / 2, words, { size: SIZES.axis, color: DASHED_GRAY, align: 'right' })),
     ...(title === undefined ? [] : [wordsPart(0, 0, title, { size: SIZES.title })]),
-    ...(yTitle === undefined ? [] : [wordsPart(axisX, plotTop - AXIS_OVERSHOOT - AXIS_TITLE_GAP - measure(yTitle, SIZES.axis).height, yTitle, { size: SIZES.axis, color: GRAY, align: 'right' })]),
-    ...(xTitle === undefined ? [] : [wordsPart((axisX + plotEnd) / 2, baseline + CATEGORY_GAP + categoryHeight + AXIS_TITLE_GAP, xTitle, { size: SIZES.axis, color: GRAY, align: 'center' })]),
+    ...(yTitle === undefined ? [] : [wordsPart(axisX, plotTop - AXIS_OVERSHOOT - AXIS_TITLE_GAP - measure(yTitle, SIZES.axis).height, yTitle, { size: SIZES.axis, color: DASHED_GRAY, align: 'right' })]),
+    ...(xTitle === undefined ? [] : [wordsPart((axisX + plotEnd) / 2, baseline + CATEGORY_GAP + categoryHeight + AXIS_TITLE_GAP, xTitle, { size: SIZES.axis, color: DASHED_GRAY, align: 'center' })]),
     ...(bar === undefined ? [] : columns.map((column, index) => barPart(column.center - BAR_WIDTH / 2, baseline - heightOf(bar[index]), heightOf(bar[index]), categories[index], roomOf(column)))),
     ...(points === undefined ? [] : [tracePart(points)]),
     ...columns.flatMap((column, index) => [

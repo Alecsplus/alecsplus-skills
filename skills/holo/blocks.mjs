@@ -1,6 +1,7 @@
 // The page of a holo text: its blocks (holo-text.mjs) one below the other in the order of the text, each placed and
 // drawn by the drawer of its type (by the contract at the top of drawers.mjs), on one page measured once
-// (MEASURED). With more than one block, each is named by its title, written above it, and every name the command
+// (MEASURED). With more than one block, each is named by its title, written above it with its subtitle, a line parts
+// a block from the one below (page-words.mjs), and every name the command
 // reads or says is `<title>.<name>` (UNIVOCO_globale): the drawers read the names so (`namingOf`), and a --move or a --bend that says a
 // name alone is given the block that alone has it.
 // The lines of the positions of a block with a title, alone or not, each carry the key `block`, its title, which the
@@ -18,6 +19,7 @@ import { namingOf, savedNamingOf } from './holo-text.mjs';
 import { lineProblem } from './positions.mjs';
 import { Refusal, bendSaid, moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
+import { bounds } from './thing-room.mjs';
 
 const PLACE_KEYS = ['x', 'y', 'width', 'height'];
 
@@ -28,7 +30,7 @@ function pageOf(read) {
     ...block,
     drawer: drawerFor(block.type),
     named: namingOf(block.title, read.blocks.length),
-    titleRoom: titled ? blockTitleRoom(block.title) : 0,
+    titleRoom: titled ? blockTitleRoom(block.title, block.subtitle) : 0,
   }));
 }
 
@@ -143,16 +145,17 @@ function givenToBlocks(page, given) {
 }
 
 /**
- * The top left corner of the block the title `title` stands above, by what it stands on (`beneathTitle`, by the contract at
- * the top of drawers.mjs): the corner of its things, risen only as far as its room clears every label it would stand over.
+ * The top left corner of the block the title `title`, with its `subtitle` if any, stands above, by what it stands on
+ * (`beneathTitle`, by the contract at the top of drawers.mjs): the corner of its things, risen only as far as their room
+ * clears every label they would stand over.
  * Stops when a drawer gives no corner or no list of labels, instead of drawing the title at "NaN".
  */
-export function titleCorner(title, beneathTitle) {
+export function titleCorner(title, beneathTitle, subtitle) {
   assert(Number.isFinite(beneathTitle?.x) && Number.isFinite(beneathTitle?.y) && Array.isArray(beneathTitle?.labels),
     `the drawer of the block "${title}" gives no \`beneathTitle\` of { x, y, labels }: ${JSON.stringify(beneathTitle)} (the contract at the top of drawers.mjs)`);
   const { x, y, labels } = beneathTitle;
-  const covering = labels.filter((label) => overlaps(blockTitleBox(title, x, y), label));
-  return covering.length === 0 ? { x, y } : titleCorner(title, { x, y: Math.min(...covering.map((label) => label.y)), labels });
+  const covering = labels.filter((label) => overlaps(blockTitleBox(title, x, y, subtitle), label));
+  return covering.length === 0 ? { x, y } : titleCorner(title, { x, y: Math.min(...covering.map((label) => label.y)), labels }, subtitle);
 }
 
 /** Where a refusal says to fix the title of a block: the `--move` of the block, every `--move` of its things and every `--bend` of its arrows, of this launch; none when the text places it. */
@@ -161,18 +164,22 @@ const titleMovedBy = ({ block, moves, bends }) => {
   return said.length > 0 ? said : undefined;
 };
 
+/** Writes on `sheet` the title of `block`, placed as `own` with what the command gives it (`asked`), and says the box it takes: `{ x, y, width, height }`. */
+function writeTitle(sheet, { title, subtitle }, own, asked) {
+  const { x, y } = titleCorner(title, own.beneathTitle, subtitle);
+  sheet.blockTitle(x, y, title, { subtitle, placed: titleMovedBy(asked) });
+  return blockTitleBox(title, x, y, subtitle);
+}
+
 /**
  * The blocks `placed`, by their index in the page, one not placed yet undefined, drawn on one page `newPage()` gives, each under its title: `{ sheet, drawn, seen }`, the page,
- * what the drawer of each block drawn gives (`draw`, by the contract at the top of drawers.mjs), and all their arrows pass over that whoever draws has been told of.
+ * what the drawer of each block drawn gives (`draw`, by the contract at the top of drawers.mjs) with its `room`, the box it takes with its title, and all their arrows pass over that whoever draws has been told of.
  */
 function drawnTogether(page, placed, given, newPage) {
   const sheet = newPage();
   const drawn = page.map((block, index) => ({ block, own: placed[index], asked: given[index] })).filter(({ own }) => own !== undefined).map(({ block, own, asked }) => {
-    if (block.titleRoom > 0) {
-      const corner = titleCorner(block.title, own.beneathTitle);
-      sheet.blockTitle(corner.x, corner.y, block.title, { placed: titleMovedBy(asked) });
-    }
-    return block.drawer.draw(own, sheet);
+    const titles = block.titleRoom > 0 ? [writeTitle(sheet, block, own, asked)] : [];
+    return { ...block.drawer.draw(own, sheet), room: bounds([own.box, ...titles]) };
   });
   return { sheet, drawn, seen: drawn.flatMap(({ seen }) => seen) };
 }
@@ -198,6 +205,7 @@ export function drawPage(read, { newPage, before, refuseBefore, given, svgPath }
   const ofBlocks = givenToBlocks(page, given);
   const blocks = placedBlocks(page, saved, ofBlocks, { newPage, clashesAmong: (placed, asked) => clashesAmong(page, placed, asked, newPage) });
   const { sheet, drawn, seen } = drawnTogether(page, blocks.map(({ placed }) => placed), ofBlocks, newPage);
+  sheet.blockRules(drawn.map(({ room }) => room));
   const said = drawn.map(({ positions, saying, sayingOfArrows = [] }, index) => {
     const { title } = page[index];
     const { placed: { box: { x, y, width, height } }, isMoved } = blocks[index];

@@ -22,8 +22,10 @@
 // --move spoils the page refuses (refusals.mjs): the line over a word, a card over another or across a fence, a card in a fence that
 // is not its section's.
 
+import { DASHED_GRAY, INK } from './colors.mjs';
 import { columnLines, placeColumns, readColumnLines } from './columns.mjs';
 import { CARD_COLOR, cardHeight, cardWidth, measure } from './holo.mjs';
+import { boxOf } from './sizes.mjs';
 import { bounds } from './thing-room.mjs';
 import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
 import { LINE_BEFORE, lineThrough } from './timeline-line.mjs';
@@ -31,8 +33,7 @@ import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
 
 const SIZES = { title: 18, moment: 16, event: 16 };
-const INK = '#e6e6e6';
-const GRAY = '#9a9a9a';
+
 const TITLE_GAP = 20;
 const WORDS_GAP = 16;
 const EVENT_GAP = 24;
@@ -57,7 +58,7 @@ function sizeOf({ text, events }) {
  * the points the line passes through (a dot in each column and a stretch before and after), the title above the highest thing, and the box the block takes.
  */
 function layOut({ title, sections, moments }, columns) {
-  const boxes = columns.map(({ x, y, width, height }) => ({ x, y, width, height }));
+  const boxes = columns.map(boxOf);
   const fences = sections.map((section) => fenceOf(section, boxes.filter((_, index) => moments[index].section === section.name)));
   const line = lineThrough(columns);
   const around = bounds([...boxes, ...fences]);
@@ -99,7 +100,7 @@ const drawFence = (page, { name, text, x, y, width, height }) => page.fence(x, y
 /** The column `column` drawn on `page`: its words, its dot, each of its events in a card. */
 function drawColumn(page, { moment, width, words, dotAt, cards, x, y, placed }) {
   const thing = { name: moment.name, fence: moment.section, placed };
-  page.text(x + words.x, y + words.y, moment.text, { size: SIZES.moment, color: GRAY, thing });
+  page.text(x + words.x, y + words.y, moment.text, { size: SIZES.moment, color: DASHED_GRAY, thing });
   page.dot(x + width / 2, y + dotAt, { name: moment.name });
   cards.forEach((card) => page.card(x + card.x, y + card.y, card.width, card.event, { color: CARD_COLOR, size: SIZES.event, thing }));
 }

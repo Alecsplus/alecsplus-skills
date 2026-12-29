@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawnTypes } from './drawers.mjs';
-import { readHoloText } from './holo-text.mjs';
+import { drawnPartOf, readHoloText } from './holo-text.mjs';
 import { textWith } from './texts-for-tests.mjs';
 
 test('the head gives the sentence and its sources; the prose around the block is not drawn', () => {
@@ -53,10 +53,29 @@ test('with one block a title is read and the names are as written', () => {
   assert.deepEqual(diagram.things.map(({ name }) => name), ['A']);
 });
 
-test('the frontmatter is read for its title only: any other line in it, and a frontmatter that does not close, is a problem with its line', () => {
+test('the frontmatter gives the title and the subtitle of a block, their words with or without quotes; the subtitle is of what is drawn', () => {
+  const block = (...frontmatter) => pageOf(['---', ...frontmatter, '---', 'flowchart TB', 'A["x"]']);
+  const read = (markdown) => {
+    const { blocks: [{ title, subtitle }], problems } = readHoloText(markdown);
+    return [title, subtitle, problems];
+  };
+  assert.deepEqual(read(block('title: la strada', 'subtitle: how a ticket goes')), ['la strada', 'how a ticket goes', []]);
+  assert.deepEqual(read(block('title: "la strada: oggi"', "subtitle: 'l\\'uno: l\\'altro'")), ['la strada: oggi', "l\\'uno: l\\'altro", []]);
+  assert.deepEqual(read(block('title: l\'avvio "vero"', 'subtitle:')), ['l\'avvio "vero"', undefined, []]);
+  assert.notEqual(drawnPartOf(block('title: a', 'subtitle: one')), drawnPartOf(block('title: a', 'subtitle: two')));
+});
+
+test('a title or a subtitle with ": " and no quotes is refused with its line, saying to quote it, as Mermaid refuses it', () => {
+  assert.deepEqual(readHoloText(pageOf(['---', 'title: la strada: oggi', 'subtitle: one: two', '---', 'flowchart TB', 'A["x"]'])).problems, [
+    'line 8: Mermaid refuses ": " in a title with no quotes: write title: "la strada: oggi"',
+    'line 9: Mermaid refuses ": " in a subtitle with no quotes: write subtitle: "one: two"',
+  ]);
+});
+
+test('the frontmatter is read for its title and its subtitle only: any other line in it, and a frontmatter that does not close, is a problem with its line', () => {
   assert.deepEqual(readHoloText(pageOf(['---', 'title: la strada', 'config:', '  look: handDrawn', '---', 'flowchart TB', 'A["x"]'])).problems, [
-    'line 9: holo does not read "config:" in the frontmatter: it reads the title',
-    'line 10: holo does not read "look: handDrawn" in the frontmatter: it reads the title',
+    'line 9: holo does not read "config:" in the frontmatter: it reads the title and the subtitle',
+    'line 10: holo does not read "look: handDrawn" in the frontmatter: it reads the title and the subtitle',
   ]);
   assert.deepEqual(readHoloText(pageOf(['---', 'title: la strada', 'flowchart TB', 'A["x"]'])).problems, ['line 7: the frontmatter has no closing "---"']);
 });

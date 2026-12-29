@@ -111,7 +111,7 @@ test('a block below what grew in the block above comes down also when a person o
     const [fence, card, person] = ['la strada.F', 'quanto aspetti.B', 'la strada.P'].map((name) => placeOf({ positions }, name));
     assert.ok(bottom(fence) > BELOW_FENCE - titleRoom, 'the fence reaches the title below');
     const gap = card.y - titleRoom - bottom(fence);
-    assert.ok(gap >= 40 && gap < 41, `${gap} px between the fence and the title`);
+    assert.ok(gap >= 80 && gap < 81, `${gap} px between the fence and the title`);
     assert.equal(person.y, BELOW_FENCE);
     assert.ok(saying.includes(ASPETTI_MOVED), saying.join('\n'));
     assert.deepEqual(drawn(text, positions).saying, []);
@@ -173,7 +173,7 @@ test('a block grown over by the one above comes down onto the next, which comes 
     ...saved, ...[{}, { name: 'C', kind: 'card' }].map((line) => ({ block: 'review', x: 20, y: BELOW_FENCE + 54.5 + 40 + blockTitleRoom('review'), width: 80, height: 54.5, ...line })),
   ]];
   const { positions, saying } = drawn(...third);
-  assert.ok(placeOf({ positions }, 'review.C').y - blockTitleRoom('review') >= bottom(placeOf({ positions }, 'quanto aspetti.B')) + 40, JSON.stringify(positions));
+  assert.ok(placeOf({ positions }, 'review.C').y - blockTitleRoom('review') >= bottom(placeOf({ positions }, 'quanto aspetti.B')) + 80, JSON.stringify(positions));
   assert.deepEqual(saying.filter((line) => line.startsWith('moved:')), [ASPETTI_MOVED, ASPETTI_MOVED.replace('quanto aspetti', 'review')]);
 });
 

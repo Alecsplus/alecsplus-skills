@@ -55,7 +55,7 @@ test('--move with the title of a block, as one word, puts the block where said, 
     writeFileSync(textPath, readFileSync(textPath, 'utf8').replace('A["ticket"]', ['A["ticket"]', 'B["piece"]', 'C["review"]', 'A --> B', 'A --> C'].join('\n')));
     const grown = drawIn(directory, 'strada.holo.md', '--no-png');
     assert.equal(grown.status, 0, grown.output);
-    assert.deepEqual([placeOf('quanto aspetti').x, placeOf('quanto aspetti').y], [placeOf('la strada').x + placeOf('la strada').width + 40, strada.y]);
+    assert.deepEqual([placeOf('quanto aspetti').x, placeOf('quanto aspetti').y], [placeOf('la strada').x + placeOf('la strada').width + 80, strada.y]);
     const [textBefore, svgBefore] = [readFileSync(textPath), readFileSync(svgPath)];
     const over = drawIn(directory, 'strada.holo.md', '--no-png', '--move', 'quanto aspetti', `${strada.x}`, `${top}`);
     assert.equal(over.status, 1);

@@ -60,6 +60,7 @@ export const EXAMPLES = {
   block: {
     comment: [flowchart('%% a comment', 'card["a card"]')],
     'frontmatter title': [['---', 'title: the road', '---', ...flowchart('card["a card"]')]],
+    'frontmatter subtitle': [['---', 'title: the road', 'subtitle: "today: one card"', '---', ...flowchart('card["a card"]')]],
   },
   flowchart: {
     'statement header': [['flowchart TB', 'card["a card"]'], ['flowchart TD', 'card["a card"]'], ['flowchart LR', 'card["a card"]']],

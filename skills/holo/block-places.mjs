@@ -13,7 +13,7 @@ import { ORIGIN } from './thing-room.mjs';
 import { moveSaid } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
 
-const BLOCK_GAP = 40; // between a block and the one below it
+const BLOCK_GAP = 80; // between a block and the one it stands below or beside: the line that parts two (page-words.mjs) has air on both sides
 const NOTHING_GIVEN = { moves: [], bends: [] };
 
 /** The box `box` a placed block takes on the page with the room of its title above it. */

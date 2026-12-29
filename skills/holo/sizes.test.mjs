@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { holo, cardHeight, cardWidth, personParts, claudeParts, legendSize } from './holo.mjs';
 import { named } from './things-for-tests.mjs';
 import { says, sources, assertRefused, assertNotRefused, SHAPES } from './drawn-by-hand-for-tests.mjs';
+import { boxOf } from './sizes.mjs';
 
 test('a multi-line text is measured by its longest line', () => {
   const page = holo({ says, sources });
@@ -39,7 +40,7 @@ test('the parts of a person and of Claude, and the size of a legend, are where a
   const legendHeight = page.legend(600, 0, [{ color: '#5e2a4b', text: 'plum: the store' }, { color: '#1f4e79', text: 'blue: the shop' }]);
   const drawn = (content) => page.drawingFor('topic.excalidraw').elements.find((element) => element.text === content);
   const at = ([x, y], box) => ({ ...box, x: x + box.x, y: y + box.y });
-  const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+
   const [figure, caption] = personParts('the cashier');
   assert.deepEqual(at([100, 200], caption), boxOf(drawn('the cashier')));
   assert.deepEqual(at([100, 200], figure), { x: 96, y: 200, width: 24, height: 46 });

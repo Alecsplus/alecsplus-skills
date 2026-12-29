@@ -202,7 +202,7 @@ test('a block moved beside another stays beside it when it grows: the one after 
   const { positions: grown, saying } = drawn(twoBlocks('B["piece"]', 'C["review"]', 'A --> B', 'A --> C'), beside);
   const [stradaNow, waitNow] = ['la strada', 'quanto aspetti'].map((title) => blockPlaceOf(grown, title));
   assert.ok(stradaNow.width > strada.width, JSON.stringify(stradaNow));
-  assert.deepEqual([waitNow.x, waitNow.y], [stradaNow.x + stradaNow.width + 40, wait.y]);
+  assert.deepEqual([waitNow.x, waitNow.y], [stradaNow.x + stradaNow.width + 80, wait.y]);
   assert.deepEqual(saying.filter((line) => !line.startsWith('new:')), ['moved: quanto aspetti, in a provisional place so the blocks before it have room']);
 });
 

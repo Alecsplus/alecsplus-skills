@@ -16,9 +16,11 @@ export const DOT_SIZE = 2 * DOT_RADIUS;
 export const BULLSEYE_SIZE = 2 * RING_RADIUS;
 export const CAPTION_SIZE = 15;
 export const SLOT_SIZE = 14;
-/** Titles are written larger than the words of a card (18), the title of a block the largest. */
+/** Titles are written larger than the words of a card (18), the title of a block the largest; its subtitle smaller than them. */
 export const FENCE_LABEL_SIZE = 20;
-export const BLOCK_TITLE_SIZE = 24;
+export const BLOCK_TITLE_SIZE = 30;
+export const BLOCK_SUBTITLE_SIZE = 16;
+/** Between what `page.blockTitle` writes and what its block draws. */
 const BLOCK_TITLE_GAP = 10;
 /** Between a figure and its name under it. */
 export const FIGURE_NAME_GAP = 8;
@@ -63,11 +65,21 @@ export function fenceLabelBox(label) {
   return { x, y, ...measure(label, FENCE_LABEL_SIZE) };
 }
 
-/** The room `page.blockTitle` takes above a block for its `title`: as tall as its words, and the gap below them. */
-export const blockTitleRoom = (title) => measure(title, BLOCK_TITLE_SIZE).height + BLOCK_TITLE_GAP;
+/** The width and height of the words `page.blockTitle` writes: the `title`, and under it the `subtitle`, when there is one. */
+function blockTitleWords(title, subtitle) {
+  const name = measure(title, BLOCK_TITLE_SIZE);
+  const under = subtitle === undefined ? { width: 0, height: 0 } : measure(subtitle, BLOCK_SUBTITLE_SIZE);
+  return { width: Math.max(name.width, under.width), height: name.height + under.height };
+}
 
-/** The box of the room `page.blockTitle` takes for its `title` above a block whose top left corner is (x, y). */
-export const blockTitleBox = (title, x, y) => ({ x, y: y - blockTitleRoom(title), width: measure(title, BLOCK_TITLE_SIZE).width, height: blockTitleRoom(title) });
+/** The room `page.blockTitle` takes above a block for its `title` and its `subtitle`: as tall as their words, and the gap below them. */
+export const blockTitleRoom = (title, subtitle) => blockTitleWords(title, subtitle).height + BLOCK_TITLE_GAP;
+
+/** The box of the room `page.blockTitle` takes for its `title` and `subtitle` above a block whose top left corner is (x, y). */
+export const blockTitleBox = (title, x, y, subtitle) => {
+  const height = blockTitleRoom(title, subtitle);
+  return { x, y: y - height, width: blockTitleWords(title, subtitle).width, height };
+};
 
 export const personCaptionAt = (x, y, caption) => [x + 30, y + FIGURE.head / 2 - measure(caption, CAPTION_SIZE).height / 2];
 export const claudeCaptionEnd = (x, y) => [x - BURST.outer - 8, y - 9];
