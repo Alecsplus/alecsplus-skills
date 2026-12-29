@@ -5,7 +5,6 @@ import { CLIENT_SCRIPT, escapeHtml, infoMarkup } from './dashboard-script.mjs';
 import { STYLE } from './dashboard-style.mjs';
 import { TEXTS } from './dashboard-texts.mjs';
 
-
 export function writeDashboard({ ledger, ledgerPath, filePath, texts = TEXTS }) {
   const data = { ...ledger, meta: { path: ledgerPath, updatedAt: ledger.updatedAt }, texts };
   const text = (key) => escapeHtml(texts[key]);

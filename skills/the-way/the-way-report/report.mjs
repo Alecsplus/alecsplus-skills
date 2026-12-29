@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { readFacts, sumDays } from './count.mjs';
 import { writeDashboard } from './dashboard.mjs';
 import { TEXTS } from './dashboard-texts.mjs';
+import { readJson } from './read-json.mjs';
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const PRINCIPLE_DEFINITION = /^\*\*([A-Z][A-Z0-9_]*)\*\*/;
@@ -55,7 +56,7 @@ function readPrincipleNames(filePath) {
 
 function loadTexts(filePath) {
   const isPresent = existsSync(filePath);
-  const translated = isPresent ? JSON.parse(readFileSync(filePath, 'utf8')) : {};
+  const translated = isPresent ? readJson(filePath) : {};
   const isCurrent = translated._version === TEXTS._version;
   const texts = isPresent && isCurrent ? { ...TEXTS, ...translated } : TEXTS;
   const staleLine = `Texts: ${filePath} is from ${translated._version}, current ${TEXTS._version}: translate again`;
