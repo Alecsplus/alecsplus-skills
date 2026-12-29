@@ -17,7 +17,7 @@ import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
 import { detoured } from './detours.mjs';
 import { roomForNames } from './fence-names.mjs';
-import { drawText } from './flowchart-page.mjs';
+import { bentOverThingOn, drawText } from './flowchart-page.mjs';
 import { legendSize } from './holo.mjs';
 import { placeThings } from './layout.mjs';
 import { ORIGIN, bounds } from './thing-room.mjs';
@@ -52,7 +52,8 @@ const firstPlaces = (text, at, anew) => ({
  * The arrows of `text` of a first drawing, each one that passes over a thing it does not join turned around it (detours.mjs) where
  * the things stand in `places`, but for those any `--bend` bent (`bentNow`), which the command places.
  */
-const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, (arrows) => drawText({ ...text, arrows }, places, newPage).crossings(), bentNow);
+const detouredIn = (text, places, bentNow, newPage) => detoured(text.arrows, places.boxes, (arrows) => drawText({ ...text, arrows }, places, newPage).crossings(), bentNow,
+  bentOverThingOn(text.things, places, newPage));
 
 /**
  * Where each thing stands: as laid out the first time (`firstPlaces`) from `at`, said new when `anew`, else where the drawing before (`before`, as `readPositionLines` gives it) puts it; then moved.

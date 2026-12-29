@@ -1,7 +1,7 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
-import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
@@ -303,6 +303,13 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
+  /**
+   * Whether `line`, the line of an arrow that joins `joins` (`{ from, to }`), passes over a thing of the page it does not
+   * join, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
+   */
+  const passesOverThing = (joins, line) => crossingsOf([...marks, { kind: 'arrow', joins, line }])
+    .some((crossing) => isOverThing(crossing) && crossing.from === joins.from && crossing.to === joins.to);
+
   /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */
   const clashes = (seen) => clashesOf({ says, sources, marks, seen });
 
@@ -318,5 +325,5 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, keep }), crossings, passesOverThing, clashes, arrowLabels, drawingFor };
 }
