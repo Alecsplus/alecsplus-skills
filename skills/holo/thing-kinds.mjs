@@ -31,9 +31,6 @@
 import assert from 'node:assert/strict';
 import { BULLSEYE_SIZE, DOT_SIZE, cardHeight, cardWidth, claudeParts, measure, personParts, slotSize } from './sizes.mjs';
 
-/** The colour of a card, and of a bar of a chart, when the drawing does not choose one. */
-export const CARD_COLOR = '#2b3340';
-const FENCE_COLOR = '#1f4e8c';
 // A segment has no words to take its size from: a first drawing makes it thin, for the command to give it its size.
 const SEGMENT_SIZE = { width: 60, height: 14 };
 
@@ -66,7 +63,7 @@ export const THING_KINDS = complete({
   fence: {
     className: null,
     mark: 'fence',
-    draw: (page, { text, style }, { x, y, width, height }, owner) => page.fence(x, y, width, height, text, { color: style.fill ?? FENCE_COLOR, thing: owner }),
+    draw: (page, { text, style }, { x, y, width, height }, owner) => page.fence(x, y, width, height, text, { color: style.fill, thing: owner }),
     parts: null,
     isBesideColumn: false,
     isFigure: false,
@@ -78,7 +75,7 @@ export const THING_KINDS = complete({
     className: null,
     mark: 'card',
     draw: (page, { text, corner, shape, style }, { x, y, width, height }, owner) => page.card(x, y, width, text, {
-      color: style.fill ?? CARD_COLOR, corner, shape, opacity: style.opacity, height, thing: owner,
+      color: style.fill, corner, shape, opacity: style.opacity, height, thing: owner,
     }),
     parts: ({ text, corner, shape }, leastWidth) => {
       const width = Math.max(leastWidth, cardWidth(text, { corner, shape }));

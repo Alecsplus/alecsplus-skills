@@ -9,12 +9,13 @@ import {
   LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE, blockTitleRoom, cardHeight, claudeCaptionEnd,
   claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
 } from './sizes.mjs';
-import { CARD_COLOR } from './thing-kinds.mjs';
 
 export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts } from './sizes.mjs';
-export { CARD_COLOR };
 
 const DASHED_GRAY = '#9a9a9a';
+/** The colour of a card, of a segment, of a bar of a chart and of the sample of a legend entry, when the drawing does not choose one. */
+export const CARD_COLOR = '#2b3340';
+const FENCE_COLOR = '#1f4e8c';
 /**
  * The colour of an arrow and that of its label, when the drawing does not choose one for both, and the size of that label: greyer than
  * the words of a card, to be told from them, and lighter than `DASHED_GRAY`, to be read inside a grey fence too.
@@ -105,12 +106,12 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
   function shapedBody(x, y, width, height, form, { color, opacity }) {
     path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
     for (const points of form.details?.(width, height) ?? []) {
-      path(x, y, points, { strokeColor: color ? lightTint(color) : DASHED_GRAY, strokeWidth: 2, roughness: 1, opacity });
+      path(x, y, points, { strokeColor: lightTint(color), strokeWidth: 2, roughness: 1, opacity });
     }
   }
 
   /** A card, `width` wide and as high as its words and its shape need (`cardHeight`), or `height` when whoever placed it gives one. */
-  function card(x, y, width, content, { color, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape, width }), thing } = {}) {
+  function card(x, y, width, content, { color = CARD_COLOR, corner, opacity = 100, size = 18, shape = 'plain', height = cardHeight(content, { corner, size, shape, width }), thing } = {}) {
     const form = CARD_SHAPES[shape];
     const words = measure(content, size);
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
@@ -120,7 +121,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     const room = form.inner(width, height, words);
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
-    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: color ? lightTint(color) : DASHED_GRAY, align: 'right', opacity });
+    if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     keep({
       kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
       words: [
@@ -131,7 +132,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     return height;
   }
 
-  function fence(x, y, width, height, label, { color, opacity = 18, thing } = {}) {
+  function fence(x, y, width, height, label, { color = FENCE_COLOR, opacity = 18, thing } = {}) {
     add('rectangle', x, y, width, height, { backgroundColor: color, roundness: { type: 3 }, opacity });
     add('rectangle', x, y, width, height, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
     const written = unmarkedText(...fenceLabelAt(x, y), label, { size: FENCE_LABEL_SIZE });
@@ -302,7 +303,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
 
   function legend(x, y, items) {
     let cursor = y;
-    for (const { color, text: label } of items) {
+    for (const { color = CARD_COLOR, text: label } of items) {
       add('rectangle', x, cursor, LEGEND_SAMPLE_WIDTH, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
       unmarkedText(x + LEGEND_LABEL_INSET, cursor + (LEGEND_ROW_HEIGHT - measure(label, LEGEND_LABEL_SIZE).height) / 2, label, { size: LEGEND_LABEL_SIZE });
       cursor += LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP;

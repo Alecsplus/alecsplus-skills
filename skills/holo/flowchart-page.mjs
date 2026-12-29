@@ -3,7 +3,6 @@
 // pass over (place-again.mjs).
 
 import { arrowPaths } from './arrow-ends.mjs';
-import { CARD_COLOR } from './holo.mjs';
 import { footprint } from './layout.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -31,7 +30,7 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
     drawThing(page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
-  for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill ?? CARD_COLOR, text })));
+  for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })));
   page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
     const { from, to, stroke, start, end, label, color } = arrows[index];
     return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };

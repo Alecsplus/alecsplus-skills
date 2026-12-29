@@ -38,8 +38,6 @@ const WORDS_GAP = 16;
 const EVENT_GAP = 24;
 const CARD_GAP = 10;
 
-const FENCE_COLOR = '#1f4e8c';
-
 /** The size of a moment as a column, from its words and its events: `{ width, height, words, dotAt, cards }`, `words` and each of the `cards` a box from the top left corner of the column, `dotAt` down from its top. */
 function sizeOf({ text, events }) {
   const words = measure(text, SIZES.moment);
@@ -96,7 +94,7 @@ const MOMENTS = {
 };
 
 /** The fence of a section drawn for its place on `page`. */
-const drawFence = (page, { name, text, x, y, width, height }) => page.fence(x, y, width, height, text, { color: FENCE_COLOR, thing: { name, fence: null, placed: undefined } });
+const drawFence = (page, { name, text, x, y, width, height }) => page.fence(x, y, width, height, text, { thing: { name, fence: null, placed: undefined } });
 
 /** The column `column` drawn on `page`: its words, its dot, each of its events in a card. */
 function drawColumn(page, { moment, width, words, dotAt, cards, x, y, placed }) {
