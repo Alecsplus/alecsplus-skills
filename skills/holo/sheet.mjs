@@ -3,10 +3,10 @@
 // from where another sheet has it (`wentByItself`, `standsApart`); what the drawing says of it is not its own (changes.mjs).
 import { fencesAround } from './fences.mjs';
 import { drawText } from './flowchart-page.mjs';
-import { holo } from './holo.mjs';
+import { holo, legendSize } from './holo.mjs';
 import { sameCrossing } from './refusals.mjs';
 import {
-  BELOW_LABEL, COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, headerOf, labelFits, labelRoom, legendFootprint, nameBoxAt,
+  BELOW_LABEL, COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, headerOf, labelFits, labelRoom, nameBoxAt,
 } from './layout.mjs';
 import { overlaps } from './strokes.mjs';
 
@@ -123,7 +123,7 @@ export class Sheet {
 
   setLegend(items, x, y) {
     this.legends.set(legendKey(items), items);
-    this.boxes.set(legendKey(items), { x, y, ...legendFootprint(items) });
+    this.boxes.set(legendKey(items), { x, y, ...legendSize(items) });
   }
 
   shift(key, dx, dy) {
