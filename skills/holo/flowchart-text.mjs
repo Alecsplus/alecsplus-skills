@@ -250,9 +250,11 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
  * each end (null, 'arrow' or 'cross'),
  * in the order the block writes them. `direction` is the word after `flowchart` (TB, TD, BT, LR or RL: directions.mjs).
  * Every name of a thing is as `named` calls it (itself, by default); the problems
- * say the names as written. The block is drawn only when `problems` is empty: each says the line to fix.
+ * say the names as written. A block with no thing and no other problem is one itself. The block is drawn only when
+ * `problems` is empty: each says the line to fix.
  */
 export function readFlowchart(written, named = (name) => name) {
+  const [opening] = written;
   const problems = [];
   const direction = directionOf(written, problems);
   const statements = statementsOf(direction === undefined ? written : written.slice(1), problems);
@@ -260,6 +262,8 @@ export function readFlowchart(written, named = (name) => name) {
   const arrows = arrowsOf(statements, declared, problems);
   const fenceDirections = fenceDirectionsOf(statements, declared, arrows, problems);
   const things = styledThings(statements, declared, arrows, fenceDirections, problems);
+  // Only with no other problem: a line already refused may be the thing the block writes.
+  if (things.length === 0 && problems.length === 0) problems.push(at(opening.line, 'the flowchart has no thing: a["the cashier"]'));
   return {
     things: things.map((thing) => ({ ...thing, name: named(thing.name), parent: thing.parent === null ? null : named(thing.parent) })),
     arrows: arrows.map(({ line, ...arrow }) => ({ ...arrow, from: named(arrow.from), to: named(arrow.to) })),

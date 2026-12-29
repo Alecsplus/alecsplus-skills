@@ -18,6 +18,10 @@ const TICKET = [
 const state = (name, text = name) => ({ name, kind: 'card', text, parent: null, style: {} });
 const arrow = (from, to, label) => ({ from, to, stroke: 'solid', start: null, end: 'arrow', label });
 
+test('a state diagram with no state is refused with the line of the block', () => {
+  assert.deepEqual(readState(written('stateDiagram-v2')).problems, ['line 10: the state diagram has no state: s1, or a transition [*] --> s1']);
+});
+
 test('a state diagram gives its states as cards, the start and the end as things of their own, and its transitions as arrows with their labels, in the order written', () => {
   const { things, arrows, direction, problems } = readState(written(...TICKET));
   assert.deepEqual(problems, []);
