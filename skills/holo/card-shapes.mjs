@@ -48,6 +48,11 @@ const ROUNDED_DIAMOND = filling(closed(roundedPolygon([[1, 0], [2, 1], [1, 2], [
 /** The words of a diamond with half a padding on each of their four sides, `[across, down]`: the corners of that box touch its slanting sides. */
 const paddedInDiamond = ({ width, height }) => [rounded(width) + PADDING, rounded(height) + PADDING];
 
+/** The points of the outline of a card of `shape` that stands in `box`, on the page; undefined for a shape with none. */
+export const outlineOn = (shape, box) => CARD_SHAPES[shape].outline?.(box.width, box.height).map(([across, down]) => [box.x + across, box.y + down]);
+/** The box of a card of `shape` as the measures judge it: with the points of its outline when `judgedByOutline`. */
+export const judgedBox = (shape, box) => (CARD_SHAPES[shape].judgedByOutline ? { ...box, outline: outlineOn(shape, box) } : box);
+
 export const CARD_SHAPES = {
   plain: {
     around: ({ width, height }) => ({ width: rounded(width) + 2 * PADDING, height: height + 2 * PADDING }),

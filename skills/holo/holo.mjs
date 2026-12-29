@@ -4,7 +4,7 @@
 import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJudged } from './refusals.mjs';
 import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
-import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
 import {
@@ -109,13 +109,12 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
     if (form.outline) path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    const judged = form.judgedByOutline ? { outline: form.outline(width, height).map(([across, down]) => [x + across, y + down]) } : {};
     const room = form.inner(width, height, words);
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     keep({
-      kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
+      kind: 'card', name: content, boxes: [judgedBox(shape, { x, y, width, height })], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
