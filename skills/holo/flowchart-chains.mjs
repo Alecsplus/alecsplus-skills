@@ -34,25 +34,35 @@ function linkOfStep([, piece, quoted, plain]) {
   return { written, label: inLine ?? (betweenBars || undefined), labelledTwice: inLine !== undefined && Boolean(betweenBars) };
 }
 
-/**
- * The steps of a `row` that has the form `READ_ROW` or `ANY_ROW`, left to right: `{ from, to, written, label, labelledTwice }`,
- * with `from` and `to` the names of the two groups it joins, `written` the link as written (the row of the table it is, if
- * holo reads it), `label` its label, from the bars or in line, and `labelledTwice` when it has both.
- */
-export function chainOf(row) {
-  const groups = [];
+// A row taken apart, left to right: where each of its groups stands, as `[start, end]`, and the link between each two.
+function partsOf(row) {
+  const spans = [];
   const links = [];
   let position = 0;
   let step = null;
   do {
     GROUP_AT.lastIndex = position;
     const [group] = GROUP_AT.exec(row);
-    groups.push(group.split('&').map((name) => name.trim()));
+    spans.push([position, position + group.length]);
     STEP_AT.lastIndex = position + group.length;
     step = STEP_AT.exec(row);
     position += group.length + (step?.[0].length ?? 0);
     if (step !== null) links.push(linkOfStep(step));
   } while (step !== null);
   assert.equal(position, row.length, `"${row}" is a row of links`);
+  return { spans, links };
+}
+
+/** Where the groups of names of a `row` of links stand in it, left to right, each as `[start, end]`. */
+export const groupSpansOf = (row) => partsOf(row).spans;
+
+/**
+ * The steps of a `row` that has the form `READ_ROW` or `ANY_ROW`, left to right: `{ from, to, written, label, labelledTwice }`,
+ * with `from` and `to` the names of the two groups it joins, `written` the link as written (the row of the table it is, if
+ * holo reads it), `label` its label, from the bars or in line, and `labelledTwice` when it has both.
+ */
+export function chainOf(row) {
+  const { spans, links } = partsOf(row);
+  const groups = spans.map(([start, end]) => row.slice(start, end).split('&').map((name) => name.trim()));
   return links.map((link, index) => ({ ...link, from: groups[index], to: groups[index + 1] }));
 }

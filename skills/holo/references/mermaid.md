@@ -6,7 +6,7 @@ One statement per line. Every line not listed here is refused with its line numb
 
 Outside the Mermaid blocks, one box for each figure holo has not: ```` ```figure name ````, one stroke per line, ```` ``` ````. The name is letters, digits and `_`. The strokes, in a square of 100 by 100 with its zero at the top left: `shape` (closed and filled, three points at least), `line` (two at least), `curve` (two at least), each followed by its points `x,y`; `circle x,y r` (centre and radius, filled). A block uses the figure as a class, `a["words"]:::name`. When the name is also that of a figure of holo, the one of the text wins, and the command says so.
 
-Refused with their line: a box with no name, no strokes or no closing; a line that is none of the four words, or with too few points; a stroke, circles included, that goes out of the square; a figure whose longest side is under 50; two boxes with one name; a name that is already a mark of holo (`persona`, `claude`, `text`, `legend`…); a figure no block uses.
+Refused with their line: a box with no name, no strokes or no closing; a line that is none of the four words, or with too few points; a stroke, circles included, that goes out of the square; a figure whose longest side is under 50; two boxes with one name; a name that is already a mark of holo (`persona`, `claude`, `text`, `legend`…); a name Mermaid keeps for itself as a class (`end`, `class`…); a figure no block uses.
 
 ## flowchart
 
@@ -18,7 +18,7 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `subgraph name["label"] … end`: a fence, with only things inside and, optionally, `direction TB|BT|LR|RL`; links are written after the end of every subgraph.
 - links between two declared names: `a --> b`, `a -.-> b`, `a --- b`, `a <--> b`, `a --x b`, `a ==> b`, with `|label|` or the label in line (`a -- reads --> b`, `a -. reads .-> b`, `a == reads ==> b`, `a -- reads --- b`, `a <-- reads --> b`, `a -- reads --x b`; both forms on one link is refused); a chain `a --> b --> c` and a group `a & b --> c & d` read as the separate links they stand for; a name declared in the link (`a --> b["x"]`) is refused; every other link (`--o`, `~~~`, `o--o`, `x--x`, `-.-`, `===`, `<==>`, longer ones) is refused as written.
 - `classDef`, `class`, `style`, `linkStyle`: colours, opacity, text size, in Mermaid's own form.
-- refused with their line: a name declared twice, a link to a name the block does not have, a link to a legend entry, a legend entry in a fence, a class after `@{ … }` (write `class name classname` on its own line), two figures or two marks on one thing, a corner word on a figure, a class with no `classDef` and no figure (the refusal names the figures holo has and how to describe one), a block with no thing (an empty `subgraph` or a legend entry counts as one).
+- refused with their line: a name declared twice, a link to a name the block does not have, a link to a legend entry, a legend entry in a fence, a class after `@{ … }` (write `class name classname` on its own line), two figures or two marks on one thing, a corner word on a figure, a class with no `classDef` and no figure (the refusal names the figures holo has and how to describe one), a block with no thing (an empty `subgraph` or a legend entry counts as one), a name of a thing, a subgraph or a class that Mermaid keeps for itself where it is written (`end`, `class`…), since it would not read the block as written.
 
 ## sequenceDiagram
 

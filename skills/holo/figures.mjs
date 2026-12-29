@@ -4,7 +4,10 @@
 //   node       the shape Mermaid has with that meaning and writes the words of: its `short` name there, its `aliases`, and its `brackets`
 //              when it has them (flowchart-nodes.mjs)
 //   className  when Mermaid has none, a class of holo, `:::className` (flowchart-nodes.mjs)
+//   wordless   the shapes of Mermaid that draw it but leave its words out, which holo does not read: a refusal of one says how the figure
+//              is written (flowchart-nodes.mjs)
 //   strokes    what it is drawn by, as text, in a square of 100 by 100 (figure-strokes.mjs); it is drawn as large as its strokes are there
+// A figure holo has not can be described in the holo text itself (described-figures.mjs), and from there it is a figure as these.
 import { readStrokes } from './figure-strokes.mjs';
 
 // The body of a database, of rows or of documents.
@@ -43,6 +46,7 @@ export const FIGURES = {
   },
   wait: {
     className: 'wait',
+    wordless: ['hourglass', 'collate'],
     strokes: readStrokes(`
       line 14,4 86,4
       line 14,96 86,96
@@ -52,6 +56,7 @@ export const FIGURES = {
   },
   stop: {
     className: 'stop',
+    wordless: ['fr-circ', 'framed-circle', 'stop'],
     strokes: readStrokes(`
       shape 31,4 69,4 96,31 96,69 69,96 31,96 4,69 4,31
       line 24,50 76,50
@@ -59,6 +64,7 @@ export const FIGURES = {
   },
   cache: {
     className: 'cache',
+    wordless: ['bolt', 'com-link', 'lightning-bolt'],
     strokes: readStrokes(`
       shape 4,4 96,4 96,96 4,96
       shape 60,12 26,56 48,56 38,88 74,42 52,42
@@ -115,3 +121,20 @@ export const FIGURES = {
     `),
   },
 };
+
+// The names the figure of the row `name` goes by: that of the row, and the class or the short name it is written with.
+const namesOf = (name) => [name, FIGURES[name].className ?? FIGURES[name].node.short];
+
+/** Whether a figure of holo goes by `name`, that of its row or the one it is written with. */
+export const isNameOfHoloFigure = (name) => Object.keys(FIGURES).some((row) => namesOf(row).includes(name));
+
+/**
+ * The figure `name`, a row of `FIGURES` or a name `described` has (a Map: the strokes of each figure the text describes, by its name):
+ * `{ figureName, strokes }`. The one the text describes wins over the one of holo that goes by the same name, so a holo saved with it
+ * stays as it is the day holo has that figure too.
+ */
+export function figureNamed(name, described) {
+  const names = Object.hasOwn(FIGURES, name) ? namesOf(name) : [name];
+  const ofText = names.find((each) => described.has(each));
+  return ofText === undefined ? { figureName: name, strokes: FIGURES[name].strokes } : { figureName: ofText, strokes: described.get(ofText) };
+}

@@ -10,9 +10,9 @@
 // with the file name of the text (render.mjs),
 // `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
 // left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there, nothing
-// is given and the drawing has no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
-// block after block (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
-// and its sources.
+// is given and the drawing has no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines the text
+// has to say (each figure it describes in the place of one of holo, described-figures.mjs), those each drawer says, block after block (what
+// changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence and its sources.
 // A text holo does not read, a zone that does not read, a drawing that fails a measure, an SVG beside a text with no
 // zone that does not carry readable positions, or an SVG that is not the one the zone was written for (changed outside
 // holo) is refused with every problem listed; nothing is written, the SVG nor the text.
@@ -59,7 +59,7 @@ function draw({ textPath, png, excalidraw, moves, bends }, surroundings) {
     writeFileSync(at(`${base}.excalidraw`), JSON.stringify(drawing, null, 2));
     say(`${base}.excalidraw`);
   }
-  saying.forEach(say);
+  [...read.saying, ...saying].forEach(say);
   stdout(spokenSentence(read));
 }
 
