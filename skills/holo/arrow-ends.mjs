@@ -69,17 +69,18 @@ function landingAt(parts, end) {
   return lines.length > 0 ? { box: bounds(parts), onto: (start, point) => linesToward(lines, beyond(start, point), start) } : { box: part, onto: (start, point) => point };
 }
 
+/** The parts an arrow lands on, by the name of each thing of `things` placed in `boxes`; a legend has none. */
+const partsAmong = (things, boxes) => new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
+
 /**
  * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things of a flowchart block (as
  * `readFlowchart` gives them) placed in `boxes` (by name). Arrows that join the same two things, in either
  * direction, run side by side instead of one on the other, a label apart if they carry one; those that come side by side from different
  * things to one land apart on it (arrivals.mjs). An arrow with `bends`
  * (`[[x, y], ...]`, in the order it passes them) leaves toward its first bend and arrives from its last, and takes no
- * place among those side by side.
+ * place among those side by side. `partsByName`, `partsAmong` of those things, is given by who asks more than once.
  */
-export function arrowEnds(arrows, things, boxes) {
-  const partsByName = new Map(things.filter(({ kind }) => kind !== 'legend').map((thing) => [thing.name, partsAt(thing, boxes.get(thing.name))]));
-
+export function arrowEnds(arrows, things, boxes, partsByName = partsAmong(things, boxes)) {
   const pairs = arrows.map(pairOf);
   const ends = arrows.map((arrow, index) => {
     const bends = bendsOf(arrow);
@@ -98,7 +99,11 @@ export function arrowEnds(arrows, things, boxes) {
   return arrivalsApart(ends, arrows, (name, end) => landingAt(partsByName.get(name), end));
 }
 
-/** The points each arrow passes, `[start, ...bends, end]` in whole pixels, for each of `arrows`, in the same order. */
-export function arrowPaths(arrows, things, boxes) {
-  return arrowEnds(arrows, things, boxes).map(([start, end], index) => [start, ...bendsOf(arrows[index]).map((bend) => bend.map(Math.round)), end]);
+/** What gives the points each arrow passes among `things` placed in `boxes`, `(arrows) => paths`: `[start, ...bends, end]` in whole pixels for each, in the same order. */
+export function arrowPathsAmong(things, boxes) {
+  const partsByName = partsAmong(things, boxes);
+  return (arrows) => arrowEnds(arrows, things, boxes, partsByName).map(([start, end], index) => [start, ...bendsOf(arrows[index]).map((bend) => bend.map(Math.round)), end]);
 }
+
+/** The points each of `arrows` passes, as `arrowPathsAmong` gives them, for who asks once. */
+export const arrowPaths = (arrows, things, boxes) => arrowPathsAmong(things, boxes)(arrows);

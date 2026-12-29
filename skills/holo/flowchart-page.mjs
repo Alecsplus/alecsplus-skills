@@ -2,7 +2,7 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths } from './arrow-ends.mjs';
+import { arrowPaths, arrowPathsAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
@@ -26,7 +26,25 @@ function drawThing(page, thing, box, placed) {
  */
 export function bentOverThingOn(things, places, newPage) {
   const page = drawText({ things, arrows: [] }, places, newPage);
-  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, drawnLine(arrowPaths([arrow], things, places.boxes)[0]));
+  const pathsOf = arrowPathsAmong(things, places.boxes);
+  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, drawnLine(pathsOf([arrow])[0]));
+}
+
+/** The arrows of a text as the page draws them (`arrows`, holo.mjs), each along its path of `paths`; `bentIn` as `drawText` takes it. */
+const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arrow, index) => {
+  const { from, to, stroke, start, end, label, color } = arrow;
+  const path = paths[index];
+  return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrow, arrows) } };
+});
+
+/**
+ * What arrows pass over among `things` that stand in `places`, `(arrows) => crossings`, as the page `drawText` draws with them says it.
+ * The things are drawn once, for however many arrows are asked about.
+ */
+export function crossingsOn(things, places, newPage) {
+  const page = drawText({ things, arrows: [] }, places, newPage);
+  const pathsOf = arrowPathsAmong(things, places.boxes);
+  return (arrows) => page.crossingsWith(drawnAlong(arrows, pathsOf(arrows)));
 }
 
 /**
@@ -42,9 +60,6 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
     drawThing(page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
   for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })));
-  page.arrows(arrowPaths(arrows, things, boxes).map((path, index) => {
-    const { from, to, stroke, start, end, label, color } = arrows[index];
-    return { from: path[0], to: path.at(-1), stroke, start, end, color, label, bends: path.slice(1, -1), joins: { from, to, label, placed: bentIn(arrows[index], arrows) } };
-  }));
+  page.arrows(drawnAlong(arrows, arrowPaths(arrows, things, boxes), bentIn));
   return page;
 }
