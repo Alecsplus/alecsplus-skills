@@ -19,6 +19,7 @@ import { DIRECTIONS, DOWN } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
 import { ARROW_LABEL_SIZE, legendSize, measure } from './holo.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
+import { chainOf } from './layout-chain.mjs';
 import { HEAD, frameBounds, frameBoxAt, spreadAcross, stackAlong } from './layout-column.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 import { COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, fenceRoom, footprint, headerOf, labelRoom } from './thing-room.mjs';
@@ -102,26 +103,6 @@ const keptRoom = ({ width, height }) => ({ width, height, placeAt: () => {} });
 /** Whether a thing stands beside the column of the arrows, never in it, as its kind says. */
 const isBesideColumn = (thing) => kindNamed(thing.kind).isBesideColumn;
 
-/** The first chain of the arrows: from the first that starts or ends on a thing that can stand in the column, the longest of the shortest roads. */
-function chainOf(links, context) {
-  const walks = (name) => !isBesideColumn(context.byName.get(name));
-  const start = links.map(({ from, to }) => [from, to].find(walks)).find(Boolean);
-  const distance = new Map(start === undefined ? [] : [[start, 0]]);
-  const previous = new Map();
-  const queue = [...distance.keys()];
-  while (queue.length > 0) {
-    const at = queue.shift();
-    for (const { from, to } of links.filter((link) => link.from === at && walks(link.to) && !distance.has(link.to))) {
-      distance.set(to, distance.get(at) + 1);
-      previous.set(to, from);
-      queue.push(to);
-    }
-  }
-  const [last] = [...distance.keys()].sort((one, other) => distance.get(other) - distance.get(one) || context.order.get(one) - context.order.get(other));
-  const chain = [];
-  for (let at = last; at !== undefined; at = previous.get(at)) chain.unshift(at);
-  return chain;
-}
 
 /**
  * What the steps of a column layout share: the unit's things, its arrows, the thing each name stands for, its direction.
@@ -147,22 +128,11 @@ function unitOf(items, arrows, context, direction) {
   return { items, arrows, context, standsFor, fencesAround: fencesInUnitAround, direction };
 }
 
-/**
- * The column: the chain of the arrows, stopped where it would go back into a fence it has left (a fence is one rectangle),
- * with the block of each of its things and its size in the frame.
- */
+/** The column: the chain of the arrows (layout-chain.mjs), with the block of each of its things and its size in the frame. */
 function columnOf({ arrows, context, standsFor, fencesAround, direction }) {
   const links = arrows.map((arrow) => ({ ...arrow, from: standsFor.get(arrow.from), to: standsFor.get(arrow.to) })).filter(({ from, to }) => from !== to);
-  const chain = chainOf(links, context);
-  const left = new Set();
-  let end = chain.length;
-  chain.reduce((before, name, index) => {
-    const around = fencesAround(name);
-    before.filter((fence) => !around.includes(fence)).forEach((fence) => left.add(fence));
-    if (end === chain.length && around.some((fence) => left.has(fence))) end = index;
-    return around;
-  }, []);
-  const names = chain.slice(0, end);
+  const walks = (name) => !isBesideColumn(context.byName.get(name));
+  const names = chainOf({ links, walks, order: context.order, fencesAround });
   const blocks = new Map(names.map((name) => [name, thingBlock(context.byName.get(name), context, direction)]));
   return {
     names,
