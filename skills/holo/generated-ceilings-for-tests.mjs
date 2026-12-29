@@ -11,6 +11,30 @@ const along = (direction, atMost) => ({
   atMost,
 });
 
+// How many of the 1000 generated texts have, at the first drawing, an arrow passing over a thing no detour took it around:
+// 244 before the first drawing turned arrows around things; 66 before the caption of a person and of Claude was part of its figure, so
+// an arrow over a caption alone was not said: the measure that says it, on the drawings the piece before made, gives 131. The rise
+// from 66 to 81 is the measure's, which is stricter; the detours that now go round captions are what bring 131 down to 81; the detours of
+// two bends, which free what one bend does not (a wide thing, several in a row), bring 81 down to 50; 49 since the names of fences are
+// written at 20 px, not 16.
+// How many have a label over another, over a thing or across the border of a fence, or an arrow over a label, that
+// neither its other side nor a detour took away: 147 with labels only on their free side, before the first drawing
+// turned arrows around them; 107 before a label with no free place by the middle of its arrow went on along it; 71 when
+// a label over a thing or across the border of a fence was not said; 134 before a label with no free place went under a
+// line rather than over a name, 138 after, at the cost of 10 fewer names covered; 132 after the detours of two bends;
+// 135 since the names of fences are written at 20 px, not 16, and what a fence holds starts lower.
+// How many have the name of a fence under the line of an arrow or under a label: 210 with a line over one and 51 with a
+// label over one before the page saw the names; 103 before a label with no free place went under a line rather than over one;
+// 93 before the caption of a person and of Claude was part of its figure. The measure of the caption does not change this number
+// (the drawings the piece before made have 93 with it); the 99 comes from the detours, which go round captions and so pass over
+// the names of fences; 81 after the detours of two bends, which leave fewer arrows over a thing and so fewer turned around;
+// 94 since the names are written at 20 px, not 16: a name takes more of the page (with the same room and the names at 16 px they are 78).
+export const TB = {
+  title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
+  textOfSeed: generatedText,
+  atMost: { 1: [29, 62, 43], 2: [20, 73, 51] },
+};
+
 // How many of the same 1000 texts along BT have an arrow passing over a thing, a label covered, the name of a fence covered, as measured when
 // the first drawing first laid them out along it. Before the caption of a person and of Claude was part of its figure they were 66, 137 and 90.
 // The arrows over a thing rose with the measure of the caption (the drawings the piece before made have 120 with it), and the detours that go
@@ -35,3 +59,16 @@ export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
 // names rose from 51 to 53 because those detours go round captions and pass over the names of fences, not because of the measure. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them to
 // 38, 127 and 44. The names of fences written at 20 px, not 16, bring them to 34, 129 and 50.
 export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
+
+// For 1000 texts in which a card with no mark and no corner word is as often one of a shape (a diamond, a cylinder, a document, a
+// cloud) as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
+// texts with plain cards only, since a shape is taller than a card (before the detours of two bends). The drawings the piece before made have 128 and 99 with the measure
+// of the caption: the arrows went from 128 to 91 by the detours, the names from 99 to 104 for the reason of the plain ones. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them
+// to 46, 132 and 78, against the 50, 132 and 81 of the plain ones. The names of fences written at 20 px, not 16, bring them to 48, 138 and 94,
+// against the 49, 135 and 94 of the plain ones. The diamond half as tall as wide, judged on its slanting sides, brings them to 47, 139 and 96:
+// one with a line of words is narrower than before and taller, so the column is longer and its arrows are turned around more.
+export const WITH_SHAPES = {
+  title: 'the drawing of a valid text with cards of every shape passes every measure at the first go, as the plain ones do, and crosses about as much',
+  textOfSeed: (seed) => generatedText(seed, { shapes: true }),
+  atMost: { 1: [28, 68, 48], 2: [19, 71, 48] },
+};
