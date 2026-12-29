@@ -240,6 +240,11 @@ test('what a mark cannot be or have is a problem with its line', () => {
   ]);
 });
 
+test('a font size of zero, which would draw no words, is refused with its line', () => {
+  const block = ['A["the Patatine"]:::text', 'style A font-size:0px'];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[1])}: "font-size:0px": colours are #rgb or #rrggbb, opacity goes from 0 to 1, font-size is in px`]);
+});
+
 test('a card with no words, corner word or shape is a segment, with its style; with a mark, a shape or a corner word it is what that says', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
     'done[" "]:::full', 'todo[ ]', 'spare[" "]:::slot', 'choice{" "}', 'when[" <small>16 Sep</small>"]', 'classDef full fill:#d8d8d8',

@@ -57,7 +57,7 @@ const PROPERTIES = {
   stroke: (value) => colour(value),
   color: (value) => colour(value),
   opacity: (value) => (/^(0|1|0?\.\d+|1\.0+)$/.test(value) ? Math.round(Number(value) * 100) : undefined),
-  'font-size': (value) => (/^\d+(\.\d+)?px$/.test(value) ? Number.parseFloat(value) : undefined),
+  'font-size': (value) => fontSize(value),
 };
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
@@ -76,6 +76,12 @@ function colour(value) {
   const digits = COLOUR.exec(value)?.[1];
   const full = digits?.length === 3 ? [...digits].map((digit) => digit + digit).join('') : digits;
   return full === undefined ? undefined : `#${full.toLowerCase()}`;
+}
+
+// Words of size zero are not seen: it is no size.
+function fontSize(value) {
+  const size = /^\d+(\.\d+)?px$/.test(value) ? Number.parseFloat(value) : 0;
+  return size > 0 ? size : undefined;
 }
 
 /** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word. */

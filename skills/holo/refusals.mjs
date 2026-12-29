@@ -161,16 +161,16 @@ function thingsCrossingFences({ marks }) {
     .map((fence) => ({ problem: `${kindSaid(mark)} "${mark.name}" crosses the border of fence "${fence.name}"`, marks: [mark, fence] })));
 }
 
+const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
+// The marks of the two things an arrow of a text joins, whose --move a refusal for the arrow names.
+const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
+
 function arrowsPointingAtNothing({ marks }) {
   const lands = (point) => marks.some((mark) => landingsOf(mark)[mark.kind](mark, point));
   return ofKind(marks, 'arrow').flatMap((arrow) => [['start', arrow.from], ['end', arrow.to]]
     .filter(([, point]) => !lands(point))
-    .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [] })));
+    .map(([end, point]) => ({ problem: `${arrowName(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [arrow, ...joinedBy(marks, arrow)] })));
 }
-
-const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
-// The marks of the two things an arrow of a text joins, whose --move a refusal for the arrow names.
-const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
 // The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
 // a mark over a mark of another, refused as two cards that overlap.
