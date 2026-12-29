@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stampMetadata } from './stamp.mjs';
+import { textOf } from './texts-for-tests.mjs';
+import { whoChanged } from './who-changed.mjs';
+import { drawnImprintOf, readZone, withZone } from './zone.mjs';
+
+const textName = 'store.holo.md';
+const text = textOf('A["MySQL row"]');
+const otherText = textOf('A["MySQL key"]');
+const svgOf = (metadata) => Buffer.from(`<svg>${metadata}</svg>`);
+const stamped = svgOf(stampMetadata({ textName, drawn: drawnImprintOf(text) }));
+const unstamped = svgOf('');
+const otherSvg = Buffer.from('<svg><rect/></svg>');
+const zoneFor = (svg) => readZone(withZone(text, svg, []), textName).zone;
+
+test('who changed has one name for each thing that can be beside a text', () => {
+  const zone = zoneFor(stamped);
+  const scenes = {
+    neverDrawn: { text },
+    drawnBeforeZone: { text, svg: stamped },
+    drawingGone: { text, zone },
+    textAndDrawingGone: { text: otherText, zone },
+    drawing: { text, zone, svg: otherSvg },
+    textAndDrawing: { text: otherText, zone, svg: otherSvg },
+    text: { text: otherText, zone, svg: stamped },
+    unstamped: { text, zone: zoneFor(unstamped), svg: unstamped },
+    nobody: { text, zone, svg: stamped },
+  };
+  Object.entries(scenes).forEach(([who, files]) => assert.equal(whoChanged({ textName, ...files }), who));
+  assert.equal(whoChanged({ textName: 'shop.holo.md', text, zone, svg: stamped }), 'unstamped');
+});

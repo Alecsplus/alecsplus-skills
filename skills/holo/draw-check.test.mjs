@@ -109,6 +109,6 @@ test('--check launched loads what reads a holo and nothing that draws: no drawer
     assert.equal(launched.status, 0, launched.output);
     const own = pathToFileURL(join(drawPath, '..')).href;
     const loaded = readFileSync(log, 'utf8').trim().split('\n').map((url) => url.slice(own.length + 1)).sort();
-    assert.deepEqual(loaded, ['check.mjs', 'command.mjs', 'draw.mjs', 'drawn-part.mjs', 'holo-files.mjs', 'positions.mjs', 'refusal.mjs', 'stamp.mjs', 'xml.mjs', 'zone.mjs']);
+    assert.deepEqual(loaded, ['check.mjs', 'command.mjs', 'draw.mjs', 'drawn-part.mjs', 'holo-files.mjs', 'positions.mjs', 'refusal.mjs', 'stamp.mjs', 'who-changed.mjs', 'xml.mjs', 'zone.mjs']);
   });
 });
