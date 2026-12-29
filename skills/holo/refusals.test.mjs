@@ -140,6 +140,9 @@ test('a segment half in a fence is refused as a card is', () => {
 const drawThing = (page, kind, fence) => THING_KINDS[kind].draw(page, thingOfAnyKind('ok'), { x: 200, y: 100, width: 60, height: 40 },
   named('ok', fence, '--move ok 200 100'));
 
+// What else is said of a thing half in a fence the text does not put it in: the name of a figure, under it, stands wholly inside.
+const ALSO_SAID = { figure: '\\nfix the text or --move ok 200 100, not the check:\\n- "ok" stands inside fence "store", where the text does not put it' };
+
 for (const kind of FILLED_KINDS) {
   test(`a thing of the kind "${kind}" half in a fence is refused by its name, the fence and its --move; wholly inside it or outside it is not refused`, () => {
     const withFenceFrom = (top, inFence) => {
@@ -148,9 +151,8 @@ for (const kind of FILLED_KINDS) {
       drawThing(page, kind, inFence);
       return page;
     };
-    // The fence starts at half the thing, so the caption of a person or of Claude, above there, stays wholly outside it; the name of a figure,
-    // under it, stays wholly inside, which is refused too.
-    assertRefused(withFenceFrom(120), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"(\\n|$)`));
+    // The fence starts at half the thing, so the caption of a person or of Claude, above there, stays wholly outside it.
+    assertRefused(withFenceFrom(120), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"${ALSO_SAID[kind] ?? ''}$`));
     assertNotRefused(withFenceFrom(0, 'store'));
     assertNotRefused(withFenceFrom(400));
   });
