@@ -5,20 +5,7 @@ import { strokesOf, crosses, overlaps, passingOver } from './strokes.mjs';
 import { holo, cardHeight, cardWidth, fenceLabelBox, personParts, claudeParts, legendSize } from './holo.mjs';
 import { FILLED_KINDS, THING_KINDS } from './thing-kinds.mjs';
 import { named } from './things-for-tests.mjs';
-
-const says = 'the Patatine are one row in MySQL';
-const sources = ['db/schema.sql:42'];
-
-function assertRefused(page, expected) {
-  assert.throws(() => page.drawingFor('topic.excalidraw'), expected);
-}
-
-function assertNotRefused(page) {
-  assert.doesNotThrow(() => page.drawingFor('topic.excalidraw'));
-}
-
-// An arrow says what it joins: in a test about something else, A and B.
-const joins = { from: 'A', to: 'B' };
+import { says, sources, assertRefused, assertNotRefused, joins, arrowBetweenAAndB, labelOn, SHAPES } from './drawn-by-hand-for-tests.mjs';
 
 test('without the sentence and its sources the page is refused, and the refusal says both are missing', () => {
   assertRefused(holo(), /no sentence[\s\S]*no sources/);
@@ -336,12 +323,6 @@ test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
   assertRefused(far, /its end \(313, 30\) lands on no element/);
 });
 
-// An arrow between two cards one above the other, 300 px apart, as the drawing of a text makes it: with the things it joins.
-function arrowBetweenAAndB(page, { label, bends, placed, ...drawnAs } = {}) {
-  page.card(0, 0, 200, 'one row', { thing: named('A') });
-  page.card(0, 300, 200, 'one document', { thing: named('B') });
-  page.arrows([{ from: [100, 54], to: [100, 300], label, bends, joins: { from: 'A', to: 'B', label, placed }, ...drawnAs }]);
-}
 
 // The elements of the drawing of an arrow between two cards, one above the other, with the `options` the page takes for it.
 function elementsOfArrow(options = {}) {
@@ -535,7 +516,6 @@ test('the page gives what its arrows pass over, once for two arrows between the 
   assert.ok(page.drawingFor('topic.excalidraw', page.crossings()).elements.length > 0);
 });
 
-const labelOn = (page, content) => page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === content);
 
 test('the label of an arrow across the border of a fence is given by the page, by its words and its arrow, and is not refused', () => {
   const page = holo({ says, sources });
@@ -812,7 +792,6 @@ test('a correct drawing carries its sentence and its sources', () => {
   assert.deepEqual(page.drawingFor('topic.excalidraw').holo, { says, sources });
 });
 
-const SHAPES = ['diamond', 'cylinder', 'document', 'cloud'];
 
 test('a card with a shape is as high and as wide as its shape needs for its words, known before drawing it, and its words fit exactly', () => {
   for (const shape of SHAPES) {
