@@ -184,12 +184,14 @@ export function placedBlocks(page, before, given, { newPage, clashesAmong }) {
   const soFar = new BoxesSoFar();
   const clashesOfBlock = (index, placed) => clashesAmong(blocks.map((block, other) => (other === index ? placed : block?.placed)), given)
     .filter(({ taken }) => taken.has(page[index].title));
-  const cleared = (index, standsBy, by) => {
+  const cleared = (index, standsBy, by, higher) => {
     const placed = standsBy(by);
+    // A block that stands still when asked to go down would be asked for ever.
+    assert(higher === undefined || placed.box.y > higher.box.y, `the block "${page[index].title}" was asked to go down and did not`);
     const clashes = clashesOfBlock(index, placed);
     const brought = clashes.length === 0 ? [] : clashesBrought(page, before, given, { newPage, clashesAmong });
     const down = depthOf(clashes.filter(({ problem }) => !brought.includes(problem)), page[index].title);
-    return down === 0 ? { placed, by } : cleared(index, standsBy, sum([by, byWholePixels({ x: 0, y: down })]));
+    return down === 0 ? { placed, by } : cleared(index, standsBy, sum([by, byWholePixels({ x: 0, y: down })]), placed);
   };
   for (const { index, placed: standing, gone, standsBy } of standingBlocks(page, before, given, newPage)) {
     const boxes = { now: roomOf(standing.box, page[index]), before: roomOf(beforeRoomOf(standing).box, page[index]) };
