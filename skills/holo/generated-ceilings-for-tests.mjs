@@ -28,7 +28,7 @@ export const BT = along('BT', { 1: [2, 40, 8], 2: [3, 50, 13] });
 
 // Along the page the name of a fence stands beside the way of the arrows, not across it, so fewer are covered.
 export const LR = along('LR', { 1: [1, 44, 9], 2: [1, 46, 9] });
-export const RL = along('RL', { 1: [1, 42, 8], 2: [0, 46, 7] });
+export const RL = along('RL', { 1: [1, 43, 8], 2: [0, 46, 7] });
 
 // The texts in which a card with no mark and no corner word is as often a diamond, a document, a cloud or a database as a plain card. A shape
 // is taller than a card, so arrows and labels have more to pass beside.
