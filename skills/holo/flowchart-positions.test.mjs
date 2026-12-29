@@ -66,6 +66,14 @@ test('an arrow with bends is written with its label, also the only one between t
   assert.deepEqual(written(lines, 'arrow'), ['{"kind":"arrow","from":"A","to":"B","label":"becomes","bends":[[300,40]]}']);
 });
 
+test('of two arrows with the same things and label the second is written as such, also when it alone has bends, and read back so', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'A --> B', 'A -.-> B');
+  const lines = linesOf(placeThings(text), text.things, [text.arrows[0], { ...text.arrows[1], bends: [[300, 40]] }]);
+  assert.deepEqual(written(lines, 'arrow'), ['{"kind":"arrow","from":"A","to":"B","nth":2,"bends":[[300,40]]}']);
+  assert.deepEqual(readBack(lines).arrows, [{ from: 'A', to: 'B', label: undefined, nth: 2, bends: [[300, 40]] }]);
+  assert.deepEqual(problemsOf({ kind: 'arrow', from: 'A', to: 'B', nth: 'last', bends: [[1, 2]] }), ['line 1 of the positions: its "nth" is which it is of the arrows named alike, 2 or more']);
+});
+
 test('a line of an arrow without its things, or with bends that are not points, is a problem naming its line', () => {
   assert.deepEqual(problemsOf({ kind: 'arrow', from: 'A', bends: [[1, 2]] }, { kind: 'arrow', from: 'A', to: 'B', bends: [[1, 'high']] }, { kind: 'arrow', from: 'A', to: 'B', bends: [] }), [
     'line 1 of the positions: an arrow needs "from" and "to", the things it joins, and its "label" if it has one',

@@ -21,19 +21,19 @@ const along = (direction, atMost) => ({
 export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
-  atMost: { 1: [17, 44, 17], 2: [16, 51, 28] },
+  atMost: { 1: [3, 42, 10], 2: [2, 49, 22] },
 };
 
-export const BT = along('BT', { 1: [16, 40, 21], 2: [20, 50, 23] });
+export const BT = along('BT', { 1: [2, 40, 8], 2: [3, 50, 13] });
 
 // Along the page the name of a fence stands beside the way of the arrows, not across it, so fewer are covered.
-export const LR = along('LR', { 1: [12, 46, 12], 2: [8, 47, 14] });
-export const RL = along('RL', { 1: [16, 42, 11], 2: [9, 49, 8] });
+export const LR = along('LR', { 1: [1, 44, 9], 2: [1, 46, 9] });
+export const RL = along('RL', { 1: [1, 43, 8], 2: [0, 46, 7] });
 
 // The texts in which a card with no mark and no corner word is as often a diamond, a document, a cloud or a database as a plain card. A shape
 // is taller than a card, so arrows and labels have more to pass beside.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [18, 54, 25], 2: [15, 57, 24] },
+  atMost: { 1: [7, 54, 18], 2: [3, 55, 21] },
 };

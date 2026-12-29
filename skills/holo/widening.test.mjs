@@ -53,28 +53,39 @@ const drawings = (lengthOf, coveredOn) => {
   };
   return { asked, layOut };
 };
-const things = [{ name: 'A', parent: null }, { name: 'B', parent: null }];
+const text = { things: [{ name: 'A', parent: null }, { name: 'B', parent: null }], arrows: [{ from: 'A', to: 'B' }] };
 const label = { from: 'A', to: 'B', over: { kind: 'label', from: 'A', to: 'B', label: 'reads' } };
 const thing = { from: 'A', to: 'B', over: { kind: 'thing', name: 'A' } };
 const roomOf = (name) => (room) => room.get(name) ?? 0;
 
 test('a drawing with nothing covered is laid out once, with no more room', () => {
   const { asked, layOut } = drawings(() => 1000, () => []);
-  widened(things, layOut);
+  widened(text, layOut);
   assert.deepEqual(asked, [{}]);
 });
 
 test('room is added for as long as it leaves less covered, before one thing at a time, and the drawing with the least covered is kept, the smallest of those', () => {
   const more = (room) => 1000 + roomOf('A')(room) + 2 * roomOf('B')(room);
   const byHalves = drawings(more, (room) => [label, label, label].slice(0, 3 - Math.round((roomOf('A')(room) + roomOf('B')(room)) / 60)));
-  assert.deepEqual(Object.fromEntries(widened(things, byHalves.layOut).room), { A: 180 });
+  assert.deepEqual(Object.fromEntries(widened(text, byHalves.layOut).room), { A: 180 });
   const noHelp = drawings(more, () => [label]);
-  assert.deepEqual(Object.fromEntries(widened(things, noHelp.layOut).room), {});
+  assert.deepEqual(Object.fromEntries(widened(text, noHelp.layOut).room), {});
 });
 
 test('a drawing over twice the area of the one laid out is not kept, nor one that covers a thing to free two labels', () => {
   const tooLong = drawings((room) => 100 + roomOf('B')(room), (room) => (roomOf('B')(room) >= 180 ? [] : [label]));
-  assert.deepEqual(widened(things, tooLong.layOut).crossings, [label]);
+  assert.deepEqual(widened(text, tooLong.layOut).crossings, [label]);
   const overThing = drawings((room) => 1000 + roomOf('B')(room), (room) => (room.size > 0 ? [thing] : [label, label]));
-  assert.deepEqual(widened(things, overThing.layOut).crossings, [label, label]);
+  assert.deepEqual(widened(text, overThing.layOut).crossings, [label, label]);
+});
+
+test('the more things and arrows a text has, the fewer times it is made wider, and not once when it has too many', () => {
+  const labels = Array.from({ length: 9 }, () => label);
+  const roomAdded = (arrowCount) => {
+    const { layOut } = drawings((room) => 1000 + roomOf('B')(room), (room) => labels.slice([...room.values()].reduce((sum, more) => sum + more / 60, 0)));
+    return [...widened({ ...text, arrows: Array(arrowCount).fill(text.arrows[0]) }, layOut).room.values()].reduce((sum, more) => sum + more, 0);
+  };
+  const added = [1, 500, 1000, 1100].map(roomAdded);
+  assert.ok(added.slice(1).every((room, index) => room < added[index]), String(added));
+  assert.equal(added.at(-1), 0);
 });

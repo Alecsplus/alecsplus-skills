@@ -2,7 +2,7 @@
 // drawn (thing-kinds.mjs), for the drawer (flowchart.mjs) and for a drawing made again, which asks the page what its arrows
 // pass over (place-again.mjs).
 
-import { arrowPaths, arrowPathsAmong, pathsApart } from './arrow-ends.mjs';
+import { arrowPaths, arrowPathsAmong, pairOf, pathsApart, pathsApartAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
 import { sameCrossing } from './refusals.mjs';
 import { footprint } from './thing-room.mjs';
@@ -29,20 +29,27 @@ const drawnAlong = (arrows, paths, bentIn = () => undefined) => arrows.map((arro
 });
 
 /** The lines the page draws for arrows among `things` that stand in `places`, their ends apart, `(arrows) => lines`, as `drawnLine` (drawn-line.mjs) gives them. */
-export const linesOn = (things, { boxes }) => (arrows) => pathsApart(arrowPaths(arrows, things, boxes), arrows, things, boxes).map((path) => drawnLine(path));
+export function linesOn(things, { boxes }) {
+  const pathsOf = pathsApartAmong(things, boxes);
+  return (arrows) => pathsOf(arrows).map((path) => drawnLine(path));
+}
 
 /**
  * The path of each of `arrows` among `things` drawn on `page` in `boxes`: as `arrowPaths` gives it, its ends apart from those beside them
  * (`pathsApart`, arrow-ends.mjs) when that brings nothing new under a line or a label, since a word covered costs more than two arrows near each other.
+ * Arrows between the same two things move together or not at all: one moved alone could end on the other.
+ * The one place where the page parts ends, at a first drawing and at one made again: what was free stays free.
  */
 function pathsOnPage(page, arrows, things, boxes) {
   const crossingsAlong = (paths) => page.crossingsWith(drawnAlong(arrows, paths));
   const aimed = arrowPaths(arrows, things, boxes);
-  const moved = pathsApart(aimed, arrows, things, boxes).map((path, index) => ({ path, index })).filter(({ path, index }) => String(path) !== String(aimed[index]));
-  return moved.reduce(({ paths, crossings }, { path, index }) => {
-    const parted = paths.map((other, at) => (at === index ? path : other));
-    const after = crossingsAlong(parted);
-    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: parted, crossings: after } : { paths, crossings };
+  const parted = pathsApart(aimed, arrows, things, boxes);
+  const pairs = arrows.map(pairOf);
+  const moved = [...new Set(pairs.filter((_, index) => String(parted[index]) !== String(aimed[index])))];
+  return moved.reduce(({ paths, crossings }, pair) => {
+    const together = paths.map((path, index) => (pairs[index] === pair ? parted[index] : path));
+    const after = crossingsAlong(together);
+    return after.every((crossing) => crossings.some(sameCrossing(crossing))) ? { paths: together, crossings: after } : { paths, crossings };
   }, { paths: aimed, crossings: moved.length > 0 ? crossingsAlong(aimed) : [] }).paths;
 }
 

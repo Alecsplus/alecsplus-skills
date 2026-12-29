@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bendArrow, bendArrows, nameOfArrow, withBends } from './bends.mjs';
+import { bendArrow, bendArrows, bentToSave, nameOfArrow, withBends } from './bends.mjs';
 import { Refusal } from './refusals.mjs';
 import { arrow } from './things-for-tests.mjs';
 
@@ -30,6 +30,18 @@ test('a bend kept for the only arrow between two things goes to it whatever its 
   assert.deepEqual(bendsOfLabels([arrow('A', 'B', 'works on')], kept), [[[1, 2]]]);
   assert.deepEqual(bendsOfLabels([arrow('A', 'B', 'reads'), arrow('A', 'B')], kept), [[[1, 2]], []]);
   assert.deepEqual(bendsOfLabels([arrow('A', 'B'), arrow('A', 'B', 'reads')], kept), [[], [[1, 2]]]);
+});
+
+test('of two arrows with the same things and label each takes the bends saved for it, also when only one had some or the drawing did not say which had them', () => {
+  const twins = [arrow('A', 'B'), arrow('A', 'B'), arrow('B', 'C')];
+  for (const each of [[[[1, 2]], [[3, 4]], []], [[[1, 2]], [], []], [[], [[3, 4]], [[5, 6]]]]) {
+    const bent = twins.map((one, index) => ({ ...one, bends: each[index] }));
+    const again = withBends(twins, bentToSave(bent));
+    assert.deepEqual([again.arrows, again.dropped], [bent, []]);
+  }
+  const unsaid = [{ from: 'A', to: 'B', label: undefined, bends: [[1, 2]] }, { from: 'A', to: 'B', label: undefined, bends: [[3, 4]] }];
+  assert.deepEqual(withBends(twins, unsaid), { arrows: [{ ...twins[0], bends: [[1, 2]] }, { ...twins[1], bends: [[3, 4]] }, { ...twins[2], bends: [] }], dropped: [] });
+  assert.deepEqual(withBends(twins, unsaid.slice(0, 1)).arrows.map(({ bends }) => bends), [[[1, 2]], [], []]);
 });
 
 test('a kept bend that no arrow takes is given back as dropped: its arrow went, was turned round, or changed its label beside another', () => {

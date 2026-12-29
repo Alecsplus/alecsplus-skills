@@ -7,7 +7,8 @@ import { drawn } from './drawings-for-tests.mjs';
 import { FIGURES } from './figures.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { holo } from './holo.mjs';
-import { textOf } from './texts-for-tests.mjs';
+import { distance } from './strokes.mjs';
+import { textAlong, textOf } from './texts-for-tests.mjs';
 
 const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const database = (name) => ({ ...card(name), kind: 'figure', figure: FIGURES.database.strokes });
@@ -87,22 +88,62 @@ test('in a first drawing an arrow that arrives at a thing and one a detour turns
   assert.ok(nearest(lines[arriving], lines[leaving]) >= 16, String(nearest(lines[arriving], lines[leaving])));
 });
 
-test('on the page the ends of two arrows stand apart, but not when the line of one would so pass over a thing', () => {
-  const arrows = [{ from: 'A', to: 'T', bends: [] }, { from: 'T', to: 'B', bends: [] }];
-  const drawnWith = (more) => {
-    const boxes = new Map([...ABOVE, ...more]);
-    const things = [...ABOVE_THINGS, ...[...more.keys()].map(card)];
-    const page = drawText({ things, arrows }, { boxes, legends: [] }, () => holo({ says: 'a', sources: ['a:1'] }));
-    const [arriving, leaving] = page.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'arrow');
-    return { crossings: page.crossings(), apart: leaving.x - arriving.x - arriving.points.at(-1)[0] };
-  };
-  const open = drawnWith(new Map());
-  assert.ok(open.apart >= 22, String(open.apart));
-  // A card whose side stands between the line of the arrow that arrives and where that line would stand apart.
-  const [aimed, parted] = [arrowPaths, partedPaths].map((paths) => drawnLine(paths(arrows, ABOVE_THINGS, ABOVE)[0]).find(([, y]) => y > 560)[0]);
-  const closed = drawnWith(new Map([['C', boxAt((aimed + parted) / 2 - 100, 500, 100, 70)]]));
-  assert.deepEqual(closed.crossings, []);
-  assert.ok(closed.apart < 22, String(closed.apart));
+test('on the page the ends of two arrows stand apart, two that arrive as one that arrives and one that leaves, but not when the line of one would so pass over a thing', () => {
+  for (const [from, to] of [['T', 'B'], ['B', 'T']]) {
+    const arrows = [{ from: 'A', to: 'T', bends: [] }, { from, to, bends: [] }];
+    const drawnWith = (more) => {
+      const boxes = new Map([...ABOVE, ...more]);
+      const things = [...ABOVE_THINGS, ...[...more.keys()].map(card)];
+      const page = drawText({ things, arrows }, { boxes, legends: [] }, () => holo({ says: 'a', sources: ['a:1'] }));
+      const drawnArrows = page.drawingFor('topic.excalidraw', page.crossings()).elements.filter(({ type }) => type === 'arrow');
+      const [end, otherEnd] = drawnArrows.map(({ x, points }, index) => x + points.at(arrows[index].to === 'T' ? -1 : 0)[0]);
+      return { crossings: page.crossings(), apart: otherEnd - end };
+    };
+    const open = drawnWith(new Map());
+    assert.ok(open.apart >= 22, String(open.apart));
+    // A card whose side stands between the line of the arrow from A and where that line would stand apart.
+    const [aimed, parted] = [arrowPaths, partedPaths].map((paths) => drawnLine(paths(arrows, ABOVE_THINGS, ABOVE)[0]).find(([, y]) => y > 560)[0]);
+    const closed = drawnWith(new Map([['C', boxAt((aimed + parted) / 2 - 100, 500, 100, 70)]]));
+    assert.deepEqual(closed.crossings, [], `${from} to ${to}`);
+    assert.ok(closed.apart < 22, String(closed.apart));
+  }
+});
+
+test('on the page the arrows there and back between two things end as far from each other as with no third arrow beside them, which stands apart from both', () => {
+  for (const direction of ['TB', 'BT', 'LR', 'RL']) {
+    const { elements, text, places } = drawn(textAlong(direction, 'subgraph kitchen["the kitchen"]', 'line["the line"]', 'oven["the oven"]', 'end', 'claude["two documents"]:::claude',
+      'oven --> claude', 'claude --> oven', 'claude -.-> kitchen'));
+    const ends = elements.filter(({ type }) => type === 'arrow').map(({ x, y, points }) => [[x, y], [x + points.at(-1)[0], y + points.at(-1)[1]]]);
+    const aimed = arrowPaths(text.arrows, text.things, places.boxes);
+    const apartAtClaude = ([there, back]) => distance(there.at(-1), back[0]);
+    assert.ok(apartAtClaude(ends) >= apartAtClaude(aimed) - 1, `${direction}: ${apartAtClaude(aimed)} px, then ${apartAtClaude(ends)}`);
+    assert.ok(distance(ends[0][1], ends[2][0]) >= 22, `${direction}: ${JSON.stringify(ends)}`);
+  }
+});
+
+test('on the page an arrow is not moved toward the one between the same two things, when the line of that one would pass over a thing if it moved with it', () => {
+  // A straight above T, and B on its right, whose arrow moves the two of A to the left; the side of C stands between where the line of the left one passes and where it would.
+  const arrows = [{ from: 'A', to: 'T', bends: [] }, { from: 'T', to: 'A', bends: [] }, { from: 'B', to: 'T', bends: [] }];
+  const boxes = new Map([['T', boxAt(300, 600)], ['A', boxAt(300, 100)], ['B', boxAt(410, 100)]]);
+  const things = ['T', 'A', 'B', 'C'].map(card);
+  const [stood, moved] = [arrowPaths, partedPaths].map((paths) => drawnLine(paths(arrows, things.slice(0, 3), boxes)[1]).find(([, y]) => y < 580)[0]);
+  assert.ok(moved < stood, `${stood}, then ${moved}`);
+  const page = drawText({ things, arrows }, { boxes: new Map([...boxes, ['C', boxAt((stood + moved) / 2 - 100, 564, 100, 16)]]), legends: [] }, () => holo({ says: 'a', sources: ['a:1'] }));
+  const [there, back] = page.drawingFor('topic.excalidraw', page.crossings()).elements.filter(({ type }) => type === 'arrow');
+  assert.deepEqual(page.crossings(), []);
+  assert.ok(there.x + there.points.at(-1)[0] - back.x >= 13, `${there.x + there.points.at(-1)[0] - back.x} px`);
+});
+
+test('on a side with no room for all, two arrows between the same two things come no nearer than they stood, straight or with a bend', () => {
+  const things = [card('T'), card('A'), card('B')];
+  for (const { more, below } of [{ more: { label: 'answers' }, below: 280 }, { more: { bends: [[560, 94]] }, below: 200 }]) {
+    const boxes = new Map([['T', boxAt(600, 100, 120, 54)], ['A', boxAt(0, 97)], ['B', boxAt(0, below)]]);
+    const arrows = [{ from: 'A', to: 'T' }, { from: 'T', to: 'A', ...more }, { from: 'B', to: 'T' }];
+    const [aimed, parted] = [arrowPaths, partedPaths].map((paths) => paths(arrows, things, boxes));
+    const apart = ([there, back]) => Math.abs(there.at(-1)[1] - back[0][1]);
+    assert.notDeepEqual(parted, aimed);
+    assert.ok(apart(parted) >= apart(aimed), `${JSON.stringify(more)}: ${apart(aimed)} px, then ${apart(parted)}`);
+  }
 });
 
 test('two arrows that come side by side from inside a fence to the fence land apart on its border', () => {

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detoured } from './detours.mjs';
+import { detoured as detouredAlong } from './detours.mjs';
+import { drawnLine } from './drawn-line.mjs';
 import { crossingsOn, drawText } from './flowchart-page.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { drawn, newPageOf } from './drawings-for-tests.mjs';
 import { placeThings } from './layout.mjs';
-
 import { textOf } from './texts-for-tests.mjs';
 
 // A column of three cards, A on B on C, 100 px wide, and the ring that goes back up it from C to A, over B.
@@ -16,6 +16,10 @@ const overB = { from: 'C', to: 'A', over: { kind: 'thing', name: 'B' } };
 const judged = (alsoOver = () => false) => (arrows) => arrows
   .filter(({ from, to }) => from === 'C' && to === 'A')
   .flatMap(({ bends }) => (bends.length === 0 || bends.some(([x]) => x >= 0 && x <= 100) || alsoOver(bends) ? [overB] : []));
+// The line of each arrow, between the middles of its things.
+const middleOf = (name) => [boxes.get(name).x + 50, boxes.get(name).y + 25];
+const linesOf = (arrows) => arrows.map(({ from, to, bends }) => drawnLine([middleOf(from), ...bends, middleOf(to)]));
+const detoured = (arrows, places, crossingsWith, fixed) => detouredAlong(arrows, places, crossingsWith, linesOf, fixed);
 const onTheRight = (bends) => bends.length > 0 && bends.every(([x]) => x > 100);
 
 test('an arrow no detour clears, or one a --bend bent, stays as it is', () => {
@@ -33,6 +37,11 @@ test('an arrow no detour of one bend clears takes the shortest detour of two ben
   assert.deepEqual(detoured(ring, boxes, overUnless((bends) => bends.length === 2))[2].bends, [[130, 180], [130, 70]]);
   // The detour of two bends is the shorter here, and still the one bend that frees the arrow comes first.
   assert.deepEqual(detoured(ring, boxes, overUnless((bends) => bends.length === 2 || (bends.length === 1 && bends[0][0] === 190)))[2].bends, [[190, 125]]);
+});
+
+test('of two arrows from one thing to another that both pass over a third, each is turned around it, and not both the same way', () => {
+  const twins = detoured([ring[2], { ...ring[2] }], boxes, judged());
+  assert.deepEqual(twins.map(({ bends }) => bends), [[[130, 125]], [[-30, 125]]]);
 });
 
 test('a detour that brings another arrow over a thing is not taken', () => {
