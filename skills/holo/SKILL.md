@@ -37,11 +37,11 @@ First the reader's question, then the form: one question per row, the Mermaid ty
 | Who talks to whom, in what order? | The parties side by side, a lifeline under each, the messages one under the other in time order, each with its verb. | **sequenceDiagram** (drawn) |
 | In what state is it, what states can it be in? | The states as cards, the transitions as arrows with what causes them, one start, one end. | **stateDiagram-v2** (drawn); kanban for where each one stands now |
 | How are they connected? | Few boxes, arrows each carrying a verb, boundaries; a use case is a flowchart with the persons outside the fence. | **flowchart** (drawn); classDiagram, erDiagram, C4 when the links have a fixed type |
-| What is the difference? | Two blocks of the same type side by side, the same pieces in the same place, the side left behind dimmed (`classDef dim opacity:0.45`). A grid of cards is a table: HTML makes tables, a holo does not. | two **drawn** blocks on one page |
+| What is the difference? | Two blocks of the same type side by side, the same pieces in the same place, the side left behind dimmed (`classDef dim opacity:0.45`), colour only on what changed (see "Colour"). A grid of cards is a table: HTML makes tables, a holo does not. | two **drawn** blocks on one page |
 | Where does it stand on two criteria? | A quadrant. | quadrantChart |
 | How much, how many? | By goal: bars to compare and to see a trend, with the value above each bar. | **xychart** (drawn) to compare; pie for parts of a whole; sankey for where a quantity goes |
 | At what height am I looking? | One block per level, the same type, from the whole picture down to the detail; "everything" is this. | **drawn** blocks, one per level; C4 Context, Container, Component for a software architecture |
-| How did a job go, or how will it go, phase by phase? | One holo, one block per phase, one under the other, wide and low, the same pieces in the same place. `title:` is the name of the phase and `subtitle:` a sentence that says something the name does not. Holo draws the line between two blocks and puts the legend at the top: write neither by hand. | **flowchart** `LR` (drawn), one per phase |
+| How did a job go, or how will it go, phase by phase? | One holo, one block per phase, one under the other, wide and low, the same pieces in the same place. `title:` is the name of the phase and `subtitle:` a sentence that says something the name does not. Holo draws the line between two blocks and puts the legend at the top: write neither by hand. Colour only on what each phase changes (see "Colour"). | **flowchart** `LR` (drawn), one per phase |
 | Why does it happen? | What provokes what, the mechanism in between, arrows carrying the verb. | **flowchart** (drawn); ishikawa when one effect has many causes |
 
 Distribution, correlation and geography have no Mermaid: say so and do not draw them.
@@ -75,7 +75,7 @@ A thing that has a figure is written with its figure, whoever looks, also whoeve
 - **Arrow** (`-->`) = goes from where the thing starts to where it arrives, its verb written on it; whoever reads or looks stands at the tip. **Dotted** (`-.->`) = a weaker tie: it happens sometimes, or it is only reading (today: becomes, reads).
 - **Dimmed card** (`opacity:0.45`) = left behind. **Dashed box** (`:::slot`) = not always there: appears by itself when needed.
 - **Segment** (`name[" "]`, a card with no words) = a stretch of a bar, how much is done and how much is left: thin, in the colour of its class, as wide and as tall as `--move` makes it; several stand in a row, touching or a few px apart.
-- **Colour and the thick arrow** (`==>`) = one thing per drawing, the one the reason for the drawing makes them mean, said by the legend or by the sentence; never two.
+- **Colour and the thick arrow** (`==>`) = one thing per drawing, the one the reason for the drawing makes them mean, said by the legend or by the sentence; never two (see "Colour").
 
 **Diamond** (`name{"words"}`) = a choice, written only when whoever asks for the drawing asks for a diamond in so many words: it stands out of the style of the rest, so a choice is a card with its ways out labelled. Three more links, rare: **open link** (`---`) = stand together, no head; **both ways** (`<-->`) = they talk in both directions, only when one verb really goes both ways; **cross** (`--x`) = it stops here, does not pass. The other shapes and links of Mermaid (circles, stadium, hexagon, trapezia, `[[ ]]`, `--o`, `~~~`, icons, images) are not read. **Free text** (`:::text`) is a note, not a thing: no arrow lands on it; a **legend entry** (`:::legend`) is a sample of a colour with its sentence, never inside a fence; on a page of more blocks holo gathers the entries of every block at the top, one written twice alike once.
 
@@ -114,7 +114,10 @@ flowchart LR
 
 ## Colour
 
-Colour says one thing per drawing, and only one: who (two parties: neutral colours, say blue and ochre), or a judgement (good, bad, risk: green and red), or a state. Pick the meaning from the form, and when it is not obvious from the drawing itself, say it in a legend at the top (`:::legend` entries). When colour is only the identity of a row, no legend.
+Colour says one thing per drawing, and only one: who (two parties: neutral colours, say blue and ochre), or a judgement (good, bad, risk: green and red), or a state. The two meanings that come up most are below. Pick the meaning from the form, and when it is not obvious from the drawing itself, say it in a legend at the top (`:::legend` entries). When colour is only the identity of a row, no legend.
+
+- **The drawing tells a change** (a before and after, phases): colour marks only what is new or changed from what came before, cards, figures and arrows alike, so that the eye lands on the change and nothing competes with it. The rest is grey: slate cards, figures with no class of colour, white arrows, and `style name fill:#2b3340` on every fence, which would be blue otherwise. What is left behind is dimmed. The first phase, where nothing has changed yet, does not use that colour. A legend entry says at the top what the colour means. An arrow takes it from `linkStyle`, in a lighter shade, so the thin line still shows.
+- **The drawing tells no change**: colour may say the type of a thing, always the same from one drawing to the next, so a reader learns it once: tables (a database) blue, documents (a sheet, a database of documents) green, procedures violet (the plum below), caches and files (a store of files) ochre. Write them in the text, where you read them back: `classDef table fill:#1f4e8c`, `classDef sheet fill:#0f3f1b`, `classDef proc fill:#5e2a4b`, `classDef store fill:#8a5a0a`, then `class orders table`.
 
 Starting values on `#121212`: cards `#2b3340` slate (the default), `#5e2a4b` plum, `#0f3f1b` green, `#5a4512` olive, `#5a1f1f` wine; fences `#1f4e8c` blue (the default) and `#8a5a0a` ochre; words white, the label of an arrow light grey unless `linkStyle` gives its arrow a colour. Colours are given in the block's own words: `classDef mine fill:#5e2a4b` and `thing:::mine`, or `style repo fill:#8a5a0a` on a fence; `opacity:0.45` dims what is left behind. A figure takes a colour from a class with a `class` line, `class a changed`, never `a@{ … }:::changed`, which Mermaid does not read.
 
@@ -128,36 +131,69 @@ Starting values on `#121212`: cards `#2b3340` slate (the default), `#5e2a4b` plu
 - **The zone of holo** is the HTML comment at the end, written and rewritten by `draw.mjs`, never outside holo: the fingerprints of the text and of the SVG it drew, and one line per thing with where it stands. The human does not see it in the rendered markdown; you read it with the same Read as the text, so "put X to the right of Y" costs one reading. It outlives a deleted SVG.
 - **The signature and the stamp.** At the bottom right of every SVG and PNG holo writes `holo · <file name>.holo.md` and, beside it, a small round stamp with four characters of the fingerprint of the text. `draw.mjs` writes the same code in the text too, for a person who opens it: never write it by hand.
 
+A before and after: the same pieces, colour only on what changed, what is left behind dimmed.
+
 ```markdown
-# the balancer
+# the bread order
 
-Says: by day one person reads through the entry and balancer the provider keeps alive; in a peak one more appears by itself
+Says: an order that was a phone call copied on a sheet is now typed in the app and kept in one place, and the baker's list comes out by itself at night
 Sources:
-- infra/balancer.tf:12
-- infra/autoscaling.tf:8 (max_size = 2)
+- orders/app.ts:14
+- orders/night-list.sh:3
 
-The provider keeps the entry alive (the blue fence); the one more machine is a standby, so it is a dashed box. Whoever
-changes the balancer opens `infra/balancer.tf`.
+Same pieces, same places. Whoever changes the list opens `orders/night-list.sh`.
 
 ```mermaid
-flowchart TB
-  k1["blue fence: the provider keeps it alive"]:::legend
-  subgraph provider["the provider keeps alive"]
-    entry["entry and balancer<small>always on</small>"]
-    more["one more, by itself"]:::slot
+---
+title: before
+subtitle: every order goes through a sheet of paper
+---
+flowchart LR
+  anna["Anna"]:::persona
+  subgraph shop["the bakery"]
+    taking["the phone"]
+    sheet@{ shape: doc, label: "the order sheet" }
   end
-  person["one person, by day"]:::persona
-  entry -.->|reads| person
-  classDef legend fill:#1f4e8c
+  baker["the baker"]:::persona
+  anna -->|calls| taking
+  taking -->|is copied on| sheet
+  sheet -->|is read by| baker
+  style shop fill:#2b3340
+```
+
+```mermaid
+---
+title: after
+subtitle: nobody copies an order any more
+---
+flowchart LR
+  k1["new or changed"]:::legend
+  anna["Anna"]:::persona
+  subgraph shop["the bakery"]
+    taking["the app"]:::phone
+    orders[("the orders")]
+    sheet@{ shape: doc, label: "the order sheet" }
+    night["the night list"]:::procedure
+  end
+  baker["the baker"]:::persona
+  anna -->|orders on| taking
+  taking -->|writes in| orders
+  orders -->|is read by| night
+  night -->|prints for| baker
+  classDef legend fill:#5a4512
+  classDef new fill:#5a4512
+  classDef old opacity:0.45
+  class taking,orders,night new
+  class sheet old
+  linkStyle 0,1,2,3 stroke:#d9a520
+  style shop fill:#2b3340
 ```
 
 <!-- holo: written by draw.mjs, do not edit
 {"drawn":"…","svg":"…"}
-{"name":"entry","kind":"card","x":40,"y":94,"width":210,"height":58}
+{"block":"after","name":"after.orders","kind":"figure","x":235.05,"y":818.5,"width":92,"height":122.75}
 -->
 ```
-
-A page of two blocks, the flow above and the numbers below, each with its title: see `.scratch/holo-testo/tre-strade.holo.md` of this repository while it lives there.
 
 ## Drawing
 
