@@ -114,7 +114,7 @@ export function figureParts(strokes, caption) {
   const bottom = figure.y + figure.height;
   const words = { x: figure.x + (figure.width - size.width) / 2, y: bottom + FIGURE_NAME_GAP, ...size };
   return [
-    { ...figure, lines: strokes.map(({ points }) => points) },
+    { ...figure, lines: strokes.map(({ line }) => line) },
     { ...words, y: bottom, height: FIGURE_NAME_GAP + words.height, lines: [borderOf(words)] },
   ];
 }
