@@ -189,9 +189,10 @@ flowchart LR
   style shop fill:#2b3340
 ```
 
+stamp 1dd7
 <!-- holo: written by draw.mjs, do not edit
-{"drawn":"…","svg":"…"}
-{"block":"after","name":"after.orders","kind":"figure","x":235.05,"y":818.5,"width":92,"height":122.75}
+{"drawn":"…","svg":"…","positions":"…"}
+{"block":"after","name":"after.orders","kind":"figure","x":235.05,"y":866.5,"width":92,"height":122.75}
 -->
 ```
 
