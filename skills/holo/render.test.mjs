@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderSvg, writePng } from './render.mjs';
+import { Refusal } from './refusals.mjs';
 
 const fontFaces = (svg) => svg.match(/@font-face \{ font-family: \w+;[^}]*\}/g) ?? [];
 const newPage = () => holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'] });
@@ -63,6 +64,12 @@ test('a card with a shape renders filled with its colour, as a card does, and a 
   const page = newPage();
   page.line([0, 0], [100, 0], { color: '#5e2a4b' });
   assert.equal(renderSvg(page.drawingFor('topic.svg')).svg.includes('fill="#5e2a4b"'), false);
+});
+
+test('an element of a type holo does not draw stops the drawing and says the type, with an error that is not a refusal', () => {
+  const drawing = textDrawing('ab');
+  drawing.elements[0].type = 'diamond';
+  assert.throws(() => renderSvg(drawing), (error) => !(error instanceof Refusal) && error.message.includes('"diamond"'));
 });
 
 // A Chrome that is a script: it writes a 1x1 PNG where `--screenshot=` says, from where it runs, or ends with `exitCode`.
