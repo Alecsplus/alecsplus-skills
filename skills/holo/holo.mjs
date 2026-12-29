@@ -5,8 +5,8 @@ import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
 import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
 import {
-  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LINE_HEIGHT, RING_RADIUS, SLOT_SIZE,
-  blockTitleRoom, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, legendRowHeight, measure, personCaptionAt, personParts,
+  BLOCK_TITLE_SIZE, BURST, CAPTION_SIZE, CORNER_INSET, CORNER_SIZE, DOT_RADIUS, FENCE_LABEL_SIZE, FIGURE, LEGEND_ROW_HEIGHT, LINE_HEIGHT,
+  RING_RADIUS, SLOT_SIZE, blockTitleRoom, cardHeight, claudeCaptionEnd, claudeParts, fenceLabelAt, measure, personCaptionAt, personParts,
 } from './sizes.mjs';
 import { CARD_COLOR } from './thing-kinds.mjs';
 
@@ -221,11 +221,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     keep({ kind: 'bullseye', name, boxes: [box], thing });
   }
 
-  /**
-   * The figure of a person with its caption, as a drawing only: no mark, so no arrow can land on it (a legend sample is one).
-   * It gives the box of its caption, when it has one.
-   */
-  function drawPerson(x, y, caption, color = '#e6e6e6') {
+  function person(x, y, caption, { color = '#e6e6e6', thing } = {}) {
     const { head, arms, armsFrom, armsTo, hips, feet } = FIGURE;
     const spine = x + head / 2;
     const limb = { color, width: 2 };
@@ -234,11 +230,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
     unmarkedLine([x + armsFrom, y + arms], [x + armsTo, y + arms], limb);
     unmarkedLine([spine, y + hips], [x, y + feet], limb);
     unmarkedLine([spine, y + hips], [x + head, y + feet], limb);
-    return caption ? boxOf(unmarkedText(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color })) : undefined;
-  }
-
-  function person(x, y, caption, { color, thing } = {}) {
-    const captionBox = drawPerson(x, y, caption, color);
+    const captionBox = caption ? boxOf(unmarkedText(...personCaptionAt(x, y, caption), caption, { size: CAPTION_SIZE, color })) : undefined;
     const [figure] = personParts(caption);
     markFigure('person', caption, { ...figure, x: x + figure.x, y: y + figure.y }, captionBox, thing);
   }
@@ -282,7 +274,7 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
    * An arrow from `from` to `to`, through the points of `bends` in order, its `stroke` solid, dotted or thick and what stands at its
    * `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head at its end and none at its start, by default); its label beside the middle of its longest stretch
    * (`labelPlace`), its box kept with the arrow as `labelBox`.
-   * An arrow drawn from a holo text also gives `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
+   * It always takes `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   const arrow = (from, to, options = {}) => arrows([{ from, to, ...options }]);
@@ -312,17 +304,10 @@ export function holo({ says, sources, writtenIn = 'the text' } = {}) {
 
   function legend(x, y, items) {
     let cursor = y;
-    for (const { sample, color, text: label } of items) {
-      const rowHeight = legendRowHeight(sample);
-      if (sample === 'card') add('rectangle', x, cursor, 60, 26, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
-      if (sample === 'fence') {
-        add('rectangle', x, cursor, 60, 26, { backgroundColor: color, roundness: { type: 3 }, opacity: 18 });
-        add('rectangle', x, cursor, 60, 26, { strokeColor: color, strokeWidth: 2, roughness: 1, roundness: { type: 3 } });
-      }
-      if (sample === 'dashed') add('rectangle', x, cursor, 60, 26, { strokeColor: color ?? DASHED_GRAY, strokeStyle: 'dashed', roughness: 1, roundness: { type: 3 } });
-      if (sample === 'person') drawPerson(x + 22, cursor, '', color);
-      unmarkedText(x + 76, cursor + (rowHeight - measure(label, 16).height) / 2, label, { size: 16 });
-      cursor += rowHeight + 12;
+    for (const { color, text: label } of items) {
+      add('rectangle', x, cursor, 60, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
+      unmarkedText(x + 76, cursor + (LEGEND_ROW_HEIGHT - measure(label, 16).height) / 2, label, { size: 16 });
+      cursor += LEGEND_ROW_HEIGHT + 12;
     }
     return cursor - y - 12;
   }

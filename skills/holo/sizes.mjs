@@ -83,11 +83,12 @@ export function claudeParts(caption) {
   return [{ x: -outer, y: -outer, width: 2 * outer, height: 2 * outer }, { x: right - words.width, y: top, ...words }];
 }
 
-export const legendRowHeight = (sample) => (sample === 'person' ? FIGURE.feet : 26);
+/** How tall a row of `page.legend` is: its sample, a small card, with its words beside it. */
+export const LEGEND_ROW_HEIGHT = 26;
 
 /** The width and height `page.legend` takes for these items. */
 export function legendSize(items) {
   const width = 76 + Math.max(...items.map(({ text: label }) => measure(label, 16).width));
-  const height = items.reduce((total, { sample }) => total + legendRowHeight(sample) + 12, 0) - 12;
+  const height = items.length * (LEGEND_ROW_HEIGHT + 12) - 12;
   return { width, height };
 }

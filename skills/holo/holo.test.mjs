@@ -12,12 +12,14 @@ function assertRefused(page, expected) {
   assert.throws(() => page.drawingFor('topic.excalidraw'), expected);
 }
 
-// The page gives its drawing, which draw.mjs then saves.
-function assertSaved(page) {
+function assertNotRefused(page) {
   assert.doesNotThrow(() => page.drawingFor('topic.excalidraw'));
 }
 
-test('without the sentence and its sources nothing is saved, and the refusal says both are missing', () => {
+// An arrow says what it joins: in a test about something else, A and B.
+const joins = { from: 'A', to: 'B' };
+
+test('without the sentence and its sources the page is refused, and the refusal says both are missing', () => {
   assertRefused(holo(), /no sentence[\s\S]*no sources/);
 });
 
@@ -52,21 +54,21 @@ test('a text wider than its card is refused, naming the card', () => {
   assertRefused(page, /card "one row in MySQL": "one row in MySQL" is \d+ px wide, the card leaves 88 px/);
 });
 
-test('a text exactly as wide as the room its card leaves is saved; one pixel less room is refused', () => {
+test('a text exactly as wide as the room its card leaves is not refused; one pixel less room is refused', () => {
   const fits = holo({ says, sources });
   fits.card(0, 0, 142, 'abcdefghij', { size: 20 });
-  assertSaved(fits);
+  assertNotRefused(fits);
   const tight = holo({ says, sources });
   tight.card(0, 0, 141, 'abcdefghij', { size: 20 });
   assertRefused(tight, /the card leaves 109 px/);
 });
 
-test('the name of a fence that goes past its right border is refused, naming the fence, as a text wider than its card is; one that reaches it is saved', () => {
+test('the name of a fence that goes past its right border is refused, naming the fence, as a text wider than its card is; one that reaches it is not refused', () => {
   const { x, width } = fenceLabelBox('the store keeps');
   const room = Math.ceil(width);
   const fits = holo({ says, sources });
   fits.fence(0, 0, x + room, 100, 'the store keeps');
-  assertSaved(fits);
+  assertNotRefused(fits);
   const tight = holo({ says, sources });
   tight.fence(0, 0, x + room - 2, 100, 'the store keeps');
   assertRefused(tight, new RegExp(`fence "the store keeps": "the store keeps" is ${Math.round(width)} px wide, the fence leaves ${room - 2} px`));
@@ -105,7 +107,7 @@ test('a multi-line text is measured by its longest line', () => {
   const page = holo({ says, sources });
   const height = page.card(0, 0, 150, 'one row\nin MySQL');
   page.card(0, height, 150, 'two\ndocuments');
-  assertSaved(page);
+  assertNotRefused(page);
   const oneLine = holo({ says, sources });
   oneLine.card(0, 0, 150, 'one row in MySQL');
   assertRefused(oneLine, /card "one row in MySQL"/);
@@ -122,7 +124,7 @@ test('the width of a card is the narrowest that holds its text and its corner wo
   for (const [content, options] of [['abcdefghij', { size: 20 }], ['MySQL row', { color: '#5e2a4b', corner: 'x'.repeat(30) }]]) {
     const fits = holo({ says, sources });
     fits.card(0, 0, cardWidth(content, options), content, options);
-    assertSaved(fits);
+    assertNotRefused(fits);
     const tight = holo({ says, sources });
     tight.card(0, 0, cardWidth(content, options) - 1, content, options);
     assertRefused(tight, /the card leaves/);
@@ -133,7 +135,7 @@ test('the parts of a person and of Claude, and the size of a legend, are where a
   const page = holo({ says, sources });
   page.person(100, 200, 'the cashier');
   page.claude(400, 200, 'Claude');
-  const legendHeight = page.legend(600, 0, [{ sample: 'card', color: '#5e2a4b', text: 'plum: the store' }, { sample: 'person', text: 'someone' }]);
+  const legendHeight = page.legend(600, 0, [{ color: '#5e2a4b', text: 'plum: the store' }, { color: '#1f4e79', text: 'blue: the shop' }]);
   const drawn = (content) => page.drawingFor('topic.excalidraw').elements.find((element) => element.text === content);
   const at = ([x, y], box) => ({ ...box, x: x + box.x, y: y + box.y });
   const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
@@ -143,13 +145,13 @@ test('the parts of a person and of Claude, and the size of a legend, are where a
   const [burst, claudeCaption] = claudeParts('Claude');
   assert.deepEqual(at([400, 200], claudeCaption), boxOf(drawn('Claude')));
   assert.deepEqual(at([400, 200], burst), { x: 374, y: 174, width: 52, height: 52 });
-  assert.equal(legendSize([{ sample: 'card', text: 'plum: the store' }, { sample: 'person', text: 'someone' }]).height, legendHeight);
+  assert.equal(legendSize([{ text: 'plum: the store' }, { text: 'blue: the shop' }]).height, legendHeight);
 });
 
 test('a corner word gets the room it is drawn in, up to 12 px from the right edge', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'Patatine', { color: '#5e2a4b', corner: 'x'.repeat(24) });
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('the corner word of a card is the light tint of its colour, or holo grey when the card has none', () => {
@@ -162,7 +164,7 @@ test('the corner word of a card is the light tint of its colour, or holo grey wh
   assert.equal(cornerColorOf({ color: '#5e2a4b' }), '#bfaab7');
 });
 
-test('two cards overlapping are refused, naming both; cards touching at an edge are saved', () => {
+test('two cards overlapping are refused, naming both; cards touching at an edge are not refused', () => {
   const overlapping = holo({ says, sources });
   overlapping.card(0, 0, 300, 'MySQL row');
   overlapping.card(100, 20, 300, 'Mongo document');
@@ -171,7 +173,7 @@ test('two cards overlapping are refused, naming both; cards touching at an edge 
   const height = touching.card(0, 0, 200, 'MySQL row');
   touching.card(0, height, 200, 'Mongo document');
   touching.card(200, 0, 200, 'store init');
-  assertSaved(touching);
+  assertNotRefused(touching);
 });
 
 test('a card crossing a fence border is refused, naming the card and the fence', () => {
@@ -188,15 +190,15 @@ test('a segment is drawn as a filled rectangle of the width, height, colour and 
   assert.deepEqual(elements.map(({ type, x, y, width, height, backgroundColor, opacity }) => [type, x, y, width, height, backgroundColor, opacity]), [['rectangle', 10, 20, 42, 14, '#d8d8d8', 45]]);
 });
 
-test('segments in a row that touch are saved, whatever the decimals of their places add up to; one over another is refused by their names in the text', () => {
+test('segments in a row that touch are not refused, whatever the decimals of their places add up to; one over another is refused by their names in the text', () => {
   const inARow = (gap) => {
     const page = holo({ says, sources });
     page.segment(32.1, 20, 46.7, 14, { thing: named('done') }); // 32.1 + 46.7 is 78.80000000000001
     page.segment(78.8 + gap, 20, 31.2, 14, { thing: named('todo') });
     return page;
   };
-  assertSaved(inARow(0));
-  assertSaved(inARow(4));
+  assertNotRefused(inARow(0));
+  assertNotRefused(inARow(4));
   assertRefused(inARow(-1), /- segments "done" and "todo" overlap/);
 });
 
@@ -220,7 +222,7 @@ const drawThing = (page, kind) => THING_KINDS[kind].draw(page, { name: 'ok', tex
   { name: 'ok', fence: null, placed: '--move ok 200 100' });
 
 for (const kind of FILLED_KINDS) {
-  test(`a thing of the kind "${kind}" half in a fence is refused by its name, the fence and its --move; wholly inside it or outside it is saved`, () => {
+  test(`a thing of the kind "${kind}" half in a fence is refused by its name, the fence and its --move; wholly inside it or outside it is not refused`, () => {
     const withFenceFrom = (top) => {
       const page = holo({ says, sources });
       page.fence(0, top, 400, 400, 'the store keeps');
@@ -228,8 +230,8 @@ for (const kind of FILLED_KINDS) {
       return page;
     };
     assertRefused(withFenceFrom(-280), new RegExp(`^Error: holo did not save \\S+; fix --move ok 200 100, not the check:\\n- ${kind} "ok" crosses the border of fence "the store keeps"$`));
-    assertSaved(withFenceFrom(0));
-    assertSaved(withFenceFrom(400));
+    assertNotRefused(withFenceFrom(0));
+    assertNotRefused(withFenceFrom(400));
   });
 }
 
@@ -244,20 +246,20 @@ test('a person or Claude with only its caption half in a fence, its figure outsi
   }
 });
 
-test('a text and a dot that no thing owns, as the title of a timeline and the point of a moment, are saved across the border of a fence', () => {
+test('a text and a dot that no thing owns, as the title of a timeline and the point of a moment, are not refused across the border of a fence', () => {
   const page = holo({ says, sources });
   page.fence(0, 0, 400, 300, 'the store keeps');
   page.text(380, 100, 'a title');
   page.dot(400, 200, { name: 'a moment' });
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
-test('a card on the inner or on the outer edge of a fence is saved', () => {
+test('a card on the inner or on the outer edge of a fence is not refused', () => {
   const page = holo({ says, sources });
   page.fence(0, 0, 400, 200, 'the store keeps');
   page.card(200, 50, 200, 'inside');
   page.card(400, 50, 200, 'outside');
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('a thing of a text outside the fence the text puts it in, or inside one the text does not, is refused with both names', () => {
@@ -286,26 +288,26 @@ test('a thing of a text outside the fence the text puts it in, or inside one the
 test('an arrow whose end lands on no element is refused, naming the arrow and the end', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 300, 'MySQL row');
-  page.arrow([300, 30], [600, 30], { label: 'becomes' });
+  page.arrow([300, 30], [600, 30], { label: 'becomes', joins });
   assertRefused(page, /arrow "becomes": its end \(600, 30\) lands on no element/);
 });
 
-test('an arrow that ends on a legend sample is refused, whatever the sample', () => {
+test('an arrow that ends on a legend sample is refused', () => {
   const page = holo({ says, sources });
   page.card(300, 0, 200, 'MySQL row');
-  page.legend(0, 0, [{ sample: 'person', text: 'someone' }, { sample: 'card', color: '#5e2a4b', text: 'plum: the store' }]);
-  page.arrow([300, 20], [30, 10]);
+  page.legend(0, 0, [{ color: '#5e2a4b', text: 'plum: the store' }]);
+  page.arrow([300, 20], [30, 10], { joins });
   assertRefused(page, /its end \(30, 10\) lands on no element/);
 });
 
 test('an arrow end 12 px from an element lands on it; 13 px does not', () => {
   const near = holo({ says, sources });
   near.card(0, 0, 300, 'MySQL row');
-  near.arrow([150, 30], [312, 30]);
-  assertSaved(near);
+  near.arrow([150, 30], [312, 30], { joins });
+  assertNotRefused(near);
   const far = holo({ says, sources });
   far.card(0, 0, 300, 'MySQL row');
-  far.arrow([150, 30], [313, 30]);
+  far.arrow([150, 30], [313, 30], { joins });
   assertRefused(far, /its end \(313, 30\) lands on no element/);
 });
 
@@ -416,8 +418,8 @@ test('an arrow may end on the caption of a person or of Claude, and the label of
     const ending = holo({ says, sources });
     put(ending);
     ending.card(0, 400, 100, 'a', { thing: named('A') });
-    ending.arrow([50, 400], [left + caption.width / 2, middle]);
-    assertSaved(ending);
+    ending.arrow([50, 400], [left + caption.width / 2, middle], { joins: { from: 'A', to: 'F' } });
+    assertNotRefused(ending);
     const labelled = holo({ says, sources });
     put(labelled);
     labelled.card(left - 50, middle - 300, 100, 'a', { thing: named('A') });
@@ -481,13 +483,13 @@ test('an arrow that passes beside the things, or over its own start and end, or 
   const beside = holo({ says, sources });
   arrowBetweenAAndB(beside);
   beside.card(260, 140, 100, 'beside', { thing: named('C') });
-  assertSaved(beside);
+  assertNotRefused(beside);
   const inside = holo({ says, sources });
   inside.fence(0, 0, 300, 200, 'the store', { thing: named('store') });
   inside.card(40, 60, 200, 'in the store', { thing: named('X', 'store') });
   inside.card(0, 300, 200, 'one document', { thing: named('B') });
   inside.arrow([150, 0], [100, 300], { joins: { from: 'store', to: 'B' } });
-  assertSaved(inside);
+  assertNotRefused(inside);
 });
 
 test('an arrow with bends is refused for a thing any of its stretches passes over', () => {
@@ -498,7 +500,7 @@ test('an arrow with bends is refused for a thing any of its stretches passes ove
   const clear = holo({ says, sources });
   arrowBetweenAAndB(clear, { bends: [[400, 70], [400, 250]] });
   clear.card(0, 140, 200, 'between', { thing: named('C') });
-  assertSaved(clear);
+  assertNotRefused(clear);
 });
 
 test('the page gives what its arrows pass over, once for two arrows between the same things, and a drawing that has seen it is not refused for it', () => {
@@ -518,7 +520,7 @@ test('the label of an arrow across the border of a fence is given by the page, b
   const { x } = labelOn(page, 'becomes');
   page.fence(x + 10, 100, 400, 160, 'the store keeps', { thing: named('F') });
   assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', label: 'becomes', over: { kind: 'border', fence: 'F' } }]);
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('an arrow of a text that passes over the name of a fence is given by the page, with where that name is written, and is not refused', () => {
@@ -530,7 +532,7 @@ test('an arrow of a text that passes over the name of a fence is given by the pa
   page.arrow([500, 120], [-100, 120], { bends: [[200, 120]], joins: { from: 'C', to: 'D' } });
   const { x, y, width, height } = labelOn(page, 'the store keeps');
   assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', over: { kind: 'fence name', fence: 'F', box: { x, y, width, height } } }]);
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('an arrow of a text that passes over the label of another is given by the page, by the arrow that label belongs to, and is not refused', () => {
@@ -542,7 +544,7 @@ test('an arrow of a text that passes over the label of another is given by the p
   page.arrow([400, 177], [-50, 177], { bends: [[175, 177]], joins: { from: 'C', to: 'D' } });
   const { x, y, width, height } = labelOn(page, 'becomes');
   assert.deepEqual(page.crossings(), [{ from: 'C', to: 'D', over: { kind: 'label', from: 'A', to: 'B', label: 'becomes', box: { x, y, width, height } } }]);
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('the label of an arrow stands on its other side when its own covers a thing or the label of an arrow drawn before it', () => {
@@ -550,12 +552,12 @@ test('the label of an arrow stands on its other side when its own covers a thing
   overCard.card(0, 0, 200, 'one row');
   overCard.card(0, 300, 200, 'one document');
   overCard.card(120, 150, 100, 'beside');
-  overCard.arrow([100, 54], [100, 300], { label: 'becomes' });
+  overCard.arrow([100, 54], [100, 300], { label: 'becomes', joins });
   const moved = labelOn(overCard, 'becomes');
   assert.ok(moved.x + moved.width <= 100, JSON.stringify(moved));
   const overLabel = holo({ says, sources });
   arrowBetweenAAndB(overLabel, { label: 'becomes' });
-  overLabel.arrow([110, 54], [110, 300], { label: 'is copied to' });
+  overLabel.arrow([110, 54], [110, 300], { label: 'is copied to', joins });
   const [first, second] = ['becomes', 'is copied to'].map((content) => labelOn(overLabel, content));
   assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
 });
@@ -567,7 +569,7 @@ test('the label of an arrow stands on its other side when its own covers the sta
     page.card(0, 0, 200, 'one row');
     page.card(0, 300, 200, 'one document');
     page[mark](130, 177, options);
-    page.arrow([100, 54], [100, 300], { label: 'becomes' });
+    page.arrow([100, 54], [100, 300], { label: 'becomes', joins });
     return labelOn(page, 'becomes');
   };
   for (const mark of ['dot', 'bullseye']) {
@@ -583,7 +585,7 @@ test('the label of an arrow stands on its other side when its own would stand on
   page.card(0, 300, 200, 'one document');
   // Its name written where the label of the arrow would stand on the right, the label wholly inside the fence.
   page.fence(110, 160, 200, 120, 'the store keeps');
-  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  page.arrow([100, 54], [100, 300], { label: 'becomes', joins });
   const moved = labelOn(page, 'becomes');
   assert.ok(moved.x + moved.width <= 100, JSON.stringify(moved));
 });
@@ -598,7 +600,7 @@ test('the label of an arrow with no free place stands across the border of a fen
   page.slot(-100, 210, 190, 85, 'below');
   page.fence(-95, 162, 185, 40, 'the store keeps');
   page.fence(150, 100, 200, 160, 'the other store');
-  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  page.arrow([100, 54], [100, 300], { label: 'becomes', joins });
   const moved = labelOn(page, 'becomes');
   assert.ok(moved.x >= 100, JSON.stringify(moved));
 });
@@ -612,7 +614,7 @@ test('the label of an arrow with no free place and none across only a line stand
   page.slot(-100, 60, 190, 100, 'above');
   page.slot(-100, 210, 190, 85, 'below');
   page.fence(-95, 162, 185, 40, 'the store keeps');
-  page.arrow([100, 54], [100, 300], { label: 'becomes' });
+  page.arrow([100, 54], [100, 300], { label: 'becomes', joins });
   const moved = labelOn(page, 'becomes');
   assert.ok(moved.x >= 100 && moved.y + moved.height / 2 === 177, JSON.stringify(moved));
 });
@@ -624,7 +626,7 @@ test('the label of an arrow closed in by a card on each side of the middle of it
   page.card(0, 700, 200, 'one document');
   page.card(-100, 340, 180, 'closed');
   page.card(160, 340, 140, 'closed');
-  page.arrow(from, to, { label: 'becomes' });
+  page.arrow(from, to, { label: 'becomes', joins });
   const label = labelOn(page, 'becomes');
   const [alongStretch, middle] = [(label.y + label.height / 2 - from[1]) / (to[1] - from[1]), 0.5];
   assert.ok(alongStretch >= 0.2 && alongStretch <= 0.8 && alongStretch !== middle, JSON.stringify({ alongStretch, label }));
@@ -663,25 +665,21 @@ test('arrows drawn together keep their labels clear of the lines of each other, 
   page.card(0, 0, 200, 'one row');
   page.card(0, 300, 200, 'one document');
   // The second through a bend on its straight line, so that it is drawn straight, where the label of the first stands first.
-  page.arrows([{ from: [100, 54], to: [100, 300], label: 'becomes' }, { from: [150, 54], to: [150, 300], bends: [[150, 177]] }]);
+  page.arrows([{ from: [100, 54], to: [100, 300], label: 'becomes', joins }, { from: [150, 54], to: [150, 300], bends: [[150, 177]], joins }]);
   const label = labelOn(page, 'becomes');
   assert.ok(label.x + label.width <= 100, JSON.stringify(label));
 });
 
-test('an arrow that does not say what it joins is not judged for what it passes over', () => {
+test('an arrow that does not say what it joins stops the page, as a fault of holo and no refusal', () => {
   const page = holo({ says, sources });
-  page.card(0, 0, 200, 'one row');
-  page.card(0, 140, 200, 'between');
-  page.card(0, 300, 200, 'one document');
-  page.arrow([100, 54], [100, 300]);
-  assertSaved(page);
+  assert.throws(() => page.arrow([100, 54], [100, 300]), { name: 'AssertionError', message: /joins/ });
 });
 
 test('an arrow with bends is one element through all its points, with its label beside the middle of its longest stretch as drawn when that goes down the page', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 200, 'MySQL row');
   page.card(0, 300, 200, 'shop document');
-  page.arrow([200, 30], [200, 330], { bends: [[300, 30], [300, 330]], label: 'becomes' });
+  page.arrow([200, 30], [200, 330], { bends: [[300, 30], [300, 330]], label: 'becomes', joins });
   const { elements } = page.drawingFor('topic.excalidraw');
   const arrow = elements.find(({ type }) => type === 'arrow');
   assert.deepEqual([arrow.x, arrow.y, arrow.width, arrow.height, arrow.points], [200, 30, 100, 300, [[0, 0], [100, 0], [100, 300], [0, 300]]]);
@@ -696,7 +694,7 @@ test('the line the page draws for an arrow never passes over its label, whicheve
   for (const [from, to] of [[[0, 0], [900, 0]], [[0, 0], [300, 0]], [[900, 0], [0, 0]], [[0, 0], [0, 900]], [[0, 900], [0, 0]], [[0, 0], [600, 400]]]) {
     const page = holo({ says, sources });
     [from, to].forEach(([x, y], index) => page.card(x - 50, y - 10, 100, `end ${index}`));
-    page.arrow(from, to, { label: 'tu: «sposta questa carta»' });
+    page.arrow(from, to, { label: 'tu: «sposta questa carta»', joins });
     const label = page.drawingFor('topic.excalidraw').elements.find(({ text }) => text === 'tu: «sposta questa carta»');
     const over = strokesOf(drawnLine([from, to])).filter((stroke) => crosses(label, stroke));
     assert.deepEqual(over, [], `from ${from} to ${to}`);
@@ -707,7 +705,7 @@ test('an arrow with no bends is drawn as a light arc, the curved arrow of Excali
   const arcOf = (from, to) => {
     const page = holo({ says, sources });
     [from, to].forEach(([x, y], index) => page.card(x - 50, y - 10, 100, `end ${index}`));
-    page.arrow(from, to);
+    page.arrow(from, to, { joins });
     const arrow = page.drawingFor('topic.excalidraw').elements.find(({ type }) => type === 'arrow');
     const [start, middle, end] = arrow.points.map(([x, y]) => [arrow.x + x, arrow.y + y]);
     const aside = Math.hypot(middle[0] - (from[0] + to[0]) / 2, middle[1] - (from[1] + to[1]) / 2);
@@ -738,13 +736,13 @@ test('an arrow end 12 px from the burst of Claude lands on it, from any side; 13
   const near = holo({ says, sources });
   near.claude(200, 300, 'Claude');
   near.card(400, 100, 100, 'tu');
-  near.arrow([450, 140], [238, 300]);
-  near.arrow([450, 140], [200, 262]);
-  assertSaved(near);
+  near.arrow([450, 140], [238, 300], { joins });
+  near.arrow([450, 140], [200, 262], { joins });
+  assertNotRefused(near);
   const far = holo({ says, sources });
   far.claude(200, 300, 'Claude');
   far.card(400, 100, 100, 'tu');
-  far.arrow([450, 140], [239, 300]);
+  far.arrow([450, 140], [239, 300], { joins });
   assertRefused(far, /its end \(239, 300\) lands on no element/);
 });
 
@@ -752,11 +750,11 @@ test('inside a fence an arrow lands on its border, not on its empty interior', (
   const border = holo({ says, sources });
   border.fence(0, 0, 800, 600, 'the store keeps');
   border.card(100, 100, 200, 'MySQL row');
-  border.arrow([200, 154], [200, 600]);
-  assertSaved(border);
+  border.arrow([200, 154], [200, 600], { joins });
+  assertNotRefused(border);
   const interior = holo({ says, sources });
   interior.fence(0, 0, 800, 600, 'the store keeps');
-  interior.arrow([120, 60], [500, 400]);
+  interior.arrow([120, 60], [500, 400], { joins });
   assertRefused(interior, /its start \(120, 60\) lands on no element[\s\S]*its end \(500, 400\) lands on no element/);
 });
 
@@ -765,19 +763,19 @@ test('a bent connection and a fork land on the ends of their lines and arrows', 
   page.card(0, 0, 200, 'MySQL row');
   page.line([200, 20], [260, 20]);
   page.line([260, 20], [260, 200]);
-  page.arrow([260, 200], [400, 200]);
-  page.arrow([260, 200], [400, 300]);
-  page.arrow([100, 54], [260, 200]);
+  page.arrow([260, 200], [400, 200], { joins });
+  page.arrow([260, 200], [400, 300], { joins });
+  page.arrow([100, 54], [260, 200], { joins });
   page.card(400, 180, 200, 'shop document');
   page.card(400, 280, 200, 'kitchen document');
-  assertSaved(page);
+  assertNotRefused(page);
 });
 
 test('every problem is listed in one refusal', () => {
   const page = holo({ says, sources });
   page.card(0, 0, 300, 'MySQL row');
   page.card(100, 20, 300, 'Mongo document');
-  page.arrow([300, 30], [600, 30]);
+  page.arrow([300, 30], [600, 30], { joins });
   assertRefused(page, /overlap[\s\S]*arrow from \(300, 30\) to \(600, 30\): its end/);
 });
 
@@ -786,7 +784,7 @@ test('a correct drawing carries its sentence and its sources', () => {
   page.fence(0, 0, 400, 200, 'the store keeps');
   page.card(20, 50, 300, 'MySQL row');
   page.person(500, 40, 'the cashier');
-  page.arrow([320, 70], [500, 60], { label: 'reads' });
+  page.arrow([320, 70], [500, 60], { label: 'reads', joins });
   assert.deepEqual(page.drawingFor('topic.excalidraw').holo, { says, sources });
 });
 
@@ -800,7 +798,7 @@ test('a card with a shape is as high and as wide as its shape needs for its word
     assert.ok(height > cardHeight('abcdefghij', { size: 20 }) - 1, `${shape} is as high as the plain card`);
     const fits = holo({ says, sources });
     fits.card(0, 0, cardWidth('abcdefghij', options), 'abcdefghij', options);
-    assertSaved(fits);
+    assertNotRefused(fits);
     const tight = holo({ says, sources });
     tight.card(0, 0, cardWidth('abcdefghij', options) - 1, 'abcdefghij', options);
     assertRefused(tight, /card "abcdefghij": "abcdefghij" is 110 px wide, the card leaves [\d.]+ px/);
@@ -816,7 +814,7 @@ test('a diamond wider than its words need is drawn as tall as its shape asks at 
   }
 });
 
-test('a diamond is measured on its slanting sides, not on the box around it: what stands or passes in a corner it leaves empty is saved, what touches it is refused', () => {
+test('a diamond is measured on its slanting sides, not on the box around it: what stands or passes in a corner it leaves empty is not refused, what touches it is refused', () => {
   const thing = (name) => ({ name, fence: null });
   const pageWith = (draw) => {
     const page = holo({ says, sources });
@@ -825,20 +823,20 @@ test('a diamond is measured on its slanting sides, not on the box around it: wha
     return page;
   };
   const cardAt = (x, y) => (page) => page.card(x, y, 60, 'no', { thing: thing('no') });
-  assertSaved(pageWith(cardAt(250, 120)));
+  assertNotRefused(pageWith(cardAt(250, 120)));
   assertRefused(pageWith(cardAt(220, 100)), /cards "go on\?" and "no" overlap/);
   const arrowOver = (from, to) => (page) => {
     page.card(from[0] - 100, from[1] - 20, 100, 'A', { thing: thing('A') });
     page.card(to[0], to[1] - 20, 100, 'B', { thing: thing('B') });
     page.arrow(from, to, { joins: { from: 'A', to: 'B' } });
   };
-  assertSaved(pageWith(arrowOver([-20, 25], [100, -40])));
+  assertNotRefused(pageWith(arrowOver([-20, 25], [100, -40])));
   assertRefused(pageWith(arrowOver([-20, 75], [320, 75])), /arrow from "A" to "B" passes over card "ask"/);
-  assertSaved(pageWith((page) => {
+  assertNotRefused(pageWith((page) => {
     page.card(40, 160, 70, 'no');
-    page.arrow([75, 160], [75, 113]);
+    page.arrow([75, 160], [75, 113], { joins: { from: 'no', to: 'ask' } });
   }));
-  assertRefused(pageWith((page) => page.arrow([-60, 10], [5, 10])), /its end \(5, 10\) lands on no element/);
+  assertRefused(pageWith((page) => page.arrow([-60, 10], [5, 10], { joins })), /its end \(5, 10\) lands on no element/);
 });
 
 test('a card with a shape is drawn as one closed line filled with its colour, in the box it has, with its words in the middle', () => {
@@ -887,7 +885,7 @@ test('a bar over a card, a word or the title of a block is refused, and one besi
   beside.bar(0, 0, 70, 100, { name: 'oct' });
   beside.card(100, 0, 150, 'one row');
   beside.text(0, 120, 'below');
-  assertSaved(beside);
+  assertNotRefused(beside);
   const overCard = holo({ says, sources });
   overCard.bar(0, 0, 70, 100, { name: 'oct' });
   overCard.card(60, 0, 150, 'one row');
@@ -907,7 +905,7 @@ test('a word or a bar that stands outside its room is refused, one that fills it
   const fits = holo({ says, sources });
   fits.bar(100, 100, 70, 100, { name: 'oct', room });
   fits.text(100, 20, 'abcdefghijkl', { size: 10, room: { ...room, width: 66 } });
-  assertSaved(fits);
+  assertNotRefused(fits);
   const wide = holo({ says, sources });
   wide.text(100, 20, 'dec 2026 and more', { room });
   assertRefused(wide, /text "dec 2026 and more" stands outside its room/);
@@ -921,7 +919,7 @@ test('a trace is one hand-drawn line through all its points, and a word it passe
   page.trace([[0, 100], [100, 40], [200, 80]], { color: '#f2f2f2', name: 'line' });
   const [drawn] = page.drawingFor('topic.excalidraw').elements;
   assert.deepEqual([drawn.type, drawn.roughness, drawn.strokeColor, drawn.points.map(([x, y]) => [drawn.x + x, drawn.y + y])], ['line', 1, '#f2f2f2', [[0, 100], [100, 40], [200, 80]]]);
-  assertSaved(page);
+  assertNotRefused(page);
   page.text(120, 40, '71');
   assertRefused(page, /trace "line" passes over text "71"/);
 });
@@ -930,7 +928,7 @@ test('an arrow landing on nothing is refused as before on a page that has bars a
   const page = holo({ says, sources });
   page.bar(0, 0, 70, 100, { name: 'oct' });
   page.trace([[0, 100], [100, 40]], { name: 'line' });
-  page.arrow([10, 50], [300, 300]);
+  page.arrow([10, 50], [300, 300], { joins });
   assertRefused(page, /arrow from \(10, 50\) to \(300, 300\): its start \(10, 50\) lands on no element/);
 });
 
@@ -939,16 +937,16 @@ test('an arrow lands on a lifeline anywhere along it, and on nothing beside it o
     const sheet = holo({ says, sources });
     sheet.lifeline(100, 50, 400, { name: 'A' });
     sheet.lifeline(300, 50, 400, { name: 'B' });
-    sheet.arrow([100, 200], to, { end: 'triangle' });
+    sheet.arrow([100, 200], to, { end: 'triangle', joins });
     return sheet;
   };
-  assertSaved(page([300, 200]));
-  assertSaved(page([300, 380]));
+  assertNotRefused(page([300, 200]));
+  assertNotRefused(page([300, 380]));
   assertRefused(page([340, 200]), /its end \(340, 200\) lands on no element/);
   assertRefused(page([300, 430]), /its end \(300, 430\) lands on no element/);
 });
 
-test('a lifeline standing under a word is refused with both named, and a word beside it is saved', () => {
+test('a lifeline standing under a word is refused with both named, and a word beside it is not refused', () => {
   const under = holo({ says, sources });
   under.lifeline(100, 0, 100, { name: 'A', placed: '--move A 80 0' });
   under.text(80, 40, 'reads');
@@ -956,14 +954,14 @@ test('a lifeline standing under a word is refused with both named, and a word be
   const beside = holo({ says, sources });
   beside.lifeline(100, 0, 100, { name: 'A' });
   beside.text(110, 40, 'reads');
-  assertSaved(beside);
+  assertNotRefused(beside);
 });
 
 test('a lifeline is drawn dashed, and an arrow can have a filled head or an open one', () => {
   const page = holo({ says, sources });
   page.lifeline(100, 50, 400, { name: 'A' });
-  page.arrow([100, 200], [300, 200], { end: 'triangle' });
-  page.arrow([100, 250], [300, 250], { end: 'arrow' });
+  page.arrow([100, 200], [300, 200], { end: 'triangle', joins });
+  page.arrow([100, 250], [300, 250], { end: 'arrow', joins });
   page.lifeline(300, 50, 400, { name: 'B' });
   const { elements } = page.drawingFor('topic.excalidraw');
   const [firstLine] = elements.filter(({ type }) => type === 'line');
@@ -976,14 +974,14 @@ test('a dot is drawn filled and centred where it is put, and an arrow lands on i
     const sheet = holo({ says, sources });
     sheet.dot(100, 80, { name: 'start' });
     sheet.dot(300, 80, { name: 'end' });
-    sheet.arrow([100, 80], to, { end: 'triangle' });
+    sheet.arrow([100, 80], to, { end: 'triangle', joins });
     return sheet;
   };
   const alone = holo({ says, sources });
   alone.dot(100, 80, { name: 'start' });
   const [dot] = alone.drawingFor('topic.excalidraw').elements.filter(({ type }) => type === 'ellipse');
   assert.deepEqual([dot.x + dot.width / 2, dot.y + dot.height / 2, dot.backgroundColor === dot.strokeColor, dot.backgroundColor !== 'transparent'], [100, 80, true, true]);
-  assertSaved(page([300, 86]));
+  assertNotRefused(page([300, 86]));
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });
 
@@ -992,7 +990,7 @@ test('a bullseye is a filled dot inside a ring, both centred where it is put, an
     const sheet = holo({ says, sources });
     sheet.dot(100, 80, { name: 'start' });
     sheet.bullseye(300, 80, { name: 'end' });
-    sheet.arrow([100, 80], to);
+    sheet.arrow([100, 80], to, { joins });
     return sheet;
   };
   const alone = holo({ says, sources });
@@ -1001,7 +999,7 @@ test('a bullseye is a filled dot inside a ring, both centred where it is put, an
   const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
   assert.deepEqual([...centreOf(ring), ...centreOf(dot)], [100, 80, 100, 80]);
   assert.deepEqual([ring.backgroundColor, ring.width > dot.width, dot.backgroundColor === dot.strokeColor], ['transparent', true, true]);
-  assertSaved(page([290, 80]));
+  assertNotRefused(page([290, 80]));
   assertRefused(page([300, 200]), /its end \(300, 200\) lands on no element/);
 });
 
@@ -1019,5 +1017,5 @@ test('an arrow of a text that passes over the start or the end of the text, draw
   joined.dot(100, 20, { name: 'S', thing: named('S') });
   joined.card(0, 300, 200, 'one document', { thing: named('B') });
   joined.arrow([100, 20], [100, 300], { joins: { from: 'S', to: 'B' } });
-  assertSaved(joined);
+  assertNotRefused(joined);
 });
