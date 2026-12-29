@@ -73,6 +73,7 @@ export const RL = along('RL', { 1: [21, 63, 23], 2: [13, 66, 27] });
 // An arrow from the side of a database lands on its strokes or on the words of its name, no more on the empty page beside them: that brings
 // them to 43, 136 and 96, as many names as before the database was a figure. The one name more is in seed 43 alone, where the arrow from n6 to
 // n13 no more passes over a thing: it is turned around it, as detours.mjs does, and covers the name of a fence.
+// The fences that stand in a row (fence-rows.mjs) bring the arrows over a thing from 47 to 45.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and databases passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
