@@ -74,7 +74,7 @@ function isoDate(time) {
 
 function loadLedger(ledgerPath) {
   const empty = { version: 1, projects: {}, files: {}, updatedAt: '' };
-  return existsSync(ledgerPath) ? { ...empty, ...JSON.parse(readFileSync(ledgerPath, 'utf8')) } : empty;
+  return existsSync(ledgerPath) ? { ...empty, ...readJson(ledgerPath) } : empty;
 }
 
 function updateDays(ledger, facts) {
