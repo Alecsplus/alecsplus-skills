@@ -3,7 +3,6 @@
 // pass over (place-again.mjs).
 
 import { arrowPaths } from './arrow-ends.mjs';
-import { drawnLine } from './drawn-line.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -26,7 +25,7 @@ function drawThing(page, thing, box, placed) {
  */
 export function bentOverThingOn(things, places, newPage) {
   const page = drawText({ things, arrows: [] }, places, newPage);
-  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, drawnLine(arrowPaths([arrow], things, places.boxes)[0]));
+  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, arrowPaths([arrow], things, places.boxes)[0]);
 }
 
 /**

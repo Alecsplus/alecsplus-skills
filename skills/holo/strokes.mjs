@@ -129,13 +129,15 @@ export const labelPlaceAmong = (places, around) => places.find((place) => !cover
  * `{ kind: 'fence name', name, box }`; then, label by label, the label of an arrow (`part` 'label') over an item of
  * `things` an arrow may not pass over, one of the two its arrow joins too, over the label of an arrow before it, over the
  * name of a fence, and over the border of a fence of `things`, the fence given as `over`.
- * `arrows` are `{ from, to, line, labelBox }`, the names of the two things an arrow joins,
- * the points of the line the page draws for it (`drawnLine`, drawn-line.mjs) and the box its label is drawn in (none:
- * no label); `things` are `{ name, kind, fence, box }`, with the name of the
+ * `arrows` are `{ from, to, line, back, labelBox }`, the names of the two things an arrow joins,
+ * the line the page draws for it and, by end, the part of it that can pass back over the thing there (`arrowOnPage`,
+ * drawn-line.mjs; none: an arrow with no bends) and the box its label is drawn in (none: no label); `things`
+ * are `{ name, kind, fence, box }`, with the name of the
  * fence the text puts a thing in (null: none) and the box it is drawn in, a fence also `nameBox`, the box its name is
  * written in (none: its name is not judged). An arrow joins its two things, what stands in a fence it joins, at any
- * depth: it passes over none of them. But when one of the two is a fence that holds the other, the arrow runs inside it,
- * and passes over what else stands there. The name of a fence is read by everyone, so no arrow is excused from it.
+ * depth: it passes over none of them, but over one of the two when its line comes `back` over it. And when one of the two is
+ * a fence that holds the other, the arrow runs inside it, and passes over what else stands there. The name of a fence
+ * is read by everyone, so no arrow is excused from it.
  */
 export function crossingsAmong(things, arrows) {
   const fenceOf = new Map(things.map(({ name, fence }) => [name, fence]));
@@ -148,7 +150,9 @@ export function crossingsAmong(things, arrows) {
     const joinsThing = (name) => [name, ...fencesAround(name, fenceNamed)].some((holder) => joined.includes(holder));
     const passesOver = passingOver(arrow.line);
     const excused = (over) => FILLED_KINDS.has(over.kind) && joinsThing(over.name);
-    return obstacles.filter((over) => !excused(over) && passesOver(over.box)).map((over) => ({ arrow, part: 'line', over }));
+    const passesBackOver = (over) => arrow.back !== undefined
+      && ['from', 'to'].some((end) => over.name === arrow[end] && passingOver(arrow.back[end])(over.box));
+    return obstacles.filter((over) => (excused(over) ? passesBackOver(over) : passesOver(over.box))).map((over) => ({ arrow, part: 'line', over }));
   });
   const fences = fencesAmong(things);
   const coveredLabels = labels.flatMap((label, index) => underLabel(label.box, writtenAmong(things, labels.slice(0, index)), fences)

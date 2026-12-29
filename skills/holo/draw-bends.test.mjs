@@ -123,7 +123,8 @@ test('--move and --bend together, with two arrows that have bends, refuse each p
     const refused = draw('--bend', 'C', 'D', through(e), '--move', 'F', `${x}`, `${y}`);
     assert.equal(refused.status, 1);
     assert.equal(refused.output, `holo did not save store.svg; fix the text store.holo.md or --move F ${x} ${y}, not the check:\n- arrow from "A" to "B" passes over card "F"\n`
-      + 'fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "E"\n');
+      // E stands under D: on its way to E the arrow goes across D, the card it reaches.
+      + 'fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "D"\n- arrow from "C" to "D" passes over card "E"\n');
   });
 });
 
@@ -140,7 +141,7 @@ test('two --bend in one launch are applied in order, and a refusal names the --b
     const through = (box) => `${box.x + box.width / 2},${box.y + box.height / 2}`;
     const refused = drawIn(directory, 'store.holo.md', '--bend', 'C', 'D', through(e), '--bend', 'A', 'B', beside(a, b), '--no-png');
     assert.equal(refused.status, 1);
-    assert.equal(refused.output, 'holo did not save store.svg; fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "E"\n');
+    assert.equal(refused.output, 'holo did not save store.svg; fix the text store.holo.md or the bends of the arrow (--bend C D <x>,<y> ...), not the check:\n- arrow from "C" to "D" passes over card "D"\n- arrow from "C" to "D" passes over card "E"\n');
   });
 });
 

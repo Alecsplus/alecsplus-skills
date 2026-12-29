@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawnLine } from './drawn-line.mjs';
+import { arrowOnPage, drawnLine } from './drawn-line.mjs';
 import { fencesAround } from './fences.mjs';
 import { covers, coversWritten, crosses, crossingsAmong, distanceToClear, overlaps, passingOver, strokesOf } from './strokes.mjs';
 
@@ -75,6 +75,17 @@ test('an arrow passes over the things it does not join; a fence, the two things 
   const fromItsFence = { from: 'F', to: 'B', line: drawnLine([[180, 25], [375, 25]]) };
   const fenceInFence = { from: 'G', to: 'F', line: drawnLine([[220, 25], [430, 25]]) };
   assert.deepEqual(over(crossingsAmong(things, [toItsFence, fromItsFence, fenceInFence])), ['B-F over P', 'F-B over P', 'G-F over B']);
+});
+
+test('an arrow with bends that comes back over one of the two things it joins passes over it; leaving the one and reaching the other it does not', () => {
+  const things = [['A', 0], ['B', 300]].map(([name, x]) => ({ name, kind: 'card', fence: null, box: { x, y: 0, width: 100, height: 50 } }));
+  const joining = (from, to, path) => ({ from, to, ...arrowOnPage(path) });
+  const clean = joining('A', 'B', [[50, 50], [50, 100], [350, 100], [350, 50]]);
+  // Out of the bottom of A, round its left, and across it to B; then the same way walked from B.
+  const round = [[50, 50], [50, 100], [-60, 100], [-60, 25], [300, 25]];
+  const said = crossingsAmong(things, [clean, joining('A', 'B', round), joining('B', 'A', [...round].reverse())])
+    .map(({ arrow, over: { name } }) => `${arrow.from}-${arrow.to} over ${name}`);
+  assert.deepEqual(said, ['A-B over A', 'B-A over A']);
 });
 
 test('an arrow passes over the start and the end of a text, the things the text calls start and end, when it does not join them', () => {
