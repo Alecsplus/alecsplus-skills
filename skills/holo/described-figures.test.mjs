@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readStrokes } from './figure-strokes.mjs';
 import { FIGURES } from './figures.mjs';
-import { drawnPartOf, readHoloText } from './holo-text.mjs';
+import { drawnPartOf } from './drawn-part.mjs';
+import { readHoloText } from './holo-text.mjs';
 
 const TILL = ['shape 22,4 78,4 78,34 22,34', 'shape 14,42 86,42 98,72 2,72', 'shape 2,74 98,74 98,96 2,96', 'line 28,52 74,52'];
 const boxOf = (name, ...strokes) => [`\`\`\`figure ${name}`, ...strokes, '```', ''];

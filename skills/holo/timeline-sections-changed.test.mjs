@@ -54,7 +54,7 @@ test('the command draws again a timeline with a section line born between two mo
     printedBy(directory, textPath, '--no-png');
     writeFileSync(textPath, readFileSync(textPath, 'utf8').replace(block().join('\n'), block('section fine').join('\n')));
     const printed = printedBy(directory, textPath, '--no-png');
-    const [october, end, november] = readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).filter(({ kind }) => kind === 'moment');
+    const [october, end, november] = readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).filter(({ kind }) => kind === 'moment');
     const apart = (one, other) => other.x - other.fenceLeft - (one.x + one.width + one.fenceRight);
     assert.deepEqual([apart(october, end), apart(end, november)], [36, 36]);
     assert.deepEqual(printed.split('\n').filter((line) => line.startsWith('moved: ')), movedAfter([['20 ottobre', '17 ottobre'], ['3 novembre', '20 ottobre']]));
@@ -78,7 +78,7 @@ test('the command draws again a timeline with a moment a --move put on another r
       writeFileSync(textPath, readFileSync(textPath, 'utf8').replace(block().join('\n'), changed.join('\n')));
       const printed = printedBy(directory, textPath, '--no-png');
       assert.deepEqual(printed.split('\n').filter((line) => /^(new|moved|wider): /.test(line)).sort(), [...said].sort());
-      const saved = readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line);
+      const saved = readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line);
       assert.equal(saved.find(({ name }) => name === '3 novembre').y, 147);
       assert.match(printedBy(directory, textPath, '--no-png'), /^unchanged: /);
     });

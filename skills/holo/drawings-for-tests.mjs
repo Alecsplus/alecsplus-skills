@@ -23,7 +23,7 @@ export const holds = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y
 
 // The positions `positions`, as the flowchart reads them back after draw.mjs wrote their lines in the zone of holo.
 export function savedAndReadBack(saved) {
-  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(saved)), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(saved))).zone.lines.map(({ line }) => line));
   assert.deepEqual(problems, []);
   return positions;
 }

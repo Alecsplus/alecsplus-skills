@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The CSS `font-family` value of every text. No SVG carries Virgil: its name stays in the value because without it every text
+ * The CSS `font-family` value of every text a drawing holds. No SVG carries Virgil: its name stays in the value because without it every text
  * of every SVG would change.
  */
 export const HAND_FONT_FAMILY = 'Excalifont, Virgil, cursive';

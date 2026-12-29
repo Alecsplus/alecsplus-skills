@@ -13,7 +13,7 @@ const linesOf = (...placed) => positionLines(positionsOf(...placed));
 const written = (lines, kind) => lines.filter((line) => line.kind === kind).map((line) => JSON.stringify(line));
 // The lines `lines` saved in the zone of holo and read back from it by the command, then by the flowchart.
 function readBack(lines) {
-  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', lines), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', lines)).zone.lines.map(({ line }) => line));
   assert.deepEqual(problems, []);
   return positions;
 }
