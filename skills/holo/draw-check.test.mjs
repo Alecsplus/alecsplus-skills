@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { drawIn, inDirectory, launchIn, printedBy } from './command-for-tests.mjs';
 import { drawnPartOf } from './drawn-part.mjs';
+import { titledFlowchart } from './blocks-for-tests.mjs';
+import { stradaPageText } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { sha256 } from './zone-for-tests.mjs';
 
@@ -20,6 +22,16 @@ const change = (directory, name, from, to) => {
 };
 const checked = (directory, name = 'store') => drawIn(directory, `${name}.holo.md`, '--check');
 const broken = (output) => ({ output: `broken stamp: ${output}\n`, status: 1 });
+const notTheirs = 'its positions are not the ones draw\\.mjs wrote';
+/** Asserts that `--check` calls the zone of the holo `store` a broken stamp for `reasons`, RegExp sources, and that drawing it again is refused for the same ones first. */
+const assertZoneRefused = (directory, reasons) => {
+  const { output, status } = checked(directory);
+  assert.match(output, new RegExp(`^broken stamp: the zone of store\\.holo\\.md does not read: fix it, or take it and store\\.svg away, and draw again, the same command without --check \\(${reasons.join('; ')}\\)\\n$`));
+  assert.equal(status, 1);
+  const refused = drawIn(directory, 'store.holo.md', '--no-png');
+  assert.match(refused.output, new RegExp(`its zone does not read:\\n${reasons.map((reason) => `- ${reason}\\n`).join('')}(?:- line [^\\n]*\\n)*fix the zone`));
+  assert.equal(refused.status, 1);
+};
 
 /** Gives `use` a directory with the holo `store` drawn in it. */
 const inDrawn = (use) => inDirectory((directory, write) => {
@@ -113,17 +125,46 @@ test('a zone that does not read is a broken stamp, said in one line with the rea
     [
       { damaged: [[imprints, 'damaged']], reasons: [notImprints] },
       { damaged: [[imprints, '{"drawn":1}']], reasons: [notImprints] },
-      { damaged: [[position, position.slice(0, -1)]], reasons: [notJson] },
+      { damaged: [[position, position.slice(0, -1)]], reasons: [notTheirs, notJson] },
       { damaged: [[imprints, ''], [position, position.slice(0, -1)]], reasons: [notImprints, notJson] },
     ].forEach(({ damaged, reasons }) => {
       writeFileSync(join(directory, 'store.holo.md'), damaged.reduce((written, [from, to]) => written.replace(from, to), text));
-      const { output, status } = checked(directory);
-      assert.match(output, new RegExp(`^broken stamp: the zone of store\\.holo\\.md does not read: fix it, or take it and store\\.svg away, and draw again, the same command without --check \\(${reasons.join('; ')}\\)\\n$`));
-      assert.equal(status, 1);
-      const refused = drawIn(directory, 'store.holo.md', '--no-png');
-      assert.match(refused.output, new RegExp(`its zone does not read:\\n${reasons.map((reason) => `- ${reason}\\n`).join('')}fix the zone`));
-      assert.equal(refused.status, 1);
+      assertZoneRefused(directory, reasons);
     });
+  });
+});
+
+test('positions changed by hand in the zone are a broken stamp, and drawing again refuses them for the same reason and writes nothing: a number, a key, a line taken away', () => {
+  inDrawn((directory) => {
+    const [text, svg] = ['store.holo.md', 'store.svg'].map((name) => read(directory, name));
+    const position = text.split('\n').find((line) => line.startsWith('{"name":"A"'));
+    [position.replace(/"x":[^,]*/, '"x":21'), position.replace('"x"', '"across"'), ''].forEach((changed) => {
+      const written = text.replace(`${position}\n`, changed && `${changed}\n`);
+      writeFileSync(join(directory, 'store.holo.md'), written);
+      assertZoneRefused(directory, [notTheirs]);
+      assert.deepEqual(['store.holo.md', 'store.svg'].map((name) => read(directory, name)), [written, svg]);
+    });
+  });
+});
+
+test('on a page of more blocks, positions that lost their block by hand are refused as changed, as --check says', () => {
+  inDirectory((directory) => {
+    writeFileSync(join(directory, 'store.holo.md'), stradaPageText(titledFlowchart('the road', 'A["ticket"]'), titledFlowchart('the wait', 'W["one week"]')));
+    printedBy(directory, 'store.holo.md', '--no-png');
+    change(directory, 'store.holo.md', '{"block":"the road",', '{');
+    assertZoneRefused(directory, [notTheirs]);
+  });
+});
+
+test('a zone saved before its positions had an imprint is read as it is, takes the imprint at the next drawing with everything where it stood, and until then is not said to be valid', () => {
+  inDrawn((directory) => {
+    printedBy(directory, 'store.holo.md', '--no-png', '--move', 'B', '400', '300');
+    const [text, svg] = ['store.holo.md', 'store.svg'].map((name) => read(directory, name));
+    change(directory, 'store.holo.md', `,"positions":"${readZone(text).zone.positions}"`, '');
+    assert.deepEqual(checked(directory), broken('there is no stamp of this text yet: draw it, the same command without --check'));
+    assert.match(printedBy(directory, 'store.holo.md', '--no-png'), /^store\.svg\nsays: /);
+    assert.deepEqual(['store.holo.md', 'store.svg'].map((name) => read(directory, name)), [text, svg]);
+    assert.equal(checked(directory).status, 0);
   });
 });
 

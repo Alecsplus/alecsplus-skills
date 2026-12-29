@@ -113,7 +113,7 @@ test('lines of the positions that do not read, in more blocks and not JSON, are 
   assert.throws(() => drawPage(read, {
     newPage: () => holo({ says: read.says, sources: read.sources }), before: { lines, problems }, refuseBefore: (all) => assertZoneReads('t.holo.md', all), given: NOTHING_GIVEN, svgPath: 't.svg',
   }), (error) => error instanceof Refusal && new RegExp([
-    'its zone does not read:', '- line 5 of the positions: it is not JSON [^\\n]*',
+    'its zone does not read:', '- its positions are not the ones draw\\.mjs wrote', '- line 5 of the positions: it is not JSON [^\\n]*',
     ...[1, 2, 3, 4].map((number) => `- line ${number} of the positions: it needs "x", "y", "width" and "height" as numbers`), 'fix the zone',
   ].join('\\n')).test(error.message));
 });

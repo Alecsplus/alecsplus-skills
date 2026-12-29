@@ -1,11 +1,11 @@
 // The zone of holo: what draw.mjs writes again at the bottom of a holo text at every drawing, the line of its stamp
 // (stamp.mjs), which whoever reads the rendered markdown sees, and an HTML comment, which they do not and Claude reads with
 // the text. The first line of the comment is the imprints of what was drawn: `drawn`, of the head and the blocks of the
-// text (drawn-part.mjs), and `svg`, of the SVG written; then come the lines of the positions of the drawing, one object of
-// JSON per line, which only the drawer reads (positions.mjs):
+// text (drawn-part.mjs), `svg`, of the SVG written, and `positions`, of the lines that follow it; those are the positions of
+// the drawing, one object of JSON per line, which only the drawer reads (positions.mjs):
 //   stamp 7f3a
 //   <!-- holo: written by draw.mjs, do not edit
-//   {"drawn":"<SHA-256 of the head and the blocks>","svg":"<SHA-256 of the SVG>"}
+//   {"drawn":"<SHA-256 of the head and the blocks>","svg":"<SHA-256 of the SVG>","positions":"<SHA-256 of the lines below>"}
 //   {"name":"A","kind":"card","x":20,"y":20,"width":185,"height":58}
 //   -->
 // The text is the only source of a holo: the zone is the only part of it draw.mjs writes, so every other byte stays as
@@ -29,7 +29,12 @@ export const drawnImprintOf = (text) => imprintOf(drawnPartOf(text));
 // closes the comment of the zone before its end, whatever words a label or a name holds.
 const zoneSafe = (line) => line.replace(/>/g, '\\u003e');
 
-/** The imprints of the first line of a zone, `{ drawn, svg }`, or undefined when `line` is not that. */
+const imprintOfPositions = (written) => imprintOf(written.join('\n'));
+
+/**
+ * The imprints of the first line of a zone, `{ drawn, svg, positions }`, or undefined when `line` is not that; `positions` is
+ * undefined in a zone saved before the positions had an imprint.
+ */
 function imprintsIn(line) {
   let imprints;
   try {
@@ -37,7 +42,9 @@ function imprintsIn(line) {
   } catch {
     imprints = undefined;
   }
-  return typeof imprints?.drawn === 'string' && typeof imprints?.svg === 'string' ? { drawn: imprints.drawn, svg: imprints.svg } : undefined;
+  const { drawn, svg, positions } = imprints ?? {};
+  const isWritten = typeof drawn === 'string' && typeof svg === 'string' && ['string', 'undefined'].includes(typeof positions);
+  return isWritten ? { drawn, svg, positions } : undefined;
 }
 
 /**
@@ -52,13 +59,24 @@ export function assertZoneReads(textPath, problems) {
 }
 
 /**
- * What a zone says, `{ stamp, drawn, svg, lines, problems }`, from the line of its stamp and the lines inside its comment:
- * `problems` one for each line that does not read, the imprints first, whose `drawn` and `svg` are then not there.
+ * What a zone says, `{ stamp, drawn, svg, positions, lines, problems }`, from the line of its stamp and the lines inside its
+ * comment: `problems` first the imprints that do not read, which are then not there, or the positions that are not those of
+ * their imprint, changed outside holo, then one for each line that does not read.
  */
 function zoneOf(stamp, [first, ...written]) {
   const imprints = imprintsIn(first);
   const { lines, problems } = readJsonLines(written);
-  return { stamp, ...imprints, lines, problems: [...(imprints === undefined ? ['its first line is not the imprints draw.mjs writes'] : []), ...problems] };
+  const areChanged = imprints?.positions !== undefined && imprints.positions !== imprintOfPositions(written);
+  return {
+    stamp,
+    ...imprints,
+    lines,
+    problems: [
+      ...(imprints === undefined ? ['its first line is not the imprints draw.mjs writes'] : []),
+      ...(areChanged ? ['its positions are not the ones draw.mjs wrote'] : []),
+      ...problems,
+    ],
+  };
 }
 
 // The text around the zone `found` (a match of `ZONE`), the zone taken out: what is written right after it starts on a
@@ -72,10 +90,12 @@ function withoutZone(markdown, found) {
 
 /**
  * The holo text `markdown` as `{ text, zone }`: `text` all of it but its zone, byte for
- * byte (what is written right after the zone, when the line before it has no line break, on a line of its own), and `zone` undefined when it has none, else `{ stamp, drawn, svg, lines, problems }`: the line of its stamp as the text has it, undefined when it has none, the imprints, and the lines of the
- * positions as `readJsonLines` gives them, none of their keys checked, with the problems of the imprints, when they do not
- * read, and of the lines that are not JSON, refused with those of the drawers, all at once. Of two zones the last is read,
- * the one draw.mjs wrote at the bottom; the other stays in `text`.
+ * byte (what is written right after the zone, when the line before it has no line break, on a line of its own), and `zone`
+ * undefined when it has none, else `{ stamp, drawn, svg, positions, lines, problems }`: the line of its stamp as the text has
+ * it, undefined when it has none, the imprints, and the lines of the positions as `readJsonLines` gives them, none of their
+ * keys checked, with the problems of the imprints, when they do not read or are not of these positions, and of the lines that
+ * are not JSON, refused with those of the drawers, all at once. Of two zones the last is read, the one draw.mjs wrote at the
+ * bottom; the other stays in `text`.
  */
 export function readZone(markdown) {
   const found = [...markdown.matchAll(ZONE)].at(-1);
@@ -92,6 +112,11 @@ export function isStampLineOfZone(zone) {
   return zone.stamp === stampSaid(zone.drawn);
 }
 
+/** Whether the zone `zone` (as `readZone` gives it) has the imprint of its positions: with none, nobody can say whether they were changed outside holo. */
+export function arePositionsImprinted(zone) {
+  return zone.positions !== undefined;
+}
+
 /** Whether the zone `zone` (as `readZone` gives it) was written for the SVG `svg`, its bytes as the file holds them: one byte changed makes it not. */
 export function isZoneOfSvg(zone, svg) {
   return zone.svg === imprintOf(svg);
@@ -100,6 +125,7 @@ export function isZoneOfSvg(zone, svg) {
 /** The text `text` (as `readZone` gives it) with, at the bottom, the zone of the SVG `svg` drawn from it and of the lines of its positions `lines`. */
 export function withZone(text, svg, lines) {
   const drawn = drawnImprintOf(text);
-  const imprints = JSON.stringify({ drawn, svg: imprintOf(svg) });
-  return `${text}\n${[stampSaid(drawn), OPENING, imprints, ...lines.map((line) => zoneSafe(JSON.stringify(line))), CLOSING].join('\n')}\n`;
+  const written = lines.map((line) => zoneSafe(JSON.stringify(line)));
+  const imprints = JSON.stringify({ drawn, svg: imprintOf(svg), positions: imprintOfPositions(written) });
+  return `${text}\n${[stampSaid(drawn), OPENING, imprints, ...written, CLOSING].join('\n')}\n`;
 }

@@ -12,6 +12,7 @@ const diagram = readHoloText(textOf(...block)).blocks[0].diagram;
 const lines = positionLines(positionsOf(placeThings(diagram), diagram.things, [{ ...diagram.arrows[0], bends: [[300, 40]] }]));
 // The lines `written` as a zone gives them back: each with its number among the lines of the positions.
 const numbered = (written) => written.map((line, index) => ({ number: index + 1, line }));
+const imprintOfLines = sha256(lines.map((line) => JSON.stringify(line).replaceAll('>', '\\u003e')).join('\n'));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
 
 test('the zone is written at the bottom of the text, opening with its line, and read back: every other byte of the text as it was, the lines as written', () => {
@@ -22,7 +23,7 @@ test('the zone is written at the bottom of the text, opening with its line, and 
     assert.equal(stamp, `stamp ${readZone(written).zone.drawn.slice(0, 4)}`);
     assert.equal(opening, OPENING);
     assert.ok(written.endsWith('\n-->\n'));
-    assert.deepEqual(readZone(written), { text, zone: { stamp, drawn: readZone(written).zone.drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
+    assert.deepEqual(readZone(written), { text, zone: { stamp, drawn: readZone(written).zone.drawn, svg: sha256(svg), positions: imprintOfLines, lines: numbered(lines), problems: [] } });
   });
 });
 
@@ -38,7 +39,7 @@ test('of two zones in a text, the last is read, the one draw.mjs wrote at the bo
   const older = withZone(textOf(...block), svg, [{ name: 'older' }]);
   const markdown = withZone(older, svg, lines);
   const { stamp, drawn } = readZone(markdown).zone;
-  assert.deepEqual(readZone(markdown), { text: older, zone: { stamp, drawn, svg: sha256(svg), lines: numbered(lines), problems: [] } });
+  assert.deepEqual(readZone(markdown), { text: older, zone: { stamp, drawn, svg: sha256(svg), positions: imprintOfLines, lines: numbered(lines), problems: [] } });
 });
 
 test('a text with no zone is read as it is, with no zone', () => {
@@ -82,8 +83,10 @@ test('the imprint of what was drawn changes with the sentence, a source or a cha
 
 test('a zone carries a problem for each line that does not read, its imprints first, to be refused with the lines the drawers do not read', () => {
   const zoneWith = (...lines) => `${textOf(...block)}\n${[OPENING, ...lines, '-->'].join('\n')}\n`;
+  // As a zone saved before the positions had an imprint.
   const imprints = JSON.stringify({ drawn: sha256('a'), svg: sha256(svg) });
   const notImprints = 'its first line is not the imprints draw.mjs writes';
+  assert.deepEqual(readZone(zoneWith(JSON.stringify({ drawn: sha256('a'), svg: sha256(svg), positions: null }))).zone.problems, [notImprints]);
   assert.deepEqual(readZone(zoneWith('{"drawn":1}', '{"name":"A"}')).zone.problems, [notImprints]);
   const [first, second, ...more] = readZone(zoneWith('damaged', '{"name":"A","kind":"card","x":1')).zone.problems;
   assert.equal(first, notImprints);

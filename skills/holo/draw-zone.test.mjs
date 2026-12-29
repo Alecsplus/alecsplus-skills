@@ -133,7 +133,7 @@ test('the lines of the positions that do not read, as JSON or for the flowchart,
     const fromZone = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromZone.status, 1);
     assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so no place given in the command is lost: its zone does not read:\n/);
-    assert.match(fromZone.output, new RegExp(`:${unread.source}fix the zone`));
+    assert.match(fromZone.output, new RegExp(`:\\n- its positions are not the ones draw\\.mjs wrote${unread.source}fix the zone`));
     assert.equal(existsSync(svgPath), false);
     writeFileSync(textPath, textOf('A["MySQL row"]'));
     writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n${notJson}\n</holo-places></metadata></svg>`);

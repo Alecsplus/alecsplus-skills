@@ -34,10 +34,16 @@ function pageOf(read) {
   }));
 }
 
-/** Throws the Refusal of the `lines` of the drawing before on a page of more blocks when one carries no block: whose it is, is not guessed. */
-function assertEveryLineHasBlock(page, lines) {
-  const unowned = page.length > 1 && lines.some(({ line }) => line?.block === undefined);
-  if (unowned) throw new Refusal('the positions in the zone carry no block: draw the page with its first block titled, then add the others');
+/**
+ * Throws a Refusal when a line of the drawing before, on a page of more blocks, carries no block: whose it is, is not guessed.
+ * It is that of the problems `before` has already, by `refuseBefore`, when there is any: the block may be lost with them.
+ */
+function assertEveryLineHasBlock(page, before, refuseBefore) {
+  const unowned = page.length > 1 && before.lines.some(({ line }) => line?.block === undefined);
+  if (unowned) {
+    refuseBefore(before.problems);
+    throw new Refusal('the positions in the zone carry no block: draw the page with its first block titled, then add the others');
+  }
 }
 
 /** Whether `line`, read from the zone, is the one the page saved of where a block stood: its block and its box, nothing else. */
@@ -55,10 +61,9 @@ const withoutBlock = (line) => {
  * `place` the line of where it stood, `lines` its drawer's, both with `block` taken away, and how the block names now
  * each name they say (`savedNamingOf`: its own as `<title>.<name>` on a page of more blocks and alone on a page of one, a
  * whole name of another block as it is); undefined for a block
- * the drawing before did not have. Throws a Refusal, by `assertEveryLineHasBlock`, when a line has no block of a page of more.
+ * the drawing before did not have. On a page of more blocks every line carries one (`assertEveryLineHasBlock`).
  */
 function linesOfBlocks(page, lines) {
-  assertEveryLineHasBlock(page, lines);
   return page.map(({ title }) => {
     const own = lines.filter(({ line }) => line?.block === undefined || (title !== undefined && line.block === title));
     const keyless = ({ number, line }) => ({ number, line: line?.block === undefined ? line : withoutBlock(line) });
@@ -81,6 +86,7 @@ const placeProblems = (place) => (place === undefined || PLACE_KEYS.every((key) 
  * line that does not read, JSON, the page's or a drawer's, all at once.
  */
 function positionsBefore(page, before, refuseBefore) {
+  assertEveryLineHasBlock(page, before, refuseBefore);
   const routed = linesOfBlocks(page, before.lines);
   const read = page.map((block, index) => {
     const own = routed[index];
