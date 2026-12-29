@@ -1,6 +1,6 @@
 // The stamp of a holo: what says which text a drawing is of, read from the imprint of what of the text is drawn (`drawn`,
 // zone.mjs), so the same text gives the same stamp and a changed one another. Its four characters are a line of the text,
-// for whoever opens it, and stand in the round stamp of the drawing (signature.mjs); the <metadata> of the SVG holds the
+// for whoever opens it, and end the signature of the drawing (signature.mjs); the <metadata> of the SVG holds the
 // whole imprint, for Claude, which reads it without opening the image.
 import { escapeXml } from './xml.mjs';
 

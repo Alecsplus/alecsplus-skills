@@ -1,8 +1,8 @@
-// What every drawing of holo shows of the text it is drawn from, under everything it holds, at its bottom right: its file
-// name, so that whoever has only the drawing opens that text, and a small round stamp with the code of what it said then
-// (stamp.mjs).
-// HUMAN_LINE is for the drawing: the signature and the stamp are no part of it, and are written as a computer writes to say so.
+// What every drawing of holo shows of the text it is drawn from, in one line under everything it holds, at its bottom right:
+// its file name, so that whoever has only the drawing opens that text, and the code of what it said then (stamp.mjs).
+// HUMAN_LINE is for the drawing: the line is no part of it, and is written tiny, as a computer writes, to say so.
 import { SIGNATURE_GRAY } from './colors.mjs';
+import { LINE_HEIGHT } from './sizes.mjs';
 import { stampCode } from './stamp.mjs';
 import { escapeXml } from './xml.mjs';
 
@@ -12,30 +12,19 @@ const COMPUTER_FONT_FAMILY = 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono",
 const LETTER_WIDTH = 0.65;
 /** How far under the middle of its letters a line stands, for a size of 1: half a capital of those fonts. */
 const BASELINE_DROP = 0.35;
-const SIGNATURE_SIZE = 10;
-const CODE_SIZE = 9;
-const STAMP_RADIUS = 14;
-const DRAWING_GAP = 8;
-const STAMP_GAP = 6;
-
-/** A line of `text`, its letters centred on the height `middle`, its `textAnchor` ('middle' or 'end') at `x`. */
-const lineMarkup = (text, x, middle, size, textAnchor) => `<text x="${x}" y="${middle + BASELINE_DROP * size}" font-size="${size}" `
-  + `text-anchor="${textAnchor}" xml:space="preserve">${escapeXml(text)}</text>`;
+const SIGNATURE_SIZE = 6;
 
 /**
- * What signs and stamps a drawing with the text `{ textName, drawn }`, its file name and the imprint of what it draws: its
- * SVG `markup` and the box `{ x, y, width, height }` it takes, under the box `[left, top, right, bottom]` of what the drawing
- * holds, the stamp ending at its right side.
+ * What signs a drawing with the text `{ textName, drawn }`, its file name and the imprint of what it draws: its SVG `markup`
+ * and the box `{ x, y, width, height }` it takes, one line of its letters right under the box `[left, top, right, bottom]` of
+ * what the drawing holds, ending at its right side.
  */
 export function signatureUnder([, , right, bottom], { textName, drawn }) {
-  const signature = `holo · ${textName}`;
-  const y = bottom + DRAWING_GAP;
-  const middle = y + STAMP_RADIUS;
-  const centre = right - STAMP_RADIUS;
-  const signatureEnd = centre - STAMP_RADIUS - STAMP_GAP;
-  const x = signatureEnd - signature.length * LETTER_WIDTH * SIGNATURE_SIZE;
-  const markup = `<g font-family='${COMPUTER_FONT_FAMILY}' fill="${SIGNATURE_GRAY}">`
-    + `<circle cx="${centre}" cy="${middle}" r="${STAMP_RADIUS}" stroke="${SIGNATURE_GRAY}" stroke-width="1" fill="none"/>`
-    + `${lineMarkup(stampCode(drawn), centre, middle, CODE_SIZE, 'middle')}${lineMarkup(signature, signatureEnd, middle, SIGNATURE_SIZE, 'end')}</g>`;
-  return { x, y, width: right - x, height: 2 * STAMP_RADIUS, markup };
+  const words = `holo · ${textName} · ${stampCode(drawn)}`;
+  const width = words.length * LETTER_WIDTH * SIGNATURE_SIZE;
+  const height = LINE_HEIGHT * SIGNATURE_SIZE;
+  const baseline = bottom + height / 2 + BASELINE_DROP * SIGNATURE_SIZE;
+  const markup = `<text x="${right}" y="${baseline}" font-family='${COMPUTER_FONT_FAMILY}' font-size="${SIGNATURE_SIZE}" `
+    + `fill="${SIGNATURE_GRAY}" text-anchor="end" xml:space="preserve">${escapeXml(words)}</text>`;
+  return { x: right - width, y: bottom, width, height, markup };
 }

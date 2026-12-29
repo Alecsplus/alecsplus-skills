@@ -30,26 +30,25 @@ test('a checked drawing becomes an SVG in the same process, sized to what it hol
   assert.deepEqual([width, height], [340, 95]);
 });
 
-// The viewBox of an SVG, and where its signature stands: its right end, its baseline and its size. The round stamp stands at
-// its right, 28 across and 6 away.
-const STAMP_AND_GAP = 34;
+// The viewBox of an SVG, and where its signature stands: its right end, its baseline and its size.
 const boxOfSvg = (svg) => svg.match(/viewBox="([^"]*)"/)[1].split(' ').map(Number);
-const signatureIn = (svg) => svg.match(/<text x="([^"]*)" y="([^"]*)" font-size="(\d+)" text-anchor="end"[^>]*>holo · [^<]*<\/text><\/g><\/svg>$/).slice(1).map(Number);
+const signatureIn = (svg) => svg.match(/<text x="([^"]*)" y="([^"]*)" [^>]*font-size="(\d+)"[^>]*>holo · [^<]*<\/text><\/svg>$/).slice(1).map(Number);
 
-test('a drawing of a text is signed small and gray at its bottom right, under everything: the page grows down and nothing moves', () => {
+test('a drawing of a text is signed at its bottom right, under everything: the page grows down by one tiny line and nothing moves', () => {
   const drawn = (textName) => {
     const page = holo({ says: 'the Patatine are one row in MySQL', sources: ['db/schema.sql:42'], signed: textName && { textName, drawn: 'a'.repeat(64) } });
     page.card(0, 0, 300, 'MySQL row', { thing: named('A') });
     return renderSvg(page.drawingFor('store.svg'));
   };
   const [plain, signed] = [drawn(), drawn('store.holo.md')];
-  assert.ok(signed.svg.includes('>holo · store.holo.md</text>'));
+  assert.ok(signed.svg.includes('>holo · store.holo.md · aaaa</text>'));
   const [anchor, baseline, size] = signatureIn(signed.svg);
-  assert.equal(anchor, 300 - STAMP_AND_GAP);
-  assert.match(signed.svg, />aaaa<\/text><text [^>]*>holo · /);
-  assert.ok(size < 18 && baseline - size > 55, `baseline ${baseline}, size ${size}`);
+  assert.equal(anchor, 300);
+  assert.ok(baseline - size / 2 > 55, `baseline ${baseline}, size ${size}`);
+  // The line is 7.5 high, and each page is rounded up to whole pixels.
   assert.equal(signed.width, plain.width);
-  assert.ok(signed.height > plain.height && baseline < boxOfSvg(signed.svg)[1] + signed.height);
+  assert.ok(Math.abs(signed.height - plain.height - 7.5) < 1, `${plain.height} then ${signed.height}`);
+  assert.ok(baseline < boxOfSvg(signed.svg)[1] + signed.height);
 });
 
 test('a signature wider than its drawing makes the page wider on the left, so it is read whole', () => {
@@ -58,7 +57,7 @@ test('a signature wider than its drawing makes the page wider on the left, so it
   const { svg, width } = renderSvg(page.drawingFor('topic.svg'));
   const [left] = boxOfSvg(svg);
   const [anchor, , size] = signatureIn(svg);
-  assert.equal(anchor, 100 - STAMP_AND_GAP);
+  assert.equal(anchor, 100);
   assert.ok(left < anchor - 50 * size * 0.55 && left + width > anchor, `left ${left}, width ${width}`);
 });
 
@@ -67,7 +66,7 @@ test('a name of a text with a letter the hand font has not is signed with nothin
   page.line([0, 0], [100, 0]);
   const said = [];
   const { svg } = renderSvg(page.drawingFor('topic.svg'), { stderr: (text) => said.push(text) });
-  assert.ok(svg.includes('>holo · パン.holo.md</text>'));
+  assert.ok(svg.includes('>holo · パン.holo.md · aaaa</text>'));
   assert.deepEqual([said, fontFaces(svg)], [[], []]);
 });
 

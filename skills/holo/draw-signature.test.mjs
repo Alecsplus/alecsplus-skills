@@ -7,8 +7,8 @@ import { drawIn, inDirectory, placesIn, printedBy } from './command-for-tests.mj
 import { CHART, ROAD, stradaPageText, titled } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
 
-// The words of every signature of the SVG `svg`.
-const signaturesIn = (svg) => [...svg.matchAll(/>(holo · [^<]*)<\/text>/g)].map(([, words]) => words);
+// The words of every signature of the SVG `svg`, but the code each ends with.
+const signaturesIn = (svg) => [...svg.matchAll(/>(holo · [^<]*) · [0-9a-f]{4}<\/text>/g)].map(([, words]) => words);
 
 test('a page of blocks of more types is signed once, with the name of its text and no folder; the signature is no thing of the zone', () => {
   inDirectory((directory) => {
@@ -21,15 +21,15 @@ test('a page of blocks of more types is signed once, with the name of its text a
   });
 });
 
-test('a drawing saved before holo signed and stamped it takes both the first time it is opened, everything where it was, and from then on it is unchanged', () => {
+test('a drawing saved before holo signed and stamped it takes signature and stamp the first time it is opened, everything where it was, and from then on it is unchanged', () => {
   inDirectory((directory, write) => {
     write('store', 'A["MySQL row"]', 'B["Mongo document"]', 'A --> B');
     printedBy(directory, 'store.holo.md', '--no-png', '--move', 'B', '400', '300');
     const [textPath, svgPath] = ['store.holo.md', 'store.svg'].map((name) => join(directory, name));
     const signed = readFileSync(svgPath, 'utf8');
     const stamped = readFileSync(textPath, 'utf8');
-    // The signature and its stamp are the last group the drawing holds.
-    const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/<g (?:(?!<g).)*<\/g>(?=<\/svg>)/, '');
+    // The signature is the last element the drawing holds.
+    const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/<text (?:(?!<text).)*<\/text>(?=<\/svg>)/, '');
     assert.doesNotMatch(unsigned, /<metadata|holo ·/);
     const { text, zone } = readZone(stamped);
     writeFileSync(svgPath, unsigned);
