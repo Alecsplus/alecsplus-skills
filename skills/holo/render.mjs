@@ -127,27 +127,27 @@ function boundsOf(elements) {
 /**
  * The drawing a page of holo gives (`drawingFor`, holo.mjs) as a self-contained SVG: { svg, width, height, background }.
  * The drawing holds at least one element, and is signed and stamped when it names its text (`holo.signed`). A drawing with no element,
- * or with one of a type holo does not draw, throws; a character no font file has is said on `stderr`.
+ * or with one of a type holo does not draw, throws; a character of an element that no font file has is said on `stderr`.
  */
 export function renderSvg(drawing, { stderr } = processSurroundings()) {
   const { elements, appState: { viewBackgroundColor: background }, holo: { signed } } = drawing;
   assert(elements.length > 0, 'render.mjs: the drawing has no element: there is nothing to size the SVG to');
-  const printed = signed === undefined ? elements : [...elements, ...signatureUnder(boundsOf(elements), signed)];
-  const groups = printed.map((element) => {
+  const signatures = signed === undefined ? [] : [signatureUnder(boundsOf(elements), signed)];
+  const groups = elements.map((element) => {
     const opacity = element.opacity < 100 ? ` opacity="${element.opacity / 100}"` : '';
     return `<g${opacity}>${shapeMarkup(element)}</g>`;
   });
-  const [boundsLeft, boundsTop, boundsRight, boundsBottom] = boundsOf(printed);
+  const [boundsLeft, boundsTop, boundsRight, boundsBottom] = boundsOf([...elements, ...signatures]);
   const left = boundsLeft - MARGIN;
   const top = boundsTop - MARGIN;
   const width = Math.ceil(boundsRight + MARGIN - left);
   const height = Math.ceil(boundsBottom + MARGIN - top);
-  const { css, uncovered } = embeddedFonts(printed.filter(({ type }) => type === 'text'));
+  const { css, uncovered } = embeddedFonts(elements.filter(({ type }) => type === 'text'));
   uncovered.forEach((missing) => stderr(`render.mjs: ${uncoveredSentence(missing)}\n`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">`
     + `${signed === undefined ? '' : stampMetadata(signed)}`
     + `${css === '' ? '' : `<style>${css}</style>`}`
-    + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}</svg>`;
+    + `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${background}"/>${groups.join('')}${signatures.map(({ markup }) => markup).join('')}</svg>`;
   return { svg, width, height, background };
 }
 

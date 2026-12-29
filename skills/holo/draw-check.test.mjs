@@ -34,7 +34,7 @@ test('a drawing says the code of its text three ways: in a round stamp beside th
     const code = drawn.slice(0, 4);
     const svg = read(directory, 'store.svg');
     assert.match(svg, new RegExp(`^<svg [^>]*><metadata>\\{"text":"store\\.holo\\.md","drawn":"${drawn}"\\}</metadata><style>`));
-    assert.match(svg, new RegExp(`>${code}</text></g><g><text [^>]*>holo · store\\.holo\\.md</text></g></svg>$`));
+    assert.match(svg, new RegExp(`>${code}</text><text [^>]*>holo · store\\.holo\\.md</text></g></svg>$`));
     assert.ok(read(directory, 'store.holo.md').includes(`\nstamp ${code}\n<!-- holo: `));
     assert.equal(drawnPartOf(read(directory, 'store.holo.md')), drawnPartOf(readZone(read(directory, 'store.holo.md')).text));
   });

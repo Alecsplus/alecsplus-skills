@@ -28,8 +28,8 @@ test('a drawing saved before holo signed and stamped it takes both the first tim
     const [textPath, svgPath] = ['store.holo.md', 'store.svg'].map((name) => join(directory, name));
     const signed = readFileSync(svgPath, 'utf8');
     const stamped = readFileSync(textPath, 'utf8');
-    // The stamp is the last but two the drawing holds: its ring and its code, then the signature.
-    const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/(<g>(?:(?!<g>).)*<\/g>){3}(?=<\/svg>)/, '');
+    // The signature and its stamp are the last group the drawing holds.
+    const unsigned = signed.replace(/<metadata>.*?<\/metadata>/, '').replace(/<g (?:(?!<g).)*<\/g>(?=<\/svg>)/, '');
     assert.doesNotMatch(unsigned, /<metadata|holo ·/);
     const { text, zone } = readZone(stamped);
     writeFileSync(svgPath, unsigned);
