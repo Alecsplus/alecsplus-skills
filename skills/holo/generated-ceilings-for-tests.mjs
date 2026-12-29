@@ -32,7 +32,7 @@ const along = (direction, atMost) => ({
 export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
-  atMost: { 1: [29, 62, 43], 2: [20, 73, 51] },
+  atMost: { 1: [28, 54, 39], 2: [19, 65, 50] },
 };
 
 // How many of the same 1000 texts along BT have an arrow passing over a thing, a label covered, the name of a fence covered, as measured when
@@ -42,7 +42,7 @@ export const TB = {
 // names of fences, not because of the measure. The detours of two bends, which free what one bend does not (a wide thing, several in a row),
 // bring them to 47, 132 and 72. The names of fences written at 20 px, not 16, bring them to 47, 137 and 83: a name takes more of the page
 // (with the same room and the names at 16 px, 74 are covered), and what a fence holds starts further from its top.
-export const BT = along('BT', { 1: [22, 63, 39], 2: [25, 74, 44] });
+export const BT = along('BT', { 1: [21, 56, 38], 2: [25, 65, 43] });
 
 // How many of the same 1000 texts along LR have an arrow passing over a thing, a label covered, the name of a fence covered, as measured when
 // the first drawing first laid them out along it: it was 58, 153 and 76 before the label of an arrow from what stands beside the column had its
@@ -50,7 +50,7 @@ export const BT = along('BT', { 1: [22, 63, 39], 2: [25, 74, 44] });
 // measure of the caption (the drawings the piece before made have 90 with it), and the detours that go round captions bring them to 67; the
 // names rose from 71 to 76 and the labels by 1, because those detours go round captions and pass over the names of fences, not because of the measure. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring the
 // arrows over a thing to 35 and the names to 67; the labels stay at 140. The names of fences written at 20 px, not 16, bring them to 33, 140 and 70.
-export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
+export const LR = along('LR', { 1: [21, 67, 33], 2: [12, 71, 36] });
 
 // How many of the same 1000 texts along RL have an arrow passing over a thing, a label covered, the name of a fence covered, as measured when
 // the first drawing first laid them out along it: it was 59, 156 and 62 before the label of an arrow from what stands beside the column had its
@@ -59,7 +59,7 @@ export const LR = along('LR', { 1: [21, 69, 35], 2: [12, 71, 35] });
 // names rose from 51 to 53 because those detours go round captions and pass over the names of fences, not because of the measure. The detours of two bends, which free what one bend does not (a wide thing, several in a row), bring them to
 // 38, 127 and 44. The names of fences written at 20 px, not 16, bring them to 34, 129 and 50. The fences that stand in a row (fence-rows.mjs)
 // bring the names to 52: in seeds 381 and 961 the row moves what stands around it, and an arrow comes to pass over the name of a fence.
-export const RL = along('RL', { 1: [21, 63, 24], 2: [13, 66, 28] });
+export const RL = along('RL', { 1: [21, 60, 24], 2: [13, 63, 27] });
 
 // For 1000 texts in which a card with no mark and no corner word is as often a diamond, a document, a cloud or a database
 // as a plain card: 91 have an arrow passing over a thing, 142 a label covered, 104 the name of a fence covered, against the 81, 138 and 99 of the
@@ -78,8 +78,15 @@ export const RL = along('RL', { 1: [21, 63, 24], 2: [13, 66, 28] });
 // moves what stands around it and an arrow comes to pass over the name of a fence.
 // The document and the cloud drawn as figures with their name under them, no more as cards with their words inside, bring them to 45, 144 and
 // 97: the things have changed size and what turns the arrows around them has not been fitted to it, so these are counts to win back.
+// Two things of a lane stand apart by what the label of the arrow between them asks (layout-column.mjs), and a label with no free place
+// square to its arrow is laid flat beside it (drawn-line.mjs). For TB, BT, LR, RL and the shapes, in this order, the arrows over a thing,
+// the labels and the names covered go from 49, 135, 94; 47, 137, 83; 33, 140, 70; 34, 129, 52; 45, 144, 97 to 47, 119, 89; 46, 121, 81;
+// 33, 138, 69; 34, 123, 51; 46, 130, 92. The one arrow more over a thing of the shapes is in seed 464, where n16 comes down to make room
+// for a label and the arrow from n3 to it comes to pass over n13. In seeds 887 and 973 along LR a name is covered that was not: a label
+// laid flat no more stands across a border, so a detour that would put it there again is not taken, and its arrow stays over the name. With
+// seed 566, where a name is no more covered, the second half of LR goes from 35 names to 36.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [23, 69, 47], 2: [22, 75, 50] },
+  atMost: { 1: [24, 62, 45], 2: [22, 68, 47] },
 };

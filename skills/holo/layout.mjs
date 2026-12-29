@@ -11,7 +11,8 @@
 // - sibling fences that all end in one thing, or that one thing sends to, stand in a row across the column (fence-rows.mjs), side
 //   by side in the order of the text and as long as the longest, and what they share comes after the row, or before it;
 // - a card is as wide as its words; the label of an arrow down the column stands beside it, and the label of an arrow
-//   from what stands beside it has its room where the drawing writes it, along the column when the column goes sideways.
+//   from what stands beside it has its room where the drawing writes it, along the column when the column goes sideways;
+//   two things one after the other beside the column stand far enough apart for the label of an arrow between them.
 // The steps work in the frame of the direction, along the column and across it (layout-column.mjs), and turn it into the page at the end.
 // Every thing is placed in a column or in a lane beside it, below the one before, so none overlaps another and none
 // crosses a fence it is not in: the drawing passes the measures of refusals.mjs at the first go. An arrow that passes
@@ -23,7 +24,7 @@ import { fencesAround } from './fences.mjs';
 import { ARROW_LABEL_SIZE, legendSize, measure } from './holo.mjs';
 import { LABEL_REACH } from './drawn-line.mjs';
 import { chainOf } from './layout-chain.mjs';
-import { HEAD, frameBounds, frameBoxAt, spreadAcross, stackAlong } from './layout-column.mjs';
+import { HEAD, frameBounds, frameBoxAt, laneOf, spreadAcross, stackAlong } from './layout-column.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 import { COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, fenceRoom, footprint, headerOf, labelRoom } from './thing-room.mjs';
 
@@ -183,7 +184,8 @@ function columnOf({ arrows, context, standsFor, meetings, fencesAround, directio
  * What stands beside the column, each with its block and its size in the frame, its container (null: the unit; else the
  * column fence it is in), its anchor (the index of the column thing it stands beside, or HEAD), its side across the
  * column (`acrossStart`, where persons stand, or `acrossEnd`), its gap from the column and `labelsAlong`, the stretches
- * along the column the labels of its arrows take from where they cross the gap (none when they lie across it).
+ * along the column the labels of its arrows take from where they cross the gap (none when they lie across it, and none
+ * for an arrow to a thing of its own lane, which runs along the lane and crosses no gap).
  * The anchor: the highest column thing an arrow ties it to, else the anchor of a side thing it is tied to, else the
  * last column thing declared before it; within a column fence, one of that fence's. What the fences of a row of the column all
  * end in is tied to what comes after the row, and what they all start from to what comes before it.
@@ -227,17 +229,21 @@ function sidesOf({ items, arrows, context, standsFor, meetings, fencesAround, di
     const range = column.names.map((name, index) => [name, index]).filter(([name]) => fencesAround(name).includes(side.container)).map(([, index]) => index);
     return side.container === null ? anchor : Math.min(Math.max(anchor, range[0]), range.at(-1));
   };
-  return sides.map((side) => {
+  const standing = sides.map((side) => {
     const toBesideColumn = side.crossing.some(({ other, outward }) => outward && isBesideColumn(context.byName.get(other)));
     return {
       ...side,
       anchor: withinContainer(side, anchors.get(side) ?? declaredBefore(side)),
       side: isBesideColumn(side.thing) || toBesideColumn ? 'acrossStart' : 'acrossEnd',
-      gap: sideGap(side.crossing, direction),
-      labelsAlong: side.crossing.filter(({ label }) => label)
-        .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
     };
   });
+  const laneOfName = new Map(standing.flatMap((side) => [...side.inside].map((name) => [name, laneOf(side)])));
+  return standing.map((side) => ({
+    ...side,
+    gap: sideGap(side.crossing, direction),
+    labelsAlong: side.crossing.filter(({ other, label }) => label && laneOfName.get(other) !== laneOf(side))
+      .flatMap(({ label }) => direction.labelAlong(direction.frameSize(measure(label, ARROW_LABEL_SIZE)).length + LABEL_REACH)),
+  }));
 }
 
 /**

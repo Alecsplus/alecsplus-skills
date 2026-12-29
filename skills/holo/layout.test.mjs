@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, holds } from './drawings-for-tests.mjs';
-import { cardHeight, cardWidth } from './holo.mjs';
+import { apart, drawn, holds } from './drawings-for-tests.mjs';
+import { ARROW_LABEL_SIZE, cardHeight, cardWidth, measure } from './holo.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
+import { textOf } from './texts-for-tests.mjs';
 import { footprint, outlineAt } from './thing-room.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
@@ -255,4 +256,27 @@ test('scenes that say one direction lay out what they hold along it; two fences 
   const different = scenes('BT');
   assert.ok(different.get('A1').x + different.get('A1').width < different.get('B1').x, 'the first left to right');
   assert.ok(different.get('B2').y + different.get('B2').height < different.get('A2').y, 'the second bottom to top');
+});
+
+test('in every direction two things of a lane stand as far apart as the label of the arrow between them asks, else 24 px', () => {
+  const label = 'hands over the written order';
+  const between = (direction, ...arrows) => {
+    const { boxes } = placedAlong(`flowchart ${direction}`, 'A["MySQL row"]', 'B["Mongo document"]', 'one["one"]', 'two["two"]', 'A --> B', ...arrows);
+    const [one, two] = ['one', 'two'].map((name) => boxes.get(name));
+    const [start, size] = direction === 'LR' || direction === 'RL' ? ['x', 'width'] : ['y', 'height'];
+    return Math.max(one[start], two[start]) - Math.min(one[start] + one[size], two[start] + two[size]);
+  };
+  const { width, height } = measure(label, ARROW_LABEL_SIZE);
+  for (const [direction, extent] of [['TB', height], ['BT', height], ['LR', width], ['RL', width]]) {
+    const apartBy = [[`one -->|${label}| two`], [`two -->|${label}| one`], ['one --> two'], []].map((arrows) => between(direction, ...arrows));
+    assert.deepEqual(apartBy.map(Math.round), [extent + 48, extent + 48, 24, 24].map(Math.round), direction);
+  }
+});
+
+test('three cards of a lane joined in a row by long labels have every label clear at the first drawing', () => {
+  const { crossings } = drawn(textOf(
+    'A["start"]', 'subgraph F["the kitchen"]', 'B["serve"]', 'x["the cashier takes the whole order"]', 'y["cook"]', 'z["the waiter brings every dish out"]', 'end',
+    'C["pay"]', 'D["leave"]', 'E["home"]', 'A --> B', 'B --> C', 'C --> D', 'D --> E', 'x -->|hands the written order| y', 'y -->|rings for the waiter| z',
+  ));
+  assert.deepEqual(crossings, []);
 });

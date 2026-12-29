@@ -15,6 +15,9 @@ export const frameBoxAt = ([along, across], { length, breadth }) => ({ along, ac
 /** The smallest box of the frame around these boxes; a box of nothing at (0, 0) for none. */
 export const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
 
+/** The lane a thing beside the column stands in, as one word: one for each side of the column, in each container. */
+export const laneOf = ({ container, side }) => `${container}\u0000${side}`;
+
 /** The size in the frame of `direction` the label of an arrow of the column takes beside it, with room from the arrow. */
 const labelSize = (label, direction) => {
   const { length, breadth } = direction.frameSize(measure(label, ARROW_LABEL_SIZE));
@@ -22,16 +25,23 @@ const labelSize = (label, direction) => {
 };
 
 /**
+ * How far apart along the column two things one after the other stand, for the labels of the arrows between them, `sizes`
+ * as `labelSize` gives them: `least`, or what the longest asks with `LANE_GAP` before and after it, when that is more.
+ */
+const gapFor = (sizes, least) => Math.max(least, ...sizes.map(({ length }) => length + 2 * LANE_GAP));
+
+/**
  * Along the column: each column fence opening before its first thing and closing after its last and its lanes; each
- * side thing level with its anchor, after the one before it in its lane and the labels of its arrows. Gives each placed
- * thing where it stands along, each column fence its `start` and `end` along, the boxes of the frame the labels of the
- * column's arrows take beside it, and `besideLabels`, the stretches along the labels of the side things' arrows take.
+ * side thing level with its anchor, after the one before it in its lane and the labels of its arrows, far enough from that
+ * one for the labels of the arrows between the two. Gives each placed thing where it stands along, each column fence its
+ * `start` and `end` along, the boxes of the frame the labels of the column's arrows take beside it, and `besideLabels`,
+ * the stretches along the labels of the side things' arrows take.
  */
 export function stackAlong({ arrows, context, standsFor, fencesAround, direction }, column, sides) {
   const alongs = new Map();
   const spans = new Map();
   const laneEnd = new Map();
-  const lane = (container, side) => `${container}\u0000${side}`;
+  const lastInLane = new Map();
   const labels = [];
   const besideLabels = [];
   const roomOf = (fence) => fenceRoom(context.byName.get(fence), direction);
@@ -39,7 +49,7 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
     const span = spans.get(fence);
     const inside = [
       ...column.names.filter((name) => fencesAround(name).includes(fence)).map((name) => alongs.get(name) + column.sizes.get(name).length),
-      ...['acrossStart', 'acrossEnd'].map((side) => laneEnd.get(lane(fence, side)) ?? -Infinity),
+      ...['acrossStart', 'acrossEnd'].map((side) => laneEnd.get(laneOf({ container: fence, side })) ?? -Infinity),
       ...[...column.fences].filter((other) => fencesAround(other).includes(fence)).map((other) => spans.get(other).end),
     ];
     const room = roomOf(fence);
@@ -61,14 +71,19 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
     alongs.set(name, start);
     for (const side of sides.filter(({ container, anchor }) => anchor === index && (container === null || around.includes(container)))) {
       const floor = side.container === null ? -Infinity : spans.get(side.container).start + roomOf(side.container).alongStart;
-      const earliest = Math.max((laneEnd.get(lane(side.container, side.side)) ?? -Infinity) + LANE_GAP, floor);
+      const key = laneOf(side);
+      const earliest = Math.max((laneEnd.get(key) ?? -Infinity) + LANE_GAP, floor);
+      const previous = lastInLane.get(key) ?? { end: -Infinity, inside: new Set() };
+      const joining = side.crossing.filter(({ other, label }) => label && previous.inside.has(other));
+      const clearOfPrevious = previous.end + gapFor(joining.map(({ label }) => labelSize(label, direction)), LANE_GAP);
       // Its arrows cross the gap about halfway between its middle and its anchor's, which moves half as far as it does.
       const anchorMiddle = start + column.sizes.get(name).length / 2;
       const crossesAt = (along) => (along + side.size.length / 2 + anchorMiddle) / 2;
-      const sideAlong = Math.max(start, earliest, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
+      const sideAlong = Math.max(start, earliest, clearOfPrevious, ...side.labelsAlong.map(([from]) => 2 * (earliest - from) - side.size.length / 2 - anchorMiddle));
       const stretches = side.labelsAlong.map(([from, to]) => ({ side, along: crossesAt(sideAlong) + from, length: to - from }));
       alongs.set(side.thing.name, sideAlong);
-      laneEnd.set(lane(side.container, side.side), Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));
+      laneEnd.set(key, Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));
+      lastInLane.set(key, { end: sideAlong + side.size.length, inside: side.inside });
       besideLabels.push(...stretches);
     }
     const next = column.names[index + 1];
@@ -76,7 +91,7 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
       .map(({ label }) => labelSize(label, direction));
     const labelLength = Math.max(0, ...between.map(({ length }) => length));
     const end = start + column.sizes.get(name).length;
-    along = end + Math.max(COLUMN_GAP, labelLength + 2 * LANE_GAP);
+    along = end + gapFor(between, COLUMN_GAP);
     between.forEach(({ breadth }) => labels.push({
       ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, direction.labelAcross(breadth)], { length: labelLength, breadth }),
     }));

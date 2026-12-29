@@ -91,6 +91,9 @@ export function drawnStretch(path, index) {
  * The others stand further along the same stretch, `LABEL_SLIDES` of the way from its start, the nearest to the middle
  * first and each on the two sides: a label that both places by the middle leave covered goes on along its arrow, where it
  * still says whose it is and does not look the card's.
+ * Last come the same places laid flat, in the same order, for a slanting arrow whose label, square to it, climbs or
+ * drops out of the room there is: beside the arrow at its height when it goes down the page more than across, above or
+ * below it when it goes across.
  */
 export function labelBoxes(path, { width, height }) {
   const bends = path.length > 2;
@@ -106,12 +109,13 @@ export function labelBoxes(path, { width, height }) {
   const gap = steep ? LABEL_BESIDE : LABEL_GAP;
   const passing = passingOver(line);
   const sides = leftFirst ? [left, right] : [right, left];
-  const besideAt = (share) => sides.map((away) => {
+  const flat = sides.map(([acrossX, acrossY]) => (steep ? [Math.sign(acrossX), 0] : [0, Math.sign(acrossY)]));
+  const besideAt = (ways) => (share) => ways.map((away) => {
     const [alongX, alongY] = [x + (end[0] - start[0]) * (share - 0.5), y + (end[1] - start[1]) * (share - 0.5)];
     const placed = (distance) => ({ x: alongX + away[0] * distance - width / 2, y: alongY + away[1] * distance - height / 2, width, height });
     const distance = gap + Math.max(0, bowX * away[0] + bowY * away[1]) + Math.abs(away[0]) * width / 2 + Math.abs(away[1]) * height / 2;
     const beside = placed(distance);
     return passing(beside) ? placed(distance + distanceToClear(line, beside, away) + gap) : beside;
   });
-  return [0.5, ...LABEL_SLIDES].flatMap(besideAt);
+  return [sides, flat].flatMap((ways) => [0.5, ...LABEL_SLIDES].flatMap(besideAt(ways)));
 }

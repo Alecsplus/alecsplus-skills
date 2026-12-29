@@ -89,8 +89,19 @@ test('the drawn line of the stretch a label stands by passes over neither of its
 
 test('after the two places by the middle of the stretch a label has the places further along it, at 0.3, 0.7, 0.2 and 0.8 of the way, each on the two sides, never in the fifth near an end', () => {
   const path = [[0, 0], [0, 900]];
-  const [first, second, ...further] = labelBoxes(path, size);
+  const [first, second, ...further] = labelBoxes(path, size).slice(0, 10);
   assert.deepEqual([first, second], [{ x: 36 + 14, y: 450 - 10, ...size }, { x: -14 - 60, y: 450 - 10, ...size }]);
   assert.deepEqual(further.map(({ y }) => (y + size.height / 2) / 900), [0.3, 0.3, 0.7, 0.7, 0.2, 0.2, 0.8, 0.8]);
   assert.deepEqual(further.map(({ x }) => x < 0), [false, true, false, true, false, true, false, true]);
+});
+
+test('after the places square to the arrow a label has them laid flat: beside it at its height when it goes down the page, above and below it when it goes across', () => {
+  const flatPlaces = (to) => labelBoxes([[0, 0], to], size).slice(10);
+  const shares = [0.5, 0.5, 0.3, 0.3, 0.7, 0.7, 0.2, 0.2, 0.8, 0.8];
+  const down = flatPlaces([100, 400]);
+  assert.deepEqual(down.map(({ y }) => (y + size.height / 2) / 400), shares);
+  assert.deepEqual(down.map(({ x, y }) => x + size.width / 2 > (y + size.height / 2) / 4), shares.map((_, index) => index % 2 === 0));
+  const across = flatPlaces([400, 100]);
+  assert.deepEqual(across.map(({ x }) => (x + size.width / 2) / 400), shares);
+  assert.deepEqual(across.map(({ x, y }) => y + size.height / 2 > (x + size.width / 2) / 4), shares.map((_, index) => index % 2 === 0));
 });

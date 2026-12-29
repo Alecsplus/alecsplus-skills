@@ -57,7 +57,7 @@ function pageAround(arrow, alsoOn = () => false) {
  * `arrows`, each of `turning` in their order that passes over a thing it does not join on the page `nearOf(arrow)`
  * gives, or over the boxes `under(arrow)`, given the bends of the first detour (see above) around them clean on that
  * page, when the page `wholeOf(arrow)` gives, if any, finds it clean too; else as it is. A detour whose line
- * `isOverThing` knows to pass over a thing is not clean on any page, and none is asked about it.
+ * `isOverThingBent` knows to pass over a thing is not clean on any page, and none is asked about it.
  */
 function turnedAround(arrows, boxes, crossingsWith, isOverThingBent, { turning, nearOf, under = () => [], wholeOf }) {
   const turned = (current, index) => {
