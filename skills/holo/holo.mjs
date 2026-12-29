@@ -3,7 +3,7 @@
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
 import { assertDrawable, clashesOf, crossingsOf, knownMark, marksJudged } from './refusals.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
-import { labelPlaceAmong, passingOver } from './strokes.mjs';
+import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
 import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
@@ -280,16 +280,32 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   }
 
   /**
+   * The marks `placed` of arrows drawn together (`arrowMarks`), the label of each that stands nearer another arrow where it is read as of its own
+   * (`placeOfItsOwn`, strokes.mjs). Once every label has its place, and not before, so that none takes the place of one that has no other: nothing
+   * more is covered.
+   */
+  function labelsByTheirOwn(placed) {
+    const things = marksJudged(marks);
+    return placed.reduce((current, { from, to, bends, line, labelBox }, index) => {
+      const others = [...marks.filter(({ kind }) => kind === 'arrow'), ...current.filter((_, other) => other !== index)];
+      const own = () => placeOfItsOwn(labelBox, labelBoxes([from, ...bends, to], labelBox, line), line, {
+        things, labels: others.flatMap((other) => other.labelBox ?? []), passing: others.map((other) => passingOver(other.line)),
+      });
+      return labelBox === undefined ? current : current.map((mark, at) => (at === index ? { ...mark, labelBox: own() } : mark));
+    }, placed);
+  }
+
+  /**
    * Arrows drawn together, in order, each `{ from, to, ...options }`: from `from` to `to`, through the points of `bends` in order,
    * its `stroke` solid, dotted or thick and what stands at its `start` and its `end`: null, 'arrow', 'triangle' or 'cross' (a head
    * at its end and none at its start, by default); its label beside the middle of its longest stretch (`arrowMarks`), clear of
-   * the lines of the arrows on the page and of all of these, its own and those drawn after it, its box kept with the arrow as
-   * `labelBox`.
+   * the lines of the arrows on the page and of all of these, its own and those drawn after it, and nearer its own than any other
+   * (`labelsByTheirOwn`), its box kept with the arrow as `labelBox`.
    * Each always takes `joins: { from, to, label, placed }`, the names of the two things it joins, its label in the text and, when
    * its bends are not the text's, where they are fixed (a --bend of draw.mjs), so the checks know what it may pass over.
    */
   function arrows(list) {
-    arrowMarks(list).forEach((mark, index) => {
+    labelsByTheirOwn(arrowMarks(list)).forEach((mark, index) => {
       drawArrow(list[index], mark.labelBox);
       keep(mark);
     });
@@ -319,7 +335,7 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
 
-  /** What `crossings` would give with the arrows `list` drawn too, as `arrows` takes them; they are not drawn. */
+  /** What `crossings` would give with the arrows `list` drawn too, as `arrows` takes them, before their labels go by their own (`labelsByTheirOwn`), which covers nothing more; they are not drawn. */
   const crossingsWith = (list) => crossingsOf([...marks, ...arrowMarks(list)]);
 
 

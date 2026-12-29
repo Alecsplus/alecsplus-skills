@@ -145,6 +145,40 @@ export function labelPlaceAmong(places, around) {
   return free ?? covered.find((place) => !judged.coversWritten(place)) ?? covered[0];
 }
 
+/** How far `box` is from the line drawn through the points `line`, which does not pass over it. */
+function distanceFrom(line, { x, y, width, height }) {
+  const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]];
+  const toBox = ([pointX, pointY]) => Math.hypot(Math.max(x - pointX, 0, pointX - x - width), Math.max(y - pointY, 0, pointY - y - height));
+  const toStroke = ([from, to], corner) => {
+    const way = [to[0] - from[0], to[1] - from[1]];
+    const share = dot([corner[0] - from[0], corner[1] - from[1]], way) / (dot(way, way) || 1);
+    const along = Math.min(1, Math.max(0, share));
+    return Math.hypot(from[0] + along * way[0] - corner[0], from[1] + along * way[1] - corner[1]);
+  };
+  return Math.min(...line.map(toBox), ...strokesOf(line).flatMap((stroke) => corners.map((corner) => toStroke(stroke, corner))));
+}
+
+const widenedBy = (margin, { x, y, width, height }) => ({ x: x - margin, y: y - margin, width: width + 2 * margin, height: height + 2 * margin });
+
+// How many times farther than its own line every other must be from a label for it to be read as of its own: twice, else as far at least.
+const TIMES_FARTHER = [2, 1];
+
+/**
+ * Where a label that stands in `standing` (`labelPlaceAmong`) is read as of its own arrow, whose line is `own`, and not of another: there when every
+ * other line is `TIMES_FARTHER`, else in the first of its `places` where every other is and that `covers` nothing `around` it (as `covers` takes it,
+ * `passing` the lines but its own); in `standing` when there is none, or when it covers something, since then none of its places was free.
+ */
+export function placeOfItsOwn(standing, places, own, around) {
+  const { covers: isCovered } = judgedAmong({ ...around, passing: [passingOver(own), ...around.passing] });
+  const isItsOwn = (times) => (place) => {
+    const reach = widenedBy(times * distanceFrom(own, place), place);
+    return !around.passing.some((passesOver) => passesOver(reach));
+  };
+  const stays = isCovered(standing) || isItsOwn(TIMES_FARTHER[0])(standing);
+  const free = stays ? [] : [standing, ...places].filter((place) => !isCovered(place));
+  return TIMES_FARTHER.map((times) => free.find(isItsOwn(times))).find((place) => place !== undefined) ?? standing;
+}
+
 /**
  * What the arrows of a holo text pass over, `[{ arrow, part, over }]`, an item of `arrows` whose `part` passes over `over`:
  * first, arrow by arrow in their order, the line of an arrow (`part` 'line') over an item of `things` it does not join,

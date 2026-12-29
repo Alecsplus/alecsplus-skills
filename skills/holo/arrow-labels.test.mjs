@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawnLine } from './drawn-line.mjs';
-import { strokesOf, crosses, passingOver } from './strokes.mjs';
+import { strokesOf, crosses, overlaps, passingOver } from './strokes.mjs';
 import { holo } from './holo.mjs';
 import { named } from './things-for-tests.mjs';
 import { says, sources, joins, arrowBetweenAAndB, labelOn } from './drawn-by-hand-for-tests.mjs';
 
-test('the label of an arrow stands on its other side when its own covers a thing or the label of an arrow drawn before it', () => {
+test('the label of an arrow stands on its other side when its own covers a thing, and further along its own when there it covers the label of an arrow drawn before it and that arrow is on the other', () => {
   const overCard = holo({ says, sources });
   overCard.card(0, 0, 200, 'one row', { thing: named('A') });
   overCard.card(0, 300, 200, 'one document', { thing: named('B') });
@@ -18,7 +18,7 @@ test('the label of an arrow stands on its other side when its own covers a thing
   arrowBetweenAAndB(overLabel, { label: 'becomes' });
   overLabel.arrows([{ from: [110, 54], to: [110, 300], label: 'is copied to', joins }]);
   const [first, second] = ['becomes', 'is copied to'].map((content) => labelOn(overLabel, content));
-  assert.ok(first.x > 100 && second.x + second.width <= 100, JSON.stringify({ first, second }));
+  assert.ok(first.x > 100 && second.x > 110 && !overlaps(first, second), JSON.stringify({ first, second }));
 });
 
 test('the label of an arrow stands on its other side when its own covers the start or the end of a text, as the arrows are judged; a dot of no text stays under it', () => {
@@ -138,4 +138,26 @@ test('the line the page draws for an arrow never passes over its label, whicheve
     const over = strokesOf(drawnLine([from, to])).filter((stroke) => crosses(label, stroke));
     assert.deepEqual(over, [], `from ${from} to ${to}`);
   }
+});
+
+/** A page with an arrow across it at the height of each of `heights`, drawn straight, the one at `labelled` with a label; how far that label is from each of them. */
+function labelAmongArrowsAt(heights, labelled) {
+  const page = holo({ says, sources });
+  page.card(-200, -100, 200, 'one row', { height: 400, thing: named('A') });
+  page.card(600, -100, 200, 'one document', { height: 400, thing: named('B') });
+  page.arrows(heights.map((y, index) => ({ from: [0, y], to: [600, y], bends: [[300, y]], label: index === labelled ? 'becomes' : undefined, joins })));
+  const { y, height } = labelOn(page, 'becomes');
+  return heights.map((line) => Math.max(y - line, line - y - height));
+}
+
+test('the label of an arrow beside another stands out of the two, not between them, when it can', () => {
+  for (const [heights, labelled] of [[[0, 30], 1], [[0, 40], 1], [[0, 30, 200], 1]]) {
+    const away = labelAmongArrowsAt(heights, labelled);
+    assert.ok(away.every((far, index) => index === labelled || far >= 2 * away[labelled]), JSON.stringify({ heights, away }));
+  }
+});
+
+test('the label of an arrow between two others stands on the side where it is nearer its own than the other', () => {
+  const [above, own, below] = labelAmongArrowsAt([0, 28, 62], 1);
+  assert.ok(own < above && own < below, JSON.stringify({ above, own, below }));
 });
