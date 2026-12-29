@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inDirectory, printedBy } from './command-for-tests.mjs';
-import { CARD_COLOR } from './holo.mjs';
-import { drawn, placeOf } from './pages-for-tests.mjs';
+import { arrows, cards, drawn, placeOf } from './pages-for-tests.mjs';
+import { pageTextSaying } from './texts-for-tests.mjs';
 import { readZone } from './zone.mjs';
 
 const TICKET = [
@@ -19,12 +19,9 @@ const TICKET = [
 ];
 const LIFE = ['stateDiagram-v2', ...TICKET];
 
-// A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
-const textOf = (...blocks) => ['Says: a ticket goes from new to closed', '', 'Sources:', '- ~/.claude/CLAUDE.md, Ticket di costruzione', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
+const textOf = pageTextSaying('a ticket goes from new to closed', '~/.claude/CLAUDE.md, Ticket di costruzione');
 
-const cards = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
 const circles = ({ elements }) => elements.filter(({ type }) => type === 'ellipse');
-const arrows = ({ elements }) => elements.filter(({ type }) => type === 'arrow');
 const words = ({ elements }) => elements.filter(({ type }) => type === 'text').map(({ text }) => text);
 const centreOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 

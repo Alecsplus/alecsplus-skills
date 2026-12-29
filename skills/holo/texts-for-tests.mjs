@@ -1,4 +1,4 @@
-// Holo texts used by the tests of draw.mjs, flowchart.mjs, flowchart-text.mjs and holo-text.mjs, which need them.
+// The holo texts the tests share, and the forms they write them in.
 
 const head = 'Says: the Patatine are one row in MySQL\n\nSources:\n- db/schema.sql:42\n';
 
@@ -7,6 +7,15 @@ export const textAlong = (direction, ...block) => `${head}\n\`\`\`mermaid\nflowc
 
 /** A holo text with the sentence of the Patatine and one flowchart block of the lines `block`. */
 export const textOf = (...block) => textAlong('TB', ...block);
+
+/** What writes the holo text of the blocks `blocks`, each the lines inside it, with prose between them, that says `says` from `source`. */
+export const pageTextSaying = (says, source) => (...blocks) => [`Says: ${says}`, '', 'Sources:', `- ${source}`, '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
+
+/** The holo text of the blocks of the strada: `pageTextSaying` what most tests of a page of blocks say. */
+export const stradaPageText = pageTextSaying('a ticket goes down the strada', 'SKILL.md:9');
+
+/** The lines of a block titled `title`, of the lines `lines`. */
+export const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
 
 // The block of the holo of evolvo, where two labels stood one on the other and an arrow passed over a label.
 export const EVOLVO = [

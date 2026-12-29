@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { drawn, moving, placeOf } from './pages-for-tests.mjs';
 import { overlaps } from './strokes.mjs';
+import { pageTextSaying } from './texts-for-tests.mjs';
 
-// A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
-export const textOf = (...blocks) => ['Says: the plugin went out in two months', '', 'Sources:', '- .claude-plugin/plugin.json:3', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
+/** The holo text of the blocks of the tests of the timeline, as `pageTextSaying` writes it. */
+export const textOf = pageTextSaying('the plugin went out in two months', '.claude-plugin/plugin.json:3');
 export const centre = ({ x, width }) => x + width / 2;
 export const fences = ({ elements }) => elements.filter(({ type, opacity }) => type === 'rectangle' && opacity === 18);
 /** The pairs of fences of `drawing` that stand one over the other. */

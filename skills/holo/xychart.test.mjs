@@ -4,22 +4,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inDirectory, printedBy } from './command-for-tests.mjs';
 import { CARD_COLOR, blockTitleRoom, holo } from './holo.mjs';
-import { drawn } from './pages-for-tests.mjs';
+import { boxOf, drawn, wordNamed, words } from './pages-for-tests.mjs';
 import { Refusal } from './refusals.mjs';
 import { overlaps } from './strokes.mjs';
+import { stradaPageText as textOf, titled } from './texts-for-tests.mjs';
 import { PLOT_HEIGHT } from './xychart.mjs';
 import { readZone } from './zone.mjs';
 
 const CHART = ['xychart-beta', 'title "commit di alecsplus-skills, al mese"', 'x-axis "mese" [ott, nov, "dic 2026"]', 'y-axis "commit" 0 --> 130', 'bar [25, 71, 123]', 'line [25, 71, 123]'];
 
-// A holo text of the blocks `blocks`, each the lines inside it, with prose between them.
-const textOf = (...blocks) => ['Says: a ticket goes down the strada', '', 'Sources:', '- SKILL.md:9', '', ...blocks.flatMap((block) => ['```mermaid', ...block, '```', '', 'Prose.', ''])].join('\n');
-const titled = (title, ...lines) => ['---', `title: ${title}`, '---', ...lines];
-
-const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
 const bars = ({ elements }) => elements.filter(({ type, backgroundColor }) => type === 'rectangle' && backgroundColor === CARD_COLOR);
-const words = ({ elements }) => elements.filter(({ type }) => type === 'text');
-const wordNamed = (drawing, content) => words(drawing).find(({ text }) => text === content);
 
 test('a chart is drawn with its bars as high as their values in the range, its line through their tops, each value above its bar and each category below the axis', () => {
   const { drawing, positions, saying } = drawn(textOf(CHART));
