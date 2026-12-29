@@ -4,5 +4,5 @@
 export const CARD_COLOR = '#2b3340';
 /** The light ink of a line or of a mark, when the drawing does not choose one: a person, the line of a timeline, the axes of a chart. */
 export const INK = '#e6e6e6';
-/** The gray of what is no card: a slot, a lifeline, the title of a block. */
+/** The gray of what is no card: a slot, a lifeline, the subtitle of a block and the line between two blocks. */
 export const DASHED_GRAY = '#9a9a9a';

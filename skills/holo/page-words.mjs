@@ -1,12 +1,12 @@
-// What a page (holo.mjs) writes of its own, which is no thing of the text: the legend and the title of a block.
+// What a page (holo.mjs) writes of its own, which is no thing of the text: the legend, the title of a block and the lines that part two blocks.
 import { CARD_COLOR, DASHED_GRAY } from './colors.mjs';
 import {
-  BLOCK_TITLE_SIZE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE, LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH,
+  BLOCK_SUBTITLE_SIZE, BLOCK_TITLE_SIZE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE, LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH,
   blockTitleRoom, boxOf, measure,
 } from './sizes.mjs';
 
-/** What a page writes of its own, drawn with its `add` (an element), its `unmarkedText` (words) and its `keep` (a mark). */
-export function pageWords({ add, unmarkedText, keep }) {
+/** What a page writes of its own, drawn with its `add` (an element), its `unmarkedText` (words), its `unmarkedLine` and its `keep` (a mark). */
+export function pageWords({ add, unmarkedText, unmarkedLine, keep }) {
   function legend(x, y, items) {
     let cursor = y;
     for (const { color = CARD_COLOR, text: label } of items) {
@@ -18,15 +18,32 @@ export function pageWords({ add, unmarkedText, keep }) {
   }
 
   /**
-   * The title of a block of a page of more blocks, written above the block, whose top left corner is (x, y): it
-   * takes `blockTitleRoom(title)` there. Marked as `title`, so the measure sees what of another block stands over it;
-   * `placed` is where its place is fixed when that is not the text's (the --move of the block, or of its things: a place, or a list of them), as for a thing.
+   * The title of a block of a page of more blocks, and under it its `subtitle`, if any, written above the block, whose top
+   * left corner is (x, y): they take `blockTitleRoom(title, subtitle)` there. Marked as one `title`, so the measure sees
+   * what of another block stands over either; `placed` is where its place is fixed when that is not the text's (the --move
+   * of the block, or of its things: a place, or a list of them), as for a thing.
    */
-  function blockTitle(x, y, title, { placed } = {}) {
-    const written = unmarkedText(x, y - blockTitleRoom(title), title, { size: BLOCK_TITLE_SIZE, color: DASHED_GRAY });
-    keep({ kind: 'title', name: title, boxes: [boxOf(written)], placed });
-    return written;
+  function blockTitle(x, y, title, { subtitle, placed } = {}) {
+    const name = unmarkedText(x, y - blockTitleRoom(title, subtitle), title, { size: BLOCK_TITLE_SIZE });
+    const under = subtitle === undefined ? [] : [unmarkedText(x, name.y + name.height, subtitle, { size: BLOCK_SUBTITLE_SIZE, color: DASHED_GRAY })];
+    keep({ kind: 'title', name: title, boxes: [name, ...under].map(boxOf), placed });
+    return name;
   }
 
-  return { legend, blockTitle };
+  /**
+   * The lines that part the blocks of a page, whose `rooms` are the boxes they take, each with its title: one drawn by hand,
+   * as wide as them all, in the middle of each height that no block takes, between those above it and those below; so none
+   * between blocks side by side.
+   */
+  function blockRules(rooms) {
+    const left = Math.min(...rooms.map(({ x }) => x));
+    const right = Math.max(...rooms.map(({ x, width }) => x + width));
+    const downThePage = [...rooms].sort((one, other) => one.y - other.y);
+    downThePage.slice(1).forEach(({ y }, index) => {
+      const above = Math.max(...downThePage.slice(0, index + 1).map((room) => room.y + room.height));
+      if (y > above) unmarkedLine([left, (above + y) / 2], [right, (above + y) / 2], { color: DASHED_GRAY, width: 2, roughness: 1 });
+    });
+  }
+
+  return { legend, blockTitle, blockRules };
 }

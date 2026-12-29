@@ -1,7 +1,8 @@
 // Reads a holo text, `<name>.holo.md`: markdown whose head says the drawing's sentence (`Says: …`) and its sources
 // (`Sources:` and one `- …` line each), and whose ```mermaid blocks say what is drawn, one below the other on one page.
 // A block may open with Mermaid's frontmatter, `---`, `title: …`, `---`: its title is the name of the block, which a page
-// of more blocks needs, one for each. The type of a block is its first word after the frontmatter; the drawer of that
+// of more blocks needs, one for each, and a `subtitle: …` in it is the sentence written under that name. The words of the
+// two may be quoted, and must be to hold ": ", as Mermaid asks. The type of a block is its first word after the frontmatter; the drawer of that
 // type (drawers.mjs) reads the block. The prose around the blocks is for Claude and is not drawn. Every Mermaid comment
 // (%%) is skipped. Every line a drawer does not read is a problem with its line number in the file, so nothing is
 // drawn by half.
@@ -10,11 +11,14 @@ import { drawerFor, drawnTypes } from './drawers.mjs';
 import { at } from './problem-at.mjs';
 
 const FENCE = '---';
-const TITLE = /^title:\s*(.*)$/;
+/** The keys holo reads in a frontmatter, each the form of its line. */
+const FRONTMATTER_KEYS = { title: /^title:\s*(.*)$/, subtitle: /^subtitle:\s*(.*)$/ };
+/** Words in quotes, double or single, as the frontmatter takes them. */
+const QUOTED = /^(["'])(.*)\1$/;
 const COMMENT = /^%%/;
 
 /** What holo reads in every block, whatever its type, by the name of the construct, as the form of a line of it. */
-export const BLOCK_READS = { comment: COMMENT, 'frontmatter title': TITLE };
+export const BLOCK_READS = { comment: COMMENT, 'frontmatter title': FRONTMATTER_KEYS.title, 'frontmatter subtitle': FRONTMATTER_KEYS.subtitle };
 
 /** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
 function headOf(lines, first) {
@@ -70,22 +74,37 @@ export const savedNamingOf = (title, count) => {
 };
 
 /**
- * The frontmatter at the top of the `written` lines of a block, when they open with `---`: `{ title, rest, problems }`,
- * the title it gives (undefined with none), the lines after it (undefined when it does not close: none is read), and
- * the problems of what holo does not read in it.
+ * What the line `{ line, text }` of a frontmatter says, `{ key, words, problem }`: the key it gives (undefined when holo
+ * does not read the line), its words without the quotes round them, and what is wrong with it, if anything.
+ */
+function frontmatterLine({ line, text }) {
+  const key = Object.keys(FRONTMATTER_KEYS).find((each) => FRONTMATTER_KEYS[each].test(text));
+  const value = key === undefined ? '' : FRONTMATTER_KEYS[key].exec(text)[1].trim();
+  const quoted = QUOTED.exec(value)?.[2];
+  const problem = key === undefined ? `holo does not read "${text}" in the frontmatter: it reads the ${Object.keys(FRONTMATTER_KEYS).join(' and the ')}`
+    : quoted === undefined && value.includes(': ') ? `Mermaid refuses ": " in a ${key} with no quotes: write ${key}: "${value}"` : undefined;
+  return { key, words: quoted ?? value, problem: problem && at(line, problem) };
+}
+
+/**
+ * The frontmatter at the top of the `written` lines of a block, when they open with `---`: `{ title, subtitle, rest, problems }`,
+ * the title and the subtitle it gives (each undefined with none), the lines after it (undefined when it does not close: none
+ * is read), and the problems of its lines.
  */
 function frontmatterOf(written) {
   const opens = written[0]?.text === FENCE;
   const closing = written.findIndex(({ text }, index) => index > 0 && text === FENCE);
   const closed = opens && closing > 0;
   const inside = closed ? written.slice(1, closing) : [];
-  const titles = inside.map(({ text }) => TITLE.exec(text)?.[1].trim());
+  const said = inside.map(frontmatterLine);
+  const wordsOf = (key) => said.find((each) => each.key === key && each.words !== '')?.words;
   return {
-    title: titles.find((title) => title !== undefined && title !== ''),
+    title: wordsOf('title'),
+    subtitle: wordsOf('subtitle'),
     rest: !opens ? written : closed ? written.slice(closing + 1) : undefined,
     problems: [
       ...(opens && !closed ? [at(written[0].line, 'the frontmatter has no closing "---"')] : []),
-      ...inside.filter((_, index) => titles[index] === undefined).map(({ line, text }) => at(line, `holo does not read "${text}" in the frontmatter: it reads the title`)),
+      ...said.flatMap(({ problem }) => problem ?? []),
     ],
   };
 }
@@ -109,9 +128,9 @@ function diagramOf(written, opening, named) {
 function readBlock(lines, { opening, first, last }, count) {
   const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text: text.trim() }))
     .filter(({ text }) => text !== '' && !COMMENT.test(text));
-  const { title, rest, problems: frontmatterProblems } = frontmatterOf(written);
+  const { title, subtitle, rest, problems: frontmatterProblems } = frontmatterOf(written);
   const { type, diagram, problems } = rest === undefined ? { problems: [] } : diagramOf(rest, opening + 1, namingOf(title, count));
-  return { block: { title, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems] };
+  return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems] };
 }
 
 /** The problems of the titles of `blocks` on a page of more than one: each needs its own, said on the line of the block. */
@@ -126,8 +145,8 @@ function titleProblems(blocks) {
 }
 
 /**
- * What a holo text says: `{ says, sources, blocks, problems }`. A block is `{ title, type, line, diagram }`, in the order
- * of the text: the title its frontmatter gives (undefined with none), its type, the line of the text that opens it, and
+ * What a holo text says: `{ says, sources, blocks, problems }`. A block is `{ title, subtitle, type, line, diagram }`, in the order
+ * of the text: the title and the subtitle its frontmatter gives (each undefined with none), its type, the line of the text that opens it, and
  * what its drawer reads (for a flowchart, `{ things, arrows }`, as `readFlowchart` gives them), its names as `namingOf`
  * gives them. The text is drawn only when `problems` is empty: each says the line to fix.
  */
