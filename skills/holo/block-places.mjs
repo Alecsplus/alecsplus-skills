@@ -1,9 +1,9 @@
 // Where each block of a page stands (blocks.mjs), one below the other in the order of the text.
 // A block drawn before stands where its things stood, and moves away, down or to the side it stood on, as much as the
 // blocks before it in the text grew over it since the drawing before, and further down when a thing of it would still stand
-// over one of theirs: a block is measured by the box of all it holds, which does not grow when what grew in it stood
+// over one of theirs, the legend of the page (page-legend.mjs) being the first of them: a block is measured by the box of all it holds, which does not grow when what grew in it stood
 // already inside, as beside a person put far from the rest. A block the drawing before did not have stands
-// below the lowest, each of its things said new.
+// below the lowest, each of its things said new; the legend of the page, when the page had none, above the highest.
 // A `--move` that names a block by its title puts the block, its title with it, where it says and takes along all its
 // things, its legend and the bends of its arrows; the rest of the page stays. It is judged as a block placed by the text
 // is, from where the text alone would have put it, so a block put beside another stays beside it when it grows.
@@ -92,7 +92,7 @@ const takenAlong = ({ moves, bends }, by) => ({
  * its way (`BoxesSoFar`) as it needs more now than it needed then to clear those before it in the text, as the text alone
  * places them: as much as they grew over it (a --move does not push a block: what it brings over another, the measure of
  * the page refuses; and what stood over another in the drawing before, the measure passed); then those it did not have,
- * each below the lowest. A block a `--move` names stands with the top left corner of its title and its things, where the
+ * each below the lowest, but for the legend of the page, above the highest. A block a `--move` names stands with the top left corner of its title and its things, where the
  * move says, whichever of these places it would have had.
  */
 function standingBlocks(page, before, given, newPage) {
@@ -102,8 +102,9 @@ function standingBlocks(page, before, given, newPage) {
     // A block placed as the text alone places it, without what the command gives it, is of a launch that gives something all the same.
     isGivenElsewhere: given.some((each, other) => isGivenSomething(each) && (other !== index || asked !== each)), stood: before?.[index]?.place, newPage,
   });
-  const stand = (index, options, { placed = place(index, options), gone = NOWHERE } = {}) => {
-    standing.push({ index, placed, gone, standsBy: (by) => (goesSomewhere(by) ? place(index, options, by) : placed) });
+  // `room` is the box the blocks new to the page stand below.
+  const stand = (index, options, { placed = place(index, options), gone = NOWHERE, room = roomOf(placed.box, page[index]) } = {}) => {
+    standing.push({ index, placed, gone, room, standsBy: (by) => (goesSomewhere(by) ? place(index, options, by) : placed) });
   };
   // Where the --move of the block `index` puts the top left corner of its things, its title's room below that of its title.
   const cornerGivenTo = (index) => ({ x: given[index].block.x, y: given[index].block.y + page[index].titleRoom });
@@ -126,11 +127,18 @@ function standingBlocks(page, before, given, newPage) {
       stand(index, { before: saved.positions, shift, cornerGiven, ...whole(index) }, { placed: asByText ? byText : undefined, gone });
     }
   });
+  // The legend of the page, new to it: above the highest block, or first. A --move of it leaves the blocks where they would stand without.
+  const standAbove = (index) => {
+    const { box } = place(index, { given: NOTHING_GIVEN });
+    const y = standing.length === 0 ? ORIGIN : Math.min(...standing.map(({ room }) => room.y)) - BLOCK_GAP - box.height;
+    stand(index, { at: { x: ORIGIN, y }, anew: before !== undefined }, { room: { ...box, y } });
+  };
   page.forEach((block, index) => {
-    if (!isKept(index)) {
-      const lowest = Math.max(...standing.map(({ index: other, placed }) => bottomOf(roomOf(placed.box, page[other])) + BLOCK_GAP), ORIGIN);
-      const at = { x: ORIGIN, y: lowest + block.titleRoom };
+    if (!isKept(index) && block.isLegend) standAbove(index);
+    else if (!isKept(index)) {
       const anew = before !== undefined;
+      const lowest = Math.max(...standing.map(({ room }) => bottomOf(room) + BLOCK_GAP), ORIGIN);
+      const at = { x: ORIGIN, y: lowest + block.titleRoom };
       const by = given[index].block === undefined ? NOWHERE : toward(index, place(index, { at, anew, given: NOTHING_GIVEN, ...whole(index) }));
       stand(index, { at: sum([at, by]), anew, ...whole(index) });
     }
@@ -176,12 +184,14 @@ export function placedBlocks(page, before, given, { newPage, clashesAmong }) {
   const soFar = new BoxesSoFar();
   const clashesOfBlock = (index, placed) => clashesAmong(blocks.map((block, other) => (other === index ? placed : block?.placed)), given)
     .filter(({ taken }) => taken.has(page[index].title));
-  const cleared = (index, standsBy, by) => {
+  const cleared = (index, standsBy, by, higher) => {
     const placed = standsBy(by);
+    // A block that stands still when asked to go down would be asked for ever.
+    assert(higher === undefined || placed.box.y > higher.box.y, `the block "${page[index].title}" was asked to go down and did not`);
     const clashes = clashesOfBlock(index, placed);
     const brought = clashes.length === 0 ? [] : clashesBrought(page, before, given, { newPage, clashesAmong });
     const down = depthOf(clashes.filter(({ problem }) => !brought.includes(problem)), page[index].title);
-    return down === 0 ? { placed, by } : cleared(index, standsBy, sum([by, byWholePixels({ x: 0, y: down })]));
+    return down === 0 ? { placed, by } : cleared(index, standsBy, sum([by, byWholePixels({ x: 0, y: down })]), placed);
   };
   for (const { index, placed: standing, gone, standsBy } of standingBlocks(page, before, given, newPage)) {
     const boxes = { now: roomOf(standing.box, page[index]), before: roomOf(beforeRoomOf(standing).box, page[index]) };

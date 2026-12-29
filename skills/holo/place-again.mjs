@@ -21,6 +21,8 @@
 //   arrows between them as the first drawing keeps; when that place is taken, or an arrow or a label would pass over
 //   something there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
 //   free of arrows and labels passing over things, it stands where the fewest do;
+// - a new entry joins the legend there is, or takes the place of one that lost every entry it had, as when all change their names; with none it
+//   starts one at the bottom;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
@@ -28,6 +30,7 @@
 import { DIRECTIONS } from './directions.mjs';
 import { widenedForNames } from './fence-names.mjs';
 import { fencesAround } from './fences.mjs';
+import { legendHeight } from './holo.mjs';
 import { directionInside, placeThings, sideGap } from './layout.mjs';
 import { COLUMN_GAP, footprint, heightFollowsWidth } from './thing-room.mjs';
 import { Refusal } from './refusals.mjs';
@@ -168,23 +171,25 @@ function becomeAnotherKind(sheet, thing, size, context) {
  * `steps` `{ places }`, the places from `stood` to these, one thing at a time that moved them: the words of the things, the name of each fence narrower than
  * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `namesOfMoves`, the names of the things
  * a --move of the launch places, take their width back, to grow again from where it puts them (`roomForNames`);
- * and `kept` the names of the things that stand where the drawing before put them, those whose words changed their size there among them.
+ * and `kept` the names of the things, and of the entries of the legends, that stand where the drawing before put them, those whose words changed their size there among them.
+ * When nothing of the drawing before stays, what is new starts at `corner`, the top left corner of the drawing (`Sheet`).
  * What the drawing says of all this changes.mjs decides, from the places.
  */
-export function placeAgain(text, before, namesOfMoves = new Set()) {
+export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
   const { things, arrows } = text;
   const byName = new Map(things.map((thing) => [thing.name, thing]));
   const tree = treeOf(things);
   const context = { layout: placeThings(text), tree, arrows, byName, direction: DIRECTIONS[text.direction ?? 'TB'] };
-  const kept = new Sheet(byName);
+  const kept = new Sheet(byName, new Map(), new Map(), corner);
   const isAnotherKind = ({ name, kind }) => kindNamed(kind).takesPlaceOf.includes(before.boxes.get(name)?.kind);
   const standing = things.filter((thing) => thing.kind !== 'legend' && (before.boxes.get(thing.name)?.kind === thing.kind || isAnotherKind(thing)));
   standing.forEach((thing) => {
     const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
   });
-  before.legends.map(({ names, x, y }) => ({ x, y, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }))
-    .filter(({ items }) => items.length > 0).forEach(({ x, y, items }) => kept.setLegend(items, x, y));
+  const legends = before.legends.map(({ names, ...box }) => ({ box: { ...box, height: legendHeight(names.length) }, items: names.map((name) => byName.get(name)).filter((thing) => thing?.kind === 'legend') }));
+  legends.filter(({ items }) => items.length > 0).forEach(({ box, items }) => kept.setLegend(items, box.x, box.y));
+  const emptiedLegend = legends.find(({ items }) => items.length === 0)?.box;
   const stood = kept.places();
   const news = [];
   const wraps = things.filter(({ name, kind }) => kind === 'fence' && !kept.boxes.has(name) && tree.under(name).some((inside) => kept.boxes.has(inside.name)))
@@ -218,11 +223,11 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
     return next;
   }, fitted);
   const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
-  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry) ? 'in the legend' : atTheBottom(null) }));
+  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry, emptiedLegend) ? 'in the legend' : atTheBottom(null) }));
   const placedNow = new Set(moved.map(({ name }) => name));
   const places = sheet.places();
   const steps = [{ places: worded.places() }, ...named, { places }];
-  return { places, stood, news, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
+  return { places, stood, news, moved, steps, widened, kept: [...standing.map(({ name }) => name).filter((name) => !placedNow.has(name)), ...inLegends] };
 }
 
 /** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */

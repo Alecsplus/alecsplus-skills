@@ -1,7 +1,7 @@
 // The room each thing of a drawing takes, and the room left around it: its box and the parts an arrow lands on, the gaps
 // between a thing and the next, what a fence keeps for its label and its margins. Where a thing stands is said by who
 // places it: the first drawing (layout.mjs), or a drawing made again (place-again.mjs).
-import { CARD_SHAPES } from './card-shapes.mjs';
+import { CARD_SHAPES, judgedBox, outlineOn } from './card-shapes.mjs';
 import { fenceLabelBox } from './holo.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -42,16 +42,17 @@ export function footprint(thing, leastWidth = 0) {
 }
 
 /** The outline of a thing placed in `box`, as points of the page, which an arrow lands on; undefined when it lands on the box (a card with no shape, and everything that is not a card). */
-export const outlineAt = (thing, box) => CARD_SHAPES[thing.shape ?? 'plain'].outline?.(box.width, box.height).map(([x, y]) => [x + box.x, y + box.y]);
+export const outlineAt = (thing, box) => outlineOn(thing.shape ?? 'plain', box);
 
 /**
  * The parts an arrow lands on, for a thing placed in `box`: the figure and caption of a person, Claude or a figure, else the box. A part
- * drawn by lines an arrow lands on, and not on its border, has them as `lines`, each a list of points of the page.
+ * drawn by lines an arrow lands on, and not on its border, has them as `lines`, each a list of points of the page. Each part is also what
+ * an arrow passing by is judged on (`judgedBox`).
  */
 export function partsAt(thing, box) {
   const outline = outlineAt(thing, box);
   return kindNamed(thing.kind).isFigure ? footprint(thing).parts.map((part) => partShifted(part, box.x, box.y))
-    : [outline === undefined ? box : { ...box, lines: [outline] }];
+    : [outline === undefined ? box : { ...judgedBox(thing.shape, box), lines: [outline] }];
 }
 
 /** Whether the height of a thing follows the width it is given: a card whose shape keeps a proportion. */

@@ -50,6 +50,16 @@ export function longestStretchIndex(path) {
 /** The line the page draws for the arrow along `path` (`[start, ...bends, end]`), `[[x, y], ...]` from its start to its end: the curve through `handDrawnPoints(path)`. */
 export const drawnLine = (path) => curveThrough(handDrawnPoints(path));
 
+/**
+ * The arrow along `path` as the page draws it, `{ line, back }`: its `line` (`drawnLine`) and, when it has bends, `back`, by end
+ * the part of the line on which it can pass back over the thing at that end: for `from`, every stretch but the one that leaves
+ * it; for `to`, every one but the one that reaches it. An arrow with no bends only leaves the one and reaches the other.
+ */
+export function arrowOnPage(path) {
+  const line = drawnLine(path);
+  return path.length > 2 ? { line, back: { from: line.slice(CURVE_STEPS), to: line.slice(0, -CURVE_STEPS) } } : { line };
+}
+
 /** The line the page draws along stretch `index` of `path`: with bends, the points of that stretch; with none, the whole arc. */
 export function drawnStretch(path, index) {
   const line = drawnLine(path);

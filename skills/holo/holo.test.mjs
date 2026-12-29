@@ -103,6 +103,18 @@ test('an arrow with bends is one element through all its points, with its label 
 });
 
 
+test('an arrow with bends that comes back over the card it leaves passes over it, as the page says once drawn and before drawing it', () => {
+  const page = holo({ says, sources });
+  page.card(0, 0, 200, 'MySQL row', { thing: named('A') });
+  page.card(400, 0, 200, 'shop document', { thing: named('B') });
+  // Out of the bottom of A, round its left, and across it to B.
+  const [from, ...bends] = [[100, 54], [100, 120], [-80, 120], [-80, 27]];
+  const to = [400, 27];
+  assert.equal(page.passesOverThing(joins, [from, ...bends, to]), true);
+  page.arrows([{ from, to, bends, joins }]);
+  assert.deepEqual(page.crossings().filter(({ label }) => label === undefined), [{ ...joins, over: { kind: 'thing', name: 'A' } }]);
+});
+
 test('an arrow with no bends is drawn as a light arc, the curved arrow of Excalidraw: it passes beside the middle of the straight line, by a little on a short one, more on a long one (Alessandro, 14 dic 2026)', () => {
   const arcOf = (from, to) => {
     const page = holo({ says, sources });

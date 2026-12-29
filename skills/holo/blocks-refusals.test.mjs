@@ -66,8 +66,10 @@ test('a title crossed by an arrow of a block moved over it is refused by that --
 test('a title covered because a --bend of this launch widened its block is refused by that --bend, not by the text', () => {
   const markdown = textOf(titledFlowchart('in cima', 'A["one"]'), titledFlowchart('la strada', 'C["ticket"]', 'D["piece"]', 'C --> D'));
   const { positions } = drawn(markdown);
-  const [a, c] = ['in cima.A', 'la strada.C'].map((name) => placeOf({ positions }, name));
-  const bends = [{ from: 'la strada.C', to: 'la strada.D', label: undefined, points: [[a.x + 100, c.y - 100]] }];
+  const [c, d] = ['la strada.C', 'la strada.D'].map((name) => placeOf({ positions }, name));
+  // Up beside "one", then down clear of C, the card it leaves: the title is all it covers.
+  const beside = c.x + c.width + 60;
+  const bends = [{ from: 'la strada.C', to: 'la strada.D', label: undefined, points: [[beside, c.y - 100], [beside, d.y + d.height / 2]] }];
   assert.throws(() => drawn(markdown, positions, { moves: [], bends }), (error) => error instanceof Refusal
     && error.message.startsWith('holo did not save t.svg; fix the bends of the arrow (--bend "la strada.C" "la strada.D" <x>,<y> ...), not the check:\n- title "la strada" and card "one" overlap'));
 });
