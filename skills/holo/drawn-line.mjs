@@ -77,7 +77,7 @@ export function drawnStretch(path, index) {
 }
 
 /**
- * The places the label of the arrow along `path` can stand, `[{ x, y, width, height }, ...]` for a label of `width` ×
+ * The places the label of the arrow along `path` can stand, one by one as they are asked for, each `{ x, y, width, height }` for a label of `width` ×
  * `height`, the one it takes when nothing is in the way first; all by the longest stretch of the arrow, on its two sides,
  * square to the straight line between the two points of the stretch, whichever way it goes: 14 px from it, the side toward
  * the right of the page first, when it goes down the page more than across; 8 px when it goes across, the upper side first
@@ -95,7 +95,7 @@ export function drawnStretch(path, index) {
  * drops out of the room there is: beside the arrow at its height when it goes down the page more than across, above or
  * below it when it goes across.
  */
-export function labelBoxes(path, { width, height }) {
+export function* labelBoxes(path, { width, height }) {
   const bends = path.length > 2;
   const index = longestStretchIndex(path);
   const [start, end] = [path[index], path[index + 1]];
@@ -110,12 +110,16 @@ export function labelBoxes(path, { width, height }) {
   const passing = passingOver(line);
   const sides = leftFirst ? [left, right] : [right, left];
   const flat = sides.map(([acrossX, acrossY]) => (steep ? [Math.sign(acrossX), 0] : [0, Math.sign(acrossY)]));
-  const besideAt = (ways) => (share) => ways.map((away) => {
+  const besideAt = (share, away) => {
     const [alongX, alongY] = [x + (end[0] - start[0]) * (share - 0.5), y + (end[1] - start[1]) * (share - 0.5)];
     const placed = (distance) => ({ x: alongX + away[0] * distance - width / 2, y: alongY + away[1] * distance - height / 2, width, height });
     const distance = gap + Math.max(0, bowX * away[0] + bowY * away[1]) + Math.abs(away[0]) * width / 2 + Math.abs(away[1]) * height / 2;
     const beside = placed(distance);
     return passing(beside) ? placed(distance + distanceToClear(line, beside, away) + gap) : beside;
-  });
-  return [sides, flat].flatMap((ways) => [0.5, ...LABEL_SLIDES].flatMap(besideAt(ways)));
+  };
+  for (const ways of [sides, flat]) {
+    for (const share of [0.5, ...LABEL_SLIDES]) {
+      for (const away of ways) yield besideAt(share, away);
+    }
+  }
 }
