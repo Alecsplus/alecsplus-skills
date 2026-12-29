@@ -110,6 +110,28 @@ test('a legend whose entries all change their name stays where it stood: with th
   assert.deepEqual([cornerOf(legendsOf(other)[0]), thingsOf(other)], [cornerOf(legendsOf(alone)[0]), thingsOf(alone)]);
 });
 
+// A page of one block with its legend written above its card, or below it.
+const legendAbove = (entry, card) => textOf(titledFlowchart('la strada', ...plum(entry), card));
+const legendBelow = (entry, card) => textOf(titledFlowchart('la strada', card, ...plum(entry)));
+
+test('the names of the only entry and of the only thing changed together, the legend stays where it stood and the thing is drawn clear of it, where the old one stood when the legend is not there', () => {
+  const above = drawn(legendAbove('k', 'A["ticket"]'));
+  const under = drawn(legendAbove('j', 'N["ticket"]'), above.positions);
+  assert.deepEqual(cornerOf(legendsOf(under)[0]), cornerOf(legendsOf(above)[0]));
+  assert.ok(placeOf(under, 'N').y > legendsOf(under)[0].y + legendSize([{ text: PLUM }]).height, JSON.stringify(under.positions));
+  assert.deepEqual(under.saying, ['new: N, in a provisional place at the bottom', 'new: j, in a provisional place in the legend']);
+  const below = drawn(legendBelow('k', 'A["ticket"]'));
+  const again = drawn(legendBelow('j', 'N["ticket"]'), below.positions);
+  assert.deepEqual([cornerOf(placeOf(again, 'N')), cornerOf(legendsOf(again)[0])], [cornerOf(placeOf(below, 'A')), cornerOf(legendsOf(below)[0])]);
+});
+
+test('a legend whose entries all changed their names makes way for a card that grows, as one that kept them does', () => {
+  const before = drawn(legendBelow('k', 'A["ticket"]'));
+  const grown = 'A["ticket<br>for<br>every<br>till"]';
+  const [kept, renamed] = ['k', 'j'].map((entry) => drawn(legendBelow(entry, grown), before.positions));
+  assert.deepEqual([placeOf(renamed, 'A'), cornerOf(legendsOf(renamed)[0])], [placeOf(kept, 'A'), cornerOf(legendsOf(kept)[0])]);
+});
+
 test('the block of the legend taken away, the page is drawn again with no legend, whatever diagram stays, with its title or without', () => {
   const kinds = [['timeline', 'monday : wakes : eats'], ['sequenceDiagram', 'A->>B: hi'], ['xychart-beta', 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [3, 4]']];
   for (const lines of kinds) {

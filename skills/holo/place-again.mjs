@@ -21,8 +21,9 @@
 //   arrows between them as the first drawing keeps; when that place is taken, or an arrow or a label would pass over
 //   something there, the other places beside what ties it are tried, then the bottom of its fence or drawing; when no place is
 //   free of arrows and labels passing over things, it stands where the fewest do;
-// - a new entry joins the legend there is, or takes the place of one that lost every entry it had, as when all change their names; with none it
-//   starts one at the bottom;
+// - a new entry joins the legend there is, or takes the place of one that lost every entry it had, as when all change their names: then it takes it
+//   before anything grows or is new, which makes way for it as for a legend that stayed; with no legend it starts one at the bottom;
+// - when no thing of the drawing before stays, what is new and tied to nothing starts at the corner of the drawing, unless a legend stands there;
 // - what stands below a new thing in the column comes down as much as needed, and a fence grows to hold what is new;
 //   what stands beside a fence or legend that grew wider moves aside as much as needed.
 // An arrow, or its label, passes over something as the page says it when it draws what stands so far (flowchart-page.mjs).
@@ -104,18 +105,22 @@ function placeNew(sheet, root, context, before = sheet.crossings(context.arrows)
     .map(({ arrow, other }) => ({ arrow, anchor: siblingOf(other) })).filter(({ anchor }) => anchor);
   const anchors = [...new Set(ties.map(({ anchor }) => anchor))];
   const size = context.layout.boxes.get(root.name);
-  const tries = anchors.flatMap((anchor) => {
+  const beside = anchors.flatMap((anchor) => {
     const first = sideOf(size, context.layout.boxes.get(anchor));
     const gap = sideGap(ties.filter((tie) => tie.anchor === anchor).map(({ arrow }) => arrow));
-    return [first, ...SIDES.filter((side) => side !== first)].map((side) => ({ anchor, side, gap }));
+    return [first, ...SIDES.filter((side) => side !== first)]
+      .map((side) => ({ at: BESIDE[side](sheet.boxes.get(anchor), size, gap), pushesDown: PUSHES_DOWN.has(side), where: `beside ${anchor}` }));
   });
+  // The bottom of a sheet that has a legend alone is below it, while the corner may be free.
+  const atCorner = { at: sheet.corner, pushesDown: false, where: atTheBottom(root.parent) };
+  const tries = context.isNothingStanding && anchors.length === 0 ? [atCorner] : beside;
   const placing = (trial, where) => ({ sheet: trial, where, crossingsAnew: trial.countCrossingsAnew(before, context.arrows) });
   const roomy = [];
   const freeFound = () => roomy.at(-1)?.crossingsAnew === 0;
   for (let index = 0; !freeFound() && index < tries.length; index += 1) {
-    const { anchor, side, gap } = tries[index];
-    const trial = setNew(sheet, root, BESIDE[side](sheet.boxes.get(anchor), size, gap), PUSHES_DOWN.has(side), context);
-    if (trial.hasRoom(root.name)) roomy.push(placing(trial, `beside ${anchor}`));
+    const { at, pushesDown, where } = tries[index];
+    const trial = setNew(sheet, root, at, pushesDown, context);
+    if (trial.hasRoom(root.name)) roomy.push(placing(trial, where));
   }
   const noRoom = anchors.length === 0 ? '' : `: no place beside ${anchors.join(', ')} had room`;
   const bottom = () => placing(setNew(sheet, root, sheet.bottomPlace(root.parent), true, context), `${atTheBottom(root.parent)}${noRoom}`);
@@ -179,10 +184,10 @@ export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
   const { things, arrows } = text;
   const byName = new Map(things.map((thing) => [thing.name, thing]));
   const tree = treeOf(things);
-  const context = { layout: placeThings(text), tree, arrows, byName, direction: DIRECTIONS[text.direction ?? 'TB'] };
   const kept = new Sheet(byName, new Map(), new Map(), corner);
   const isAnotherKind = ({ name, kind }) => kindNamed(kind).takesPlaceOf.includes(before.boxes.get(name)?.kind);
   const standing = things.filter((thing) => thing.kind !== 'legend' && (before.boxes.get(thing.name)?.kind === thing.kind || isAnotherKind(thing)));
+  const context = { layout: placeThings(text), tree, arrows, byName, direction: DIRECTIONS[text.direction ?? 'TB'], isNothingStanding: standing.length === 0 };
   standing.forEach((thing) => {
     const { x, y, width, height } = before.boxes.get(thing.name);
     kept.boxes.set(thing.name, { x, y, width, height });
@@ -191,6 +196,9 @@ export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
   legends.filter(({ items }) => items.length > 0).forEach(({ box, items }) => kept.setLegend(items, box.x, box.y));
   const emptiedLegend = legends.find(({ items }) => items.length === 0)?.box;
   const stood = kept.places();
+  const keptEntries = new Set([...kept.legends.values()].flat().map(({ name }) => name));
+  const addEntries = (sheet) => things.filter(({ name, kind }) => kind === 'legend' && !keptEntries.has(name))
+    .map((entry) => ({ name: entry.name, where: sheet.addLegendEntry(entry, emptiedLegend) ? 'in the legend' : atTheBottom(null) }));
   const news = [];
   const wraps = things.filter(({ name, kind }) => kind === 'fence' && !kept.boxes.has(name) && tree.under(name).some((inside) => kept.boxes.has(inside.name)))
     .sort((one, other) => tree.depth(other.name) - tree.depth(one.name));
@@ -198,6 +206,8 @@ export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
     kept.wrap(fence);
     news.push({ name: fence.name, where: 'around its things' });
   });
+  // The place of a legend that lost every entry it had is theirs before anything grows or is new; with no place for one they come last.
+  const inEmptiedLegend = keptEntries.size === 0 && emptiedLegend !== undefined ? addEntries(kept) : undefined;
   const moved = [];
   const settled = (current, thing, size) => {
     const { sheet: next, where } = isAnotherKind(thing) ? { sheet: becomeAnotherKind(current, thing, size, context), where: null } : refit(current, thing, size, context);
@@ -222,12 +232,11 @@ export function placeAgain(text, before, namesOfMoves = new Set(), corner) {
     news.push({ name: root.name, where });
     return next;
   }, fitted);
-  const inLegends = new Set([...sheet.legends.values()].flat().map(({ name }) => name));
-  things.filter(({ name, kind }) => kind === 'legend' && !inLegends.has(name)).forEach((entry) => news.push({ name: entry.name, where: sheet.addLegendEntry(entry, emptiedLegend) ? 'in the legend' : atTheBottom(null) }));
+  news.push(...inEmptiedLegend ?? addEntries(sheet));
   const placedNow = new Set(moved.map(({ name }) => name));
   const places = sheet.places();
   const steps = [{ places: worded.places() }, ...named, { places }];
-  return { places, stood, news, moved, steps, widened, kept: [...standing.map(({ name }) => name).filter((name) => !placedNow.has(name)), ...inLegends] };
+  return { places, stood, news, moved, steps, widened, kept: [...standing.map(({ name }) => name).filter((name) => !placedNow.has(name)), ...keptEntries] };
 }
 
 /** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */
