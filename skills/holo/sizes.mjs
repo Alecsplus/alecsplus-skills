@@ -49,6 +49,9 @@ export function slotSize(content) {
   return { width: Math.ceil(width) + 2 * PADDING, height: Math.ceil(height) + 2 * PADDING };
 }
 
+/** The box of an element, or of anything placed as one: where it stands and how big it is, and nothing else. */
+export const boxOf = ({ x, y, width, height }) => ({ x, y, width, height });
+
 export const fenceLabelAt = (x, y) => [x + 14, y + 10];
 
 /** Where `page.fence` writes its label, as a box relative to the fence's top left corner. */
