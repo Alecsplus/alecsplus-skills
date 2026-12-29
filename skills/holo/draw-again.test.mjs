@@ -88,7 +88,7 @@ test('drawn again, a card that takes lines more with no room where it stood is s
     assert.equal(again.status, 0, again.output);
     assert.match(again.output, /^store\.svg\ntaller: X, 122 px so its words fit\nmoved: X, in a provisional place at the bottom\nsays: /);
     const textPath = join(directory, 'store.holo.md');
-    const { text } = readZone(readFileSync(textPath, 'utf8'), textPath);
+    const { text } = readZone(readFileSync(textPath, 'utf8'));
     writeFileSync(textPath, withZone(text, readFileSync(join(directory, 'store.svg'), 'utf8'), positionLines(positionsOf(before, old.things))));
     const moved = drawIn(directory, 'store.holo.md', '--move', 'X', '600', '160', '--no-png');
     assert.equal(moved.status, 0, moved.output);

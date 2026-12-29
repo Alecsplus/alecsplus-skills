@@ -14,7 +14,7 @@ import { readZone } from './zone.mjs';
 function writeKeepingZone(directory, name, ...block) {
   const textPath = join(directory, `${name}.holo.md`);
   const written = existsSync(textPath) ? readFileSync(textPath, 'utf8') : '';
-  writeFileSync(textPath, `${textOf(...block)}${written.slice(readZone(written, textPath).text.length)}`);
+  writeFileSync(textPath, `${textOf(...block)}${written.slice(readZone(written).text.length)}`);
 }
 
 /** Gives `use` a directory of its own, removed when it ends, and the function that writes a flowchart text in it by name. */
@@ -63,7 +63,7 @@ export const svgBeforeTheZone = (positions) => `<svg><metadata><holo-places vers
 const textBeside = (svgPath) => svgPath.replace(/\.svg$/, '.holo.md');
 /** The positions the zone of the text beside the SVG at `svgPath` carries, as the flowchart reads them. */
 export function placesIn(svgPath) {
-  const { positions, problems } = readPositionLines(readZone(readFileSync(textBeside(svgPath), 'utf8'), textBeside(svgPath)).zone.lines.map(({ line }) => line));
+  const { positions, problems } = readPositionLines(readZone(readFileSync(textBeside(svgPath), 'utf8')).zone.lines.map(({ line }) => line));
   assert.deepEqual(problems, []);
   return positions;
 }

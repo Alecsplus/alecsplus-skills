@@ -2,9 +2,9 @@
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
 import { assertDrawable, clashesOf, crossingsOf, isOverThing, knownMark, marksJudged } from './refusals.mjs';
-import { drawnLine, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
+import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { labelPlaceAmong, passingOver } from './strokes.mjs';
-import { CARD_SHAPES, PADDING } from './card-shapes.mjs';
+import { CARD_SHAPES, PADDING, judgedBox } from './card-shapes.mjs';
 import { CARD_COLOR, DASHED_GRAY, INK } from './colors.mjs';
 import { pageWords } from './page-words.mjs';
 import {
@@ -13,7 +13,7 @@ import {
 } from './sizes.mjs';
 
 export { CARD_COLOR } from './colors.mjs';
-export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendSize, measure, personParts } from './sizes.mjs';
+export { blockTitleBox, blockTitleRoom, cardHeight, cardWidth, claudeParts, fenceLabelBox, legendHeight, legendSize, measure, personParts } from './sizes.mjs';
 
 const FENCE_COLOR = '#1f4e8c';
 /**
@@ -41,15 +41,16 @@ export function spokenSentence({ says, sources }) {
 }
 
 /**
- * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals, and `textName` is the file name
- * of that text, which the drawing carries to be signed with it (render.mjs).
+ * A page to draw on; `writtenIn` names the text the drawing comes from, for its refusals, and `signed` is that text as the
+ * drawing carries it to be signed and stamped with (render.mjs): `{ textName, drawn }`, its file name and the imprint of
+ * what it draws (zone.mjs).
  * Each card, segment, fence, slot, person, Claude mark, figure and bullseye is a thing of the text, and is given the option
  * `thing: { name, fence, placed }`, the thing's name in the text, the fence the text puts it in (null: none) and, when its
  * place is not the text's, where that place is fixed (a --move of draw.mjs), so the checks hold the drawing to what the
  * text says and a refusal names where each thing is fixed: without it the page stops. A text and a dot are given it when
  * they are a thing, and none when they are not (a message of a sequence, the point of a moment).
  */
-export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
+export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
   const elements = [];
   const marks = [];
   const keep = (mark) => marks.push(knownMark(mark));
@@ -109,13 +110,12 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
     const cornerWords = corner ? measure(corner, CORNER_SIZE) : { width: 0, height: 0 };
     if (form.outline) path(x, y, form.outline(width, height), { polygon: true, strokeColor: color, backgroundColor: color, opacity });
     else add('rectangle', x, y, width, height, { strokeColor: color, backgroundColor: color, roundness: { type: 3 }, opacity });
-    const judged = form.judgedByOutline ? { outline: form.outline(width, height).map(([across, down]) => [x + across, y + down]) } : {};
     const room = form.inner(width, height, words);
     if (form.centred) unmarkedText(x + room.x + room.width / 2, y + room.y + (room.height - words.height) / 2, content, { size, opacity, align: 'center' });
     else unmarkedText(x + room.x, y + room.y, content, { size, opacity });
     if (corner) unmarkedText(x + width - CORNER_INSET, y + height - cornerWords.height - 8, corner, { size: CORNER_SIZE, color: lightTint(color), align: 'right', opacity });
     keep({
-      kind: 'card', name: content, boxes: [{ x, y, width, height, ...judged }], thing,
+      kind: 'card', name: content, boxes: [judgedBox(shape, { x, y, width, height })], thing,
       words: [
         { text: content, width: words.width, room: room.width },
         ...(corner ? [{ text: corner, width: cornerWords.width, room: width - PADDING - CORNER_INSET }] : []),
@@ -262,20 +262,20 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
   const arrowLabels = () => marks.filter(({ labelBox }) => labelBox !== undefined).map(({ labelBox }) => labelBox);
 
   /**
-   * The marks of arrows drawn together (`arrows`), as the page keeps them once it draws them, one for each of `list`: the line it draws and
-   * the box its label stands in. Of the places beside its longest stretch (`labelBoxes`, drawn-line.mjs), a label takes the one
+   * The marks of arrows drawn together (`arrows`), as the page keeps them once it draws them, one for each of `list`: what it draws
+   * (`arrowOnPage`, drawn-line.mjs) and the box its label stands in. Of the places beside its longest stretch (`labelBoxes`, drawn-line.mjs), a label takes the one
    * `labelPlaceAmong` (strokes.mjs) gives around what is drawn on the page, as the checks judge it (`marksJudged`), the labels of the
    * arrows before it, and every line, its own arrow's too.
    */
   function arrowMarks(list) {
-    const lines = list.map(({ from, to, bends = [] }) => drawnLine([from, ...bends, to]));
-    const passing = [...marks.filter(({ kind }) => kind === 'arrow').map(({ line }) => line), ...lines].map(passingOver);
+    const onPage = list.map(({ from, to, bends = [] }) => arrowOnPage([from, ...bends, to]));
+    const passing = [...marks.filter(({ kind }) => kind === 'arrow'), ...onPage].map(({ line }) => passingOver(line));
     const things = marksJudged(marks);
     const labels = arrowLabels();
     return list.map(({ from, to, bends = [], label, joins }, index) => {
-      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), lines[index]), { things, labels, passing }) : undefined;
+      const labelBox = label ? labelPlaceAmong(labelBoxes([from, ...bends, to], measure(label, ARROW_LABEL_SIZE), onPage[index].line), { things, labels, passing }) : undefined;
       if (label) labels.push(labelBox);
-      return { kind: 'arrow', from, to, bends, joins, line: lines[index], labelBox };
+      return { kind: 'arrow', from, to, bends, joins, ...onPage[index], labelBox };
     });
   }
 
@@ -323,10 +323,10 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
   const crossingsWith = (list) => crossingsOf([...marks, ...arrowMarks(list)]);
 
   /**
-   * Whether `line`, the line of an arrow that joins `joins` (`{ from, to }`), passes over a thing of the page it does not
-   * join, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
+   * Whether an arrow that joins `joins` (`{ from, to }`) along `path` (`[start, ...bends, end]`) passes over a thing of the
+   * page, as `crossings` would say once the arrow is drawn; the arrow is not drawn.
    */
-  const passesOverThing = (joins, line) => crossingsOf([...marks, { kind: 'arrow', joins, line }])
+  const passesOverThing = (joins, path) => crossingsOf([...marks, { kind: 'arrow', joins, ...arrowOnPage(path) }])
     .some((crossing) => isOverThing(crossing) && crossing.from === joins.from && crossing.to === joins.to);
 
   /** What the measure refuses on the page because a block of it stands over another, as `clashesOf` (refusals.mjs) gives it; `seen` as `drawingFor` takes it. */
@@ -339,7 +339,7 @@ export function holo({ says, sources, writtenIn = 'the text', textName } = {}) {
   function drawingFor(path, seen = []) {
     assertDrawable(path, { says, sources, marks, seen }, writtenIn);
     return {
-      type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources, ...(textName && { textName }) },
+      type: 'excalidraw', version: 2, source: 'holo', holo: { says, sources, ...(signed && { signed }) },
       appState: { viewBackgroundColor: '#121212' }, elements,
     };
   }

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds } from './arrow-ends.mjs';
+import { curveThrough } from './curve.mjs';
 import { readStrokes, strokesBox } from './figure-strokes.mjs';
 import { FIGURES } from './figures.mjs';
 import { CARD_COLOR } from './colors.mjs';
@@ -23,16 +24,31 @@ function drawnDatabase(text, options = {}) {
 }
 
 test('the strokes of a figure are read a line each, in their order: a shape is closed and filled, a curve is neither', () => {
-  assert.deepEqual(readStrokes('\n  shape 0,0 10,0 5,8.5\n  curve 1,2 3,4\n'), [
+  assert.deepEqual(readStrokes('\n  shape 0,0 10,0 5,8.5\n  curve 1,2 3,4\n').map(({ points, isFilled, isCurved }) => ({ points, isFilled, isCurved })), [
     { points: [[0, 0], [10, 0], [5, 8.5], [0, 0]], isFilled: true, isCurved: false },
     { points: [[1, 2], [3, 4]], isFilled: false, isCurved: true },
   ]);
   assert.deepEqual(strokesBox(readStrokes('shape 10,5 20,5 15,40\ncurve 2,30 18,30')), { x: 2, y: 5, width: 18, height: 35 });
 });
 
+test('a curve takes the room its line takes on the page, which swings out of its points', () => {
+  const [swinging] = readStrokes('curve 30,20 30,80 90,80');
+  const { x, y, width, height } = strokesBox([swinging]);
+  assert.ok(x < 28 && x > 20 && y === 20 && height > 62 && x + width === 90, `${x} ${y} ${width} ${height}`);
+});
+
+test('an arrow to a figure drawn by a curve lands on the curve as the page draws it, not on the straight lines between its points', () => {
+  const arch = readStrokes('curve 0,90 50,10 100,90');
+  const things = [{ ...database('the arch'), figure: arch }, { name: 'A', kind: 'card', text: 'row', parent: null, style: {} }];
+  const { width: wide, height: tall } = footprint(things[0]);
+  const [[, end]] = arrowEnds([arrow('A', 'D')], things, new Map([['D', { x: 500, y: 300, width: wide, height: tall }], ['A', { x: 200, y: 280, width: 80, height: 50 }]]));
+  const drawnLine = curveThrough(arch[0].points).map(([atX, atY]) => [500 + (wide - 100) / 2 + atX, 290 + atY]);
+  assert.ok(distanceToOutline(drawnLine, end) <= 1, `${end} is ${distanceToOutline(drawnLine, end)} px from the arch`);
+});
+
 test('a line is straight and open; a circle, its centre and its radius, is a round form, closed and filled', () => {
   const [line, circle] = readStrokes('line 1,2 3,4 5,6\ncircle 50,40 30');
-  assert.deepEqual(line, { points: [[1, 2], [3, 4], [5, 6]], isFilled: false, isCurved: false });
+  assert.deepEqual([line.points, line.isFilled, line.isCurved], [[[1, 2], [3, 4], [5, 6]], false, false]);
   assert.deepEqual([circle.isFilled, circle.isCurved, circle.points[0]], [true, false, circle.points.at(-1)]);
   for (const [x, y] of circle.points) assert.ok(Math.abs(Math.hypot(x - 50, y - 40) - 30) < 1e-9, `${x},${y}`);
   assert.deepEqual(strokesBox([circle]), { x: 20, y: 10, width: 60, height: 60 });

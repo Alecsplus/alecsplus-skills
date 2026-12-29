@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawnTypes } from './drawers.mjs';
-import { drawnPartOf, readHoloText } from './holo-text.mjs';
+import { drawnPartOf } from './drawn-part.mjs';
+import { readHoloText } from './holo-text.mjs';
 import { textWith } from './texts-for-tests.mjs';
 
 test('the head gives the sentence and its sources; the prose around the block is not drawn', () => {

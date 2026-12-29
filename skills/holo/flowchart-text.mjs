@@ -15,25 +15,33 @@
 //   a --> b, a -.-> b, a --- b, a <--> b, a --x b, a ==> b, with |label| or |"label"|
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
+// A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
+// (mermaid-words.mjs).
 
-import { FIGURE_CLASSES, NODE_READS, nodeOf } from './flowchart-nodes.mjs';
-import { FIGURES } from './figures.mjs';
-import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf } from './flowchart-chains.mjs';
+import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, missingFigureSaid, nodeOf } from './flowchart-nodes.mjs';
+import { figureNamed } from './figures.mjs';
+import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf } from './flowchart-chains.mjs';
+import { isTakenByMermaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
-// What each class of holo makes of a thing: `{ kind, figure }`, with the strokes of the figure only for a figure.
+// What each class of holo makes of a thing: `{ kind, figureName }`, with the name of the figure only for a figure.
 const CLASSES = {
   ...Object.fromEntries(Object.entries(THING_KINDS).filter(([, { className }]) => className !== null).map(([kind, { className }]) => [className, { kind }])),
   ...FIGURE_CLASSES,
   legend: { kind: 'legend' },
 };
+/** The names of the marks that make a thing no figure, a class or a shape: no figure a text describes takes one of them. */
+export const MARKS = new Set([...Object.entries(CLASSES), ...Object.entries(NODE_SHAPES).map(([short, { makes }]) => [short, makes])]
+  .filter(([, { kind }]) => kind !== 'figure').map(([name]) => name));
+
+// What the class `name` makes of a thing: a figure the text describes, or what the class of holo says; undefined for a class that is only a colour.
+const madeByClass = (name, described) => (described.has(name) ? figureMade(name) : Object.hasOwn(CLASSES, name) ? CLASSES[name] : undefined);
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
-const FIGURE_NAMES = new Map(Object.entries(FIGURES).map(([name, { strokes }]) => [strokes, name]));
-const calledAs = ({ kind, figure }) => FIGURE_NAMES.get(figure) ?? kind;
+const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
@@ -45,15 +53,15 @@ const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
 const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
-  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`),
+  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`, 'd'),
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
-  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`),
+  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`, 'd'),
   arrow: READ_ROW,
   refusedLink: ANY_ROW,
-  classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`),
-  class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`),
-  style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`),
+  classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`, 'd'),
+  class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`, 'd'),
+  style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`, 'd'),
   linkStyle: /^linkStyle\s+(\d+(?:,\d+)*)\s+(.+)$/,
 };
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -144,6 +152,28 @@ function statementsOf(written, problems) {
   return statements;
 }
 
+// The match groups of each statement that hold names; a row of links has its groups of names instead.
+const NAME_GROUPS = { subgraph: [1], thing: [1, 3], classDef: [1], class: [1, 2], style: [1] };
+
+/** Where a statement writes names, each span as `[start, end]` in its text. */
+const nameSpansOf = ({ kind, match, text }) => (kind === 'arrow' ? groupSpansOf(text) : (NAME_GROUPS[kind] ?? []).map((group) => match.indices[group]).filter(Boolean));
+
+/**
+ * A name Mermaid takes for a word of its own, where the statement writes it, is a problem on its line. The name of a
+ * figure `described` in the text is refused at its box, and its uses with it.
+ */
+function refuseMermaidWords(statements, described, problems) {
+  statements.forEach((statement, index) => {
+    const { kind, text, line } = statement;
+    const nextText = statements[index + 1]?.text ?? '';
+    const taken = nameSpansOf(statement)
+      .flatMap(([start, end]) => [...text.slice(start, end).matchAll(new RegExp(NAME, 'g'))]
+        .map((found) => ({ name: found[0], after: `${text.slice(start + found.index + found[0].length)}\n${nextText}` })))
+      .filter(({ name, after }) => !described.has(name) && isTakenByMermaid(name, after, kind === 'subgraph'));
+    new Set(taken.map(({ name }) => name)).forEach((name) => problems.push(at(line, `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`)));
+  });
+}
+
 /** The direction of the block, the word after `flowchart` (undefined when its first line is not that); a problem when it is not. */
 function directionOf([first], problems) {
   const word = first === undefined ? undefined : STATEMENTS.header.exec(first.text)?.[1];
@@ -176,10 +206,10 @@ function declarationsOf(statements, problems) {
   for (const { kind, match, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
     const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
-    const { shape, kind: madeKind, figure } = node ?? {};
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figure };
+    const { shape, kind: madeKind, figureName } = node ?? {};
+    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figureName };
     const before = declared.get(thing.name);
-    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figure'].every((field) => before[field] === thing[field]);
+    const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
     if (!before) declared.set(thing.name, thing);
   }
@@ -211,8 +241,8 @@ function arrowsOf(statements, declared, problems) {
 /** The kind of a thing no mark gives one: a segment when it has nothing to say, no words, no corner word and no shape, else a card. */
 const unmarkedKind = ({ text, corner, shape }) => (text.trim() === '' && corner === undefined && shape === undefined ? 'segment' : 'card');
 
-/** Kinds, figures and styles from classes and styles: classDefs in the order the classes are given, then style lines, as Mermaid does. */
-function styledThings(statements, declared, arrows, fenceDirections, problems) {
+/** Kinds, figures (of holo or `described` in the text) and styles from classes and styles: classDefs in the order the classes are given, then style lines, as Mermaid does. */
+function styledThings(statements, declared, arrows, fenceDirections, described, problems) {
   const classDefs = new Map(statements.filter(({ kind }) => kind === 'classDef')
     .map(({ match, line }) => [match[1], propertiesOf(match[2], line, problems)]));
   const classes = new Map([...declared.values()].map(({ name, declaredClass, line }) => [name, declaredClass ? [[declaredClass, line]] : []]));
@@ -235,15 +265,16 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
       else problems.push(at(line, `linkStyle ${index}, but the block has ${arrows.length} arrows, counted from 0`));
     }
   }
-  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figure: madeFigure }) => {
+  return [...declared.values()].map(({ name, text, corner, parent, line, fence, shape, madeKind, figureName: madeFigure }) => {
     const given = classes.get(name);
-    given.filter(([className]) => !(className in CLASSES) && !classDefs.has(className))
-      .forEach(([className, classLine]) => problems.push(at(classLine, `class "${className}" has no classDef`)));
+    given.filter(([className]) => madeByClass(className, described) === undefined && !classDefs.has(className))
+      .forEach(([className, classLine]) => problems.push(at(classLine, `${missingFigureSaid(className)}, or give it a classDef if it is a colour`)));
     // What the node and its classes make of the thing, once each: a thing is made one thing.
-    const made = [madeKind && { kind: madeKind, figure: madeFigure }, ...given.map(([className]) => CLASSES[className])].filter(Boolean);
+    const made = [madeKind && { kind: madeKind, figureName: madeFigure }, ...given.map(([className]) => madeByClass(className, described))].filter(Boolean)
+      .map((each) => (each.figureName === undefined ? each : { ...each, ...figureNamed(each.figureName, described) }));
     const called = [...new Set(made.map(calledAs))];
     const kind = fence ? 'fence' : made[0]?.kind ?? unmarkedKind({ text, corner, shape });
-    const figure = made[0]?.figure;
+    const figure = made[0]?.strokes;
     if (fence && called.length > 0) problems.push(at(line, `"${name}" is a subgraph, a fence: it takes no ${called.join(' or ')} class`));
     if (!fence && called.length > 1) problems.push(at(line, `"${name}" is given two kinds of mark: ${called.join(' and ')}`));
     if (corner !== undefined && kind !== 'card') problems.push(at(line, `"${name}" is a ${kind}: only a card has a corner word`));
@@ -263,7 +294,8 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
  * card, segment, slot, person, claude, figure, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
  * the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
- * also has `shape`, diamond, a figure has `figure`, the strokes it is drawn by (figures.mjs), and a fence that says its direction has `direction`, its
+ * also has `shape`, diamond, a figure has `figure`, the strokes it is drawn by, of holo (figures.mjs) or those `described` has by its name (a
+ * Map: the strokes of each figure the text describes, none by default), and a fence that says its direction has `direction`, its
  * word (TB, BT, LR or RL); its style has the
  * fill, stroke, color, opacity (0–100) and fontSize the block gives it. An arrow is `{ from, to, stroke, start, end, label, color }`, its `stroke` solid, dotted or thick and `start` and `end` what stands at
  * each end (null, 'arrow' or 'cross'),
@@ -272,15 +304,16 @@ function styledThings(statements, declared, arrows, fenceDirections, problems) {
  * say the names as written. A block with no thing and no other problem is one itself. The block is drawn only when
  * `problems` is empty: each says the line to fix.
  */
-export function readFlowchart(written, named = (name) => name) {
+export function readFlowchart(written, named = (name) => name, described = new Map()) {
   const [opening] = written;
   const problems = [];
   const direction = directionOf(written, problems);
   const statements = statementsOf(direction === undefined ? written : written.slice(1), problems);
+  refuseMermaidWords(statements, described, problems);
   const declared = declarationsOf(statements, problems);
   const arrows = arrowsOf(statements, declared, problems);
   const fenceDirections = fenceDirectionsOf(statements, declared, arrows, problems);
-  const things = styledThings(statements, declared, arrows, fenceDirections, problems);
+  const things = styledThings(statements, declared, arrows, fenceDirections, described, problems);
   // Only with no other problem: a line already refused may be the thing the block writes.
   if (things.length === 0 && problems.length === 0) problems.push(at(opening.line, 'the flowchart has no thing: a["the cashier"]'));
   return {

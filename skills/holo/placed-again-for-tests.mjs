@@ -21,7 +21,7 @@ export const topDownFlowchartOf = (...block) => flowchartOf('TB', ...block);
 export const drawnCrossings = (text, places) => drawText(text, places, () => holo({ says: 'one row', sources: ['db/schema.sql:42'], writtenIn: 'topic.holo.md' })).crossings();
 // The positions a drawing of `text` carries, as the flowchart reads them back from the zone of holo.
 export function drawnBefore(text, places = placeThings(text)) {
-  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things))), 'topic.holo.md').zone.lines.map(({ line }) => line));
+  const { positions, problems } = readPositionLines(readZone(withZone('', '<svg/>', positionLines(positionsOf(places, text.things)))).zone.lines.map(({ line }) => line));
   assert.deepEqual(problems, []);
   return positions;
 }

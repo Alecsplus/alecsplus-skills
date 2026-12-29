@@ -6,11 +6,14 @@
 // order to draw its block on the page of the text, with the other blocks, and of `reads`: what the drawer reads, by the
 // name of each construct, as the form of a line that has it (an object of regular expressions). The proof of
 // mermaid-proved.test.mjs asks each of them an example in mermaid-examples.mjs, so a construct no example proves is red.
-//   read(written, named)
+//   read(written, named, described)
 //                    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
 //                    says and its problems, each `line N: …` (problem-at.mjs) with the words as written:
 //                    `{ ...diagram, problems }`. The block is drawn only when there is none. Each name of a thing is
 //                    given as `named(name)` calls it on the page: itself with one block, `<title>.<name>` with more.
+//                    `described` is the figures the text describes, a Map of their strokes by name (described-figures.mjs):
+//                    a thing drawn by one has those strokes, the same object, as its `figure` in the `things` of the
+//                    diagram, by which the text knows which of them its blocks use.
 //   names(diagram)   the names, as `read` gave them, that a --move or a --bend of draw.mjs can say in the block.
 //   readPositions(lines, named)
 //                    reads the lines of the positions it saved in the drawing before (one object each, read by the
@@ -22,7 +25,7 @@
 //                    places what `read` gave, in the coordinates of the page: again from `before`, as far `shift`,
 //                    `{ x, y }`, from where they put it as the page asks the block to stand, or, with no `before`, for the first
 //                    time with its top left corner `at`, and nothing it draws left of `at.x` (a flowchart drawn by its text alone whose labels or bends stand left of `at.x` is carried right, by whole pixels, as far as they need: its things then start right of `at.x`; with something given by this launch, a thing or a bend or the whole block moved, it stays as the command says), its things said new when `anew` (a page drawn again that did
-//                    not have the block: whoever looked at it has not seen them); a drawer that saves no positions
+//                    not have the block: whoever looked at it has not seen them); what has nothing of `before` to stand on, as a block whose things all changed their names, stands from where the page saw the block (`stood`) as far `shift`; a drawer that saves no positions
 //                    (xychart.mjs) stands again where the page saw the block (`stood`, the box the page saved, `{ x, y,
 //                    width, height }`, none at a first drawing) as far `shift`; then by what this launch gives that
 //                    names its things (`given`, `{ moves, bends }`: the --move and --bend of draw.mjs, in order; a --move the page took
@@ -52,6 +55,12 @@
 //                    `sayingOfArrows`, none when left out, the lines said after those at each launch, whether anything changed or not
 //                    (`dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
 //                    draws has been told of, which the measure of the page lets stand (MEASURED: `drawingFor`).
+//
+// A drawer whose blocks can have a legend (flowchart.mjs) also has `legend`, by which a page of more blocks gathers the entries of
+// them all in one (page-legend.mjs); for a drawer without it a block has none:
+//   legend.entries(diagram)            the entries `read` found in the block, each `{ name, text, style, ... }`.
+//   legend.saved(positions)            the legends the drawing before had in the block, `{ names, x, y, width }`, from what `readPositions` gave.
+//   legend.holding(diagram, entries)   the same diagram with these entries, also of other blocks, and no other.
 
 import { flowchartDrawer } from './flowchart.mjs';
 import { sequenceDrawer } from './sequence.mjs';

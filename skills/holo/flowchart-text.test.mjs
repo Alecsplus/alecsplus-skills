@@ -6,6 +6,12 @@ import { problemOfUnreadLink } from './flowchart-links.mjs';
 import { FIGURES } from './figures.mjs';
 
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
+const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
+
+// What a refusal says of a figure holo has not: those it has, each as it is written, and the box to describe it in.
+const FIGURES_HAD = 'database (@{ shape: cyl }), document database (:::documents), procedure (:::procedure), clock (:::clock), wait (:::wait), stop (:::stop), '
+  + 'cache (:::cache), phone (:::phone), document (@{ shape: doc }), files (@{ shape: docs }), cloud (@{ shape: cloud }), browser (@{ shape: browser })';
+const missingFigure = (name, boxName = name) => `holo has no figure "${name}": it has ${FIGURES_HAD}; describe it in a box \`\`\`figure ${boxName}, outside the mermaid blocks`;
 
 test('every kind of thing is read with its words, its corner word and its style in Mermaid form', () => {
   const { blocks: [{ diagram: { things } }], problems } = readHoloText(textWith(
@@ -237,7 +243,15 @@ test('what a mark cannot be or have is a problem with its line', () => {
     `line ${lineOf(block, block[9])}: linkStyle 5, but the block has 2 arrows, counted from 0`,
     `line ${lineOf(block, block[0])}: "A" is given two kinds of mark: person and slot`,
     `line ${lineOf(block, block[3])}: "C" is a text: only a card has a corner word`,
-    `line ${lineOf(block, block[4])}: class "typo" has no classDef`,
+    `line ${lineOf(block, block[4])}: ${missingFigure('typo')}, or give it a classDef if it is a colour`,
+  ]);
+});
+
+test('a class with no classDef and no figure is refused on its line, whatever its name is, saying the figures holo has and how to describe one', () => {
+  const block = ['A["the till"]', 'B["x"]:::constructor', 'class A till'];
+  assert.deepEqual(problemsOf(...block), [
+    `line ${lineOf(block, block[2])}: ${missingFigure('till')}, or give it a classDef if it is a colour`,
+    `line ${lineOf(block, block[1])}: ${missingFigure('constructor')}, or give it a classDef if it is a colour`,
   ]);
 });
 
@@ -352,14 +366,25 @@ test('@{ shape: person } and @{ shape: text } are the person and the note of :::
   ]);
 });
 
-test('every other form of Mermaid is refused with its line and the name of its shape, and what holo reads is said', () => {
+test('every other form of Mermaid is refused with its line and the name of its shape, and what holo reads is said, and how to describe the figure', () => {
   const forms = {
     circle: 'A((x))', stadium: 'A([x])', rounded: 'A(x)', hex: 'A{{x}}', 'fr-rect': 'A[[x]]', 'lean-r': 'A[/x/]', 'lean-l': 'A[\\x\\]',
     'trap-b': 'A[/x\\]', 'trap-t': 'A[\\x/]', odd: 'A>x]', 'dbl-circ': 'A(((x)))', rect: 'A@{ shape: rect, label: "x" }', 'lin-doc': 'A@{ shape: lin-doc, label: "x" }',
-    hourglass: 'A@{ shape: hourglass, label: "x" }',
   };
   for (const [shape, written] of Object.entries(forms)) {
-    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": it reads ${SHAPES_READ}`]);
+    const className = shape.replace('-', '_');
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": it reads ${SHAPES_READ}; `
+      + `${missingFigure(shape, className)}, and write A["x"]:::${className}`]);
+  }
+});
+
+test('a shape Mermaid draws without its words, of a figure holo has, is refused saying how that figure is written, by its short name and by its aliases', () => {
+  const shapes = { hourglass: 'wait', collate: 'wait', bolt: 'cache', 'com-link': 'cache', 'lightning-bolt': 'cache', 'fr-circ': 'stop', 'framed-circle': 'stop', stop: 'stop' };
+  for (const [shape, figure] of Object.entries(shapes)) {
+    const written = `A@{ shape: ${shape}, label: "a minute" }`;
+    assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": `
+      + `Mermaid draws it without its words, and holo has it as the figure "${figure}": write A["a minute"]:::${figure}`]);
+    assert.deepEqual(problemsOf(`A["a minute"]:::${figure}`), []);
   }
 });
 
@@ -392,4 +417,47 @@ test('a name declared twice with the same shape is one thing; with another shape
   assert.deepEqual(problemsOf('A{"x"}', 'A{"x"}'), []);
   const block = ['A{"x"}', 'A["x"]'];
   assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[1])}: "A" is declared again, differently from line ${lineOf(block, block[0])}: one name, one thing`]);
+});
+
+// Whether the name `name` is refused on the line `written` of the `block`.
+const isRefused = (name, block, written) => problemsOf(...block).includes(`line ${lineOf(block, written)}: ${takenSaid(name)}`);
+// Each way of writing the name `n` in a block, with the lines of the block where it is written that way.
+const NAMED_AS = {
+  declared: (n) => [[`${n}["w"]`], [0]],
+  'at the start of an arrow': (n) => [[`${n}["w"]`, 'q["w"]', `${n} --> q`], [2]],
+  'at the end of an arrow': (n) => [[`${n}["w"]`, 'q["w"]', `q-->${n}`], [2]],
+  'before a tight link': (n) => [[`${n}["w"]`, 'q["w"]', `${n}-->q`], [2]],
+  'in a class': (n) => [[`${n}["w"]`, `class ${n} slot`], [1]],
+  'first of a list of classes': (n) => [['q["w"]', `${n}["w"]`, `class ${n},q slot`], [2]],
+  'in a style': (n) => [[`${n}["w"]`, `style ${n} fill:#000`], [1]],
+  'a subgraph': (n) => [[`subgraph ${n}`, 'q["w"]', 'end'], [0]],
+  'a classDef': (n) => [['q["w"]', `classDef ${n} fill:#000`, `class q ${n}`], [1, 2]],
+  'the class of a thing': (n) => [[`q["w"]:::${n}`, `classDef ${n} fill:#000`], [0, 1]],
+};
+// The ways Mermaid does not read each name in, tried on Mermaid 11.17.2 and 12.2.0; in every other way it reads it.
+const EVERY_WAY = Object.keys(NAMED_AS);
+const AFTER_A_SPACE = ['at the start of an arrow', 'at the end of an arrow', 'in a class', 'in a style', 'a subgraph', 'a classDef', 'the class of a thing'];
+const REFUSED_IN = [
+  ...['graph', 'flowchart', 'subgraph', 'style', 'linkStyle', 'classDef', 'class', '1graph'].map((name) => [name, EVERY_WAY.filter((way) => way !== 'a subgraph')]),
+  ...['end', 'interpolate', '_self', '_blank', '_parent', '_top', '1end'].map((name) => [name, EVERY_WAY]),
+  ...['click', 'href', 'call', '1click'].map((name) => [name, AFTER_A_SPACE]),
+  ['default', ['a subgraph']],
+  ...['Graph', 'callback', 'ending', 'endx', 'directions', 'direction', 'mydirection', 'accTitle', 'accDescr', 'v'].map((name) => [name, []]),
+];
+
+test('a name is refused with its line where Mermaid reads it as a word of its own, and read where Mermaid reads it', () => {
+  for (const [name, refusedIn] of REFUSED_IN) {
+    for (const [way, written] of Object.entries(NAMED_AS)) {
+      const [block, at] = written(name);
+      for (const index of at) assert.equal(isRefused(name, block, block[index]), refusedIn.includes(way), `${name}, ${way}: ${block[index]}`);
+    }
+  }
+});
+
+test('a name Mermaid takes together with what follows it is refused only when that follows it', () => {
+  assert.ok(isRefused('accDescr', ['accDescr{"w"}'], 'accDescr{"w"}'));
+  assert.ok(isRefused('xdirection', ['q["w"]', 'xdirection["w"]', 'q --> xdirection', 'TBr["w"]'], 'q --> xdirection'));
+  assert.ok(isRefused('direction', ['q["w"]', 'class q direction', 'LR["w"]', 'classDef direction fill:#000'], 'class q direction'));
+  assert.deepEqual(problemsOf('subgraph end["w"]', 'q["w"]', 'end'), []);
+  assert.deepEqual(problemsOf('q["w"]', 'xdirection["w"]', 'xdirection --> q', 'TBr["w"]', 'classDef xdirection fill:#000', 'class q xdirection'), []);
 });

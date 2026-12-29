@@ -1,70 +1,22 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
-// [--bend <from> <to> [<label>] [<x>,<y> ...]]...` reads the text (holo-text.mjs) and has its page drawn (blocks.mjs), each
-// block by the drawer of its type (drawers.mjs), on pages of holo.mjs that say the sentence of the text, from the positions
-// of the drawing before (launches.mjs: the zone of holo at the bottom of the text, or once the SVG of a holo drawn before
-// the zone), with each --move and --bend given, in order: what each does is the drawer's (flowchart.mjs); on a page of
-// more blocks each names a thing `<title>.<name>`, or by its name alone when one block alone has it; a `--move` that names a
-// block by its title puts the whole block, with what it holds (blocks.mjs). Then it writes in the text its zone
-// (zone.mjs), with the lines of the positions the drawer gives, beside the text `<name>.svg`, only the drawing, signed
-// with the file name of the text (render.mjs),
-// `<name>.png` for Claude to look at unless `--no-png`, and `<name>.excalidraw` with `--excalidraw`; the text and the SVG are
-// left as they are, with `unchanged: <name>.svg` said, when the zone is of the text as it is, the SVG is there, nothing
-// is given and the drawing has no change to say, and the line `the text had changed since <name>.svg was drawn: drawn again` comes first when it is not; it prints the lines each drawer says,
-// block after block (what changed in the drawing, what it passes over: each drawer's own, flowchart.mjs for the flowchart), and the sentence
-// and its sources.
-// A text holo does not read, a zone that does not read, a drawing that fails a measure, an SVG beside a text with no
-// zone that does not carry readable positions, or an SVG that is not the one the zone was written for (changed outside
-// holo) is refused with every problem listed; nothing is written, the SVG nor the text.
+// [--bend <from> <to> [<label>] [<x>,<y> ...]]...`, or `node draw.mjs <name>.holo.md --check`, which only says whether the
+// drawing is still the text. This file reads the command line; what a drawing does is drawing.mjs, a check check.mjs.
 // Imported, it gives `drawCommand`: the command run in the directory, with the environment and the two outputs it is given
 // (command.mjs), ending with the code the command ends with.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { drawPage } from './blocks.mjs';
-import { holo, spokenSentence } from './holo.mjs';
-import { readHoloText } from './holo-text.mjs';
+import { checkStamp } from './check.mjs';
 import { isLaunchedAsCommand, processSurroundings } from './command.mjs';
-import { launchOf } from './launches.mjs';
-import { readZone, withZone } from './zone.mjs';
-import { Refusal, assertNoProblems } from './refusals.mjs';
-import { renderSvg, writePng } from './render.mjs';
+import { Refusal } from './refusal.mjs';
 
-function draw({ textPath, png, excalidraw, moves, bends }, surroundings) {
-  const { directory, stdout } = surroundings;
-  const at = (file) => path.resolve(directory, file);
-  const say = (line) => stdout(`${line}\n`);
-  const base = textPath.slice(0, -'.holo.md'.length);
-  const svgPath = `${base}.svg`;
-  const textName = path.basename(textPath);
-  const writtenIn = `the text ${textPath}`;
-  const { text, zone } = readZone(readFileSync(at(textPath), 'utf8'), textPath);
-  const read = readHoloText(text);
-  assertNoProblems(svgPath, writtenIn, read.problems);
-  const newPage = () => holo({ says: read.says, sources: read.sources, writtenIn, textName });
-  const svg = existsSync(at(svgPath)) ? readFileSync(at(svgPath)) : undefined;
-  const { before, refuseBefore, ending } = launchOf({ zone, svg, svgPath, textPath, textName, text, isAnyGiven: moves.length + bends.length > 0 });
-  const { drawing, positions, saying, isChanged } = drawPage(read, { newPage, before, refuseBefore, given: { moves, bends }, svgPath });
-  const { saves, opening } = ending(isChanged);
-  const rendered = renderSvg(drawing, surroundings);
-  if (saves) {
-    // The text first: a writing stopped half way leaves the zone of this drawing beside the SVG of before, refused as changed
-    // outside holo and drawn again from the zone once that SVG is moved away; the other way round, a first drawing would
-    // leave an SVG with no zone, refused as drawn outside holo.
-    writeFileSync(at(textPath), withZone(text, rendered.svg, positions));
-    writeFileSync(at(svgPath), rendered.svg);
-  }
-  opening.forEach(say);
-  if (png) writePng(rendered, `${base}.png`, surroundings);
-  if (excalidraw) {
-    writeFileSync(at(`${base}.excalidraw`), JSON.stringify(drawing, null, 2));
-    say(`${base}.excalidraw`);
-  }
-  saying.forEach(say);
-  stdout(spokenSentence(read));
-}
+const CHECK = '--check';
+const isCommand = isLaunchedAsCommand(import.meta.url);
+// What draws is loaded for a launch that may draw: a check launched answers without it (check.mjs).
+const { draw } = isCommand && process.argv.includes(CHECK) ? {} : await import('./drawing.mjs');
 
-const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated)';
-const FLAGS = ['--no-png', '--excalidraw'];
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated), or node draw.mjs <name>.holo.md --check';
+const FLAGS = ['--no-png', '--excalidraw', CHECK];
 const POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
 /** What `--move` takes, `{ name, x, y, size }`, or null when its words are not a move. */
@@ -106,15 +58,20 @@ function sorted(args) {
   return { loose, flags, worded };
 }
 
-/** What the command line asks: the text, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
+/** What the command line asks: the text, whether only to check it, the outputs, the things to move and the arrows to bend, in the order given; or the problem that stops it. */
 function commandOf(args, directory) {
   const { loose, flags, worded } = sorted(args);
   const asked = (flag) => worded.filter((each) => each.flag === flag).map(({ words }) => WORDED[flag](words));
   const [moves, bends] = ['--move', '--bend'].map(asked);
   const [textPath] = loose;
-  const formed = !moves.includes(null) && !bends.includes(null) && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
+  const check = flags.includes(CHECK);
+  // A check draws and writes nothing, so it goes with the text alone.
+  const askedTooMuch = check && (flags.length > 1 || worded.length > 0);
+  const formed = !askedTooMuch && !moves.includes(null) && !bends.includes(null) && loose.length === 1 && textPath.endsWith('.holo.md') && flags.every((flag) => FLAGS.includes(flag));
   return {
     textPath,
+    base: textPath?.slice(0, -'.holo.md'.length),
+    check,
     png: !flags.includes('--no-png'),
     excalidraw: flags.includes('--excalidraw'),
     moves,
@@ -123,11 +80,11 @@ function commandOf(args, directory) {
   };
 }
 
-/** The code the command ends with once it has drawn, or said why it could not: 0 or 1. */
+/** The code the command ends with once it has drawn or checked, or said why it could not: 0 or 1. */
 function drawFromCommandLine(args, surroundings) {
   const command = commandOf(args, surroundings.directory);
   if (command.problem === undefined) {
-    draw(command, surroundings);
+    (command.check ? checkStamp : draw)(command, surroundings);
   } else {
     surroundings.stderr(`draw.mjs: ${command.problem}\n`);
   }
@@ -145,7 +102,7 @@ function reportRefusal(error, stderr) {
 
 /**
  * Runs `node draw.mjs <args>` in the directory of `surroundings`, with its environment and its two outputs (command.mjs), and gives the
- * code it ends with: 0, or 1 when the command line is wrong or a Refusal stopped the drawing. What is not a Refusal goes up as it is.
+ * code it ends with: 0, or 1 when the command line is wrong or a Refusal stopped the drawing, as a broken stamp is one. What is not a Refusal goes up as it is.
  */
 export function drawCommand(args, surroundings) {
   let status;
@@ -157,6 +114,6 @@ export function drawCommand(args, surroundings) {
   return status;
 }
 
-if (isLaunchedAsCommand(import.meta.url)) {
+if (isCommand) {
   process.exitCode = drawCommand(process.argv.slice(2), processSurroundings());
 }

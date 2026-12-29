@@ -116,7 +116,7 @@ test('the command draws a page of a flowchart and a chart in one SVG, draws noth
     assert.match(run(), /^.*road\.svg\nsays: a ticket goes down the strada\nsource: SKILL\.md:9\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />secondi<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
-    const placesOf = (block) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line).filter((line) => line.block === block);
+    const placesOf = (block) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).filter((line) => line.block === block);
     const chartBefore = placesOf('quanto aspetti');
     run('--move', 'la strada', '600', '0');
     assert.deepEqual(placesOf('quanto aspetti'), chartBefore);

@@ -12,6 +12,7 @@
 
 import { DASHED_GRAY, INK } from './colors.mjs';
 import { CARD_COLOR, measure } from './holo.mjs';
+import { blockCorner } from './block-corner.mjs';
 import { ORIGIN, bounds } from './thing-room.mjs';
 import { XYCHART_READS, readXychart } from './xychart-text.mjs';
 
@@ -113,8 +114,7 @@ function layOut({ title, xTitle, yTitle, categories, range, bar, line }) {
 function placeXychart(read, { stood, shift = NOT_SHIFTED, at = ALONE }) {
   const parts = layOut(read);
   const around = bounds(parts.map(({ box }) => box));
-  const base = stood ?? at;
-  const corner = { x: base.x + shift.x, y: base.y + shift.y };
+  const corner = blockCorner(stood, shift, at);
   return { parts, offset: { x: corner.x - around.x, y: corner.y - around.y }, box: { ...corner, width: around.width, height: around.height }, beneathTitle: { ...corner, labels: [] } };
 }
 

@@ -12,7 +12,7 @@ const twoBlocksOf = (strada, wait) => ['Says: a ticket goes down the strada', ''
   '```mermaid', '---', 'title: la strada', '---', 'flowchart TB', ...strada, '```', '', 'How long it waits is below.', '',
   '```mermaid', '---', 'title: quanto aspetti', '---', 'flowchart TB', ...wait, '```', ''].join('\n');
 // The lines of the zone of the text at `textPath`, as written.
-const zoneLinesOf = (textPath) => readZone(readFileSync(textPath, 'utf8'), textPath).zone.lines.map(({ line }) => line);
+const zoneLinesOf = (textPath) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line);
 
 test('a text of two blocks is drawn in one SVG, each block with its title, the zone with whole names; --move takes a whole name or a name one block alone has, and a block grown over the one below brings it down', () => {
   inDirectory((directory) => {

@@ -3,7 +3,7 @@
 // pass over (place-again.mjs).
 
 import { arrowPaths, arrowPathsAmong } from './arrow-ends.mjs';
-import { drawnLine } from './drawn-line.mjs';
+
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
 
@@ -27,7 +27,7 @@ function drawThing(page, thing, box, placed) {
 export function bentOverThingOn(things, places, newPage) {
   const page = drawText({ things, arrows: [] }, places, newPage);
   const pathsOf = arrowPathsAmong(things, places.boxes);
-  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, drawnLine(pathsOf([arrow])[0]));
+  return (arrow) => page.passesOverThing({ from: arrow.from, to: arrow.to }, pathsOf([arrow])[0]);
 }
 
 /** The arrows of a text as the page draws them (`arrows`, holo.mjs), each along its path of `paths`; `bentIn` as `drawText` takes it. */
@@ -50,7 +50,7 @@ export function crossingsOn(things, places, newPage) {
 /**
  * The page of a flowchart block: its things and arrows, as `readFlowchart` gives them (the arrows with their `bends`, if
  * any), drawn on the blank page `newPage()` gives, where `placeThings` puts each thing; `placedIn` gives, by the name of a
- * thing, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
+ * thing, or of an entry for its legend, where its place is fixed when that is not the text (a --move, a position saved before), or undefined when the
  * text places it; `bentIn` gives the same for the bends of an arrow of the text (a --bend), when it has any.
  */
 export function drawText({ things, arrows }, { boxes, legends }, newPage, placedIn = () => undefined, bentIn = () => undefined) {
@@ -59,7 +59,10 @@ export function drawText({ things, arrows }, { boxes, legends }, newPage, placed
   for (const thing of [...drawn.filter(({ kind }) => kind === 'fence'), ...drawn.filter(({ kind }) => kind !== 'fence')]) {
     drawThing(page, thing, boxes.get(thing.name), placedIn(thing.name));
   }
-  for (const { x, y, items } of legends) page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })));
+  for (const { x, y, items } of legends) {
+    const [{ name: entry }] = items;
+    page.legend(x, y, items.map(({ text, style: { fill } }) => ({ color: fill, text })), { entry, placed: placedIn(entry) });
+  }
   page.arrows(drawnAlong(arrows, arrowPaths(arrows, things, boxes), bentIn));
   return page;
 }

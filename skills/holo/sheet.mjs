@@ -74,12 +74,14 @@ const wentOneWay = (start, end) => Math.min(start, end) > SAME || Math.max(start
 /**
  * The drawing being made: a box for every thing and legend placed so far, by key (a thing's name, or a legend key).
  * Every change happens on a copy, so a place that is not free leaves nothing behind.
+ * `corner` is the top left corner of the drawing while nothing stands on it.
  */
 export class Sheet {
-  constructor(byName, boxes = new Map(), legends = new Map()) {
+  constructor(byName, boxes = new Map(), legends = new Map(), corner = { x: ORIGIN, y: ORIGIN }) {
     this.byName = byName;
     this.boxes = boxes;
     this.legends = legends;
+    this.corner = corner;
   }
 
   /** The sheet of `places`, as `placeThings` gives them, of these things. */
@@ -90,7 +92,7 @@ export class Sheet {
   }
 
   copy() {
-    return new Sheet(this.byName, new Map([...this.boxes].map(([key, box]) => [key, { ...box }])), new Map(this.legends));
+    return new Sheet(this.byName, new Map([...this.boxes].map(([key, box]) => [key, { ...box }])), new Map(this.legends), this.corner);
   }
 
   without(key) {
@@ -272,7 +274,7 @@ export class Sheet {
   bottomPlace(container) {
     const held = this.blocksIn(container).map((key) => this.boxes.get(key));
     const fence = container === null ? undefined : this.boxes.get(container);
-    const start = fence === undefined ? { x: ORIGIN, y: ORIGIN } : { x: fence.x + FENCE_MARGIN, y: fence.y + headerOf(this.byName.get(container)) };
+    const start = fence === undefined ? this.corner : { x: fence.x + FENCE_MARGIN, y: fence.y + headerOf(this.byName.get(container)) };
     const x = fence === undefined && held.length > 0 ? Math.min(...held.map((box) => box.x)) : start.x;
     const y = held.length > 0 ? Math.max(...held.map(bottomOf)) + COLUMN_GAP : start.y;
     return { x, y };
@@ -287,14 +289,18 @@ export class Sheet {
     });
   }
 
-  /** A new legend entry joins the legend of the drawing, which grows; with none, it starts one at the bottom. Says whether it joined one. */
-  addLegendEntry(entry) {
+  /**
+   * A new legend entry joins the legend of the drawing, which grows, or takes the box `emptied` of the one that lost every entry it had; with
+   * neither, it starts one at the bottom. Says whether there was one.
+   */
+  addLegendEntry(entry, emptied) {
     const key = this.legends.keys().next().value;
-    const was = key === undefined ? this.bottomPlace(null) : this.boxes.get(key);
+    const was = key === undefined ? emptied : this.boxes.get(key);
+    const { x, y } = was ?? this.bottomPlace(null);
     const items = key === undefined ? [entry] : [...this.legends.get(key), entry];
-    this.setLegend(items, was.x, was.y);
-    this.makeRoom(legendKey(items), key === undefined ? arrivedAt(this.boxes.get(legendKey(items))) : was);
-    return key !== undefined;
+    this.setLegend(items, x, y);
+    this.makeRoom(legendKey(items), was ?? arrivedAt(this.boxes.get(legendKey(items))));
+    return was !== undefined;
   }
 
   /** How far each end of the box `key` went along `axis` from where the sheet `before` has it, further than `by`. */

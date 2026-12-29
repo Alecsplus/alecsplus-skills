@@ -3,11 +3,13 @@
 // A block may open with Mermaid's frontmatter, `---`, `title: …`, `---`: its title is the name of the block, which a page
 // of more blocks needs, one for each, and a `subtitle: …` in it is the sentence written under that name. The words of the
 // two may be quoted, and must be to hold ": ", as Mermaid asks. The type of a block is its first word after the frontmatter; the drawer of that
-// type (drawers.mjs) reads the block. The prose around the blocks is for Claude and is not drawn. Every Mermaid comment
-// (%%) is skipped. Every line a drawer does not read is a problem with its line number in the file, so nothing is
-// drawn by half.
+// type (drawers.mjs) reads the block. A ```figure box, outside the blocks, describes a figure they use (described-figures.mjs).
+// The prose around them is for Claude and is not drawn. Every Mermaid comment (%%) is skipped. Every line a drawer does not
+// read is a problem with its line number in the file, so nothing is drawn by half.
 
+import { describedSaid, readDescribedFigures, unusedProblems } from './described-figures.mjs';
 import { drawerFor, drawnTypes } from './drawers.mjs';
+import { boxesOf, headOf, isClosed } from './drawn-part.mjs';
 import { at } from './problem-at.mjs';
 
 const FENCE = '---';
@@ -20,31 +22,9 @@ const COMMENT = /^%%/;
 /** What holo reads in every block, whatever its type, by the name of the construct, as the form of a line of it. */
 export const BLOCK_READS = { comment: COMMENT, 'frontmatter title': FRONTMATTER_KEYS.title, 'frontmatter subtitle': FRONTMATTER_KEYS.subtitle };
 
-/** The sentence and the sources the text says above its first block `first` (all of it, with no block). */
-function headOf(lines, first) {
-  const above = first ? lines.slice(0, first.first) : lines;
-  const says = above.map((line) => /^Says:\s*(.*)$/.exec(line)?.[1]).find((sentence) => sentence !== undefined);
-  const sourcesAt = above.findIndex((line) => /^Sources:\s*$/.test(line));
-  const listed = sourcesAt < 0 ? [] : above.slice(sourcesAt + 1).map((line) => /^- (.*)$/.exec(line)?.[1]);
-  const end = listed.indexOf(undefined);
-  return { says, sources: sourcesAt < 0 ? undefined : listed.slice(0, end < 0 ? listed.length : end) };
-}
-
-/** Where the mermaid blocks are: the line that opens each, and its first and last line inside, counted from 0. */
-function blocksOf(lines, problems) {
-  const blocks = [];
-  let open;
-  lines.forEach((line, index) => {
-    if (open === undefined && /^```mermaid\s*$/.test(line)) open = index;
-    else if (open !== undefined && /^```\s*$/.test(line)) {
-      blocks.push({ opening: open, first: open + 1, last: index - 1 });
-      open = undefined;
-    }
-  });
-  if (open !== undefined) problems.push(at(open + 1, 'the mermaid block has no closing ```'));
-  if (blocks.length === 0 && open === undefined) problems.push('no ```mermaid block: the drawing is written in one');
-  return blocks;
-}
+/** What is wrong with where the `mermaid` blocks of a text are: each closes, and there is one at least. */
+const blockProblems = (mermaid) => (mermaid.length === 0 ? ['no ```mermaid block: the drawing is written in one']
+  : mermaid.filter((block) => !isClosed(block)).map(({ opening }) => at(opening + 1, 'the mermaid block has no closing ```')));
 
 /**
  * How the things of a block titled `title` are named on a page of `count` blocks: as the block writes them with one
@@ -111,25 +91,26 @@ function frontmatterOf(written) {
 
 /**
  * What the `written` lines of a block after its frontmatter say, `{ type, diagram, problems }`: its type, its first word,
- * and what the drawer of that type reads, the names of its things as `named` calls them; a type holo does not draw is a
- * problem, said on the line of the type or, in an empty block, on the line `opening` that opens it.
+ * and what the drawer of that type reads, the names of its things as `named` calls them, with the figures `described` in the
+ * text; a type holo does not draw is a problem, said on the line of the type or, in an empty block, on the line `opening`
+ * that opens it.
  */
-function diagramOf(written, opening, named) {
+function diagramOf(written, opening, named, described) {
   const type = written[0]?.text.split(/\s+/)[0];
   const drawer = drawerFor(type);
   const types = drawnTypes.join(', ');
-  const { problems, ...diagram } = drawer === undefined ? { problems: [] } : drawer.read(written, named);
+  const { problems, ...diagram } = drawer === undefined ? { problems: [] } : drawer.read(written, named, described);
   const typeProblem = type === undefined ? [at(opening, `the block is empty: holo draws ${types}`)]
     : drawer === undefined ? [at(written[0].line, `holo does not draw "${type}": it draws ${types}`)] : [];
   return { type, diagram, problems: [...typeProblem, ...problems] };
 }
 
 /** What a block says, by the drawer of its type, from its lines as they are written, with no blank line and no comment. */
-function readBlock(lines, { opening, first, last }, count) {
+function readBlock(lines, { opening, first, last }, count, described) {
   const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text: text.trim() }))
     .filter(({ text }) => text !== '' && !COMMENT.test(text));
   const { title, subtitle, rest, problems: frontmatterProblems } = frontmatterOf(written);
-  const { type, diagram, problems } = rest === undefined ? { problems: [] } : diagramOf(rest, opening + 1, namingOf(title, count));
+  const { type, diagram, problems } = rest === undefined ? { problems: [] } : diagramOf(rest, opening + 1, namingOf(title, count), described);
   return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems] };
 }
 
@@ -145,29 +126,23 @@ function titleProblems(blocks) {
 }
 
 /**
- * What a holo text says: `{ says, sources, blocks, problems }`. A block is `{ title, subtitle, type, line, diagram }`, in the order
+ * What a holo text says: `{ says, sources, blocks, saying, problems }`. A block is `{ title, subtitle, type, line, diagram }`, in the order
  * of the text: the title and the subtitle its frontmatter gives (each undefined with none), its type, the line of the text that opens it, and
  * what its drawer reads (for a flowchart, `{ things, arrows }`, as `readFlowchart` gives them), its names as `namingOf`
- * gives them. The text is drawn only when `problems` is empty: each says the line to fix.
+ * gives them. `saying` is the lines the command says of the text whenever it draws it. The text is drawn only when
+ * `problems` is empty: each says the line to fix.
  */
 export function readHoloText(markdown) {
   const lines = markdown.split('\n');
-  const problems = [];
-  const found = blocksOf(lines, problems);
+  const { mermaid, figure } = boxesOf(lines);
+  const found = mermaid.filter(isClosed);
   const { says, sources } = headOf(lines, found[0]);
-  const read = found.map((block) => readBlock(lines, block, found.length));
+  const { figures, problems: figureProblems } = readDescribedFigures(lines, figure);
+  const described = new Map(figures.map(({ name, strokes }) => [name, strokes]));
+  const read = found.map((block) => readBlock(lines, block, found.length, described));
   const blocks = read.map(({ block }) => block);
-  return { says, sources, blocks, problems: [...problems, ...read.flatMap((each) => each.problems), ...titleProblems(blocks)] };
-}
-
-/**
- * What of a holo text is drawn, as one string: its sentence, its sources and every mermaid block as written, so it
- * changes with any character of them and with no word of the prose around them (the imprint `drawn`, zone.mjs). What
- * does not read is said by `readHoloText`, not here.
- */
-export function drawnPartOf(markdown) {
-  const lines = markdown.split('\n');
-  const blocks = blocksOf(lines, []);
-  const { says, sources } = headOf(lines, blocks[0]);
-  return JSON.stringify({ says, sources, blocks: blocks.map(({ first, last }) => lines.slice(first, last + 1).join('\n')) });
+  const problems = [...blockProblems(mermaid), ...figureProblems, ...read.flatMap((each) => each.problems), ...titleProblems(blocks)];
+  // Only with no other problem: a line already refused may be the one that uses the figure.
+  const unused = problems.length > 0 ? [] : unusedProblems(figures, blocks.flatMap(({ diagram }) => diagram.things ?? []));
+  return { says, sources, blocks, saying: describedSaid(figures), problems: [...problems, ...unused] };
 }

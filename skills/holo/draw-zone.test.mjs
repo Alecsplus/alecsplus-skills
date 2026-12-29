@@ -20,13 +20,16 @@ test('a drawing writes the zone at the bottom of the text, with the imprint of t
     assert.equal(drawn.status, 0, drawn.output);
     const written = readFileSync(textPath, 'utf8');
     const svg = readFileSync(join(directory, 'store.svg'), 'utf8');
-    assert.ok(written.startsWith(`${markdown}\n${OPENING}\n`));
+    const zone = written.slice(markdown.length).split('\n');
+    assert.ok(written.startsWith(markdown));
+    assert.match(zone[1], /^stamp [0-9a-f]{4}$/);
+    assert.equal(zone[2], OPENING);
     assert.ok(written.endsWith('\n-->\n'));
-    assert.equal(JSON.parse(written.slice(markdown.length).split('\n')[2]).svg, sha256(svg));
+    assert.equal(JSON.parse(zone[3]).svg, sha256(svg));
     assert.deepEqual([...placesIn(join(directory, 'store.svg')).boxes.keys()], ['A', 'B']);
-    assert.doesNotMatch(svg, /<metadata|holo-places/);
+    assert.doesNotMatch(svg, /holo-places/);
     assert.equal(drawIn(directory, 'store.holo.md', '--move', 'B', '400', '300', '--no-png').status, 0);
-    assert.equal(readZone(readFileSync(textPath, 'utf8'), textPath).text, markdown);
+    assert.equal(readZone(readFileSync(textPath, 'utf8')).text, markdown);
   });
 });
 
@@ -39,7 +42,7 @@ test('a holo drawn before the zone is read once from its SVG: the zone takes its
     const zoneLines = readFileSync(textPath, 'utf8').split('\n').filter((line) => line.startsWith('{"name"') || line.startsWith('{"kind"'));
     const places = `<holo-places version="1">\n${zoneLines.map((line) => `${line}\n`).join('')}</holo-places>`;
     writeFileSync(join(directory, 'store.svg'), svg.replace('<rect', `<metadata>${places}</metadata><rect`));
-    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
+    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8')).text);
     const migrated = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(migrated.status, 0, migrated.output);
     assert.equal(readFileSync(join(directory, 'store.svg'), 'utf8'), svg);
@@ -111,7 +114,7 @@ test('an SVG beside a text whose zone was taken away says so: the text has no zo
     write('store', 'A["MySQL row"]');
     const textPath = join(directory, 'store.holo.md');
     assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
-    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8'), textPath).text);
+    writeFileSync(textPath, readZone(readFileSync(textPath, 'utf8')).text);
     const refused = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(refused.status, 1);
     assert.match(refused.output, /^holo did not draw over store\.svg, so no place given in the command is lost:\n- it carries no positions, and the text has no zone to take them from: the zone was taken away from the text, or another program than draw\.mjs drew it/);
@@ -130,7 +133,7 @@ test('the lines of the positions that do not read, as JSON or for the flowchart,
     const fromZone = drawIn(directory, 'store.holo.md', '--no-png');
     assert.equal(fromZone.status, 1);
     assert.match(fromZone.output, /^holo did not draw .*store\.holo\.md again, so no place given in the command is lost: its zone does not read:\n/);
-    assert.match(fromZone.output, new RegExp(`:${unread.source}fix the zone`));
+    assert.match(fromZone.output, new RegExp(`:\\n- its positions are not the ones draw\\.mjs wrote${unread.source}fix the zone`));
     assert.equal(existsSync(svgPath), false);
     writeFileSync(textPath, textOf('A["MySQL row"]'));
     writeFileSync(svgPath, `<svg><metadata><holo-places version="1">\n${JSON.stringify(withoutHeight)}\n${notJson}\n</holo-places></metadata></svg>`);

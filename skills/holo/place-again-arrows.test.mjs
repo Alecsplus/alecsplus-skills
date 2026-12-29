@@ -105,7 +105,7 @@ test('a new state is placed where no arrow passes over the start of the state di
   const first = placeThings(old);
   const at = (name, x, y) => [name, { ...first.boxes.get(name), x, y }];
   // The start stands where the arrow from N to Q, drawn from below P, passes: N goes above P instead.
-  const before = drawnBefore(old, { boxes: new Map([at('P', 0, 0), at('Q', 900, 0), at('root_start', 433, 40)]), legends: [] });
+  const before = drawnBefore(old, { boxes: new Map([at('P', 0, 0), at('Q', 900, 0), at('root_start', 433, 52)]), legends: [] });
   const { places } = placeAgain(stateOf('[*] --> P', 'P --> Q', 'N --> P', 'N --> Q'), before);
   assert.ok(places.boxes.get('N').y < places.boxes.get('P').y, JSON.stringify(places.boxes.get('N')));
 });
