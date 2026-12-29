@@ -27,8 +27,13 @@ import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
 import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
-// The names of the things the boxes `to` (a Map by name) put where the boxes `from` do not.
-const placedBetween = (from, to) => new Set([...to].filter(([name, box]) => !sameBox(from.get(name), box)).map(([name]) => name));
+// Where the places `{ boxes, legends }` put each thing, by name, and each entry of a legend, which stands where its legend does.
+const standsAt = ({ boxes, legends }) => new Map([...boxes, ...legends.flatMap((legend) => legend.items.map(({ name }) => [name, legend]))]);
+// The names of the things and the entries the places `to` put where the places `from` do not.
+function placedBetween(from, to) {
+  const was = standsAt(from);
+  return [...standsAt(to)].filter(([name, box]) => !sameBox(was.get(name), box)).map(([name]) => name);
+}
 
 // Where layout.mjs puts the top left corner of a first drawing; a block drawn alone on its page stands there.
 const ALONE = { x: ORIGIN, y: ORIGIN };
@@ -71,7 +76,7 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
   const { places: again, kept, stood, steps, widened, ...why } = before === undefined ? firstPlaces(text, at, anew) : placeAgain(text, before, namesOfMoves);
   const { places: asGiven, arrows: moved, byMove } = moves.reduce((placed, move) => {
     const next = moveThing(placed.places, text.things, move, placed.arrows, bentNow);
-    return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, [...placedBetween(placed.places.boxes, next.places.boxes)]]] };
+    return { places: next.places, arrows: next.arrows, byMove: [...placed.byMove, [move, placedBetween(placed.places, next.places)]] };
   }, { places: again, arrows: text.arrows, byMove: [] });
   const { places, arrows: carried, ...room } = roomForNames(asGiven, text.things, moved, { namesOfMoves, bentNow });
   const byRules = { stood, steps: { before: steps, after: room.steps } };
@@ -79,7 +84,8 @@ function placesFor(text, before, moves, bentNow, newPage, { at = ALONE, anew = f
   const arrows = before === undefined ? detouredIn({ ...text, arrows: carried }, places, bentNow, newPage) : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);
   // The room of the names moves things and arrows, and adds and takes away none: both drawings have the same things.
-  const thing = placersOf(['layout', [...places.boxes.keys()]], ['saved', kept], ...wholeBlock([...places.boxes.keys()]), ...byMove);
+  const names = [...standsAt(places).keys()];
+  const thing = placersOf(['layout', names], ['saved', kept], ...wholeBlock(names), ...byMove);
   const isAnyGiven = isGivenElsewhere || movedBy !== undefined || byMove.some(([, names]) => names.length > 0) || bentNow.length > 0;
   // `fixedIn` of the drawing whose arrows are `drawn`; `beforeDetours` are the same before any detour, bent only by the drawing before or the command.
   const fixedInDrawing = (beforeDetours, drawn = beforeDetours) => {
@@ -201,12 +207,12 @@ function placeFlowchart(read, { before: saved, shift = NOT_SHIFTED, at = ALONE, 
 /**
  * The flowchart placed by `placeFlowchart` drawn on `page`: `{ crossings, seen }`, what its arrows pass over and what of
  * it the measure of the page lets stand (`seenOf`). The page may hold other blocks: of what passes over, only what its
- * own arrows do is its.
+ * own arrows do is its, and over the legend of another block, as over a title, nothing may pass.
  */
 function drawnOn({ text, places, placedIn, bentIn, withNothingGiven, before, isAnyGiven, beforeRoom, newPage }, page) {
   drawText(text, places, () => page, placedIn, bentIn);
   const own = new Set(text.things.map(({ name }) => name));
-  const crossings = page.crossings().filter(({ from }) => own.has(from));
+  const crossings = page.crossings().filter(({ from, over }) => own.has(from) && (over.kind !== 'legend' || own.has(over.entry)));
   // Only a drawing made again compares with the one with nothing given: a first drawing says all it passes over.
   const compared = before !== undefined && isAnyGiven;
   const ungiven = compared ? crossingsWithNothingGiven(withNothingGiven, before, newPage) : crossings;

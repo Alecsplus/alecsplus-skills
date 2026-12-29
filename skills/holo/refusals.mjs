@@ -3,7 +3,8 @@
 // `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them, and a
 // box by the `outline` drawn in it when it has one (strokes.mjs).
 // A card and a fence also have { words: [{ text, width, room }] } (each text it holds, a fence its name, and the width it leaves that text), a fence also
-// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes },
+// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes }, a legend { kind: 'legend', name, entry, boxes }, its
+// name the words of its entries and `entry` the name in the text of the first,
 // a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
 // stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
 // a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere when it is a thing), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
@@ -63,7 +64,7 @@ const THING_LANDINGS = Object.fromEntries(Object.values(THING_KINDS).map(({ mark
 // The marks that may be no thing of a text, by name, each with where an arrow end lands on it when it is none. A text and a dot are
 // also kinds of thing: they are none when they are words or a point of the drawing's own (a message of a sequence, a moment).
 const NO_THING_LANDINGS = {
-  title: reachesNothing, line: reachesNothing, arrow: reachesNothing, lifeline: reachesArea, bar: reachesNothing, trace: reachesNothing,
+  title: reachesNothing, legend: reachesNothing, line: reachesNothing, arrow: reachesNothing, lifeline: reachesArea, bar: reachesNothing, trace: reachesNothing,
   text: reachesNothing, dot: reachesNothing,
 };
 const landingsOf = (mark) => (isThing(mark) ? THING_LANDINGS : NO_THING_LANDINGS);
@@ -171,20 +172,21 @@ function arrowsPointingAtNothing({ marks }) {
     .map(([end, point]) => ({ problem: `${arrowJoining(arrow)}: its ${end} (${point.join(', ')}) lands on no element`, marks: [arrow, ...joinedBy(marks, arrow)] })));
 }
 
-// The title of a block stands above all its block draws, which its box holds: what stands over it is of another block,
-// a mark over a mark of another, refused as two cards that overlap.
-function coveredTitles({ marks }) {
-  const titles = ofKind(marks, 'title');
+// Nothing stands over what the page writes of its own, the title of a block or a legend, nor under it. A title stands above all its
+// block draws, which its box holds: what stands over it is of another block, a mark over a mark of another, refused as two cards that overlap.
+function coveredPageWords({ marks }) {
+  const written = ofKind(marks, 'title', 'legend');
   const boxed = ofKind(marks, ...SOLID_KINDS);
-  const arrows = ofKind(marks, 'arrow');
-  const passesOver = (title) => (arrow) => title.boxes.some((box) => passingOver(arrow.line)(box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, box)));
-  return titles.flatMap((title, index) => [
-    ...[...titles.slice(index + 1), ...boxed].filter((other) => marksOverlap(title, other))
-      .map((other) => ({ problem: `title "${title.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [title, other] })),
-    ...arrows.filter(passesOver(title)).map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title, ...joinedBy(marks, arrow)] })),
-  ]);
+  return written.flatMap((words, index) => [...written.slice(index + 1), ...boxed].filter((other) => marksOverlap(words, other))
+    .map((other) => ({ problem: `${words.kind} "${words.name}" and ${kindSaid(other)} "${other.name}" overlap`, marks: [words, other] })));
 }
 
+// An arrow over the legend of its own block is a crossing instead (`arrowsOverLegends`): the title of a block has none of its own arrows near.
+function arrowsOverTitles({ marks }) {
+  const passesOver = (title) => (arrow) => title.boxes.some((box) => passingOver(arrow.line)(box) || (arrow.labelBox !== undefined && overlaps(arrow.labelBox, box)));
+  return ofKind(marks, 'title').flatMap((title) => ofKind(marks, 'arrow').filter(passesOver(title))
+    .map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title, ...joinedBy(marks, arrow)] })));
+}
 
 // The label of an arrow of a text by the arrow it belongs to: the names of the two things it joins and its words.
 const labelOf = ({ from, to, label }) => ({ from, to, label });
@@ -196,18 +198,20 @@ export const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} â
 // (`card`, `fence`, `label`, ...), and the kind of the crossing named, the keys of `OVERS` (`thing`, `border`, ...).
 // What a crossing passes over, by its crossing kind: how `crossingNamed` names it from what `crossingsAmong` gives, and
 // how the command says it. A thing by its name; the border of a fence, which only a label stands across, by its fence;
-// a label by the arrow it belongs to and where it stands; the name of a fence by its fence and where it is written.
+// a label by the arrow it belongs to and where it stands; the name of a fence by its fence and where it is written; a legend by
+// its first entry, which a --move of draw.mjs names.
 const OVERS = {
   thing: { named: ({ name }) => ({ name }), said: ({ name }) => name },
   border: { named: ({ name }) => ({ fence: name }), said: ({ fence }) => `the border of ${fence}` },
   label: { named: ({ arrow, box }) => ({ ...labelOf(arrow), box }), said: labelSaid },
   'fence name': { named: ({ name, box }) => ({ fence: name, box }), said: ({ fence }) => `the name of ${fence}` },
+  legend: { named: ({ entry }) => ({ entry }), said: ({ entry }) => `the legend of ${entry}` },
 };
 // The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
 // each thing drawn filled or written is a thing.
 const OVER_OF_DRAWN = {
   ...Object.fromEntries(Object.entries(THING_KINDS).map(([kind, { isFilled }]) => [kind, isFilled ? 'thing' : 'border'])),
-  label: 'label', 'fence name': 'fence name',
+  label: 'label', 'fence name': 'fence name', legend: 'legend',
 };
 // A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
 const overKind = ({ kind }) => {
@@ -229,10 +233,13 @@ export const crossingNamed = ({ arrow, part, over }) => {
 };
 
 // The things of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its mark. What is
-// no thing (the dot of a moment, the words of a chart) has no name, so is judged by no one. A thing drawn in more boxes is
-// one item for each.
-const thingsJudged = (marks) => marks.filter(isThing).flatMap((mark) => mark.boxes
-  .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark })));
+// no thing (the dot of a moment, the words of a chart) has no name, so is judged by no one, but for a legend. A thing drawn in more
+// boxes is one item for each.
+const thingsJudged = (marks) => [
+  ...marks.filter(isThing).flatMap((mark) => mark.boxes
+    .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark }))),
+  ...ofKind(marks, 'legend').flatMap((mark) => mark.boxes.map((box) => ({ entry: mark.entry, kind: mark.kind, fence: null, box, mark }))),
+];
 
 // The arrows of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its label and its mark.
 const arrowsJudged = (marks) => ofKind(marks, 'arrow')
@@ -265,8 +272,8 @@ export const isOverThing = ({ label, over }) => label === undefined && over.kind
  * arrow joins, `[{ from, to, label, over }]` when it is the label of that arrow that stands over something. `over` is
  * `{ kind: 'thing', name }` for a thing; `{ kind: 'label', from, to, label, box }` for a label, its own arrow's too for a
  * line, one drawn before it for a label, named by the arrow it belongs to and with where it stands; `{ kind: 'fence name',
- * fence, box }` for the name of a fence, with where it is written; `{ kind: 'border', fence }` for the border of a fence a
- * label stands across. Two arrows between the same things passing over the same thing are one.
+ * fence, box }` for the name of a fence, with where it is written; `{ kind: 'legend', entry }` for a legend, by its first entry;
+ * `{ kind: 'border', fence }` for the border of a fence a label stands across. Two arrows between the same things passing over the same thing are one.
  */
 export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => named);
 
@@ -274,6 +281,13 @@ export const crossingsOf = (marks) => crossingMarks(marks).map(({ named }) => na
 function arrowsOverThings({ marks, seen }) {
   return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossing(named)))
     .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${kindSaid(thing)} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
+}
+
+// A line, or its label, over a legend: as over a thing, what whoever draws has been told of stays.
+function arrowsOverLegends({ marks, seen }) {
+  const covering = crossingMarks(marks).filter(({ named }) => named.over.kind === 'legend' && !seen.some(sameCrossing(named)));
+  return distinct(covering, (one, other) => one.arrow === other.arrow && one.thing === other.thing)
+    .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over legend "${thing.name}"`, marks: [arrow, thing, ...joined] }));
 }
 
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text
@@ -309,7 +323,9 @@ const CHECKS = [
   [thingsCrossingFences, ['placed']],
   [arrowsPointingAtNothing, ['placed']],
   [arrowsOverThings, ['said', 'placed']],
-  [coveredTitles, ['placed']],
+  [coveredPageWords, ['placed']],
+  [arrowsOverTitles, ['placed']],
+  [arrowsOverLegends, ['placed']],
   [thingsWhereTheTextDoesNotPutThem, ['said', 'placed']],
 ];
 

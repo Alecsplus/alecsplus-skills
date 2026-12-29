@@ -2,19 +2,26 @@
 import { CARD_COLOR, DASHED_GRAY } from './colors.mjs';
 import {
   BLOCK_SUBTITLE_SIZE, BLOCK_TITLE_SIZE, LEGEND_LABEL_INSET, LEGEND_LABEL_SIZE, LEGEND_ROW_GAP, LEGEND_ROW_HEIGHT, LEGEND_SAMPLE_WIDTH,
-  blockTitleRoom, boxOf, measure,
+  blockTitleRoom, boxOf, legendSize, measure,
 } from './sizes.mjs';
 
 /** What a page writes of its own, drawn with its `add` (an element), its `unmarkedText` (words), its `unmarkedLine` and its `keep` (a mark). */
 export function pageWords({ add, unmarkedText, unmarkedLine, keep }) {
-  function legend(x, y, items) {
+  /**
+   * A legend, a row for each of `items`, each `{ color, text }`, from its top left corner (x, y): it takes `legendSize(items)`
+   * there. Marked as one `legend`, so the measure sees what stands over it; `entry` is the name in the text of its first row, by
+   * which a --move names it, and `placed` where its place is fixed when that is not the text's, as for a thing. Says how tall it is.
+   */
+  function legend(x, y, items, { entry, placed } = {}) {
     let cursor = y;
     for (const { color = CARD_COLOR, text: label } of items) {
       add('rectangle', x, cursor, LEGEND_SAMPLE_WIDTH, LEGEND_ROW_HEIGHT, { strokeColor: color, backgroundColor: color, roundness: { type: 3 } });
       unmarkedText(x + LEGEND_LABEL_INSET, cursor + (LEGEND_ROW_HEIGHT - measure(label, LEGEND_LABEL_SIZE).height) / 2, label, { size: LEGEND_LABEL_SIZE });
       cursor += LEGEND_ROW_HEIGHT + LEGEND_ROW_GAP;
     }
-    return cursor - y - LEGEND_ROW_GAP;
+    const size = legendSize(items);
+    keep({ kind: 'legend', name: items.map(({ text: label }) => label).join(', '), entry, boxes: [{ x, y, ...size }], placed });
+    return size.height;
   }
 
   /**

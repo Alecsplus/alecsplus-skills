@@ -154,7 +154,7 @@ test('what stands beside a fence whose name grew makes room for it also when the
   assert.ok(left.width > 300 && left.x + left.width <= right.x, JSON.stringify({ left, right }));
 });
 
-test('a block that comes down for the name of a fence above brings its legend, which the page does not measure, over nothing: the next block comes down below it', () => {
+test('a block that comes down for the name of a fence above brings its legend over nothing: the next block comes down below it', () => {
   const near = coveredAbove(104, 182 + blockTitleRoom('quanto aspetti'));
   const text = `${near.text.replace('B["one week"]', 'B["one week"]\nk["plum: the store"]:::legend')}\n${['```mermaid', ...titledFlowchart('review', 'C["yes"]'), '```', ''].join('\n')}`;
   const { y } = near.saved.at(-1);

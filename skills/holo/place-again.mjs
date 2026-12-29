@@ -168,7 +168,7 @@ function becomeAnotherKind(sheet, thing, size, context) {
  * `steps` `{ places }`, the places from `stood` to these, one thing at a time that moved them: the words of the things, the name of each fence narrower than
  * it (its `fence`, as `widenedForNames` gives it), what is new; `widened` the names of those fences: those of `namesOfMoves`, the names of the things
  * a --move of the launch places, take their width back, to grow again from where it puts them (`roomForNames`);
- * and `kept` the names of the things that stand where the drawing before put them, those whose words changed their size there among them.
+ * and `kept` the names of the things, and of the entries of the legends, that stand where the drawing before put them, those whose words changed their size there among them.
  * What the drawing says of all this changes.mjs decides, from the places.
  */
 export function placeAgain(text, before, namesOfMoves = new Set()) {
@@ -222,7 +222,7 @@ export function placeAgain(text, before, namesOfMoves = new Set()) {
   const placedNow = new Set(moved.map(({ name }) => name));
   const places = sheet.places();
   const steps = [{ places: worded.places() }, ...named, { places }];
-  return { places, stood, news, moved, steps, widened, kept: standing.map(({ name }) => name).filter((name) => !placedNow.has(name)) };
+  return { places, stood, news, moved, steps, widened, kept: [...standing.map(({ name }) => name).filter((name) => !placedNow.has(name)), ...inLegends] };
 }
 
 /** The sides a --move can give a thing: a legend entry takes none, its legend being as large as its entries need. */
