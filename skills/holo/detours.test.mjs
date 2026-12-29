@@ -41,7 +41,7 @@ test('a detour that brings another arrow over a thing is not taken', () => {
   assert.deepEqual(detoured(ring, boxes, bringing)[2].bends, [[-30, 125]]);
 });
 
-test('an arrow that passes over the label of another on the whole page is turned around it, when the whole page finds the detour clean', () => {
+test('an arrow that passes over the label of another on the whole page is turned around it, by the first detour the whole page finds clean too, of the first few it is asked about', () => {
   const label = { kind: 'label', from: 'A', to: 'B', label: 'reads', box: { x: 200, y: 300, width: 60, height: 20 } };
   // On the left of that label, the label of the arrow from C to A would stand where the arrow from A to B passes.
   const own = { kind: 'label', from: 'C', to: 'A', label: 'writes', box: { x: 0, y: 0, width: 60, height: 20 } };
@@ -50,7 +50,10 @@ test('an arrow that passes over the label of another on the whole page is turned
     ...(arrows.length === ring.length && overOwn(bends) ? [{ from: 'A', to: 'B', over: own }] : []),
   ]);
   assert.deepEqual(detoured(ring, boxes, page(() => false))[2].bends, [[110, 310]]);
-  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, []);
+  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.some(([x]) => x < 200)))[2].bends, [[230, 210]]);
+  const asked = [];
+  assert.deepEqual(detoured(ring, boxes, page((bends) => bends.length > 0 && asked.push(bends) > 0))[2].bends, []);
+  assert.equal(asked.length, 6);
 });
 
 test('an arrow whose line passes over its own label is not turned around it: the label moves with the arrow', () => {

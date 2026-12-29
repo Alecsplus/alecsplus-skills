@@ -12,14 +12,15 @@
 // is good, and the names wait for the next turn, which never costs a thing; then those that pass over the label of
 // another arrow or over the name of a fence go around them, judged on the page of those arrows and of the arrows whose
 // labels it passes over, and
-// the detour so found is kept only when the whole page finds it clean too: a turned arrow takes its label with it, and
-// every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it judges
-// one detour for each arrow at most; judging every detour on it leaves more arrows over things and takes twice the time.
+// a detour clean there is taken only when the whole page finds it clean too: a turned arrow takes its label with it, and
+// every label keeps clear of every line, its own arrow's too (holo.mjs). The whole page costs as many arrows as the drawing has, so it
+// judges only the first few detours the smaller one finds clean (`JUDGED_ON_WHOLE`): judging them all takes a crowded drawing twice as long and frees little more.
 import { pairOf } from './arrow-ends.mjs';
 import { bounds, centre } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there
+const JUDGED_ON_WHOLE = 6;      // detours of an arrow the whole page judges, at most
 
 
 const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + Math.hypot(point[0] - points[index][0], point[1] - points[index][1]), 0);
@@ -56,7 +57,7 @@ function pageAround(arrow, alsoOn = () => false) {
 /**
  * `arrows`, each of `turning` in their order that passes over a thing it does not join on the page `nearOf(arrow)`
  * gives, or over the boxes `under(arrow)`, given the bends of the first detour (see above) around them clean on that
- * page, when the page `wholeOf(arrow)` gives, if any, finds it clean too; else as it is. A detour whose line
+ * page and on the one `wholeOf(arrow)` gives, if any; as it is when none is. A detour whose line
  * `isOverThingBent` knows to pass over a thing is not clean on any page, and none is asked about it.
  */
 function turnedAround(arrows, boxes, crossingsWith, isOverThingBent, { turning, nearOf, under = () => [], wholeOf }) {
@@ -69,9 +70,11 @@ function turnedAround(arrows, boxes, crossingsWith, isOverThingBent, { turning, 
     const crossings = crossingsWith(near(current));
     const over = [...crossings.filter((crossing) => isOverThing(crossing) && lineOf(arrow)(crossing)).map(({ over: { name } }) => boxes.get(name)), ...under(arrow)];
     const isClean = cleanOn(near, crossings);
-    const first = over.length === 0 ? undefined : detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over))
-      .find((bends) => !isOverThingBent({ ...arrow, bends }) && isClean(bends));
-    const found = first !== undefined && (wholeOf === undefined || cleanOn(wholeOf(arrow))(first)) ? first : undefined;
+    const isCleanOnWhole = over.length === 0 || wholeOf === undefined ? () => true : cleanOn(wholeOf(arrow));
+    let judgedOnWhole = 0;
+    const isTaken = (bends) => { judgedOnWhole += 1; return isCleanOnWhole(bends); };
+    const found = over.length === 0 ? undefined : detoursAround(boxes.get(arrow.from), boxes.get(arrow.to), bounds(over))
+      .find((bends) => judgedOnWhole < JUDGED_ON_WHOLE && !isOverThingBent({ ...arrow, bends }) && isClean(bends) && isTaken(bends));
     return found === undefined ? current : trial(found);
   };
   return arrows.reduce((current, arrow, index) => (turning.includes(arrow) ? turned(current, index) : current), arrows);
