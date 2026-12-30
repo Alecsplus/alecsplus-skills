@@ -22,7 +22,7 @@
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
-import { problemOfUnquoted } from './unquoted-words.mjs';
+import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
 import { isTakenByMermaid, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
@@ -45,7 +45,6 @@ const madeByClass = (name, described) => (described.has(name) ? figureMade(name)
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
 const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
-const LABEL = '\\["([^"]*)"\\]|\\[([^"]*)\\]';
 // The words of a direction: every one after `flowchart`; after `direction` in a subgraph all but TD, which Mermaid reads
 // only as the direction of the block.
 const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
@@ -53,10 +52,10 @@ const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 // Every statement but the row of links, a line of none of these forms with a link in it (`rowOf`).
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
-  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`, 'd'),
+  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(\\[.*)?$`, 'd'),
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
-  thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`, 'd'),
+  thing: new RegExp(`^(${NAME})\\s*[\\[({>@].*?(?::::(${NAME}))?$`, 'd'),
   classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`, 'd'),
   class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`, 'd'),
   style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`, 'd'),
@@ -139,7 +138,7 @@ function statementsOf(written, problems) {
   const inside = [];
   for (const { line, text } of written) {
     const [form, match] = Object.entries(STATEMENTS).map(([name, each]) => [name, each.exec(text)]).find(([, found]) => found) ?? [];
-    const node = form === 'thing' ? nodeOf({ name: match[1], tail: match[2], className: match[3] }, text) : undefined;
+    const node = form === 'thing' ? nodeOf(match[1], text) : undefined;
     const row = form === undefined ? rowOf(text) : undefined;
     const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
@@ -160,7 +159,7 @@ function statementsOf(written, problems) {
 }
 
 // The match groups of each statement that hold names; a row of links has its groups of names instead.
-const NAME_GROUPS = { subgraph: [1], thing: [1, 3], classDef: [1], class: [1, 2], style: [1] };
+const NAME_GROUPS = { subgraph: [1], thing: [1, 2], classDef: [1], class: [1, 2], style: [1] };
 
 /** Where a statement writes names, each span as `[start, end]` in its text. */
 const nameSpansOf = ({ kind, match, row }) => row?.groups ?? (NAME_GROUPS[kind] ?? []).map((group) => match.indices[group]).filter(Boolean);
@@ -207,16 +206,23 @@ function fenceDirectionsOf(statements, declared, arrows, problems) {
   return new Map([...directions].map(([fence, { word }]) => [fence, word]));
 }
 
+/** The words a fence shows, those in its brackets or its name, from the `match` of its line `text`; a title holo, or Mermaid, does not read, or something after it, is a problem. */
+function titleOf([, name, brackets], text, line, problems) {
+  const title = brackets === undefined ? { words: name, after: '' } : wordsBetween(['[', ']'], brackets);
+  const following = title?.after.trimStart() ?? '';
+  const problem = title === undefined ? `holo does not read "${text}"` : title.problem ?? problemOfFollowing(following, text.slice(0, text.length - following.length).trimEnd());
+  if (problem !== undefined) problems.push(at(line, problem));
+  return title?.words ?? name;
+}
+
 /** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
 function declarationsOf(statements, problems) {
   const declared = new Map();
-  for (const { kind, match, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
+  for (const { kind, match, text, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
-    const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
+    const raw = fence ? titleOf(match, text, line, problems) : node.words;
     const { shape, kind: madeKind, figureName } = node ?? {};
-    const unquoted = fence && match[3] !== undefined ? problemOfUnquoted(match[3], { afterSquare: true }) : undefined;
-    if (unquoted !== undefined) problems.push(at(line, unquoted));
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figureName };
+    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[2], shape, madeKind, figureName };
     const before = declared.get(thing.name);
     const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));

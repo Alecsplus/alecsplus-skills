@@ -122,7 +122,7 @@ test('an arrow naming what no thing declares is a problem with its line, and so 
 });
 
 test('a line outside what holo reads is a problem with its line in the file, never drawn by half', () => {
-  const block = ['A["MySQL row"]', 'direction LR', 'B["Mongo document"] x', 'A then B'];
+  const block = ['A["MySQL row"]', 'direction LR', 'B["Mongo document" x]', 'A then B'];
   const problems = problemsOf(...block);
   assert.deepEqual(problems, block.slice(1).map((written) => `line ${lineOf(block, written)}: holo does not read "${written}"`));
 });
@@ -397,7 +397,7 @@ test('a Mermaid alias of a shape holo reads is refused with the short name to wr
 });
 
 test('a node with a shape written without its label, or with a key holo does not read, is a line holo does not read', () => {
-  for (const written of ['A@{ shape: doc }', 'A@{ label: "x", shape: doc }', 'A@{ shape: doc, label: "x", w: 3 }', 'A{x} y']) {
+  for (const written of ['A@{ shape: doc }', 'A@{ label: "x", shape: doc }', 'A@{ shape: doc, label: "x", w: 3 }', 'A{x', 'A[x "y"]']) {
     assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read "${written}"`]);
   }
 });
@@ -534,6 +534,43 @@ test('words with no quotes are refused with a sign of Mermaid in them, and in a 
     assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${said}`], fence[0]);
   }
   assert.deepEqual(problemsOf('a[x/]', 'b[x\\]', 'c{/x}', 'd[(\\x)]', 'e[ /x]', 'f["/x"]'), []);
+});
+
+const afterSaid = (following, declared) => `holo does not read "${following}" after "${declared}": a thing or a subgraph is declared alone on its line, and a link goes between names, on another`;
+
+test('the words of a thing end where its bracket closes, and what follows on the line is refused by itself', () => {
+  for (const [declared, following] of [
+    ['a[one]', '--> b[two]'], ['a{one}', '--> b{two}'], ['a[(one)]', '--> b[(two)]'], ['b[(two)]', '--> a[one]'], ['a["one"]', '--> b["two"]'], ['a[one]', '--> b["two"]'],
+    ['a[one]', '--> b'], ['a[one]', '& b[two] --> c'], ['a[one]:::slot', '--> b[two]'], ['a[one]', '--> b[two]:::slot'], ['a@{ shape: cyl, label: "one" }', '--> b[two]'],
+    ['a{x}', 'y'], ['a[one]', 'y]'],
+  ]) assertRefused([], `${declared} ${following}`, afterSaid(following, declared));
+  assertRefused([], 'a[one]; b[two]', afterSaid('; b[two]', 'a[one]'));
+  assertRefused([], 'a[one]-->b[two]', afterSaid('-->b[two]', 'a[one]'));
+  assert.deepEqual(problemsOf('a[one]', 'b[two]', 'a --> b'), []);
+});
+
+test('the words of a subgraph end where its bracket closes, and what follows on the line is refused by itself', () => {
+  for (const [declared, following] of [['subgraph g[one]', '--> h[two]'], ['subgraph g["one"]', '--> h["two"]'], ['subgraph g[one]', '; a[two]']]) {
+    const fence = [`${declared} ${following}`, 'b["w"]', 'end'];
+    assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${afterSaid(following, declared)}`]);
+  }
+  const quotes = ['subgraph g[x "y"]', 'b["w"]', 'end'];
+  assert.deepEqual(problemsOf(...quotes), [`line ${lineOf(quotes, quotes[0])}: holo does not read "${quotes[0]}"`]);
+});
+
+test('of a thing followed by something else, what is wrong in the thing is said first, and only of the thing', () => {
+  const signSaid = (sign, words) => `Mermaid does not read "${sign}" in words with no quotes: write them as "${words}"`;
+  for (const [written, said] of [
+    ['a[x (y)] --> b[two]', signSaid('(', 'x (y)')], ['a[f[g[0]]] --> b[two]', signSaid('[', 'f[g[0]]')], ['a[x [y] --> b', signSaid('[', 'x [y')], ['a[(x (y))] --> b[(two)]', signSaid('(', 'x (y)')], ['a[(one] --> b[(two)]', signSaid('(', '(one')],
+    ['a[] --> b[two]', 'Mermaid does not read "a[]", with nothing between its brackets: a segment, a card with no words, is written [" "]'],
+    ['a [one] --> b [two]', 'Mermaid does not read a space between a name and its bracket: write a[one] --> b [two]'],
+    ['a[/x] --> b[/y/]', 'Mermaid reads "/" at the start of words with no quotes as another shape: write them as "/x"'],
+  ]) assertRefused([], written, said);
+  for (const [open, close, shape] of [['((', '))', 'circle'], ['(', ')', 'rounded'], ['[[', ']]', 'fr-rect'], ['[/', '/]', 'lean-r'], ['>', ']', 'odd']]) {
+    const [problem, ...others] = problemsOf(`a${open}one${close} --> b${open}two${close}`);
+    assert.deepEqual(others, []);
+    assert.ok(problem.includes(`the shape "${shape}" in "a${open}one${close}": `) && problem.endsWith('write a["one"]:::' + shape.replace('-', '_')), problem);
+  }
 });
 
 test('between bars, brackets with no quotes and an empty label are refused', () => {
