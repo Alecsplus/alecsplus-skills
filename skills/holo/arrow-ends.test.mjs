@@ -231,20 +231,50 @@ test('of four arrows no two opposite ones end on the same point of a person or o
   }
 });
 
-test('two opposite arrows between two people one above the other pass over neither the figure nor the name of the one they reach, however long the names', () => {
-  const names = ['Io', 'il cliente', 'la cucina', 'la persona alla cassa', 'chi apre il negozio la mattina'];
+/** That the arrows there and back between the two `things`, placed in `around`, with no label and with one each, pass over neither the figure nor the name of either. */
+function assertPassOverNoPart(things, around) {
   // The ends stand in whole pixels, so one may be less than a pixel inside the part it lands on.
   const within = ({ x, y, width, height }) => ({ x: x + 1, y: y + 1, width: width - 2, height: height - 2 });
+  const parts = things.flatMap((thing) => partsAt(thing, around.get(thing.name)));
+  for (const labels of [[], ['chiede', 'risponde']]) {
+    for (const ends of arrowEnds([arrow('A', 'B', labels[0]), arrow('B', 'A', labels[1])], things, around)) {
+      assert.ok(!parts.map(within).some(passingOver(drawnLine(ends))),
+        `${things.map(({ kind, text }) => `${kind} "${text}"`).join(' and ')}, labels ${labels}: ${JSON.stringify(ends)} passes over one of ${JSON.stringify(parts)}`);
+    }
+  }
+}
+
+test('two opposite arrows between two people one above the other pass over neither the figure nor the name of the one they reach, however long the names', () => {
+  const names = ['Io', 'il cliente', 'la cucina', 'la persona alla cassa', 'chi apre il negozio la mattina'];
   for (const text of names) {
     for (const other of names) {
-      for (const labels of [[], ['chiede', 'risponde']]) {
-        const things = [{ ...card('A'), kind: 'person', text }, { ...card('B'), kind: 'person', text: other }];
-        const [above, below] = things.map((thing) => footprint(thing));
-        const around = new Map([['A', { ...above, x: 0, y: 0 }], ['B', { ...below, x: 0, y: above.height + 65.5 }]]);
-        const parts = things.flatMap((thing) => partsAt(thing, around.get(thing.name)));
-        for (const ends of arrowEnds([arrow('A', 'B', labels[0]), arrow('B', 'A', labels[1])], things, around)) {
-          assert.ok(!parts.map(within).some(passingOver(drawnLine(ends))), `"${text}" above "${other}", labels ${labels}: ${JSON.stringify(ends)} passes over one of ${JSON.stringify(parts)}`);
-        }
+      const things = [{ ...card('A'), kind: 'person', text }, { ...card('B'), kind: 'person', text: other }];
+      const [above, below] = things.map((thing) => footprint(thing));
+      assertPassOverNoPart(things, new Map([['A', { ...above, x: 0, y: 0 }], ['B', { ...below, x: 0, y: above.height + 65.5 }]]));
+    }
+  }
+});
+
+for (const [one, other] of [['person', 'claude'], ['claude', 'person'], ['claude', 'claude']]) {
+  test(`nor do those between a ${one} and a ${other}, wherever the second stands around the first`, () => {
+    for (const text of NAMES) {
+      for (const otherText of NAMES) {
+        const things = [{ ...card('A'), kind: one, text }, { ...card('B'), kind: other, text: otherText }];
+        for (const way of WAYS) for (const gap of [60, 298]) assertPassOverNoPart(things, placedAlong(things, way, gap));
+      }
+    }
+  });
+}
+
+test('where the way to the figure and the way to the name are both clear, two opposite arrows land on the nearer of the two', () => {
+  for (const kind of ['person', 'claude']) {
+    const thing = { ...card('A'), kind, text: 'the person at the cash desk' };
+    const [figure, name] = partsAt(thing, { ...footprint(thing), x: 0, y: 0 });
+    for (const [near, where] of [[figure, 'figure'], [name, 'name']]) {
+      for (const [side, y] of [['above', -300], ['below', 300]]) {
+        const around = new Map([['A', { ...footprint(thing), x: 0, y: 0 }], ['B', { x: near.x + near.width / 2 - 50, y, width: 100, height: 60 }]]);
+        const [[start], [, end]] = arrowEnds([arrow('A', 'B'), arrow('B', 'A')], [thing, card('B')], around);
+        for (const [x] of [start, end]) assert.ok(x >= near.x - 1 && x <= near.x + near.width + 1, `${kind}, the card ${side} the ${where}: ${start} and ${end}, not on ${JSON.stringify(near)}`);
       }
     }
   }
