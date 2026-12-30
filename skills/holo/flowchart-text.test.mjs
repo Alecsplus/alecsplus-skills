@@ -474,3 +474,153 @@ test('a class or a shape named as a figure of holo is refused saying only how th
     assert.deepEqual(problemsOf(written), [`line ${lineOf([written], written)}: holo does not read the shape "${shape}" in "${written}": write ${how}`]);
   }
 });
+
+// The writings Mermaid does not read, or reads as something else (tried on 12.4.1), each refused with what to write instead.
+
+/** That the `written` line, after the lines `declared`, is refused with `said` and nothing else. */
+function assertRefused(declared, written, said) {
+  const block = [...declared, written];
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, written)}: ${said}`], written);
+}
+const declaring = (...names) => names.map((name) => `${name}["w"]`);
+
+test('a space between a name and its bracket is refused, except before the title of a subgraph and before @{', () => {
+  for (const [written, right] of [['a ["x"]', 'a["x"]'], ['a [x]', 'a[x]'], ['a {"x"}', 'a{"x"}'], ['a\t[("x")]:::slot', 'a[("x")]:::slot']]) {
+    assertRefused([], written, `Mermaid does not read a space between a name and its bracket: write ${right}`);
+  }
+  assert.deepEqual(problemsOf('subgraph g ["x"]', 'a @{ shape: cyl, label: "x" }', 'end'), []);
+});
+
+test('"&" is refused without a space on each side, on both sides of a link', () => {
+  const declared = declaring('a', 'b', 'q');
+  for (const written of ['a&b --> q', 'a &b --> q', 'a& b --> q', 'q --> a&b', 'q --> a &b', 'q -->|l| a& b']) {
+    assertRefused(declared, written, 'Mermaid reads "&" only with a space on each side: write a & b');
+  }
+  assert.deepEqual(problemsOf(...declared, 'a & b --> q', 'q --> a  &  b'), []);
+});
+
+test('a name that is o or x, alone or after digits only, is refused stuck to the link that leaves it', () => {
+  const declared = declaring('a', 'b', 'q', 'o', 'x', '1x', '12o');
+  for (const [written, name, right] of [
+    ['o-->q', 'o', 'o -->q'], ['1x==>q', '1x', '1x ==>q'], ['12o-.->q', '12o', '12o -.->q'], ['x--- q', 'x', 'x --- q'], ['o--xq', 'o', 'o --xq'],
+    ['b & x-->q', 'x', 'b & x -->q'], ['b --> o-->q', 'o', 'b --> o -->q'], ['o-- l -->q', 'o', 'o -- l -->q'],
+  ]) assertRefused(declared, written, `Mermaid does not read the link as leaving "${name}" when they are stuck together: write ${right}`);
+  const kept = declaring('a', 'b', 'q', 'o', 'x', 'ax', 'a1x', '_x', '1o');
+  assert.deepEqual(problemsOf(...kept, 'o --> q', 'ax-->q', 'a1x==>q', '_x-.->q', 'o<-->q', 'x<-- l -->q', '1o<-->b', 'a-->o', 'q & o --> b'), []);
+});
+
+test('"---" is refused stuck to a name that starts with o or x, also after a label written in line', () => {
+  const declared = declaring('a', 'b', 'o', 'x', 'o1', 'x1', 'xb');
+  for (const [written, link, right] of [
+    ['a ---x1', '---x', 'a --- x1'], ['a ---x', '---x', 'a --- x'], ['a ---o', '---o', 'a --- o'], ['a ---o1', '---o', 'a --- o1'],
+    ['a -- l ---x1', '---x', 'a -- l --- x1'], ['b --> a ---xb', '---x', 'b --> a --- xb'],
+  ]) assertRefused(declared, written, `Mermaid reads "${link}" as one link, not "---" and a name: write ${right}`);
+  assert.deepEqual(problemsOf(...declared, 'a --- x1', 'a -->x1', 'a ---|l|x1', 'a --xb', 'a -->|---x|x1', 'a -- l --xo'), []);
+});
+
+test('words with no quotes are refused with a sign of Mermaid in them, and in a card or a subgraph with a slant at their start', () => {
+  const signSaid = (sign, words) => `Mermaid does not read "${sign}" in words with no quotes: write them as "${words}"`;
+  for (const words of ['x (y)', 'x {y}', 'x [y]', 'x | y']) {
+    const sign = /[()[\]{}|]/.exec(words)[0];
+    for (const written of [`a[${words}]`, `a{${words}}`, `a[(${words})]`]) assertRefused([], written, signSaid(sign, words));
+    const fence = [`subgraph g[${words}]`, 'a["w"]', 'end'];
+    assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${signSaid(sign, words)}`], fence[0]);
+    assert.deepEqual(problemsOf(`a["${words}"]`, `b{"${words}"}`, `c[("${words}")]`, `subgraph g["${words}"]`, 'd["w"]', 'end'), []);
+  }
+  for (const words of ['/x', '\\x']) {
+    const said = `Mermaid reads "${words[0]}" at the start of words with no quotes as another shape: write them as "${words}"`;
+    assertRefused([], `a[${words}]`, said);
+    const fence = [`subgraph g[${words}]`, 'a["w"]', 'end'];
+    assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${said}`], fence[0]);
+  }
+  assert.deepEqual(problemsOf('a[x/]', 'b[x\\]', 'c{/x}', 'd[(\\x)]', 'e[ /x]', 'f["/x"]'), []);
+});
+
+test('between bars, brackets with no quotes and an empty label are refused', () => {
+  const declared = declaring('a', 'b');
+  for (const words of ['x (y)', 'x [y]', 'x {y}']) {
+    assertRefused(declared, `a -->|${words}| b`, `Mermaid does not read "${words[2]}" in words with no quotes: write them as "${words}"`);
+  }
+  for (const [written, link] of [['a -->|| b', '-->'], ['a -.->|""| b', '-.->'], ['a --   --> b', '-->'], ['a -- "" --> b', '-->'], ['a == "" ==> b', '==>'], ['a -.   .-> b', '-.->'], ['a -- "" --- b', '---']]) {
+    assertRefused(declared, written, `Mermaid does not read a label with no words: write "${link}" alone`);
+  }
+  assert.deepEqual(problemsOf(...declared, 'a -->|"x (y)"| b', 'a -->| | b', 'a -->|" "| b', 'a -- " " --> b', 'a -- x (y) --> b'), []);
+});
+
+test('in a label written in line, quotes inside words and the sign of the link are refused without quotes around', () => {
+  const declared = declaring('a', 'b');
+  for (const written of ['a -- x "y" --> b', 'a -. x "y" .-> b', 'a == x "y" ==> b', 'a -- x "y" --- b']) {
+    assertRefused(declared, written, 'Mermaid does not read quotes inside words with none around them: write them as "x \'y\'"');
+  }
+  for (const [written, sign, link, words] of [
+    ['a -- x -- y --> b', '--', '-->', 'x -- y'], ['a <-- x--y --> b', '--', '<-->', 'x--y'], ['a -- x -- y --- b', '--', '---', 'x -- y'],
+    ['a == x = y ==> b', '=', '==>', 'x = y'], ['a -. x.y .-> b', '.', '-.->', 'x.y'],
+  ]) assertRefused(declared, written, `Mermaid does not read "${sign}" in the words of a "${link}" link: write them as "${words}"`);
+  assert.deepEqual(problemsOf(...declared, 'a -- "x -- y" --> b', 'a == "x = y" ==> b', 'a -. "x.y" .-> b', 'a -- x - y = z. --> b', 'a == x -- y. ==> b', 'a -. x -- y = z .-> b'), []);
+});
+
+test('a label written in line ends at the first link that closes it outside quotes, and the row goes on from there', () => {
+  const declared = declaring('a', 'b', 'c');
+  const arrowsSaid = (written) => {
+    const { blocks: [block], problems } = readHoloText(textWith(...declared, written));
+    assert.deepEqual(problems, [], written);
+    return block.diagram.arrows.map(({ from, to, label, end }) => [from, to, label, end]);
+  };
+  for (const [written, ...arrows] of [
+    ['a -- l --- c --> b', ['a', 'c', 'l', null], ['c', 'b', undefined, 'arrow']],
+    ['a -- l --x c --> b', ['a', 'c', 'l', 'cross'], ['c', 'b', undefined, 'arrow']],
+    ['a -- l --- c -- m --> b', ['a', 'c', 'l', null], ['c', 'b', 'm', 'arrow']],
+    ['a -- "l" --- c --> b', ['a', 'c', 'l', null], ['c', 'b', undefined, 'arrow']],
+    ['a -- "l --> m" --- c --> b', ['a', 'c', 'l --> m', null], ['c', 'b', undefined, 'arrow']],
+    ['a -- "l --- c" --> b', ['a', 'b', 'l --- c', 'arrow']],
+  ]) assert.deepEqual(arrowsSaid(written), arrows, written);
+});
+
+test('a label written in line that Mermaid closes where holo does not read it is refused with the sign that closes it', () => {
+  const declared = declaring('a', 'b', 'c');
+  for (const [written, sign] of [
+    ['a -- git log --oneline --> b', '--o'], ['a -- cmd --output --> b', '--o'], ['a -- --oneline --> b', '--o'], ['a -- l --o c', '--o'], ['a -- l --o c --> b', '--o'],
+    ['a -- l ---> c', '--->'], ['a -- l ---x c', '---x'], ['a <-- l --x c', '--x'], ['a == l === c ==> b', '==='], ['a -. x .- y .-> b', '.-'], ['a -. l -.-> b', '-.->'],
+    // A closing holo reads, but not there: more words after it, or stuck to the word before.
+    ['a -- l --- c d --> b', '---'], ['a -- cmd --xml file --> b', '--x'], ['a -- --xml --> b', '--x'], ['a -- pre--xmas --> b', '--x'],
+    // Not the first label of the row, and words that are no names of the row.
+    ['a -- l --- c -- git log --oneline --> b', '--o'], ['a -. l .-> c -. x .- y .-> b', '.-'], ['a -- R&D --o b', '--o'],
+  ]) {
+    assertRefused(declared, written, `Mermaid closes a label written in line at "${sign}", which holo does not read there: if "${sign}" is part of the words, write the words between quotes`);
+  }
+  assert.deepEqual(problemsOf(...declared, 'a -- "git log --oneline" --> b', 'a -. "x .- y" .-> b'), []);
+});
+
+test('a row holo does not read for something else than where its label closes is refused for that', () => {
+  const declared = declaring('a', 'b', 'c');
+  for (const written of ['a -- l --> b["x"]', 'a -- l --- c["x"] --> b', 'a -- l --> b;', 'a -- l --> my-node', 'a -- "l" --o b']) assertRefused(declared, written, `holo does not read "${written}"`);
+  assertRefused(declared, 'a -- l --- c ~~~ b', problemOfUnreadLink('~~~'));
+  assertRefused(declared, 'a -- l -- b', problemOfUnreadLink('--'));
+});
+
+test('a code Mermaid turns into one character is refused in every label', () => {
+  const said = (code) => `Mermaid reads "${code}" as one character, where holo would write its signs: write the character itself`;
+  for (const [written, code] of [
+    ['a[x #35; y]', '#35;'], ['a{x #35; y}', '#35;'], ['a[("x #35; y")]', '#35;'], ['a@{ shape: cyl, label: "x #35; y" }', '#35;'],
+  ]) assertRefused([], written, said(code));
+  for (const written of ['a -->|x #35; y| b', 'a -->|"x #35; y"| b', 'a -- x #35; y --> b']) assertRefused(declaring('a', 'b'), written, said('#35;'));
+  const fence = ['subgraph g["x #35; y"]', 'a["w"]', 'end'];
+  assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${said('#35;')}`]);
+  assert.deepEqual(problemsOf('a["# 35; y, #35, a;b"]'), []);
+});
+
+test('the code of a quote is refused with the quotes a label can hold, and those are read', () => {
+  for (const code of ['#quot;', '#34;']) {
+    assertRefused([], `a["dice ${code}ciao${code}"]`, `Mermaid reads "${code}" as one character, where holo would write its signs: write ' or “ ”, since a label cannot hold the quote itself`);
+  }
+  assert.deepEqual(problemsOf('a["dice \'ciao\'"]', 'b["dice “ciao”"]', 'c[dice “ciao”]', "a -- dice 'ciao' --> b"), []);
+});
+
+test('a subgraph named as something every object of JavaScript has is refused, and a thing named so is read', () => {
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'isPrototypeOf', 'propertyIsEnumerable', '__defineGetter__']) {
+    const block = [`subgraph ${name}["w"]`, 'a["w"]', 'end'];
+    assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[0])}: ${takenSaid(name)}`], name);
+    assert.deepEqual(problemsOf(...declaring(name, 'b'), `${name} --> b`), [], name);
+  }
+  assert.deepEqual(problemsOf('subgraph prototype', 'subgraph 1constructor', 'a["w"]', 'end', 'end'), []);
+});

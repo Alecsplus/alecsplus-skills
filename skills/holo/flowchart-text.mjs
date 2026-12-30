@@ -16,11 +16,13 @@
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 // A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
-// (mermaid-words.mjs).
+// (mermaid-words.mjs), and so is every other writing Mermaid does not read, or reads as something else: each is refused with
+// what to write instead.
 
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
-import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf } from './flowchart-chains.mjs';
+import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf, problemOfLineLabel, problemOfRow } from './flowchart-chains.mjs';
+import { problemOfUnquoted } from './unquoted-words.mjs';
 import { isTakenByMermaid, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
@@ -43,7 +45,7 @@ const madeByClass = (name, described) => (described.has(name) ? figureMade(name)
 // What a thing is made is called, where two cannot stand together: a figure by its name, any other by its kind.
 const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
-const LABEL = '\\["([^"]*)"\\]|\\[([^\\]"]*)\\]';
+const LABEL = '\\["([^"]*)"\\]|\\[([^"]*)\\]';
 // The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
 // (`CHAIN_READS`), and a link it does not read is refused.
 const LINK_STATEMENTS = ['arrow', 'refusedLink'];
@@ -102,12 +104,19 @@ function percent(opacity) {
   return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
+// The codes of the quote, the one character a label cannot hold as it is: it would close the label.
+const QUOTE_CODES = ['#quot;', '#34;'];
+
 /** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word. */
 function wordsOf(raw, line, problems) {
   const broken = raw.replace(/<br\s*\/?>/gi, '\n');
   const corner = /<small>([^<]*)<\/small>$/.exec(broken);
   const text = corner ? broken.slice(0, corner.index).replace(/\n$/, '') : broken;
   if (/<\/?[a-z][^>]*>/i.test(text)) problems.push(at(line, 'a label holds words, <br> and a final <small> corner word; no other tag'));
+  // Also between quotes: Mermaid puts the character where `#35;` or `#quot;` stands.
+  const code = /#\w+;/.exec(raw)?.[0];
+  const instead = QUOTE_CODES.includes(code) ? 'write \' or “ ”, since a label cannot hold the quote itself' : 'write the character itself';
+  if (code !== undefined) problems.push(at(line, `Mermaid reads "${code}" as one character, where holo would write its signs: ${instead}`));
   return { text, corner: corner?.[1] };
 }
 
@@ -136,12 +145,16 @@ function statementsOf(written, problems) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const node = kind === 'thing' ? nodeOf({ name: match[1], tail: match[2], className: match[3] }, text) : undefined;
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
-    if (kind === 'refusedLink') problems.push(at(line, problemOfUnreadLink(chainOf(text).find(({ written }) => !(written in LINKS)).written)));
-    else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
+    const isUnreadRow = kind === undefined || kind === 'refusedLink';
+    // What Mermaid does not read comes before what holo does not, and where it closes a label before both: the links and the
+    // names after that sign, and the link holo refuses, may be ones the writing only seems to hold.
+    const writing = node?.problem ?? (isUnreadRow ? problemOfLineLabel(text) : undefined) ?? (LINK_STATEMENTS.includes(kind) ? problemOfRow(text) : undefined);
+    if (kind === 'refusedLink') problems.push(at(line, writing ?? problemOfUnreadLink(chainOf(text).find(({ written }) => !(written in LINKS)).written)));
+    else if (kind === undefined || outOfPlace) problems.push(at(line, writing ?? `holo does not read "${text}"`));
     else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
-    else if (node?.problem !== undefined) problems.push(at(line, node.problem));
+    else if (writing !== undefined) problems.push(at(line, writing));
     else {
       statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node });
       if (kind === 'subgraph') inside.push({ name: match[1], line });
@@ -207,6 +220,8 @@ function declarationsOf(statements, problems) {
     const fence = kind === 'subgraph';
     const raw = fence ? match[2] ?? match[3] ?? match[1] : node.words;
     const { shape, kind: madeKind, figureName } = node ?? {};
+    const unquoted = fence && match[3] !== undefined ? problemOfUnquoted(match[3], { afterSquare: true }) : undefined;
+    if (unquoted !== undefined) problems.push(at(line, unquoted));
     const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[3], shape, madeKind, figureName };
     const before = declared.get(thing.name);
     const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);

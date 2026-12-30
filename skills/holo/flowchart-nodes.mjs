@@ -7,10 +7,12 @@
 //                                        person and text, which make the thing a person and a note, as `:::persona` and `:::text` do
 // A figure Mermaid has no shape for is a class of holo after the node, `name["words"]:::clock` (figures.mjs), as is one the text describes
 // (described-figures.mjs).
-// Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`.
+// Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`,
+// a space between the name and a bracket, or some signs in words with no quotes (unquoted-words.mjs).
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
+import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -100,11 +102,15 @@ export function nodeOf({ name, tail, className }, line) {
   const refusedName = bracketed?.refused ?? (shapeName !== undefined && named === undefined ? shapeName : undefined);
   const words = label ?? quoted ?? plain;
   const aliased = named !== undefined && named[0] !== shapeName;
+  const behindName = line.slice(name.length);
+  // Before `@{` Mermaid reads a space.
+  const spaced = /^\s+[^@\s]/.test(behindName);
   const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
     : refusedName !== undefined ? unreadShapeSaid(refusedName, name, words, line)
       : bracketed === undefined && named === undefined ? `holo does not read "${line}"`
-        : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
-          : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${line}": write "class ${name} ${className}" on its own line, outside every subgraph`
-            : undefined;
+        : spaced ? `Mermaid does not read a space between a name and its bracket: write ${name}${behindName.trimStart()}`
+          : (quoted ?? plain) === '' ? `Mermaid does not read "${line}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
+            : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${line}": write "class ${name} ${className}" on its own line, outside every subgraph`
+              : plain === undefined ? undefined : problemOfUnquoted(plain, { afterSquare: bracketed.brackets[0] === '[' });
   return problem === undefined ? { words, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }
