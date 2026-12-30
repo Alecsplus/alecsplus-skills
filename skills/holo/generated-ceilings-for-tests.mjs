@@ -1,6 +1,6 @@
-// The kinds of generated texts and what the first drawings of each may have. `atMost` holds, for each half of the seeds (generated-for-tests.mjs),
-// how many drawings may have an arrow passing over a thing, a label covered, the name of a fence covered: each is the count of its half today, and
-// a change that covers less writes the lower count here.
+// The kinds of generated texts and what the first drawings of each may have. `atMost` holds, for each part of the seeds (generated-for-tests.mjs),
+// how many drawings may have an arrow passing over a thing, a label covered, the name of a fence covered: each is the count of its part today, and
+// a change that covers less writes the lower count here. The seeds are cut into as many equal parts as `atMost` has, one for each test file.
 //
 // What is still covered, after the detours (detours.mjs) and the room added where something is (widening.mjs), comes from two things:
 // - texts far more crowded than those a person writes: over the seeds 1 to 300 of TB and LR, the median of those with something covered has 12
@@ -21,7 +21,8 @@ const along = (direction, atMost) => ({
 export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
-  atMost: { 1: [3, 42, 10], 2: [2, 49, 22] },
+  // Four parts where the others have two: these are the slowest drawings, and in halves their two files were what a run of all the tests waited for.
+  atMost: { 1: [3, 21, 7], 2: [0, 21, 3], 3: [0, 30, 11], 4: [2, 19, 11] },
 };
 
 export const BT = along('BT', { 1: [2, 40, 8], 2: [3, 50, 13] });
