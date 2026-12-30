@@ -22,7 +22,7 @@ export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
   // Four parts where the others have two: these are the slowest drawings, and in halves their two files were what a run of all the tests waited for.
-  atMost: { 1: [2, 21, 5], 2: [0, 20, 3], 3: [0, 29, 11], 4: [1, 20, 11] },
+  atMost: { 1: [2, 20, 5], 2: [0, 21, 3], 3: [0, 29, 11], 4: [0, 19, 11] },
 };
 
 export const BT = along('BT', { 1: [2, 40, 7], 2: [4, 48, 16] });

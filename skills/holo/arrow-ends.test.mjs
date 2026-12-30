@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
-import { drawnLine } from './drawn-line.mjs';
+import { drawnLine, leftOf } from './drawn-line.mjs';
 import { FIGURES } from './figures.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 import { footprint } from './thing-room.mjs';
@@ -116,7 +116,6 @@ test('an arrow with bends runs from the border of one thing, toward its first be
   assert.deepEqual([start, end], [[200, 30], [200, 190]]);
 });
 
-
 test('an arrow with bends does not take a place beside the straight arrows between the same two things, which stay as they would without it', () => {
   const things = ['A', 'B'].map(card);
   const [, straight] = arrowEnds([bent('A', 'B', [[300, 110]]), arrow('B', 'A')], things, boxes);
@@ -138,27 +137,64 @@ test('an arrow to a card with a shape ends on the outline of the shape, from whi
   assert.ok(end[0] < 260 && end[1] > 110, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
 });
 
+const ROUNDED = 1; // the ends stand in whole pixels
 /**
- * That `there` and `back`, the ends of two opposite arrows that are alike turned round, are never nearer along the lines the page draws
- * than at their ends, nor do they change side: `axis` is the one of the page that goes from one line to the other.
+ * That `there` and `back`, the ends of two opposite arrows, are never nearer along the lines the page draws than at their ends, nor do
+ * they meet: how far apart they are is measured square to `there`, which bows away from `back`.
  */
-function assertOpenApart(there, back, axis, where) {
+function assertOpenApart(there, back, where) {
+  const [awayX, awayY] = leftOf(...there);
   const reversed = [...drawnLine(back)].reverse();
-  const apart = drawnLine(there).map((point, index) => reversed[index][axis] - point[axis]);
-  assert.ok(apart.every((value) => value / apart[0] > 0.99), `${where}: ${apart[0]} px apart at the start, then ${apart.map(Math.round)}`);
+  const apart = drawnLine(there).map(([x, y], index) => (x - reversed[index][0]) * awayX + (y - reversed[index][1]) * awayY);
+  const atEnds = Math.min(apart[0], apart.at(-1));
+  assert.ok(apart.every((value) => value > 0 && value >= atEnds - ROUNDED), `${where}: from start to end ${apart.map(Math.round)} px apart, between ${JSON.stringify([there, back])}`);
 }
 
 test('two opposite arrows between the same two things stand at the same points whichever is written first, and open away from each other, in every direction and at every distance', () => {
   const things = ['Forno', 'Banco'].map(card);
-  // By the side the second card stands on: where it is, `gap` px from the first, and the axis the two arrows are apart along.
-  const sides = { below: [(gap) => [0, 60 + gap], 0], above: [(gap) => [0, -60 - gap], 0], right: [(gap) => [200 + gap, 0], 1], left: [(gap) => [-200 - gap, 0], 1] };
-  for (const [side, [at, axis]] of Object.entries(sides)) {
+  // By the side the second card stands on: where it is, `gap` px from the first.
+  const sides = { below: (gap) => [0, 60 + gap], above: (gap) => [0, -60 - gap], right: (gap) => [200 + gap, 0], left: (gap) => [-200 - gap, 0] };
+  for (const [side, at] of Object.entries(sides)) {
     for (const gap of [60, 298, 900]) {
       const [x, y] = at(gap);
       const around = new Map([['Forno', { x: 0, y: 0, width: 200, height: 60 }], ['Banco', { x, y, width: 200, height: 60 }]]);
       const [there, back] = arrowEnds([arrow('Forno', 'Banco'), arrow('Banco', 'Forno')], things, around);
       assert.deepEqual(arrowEnds([arrow('Banco', 'Forno'), arrow('Forno', 'Banco')], things, around), [back, there], `${side}, ${gap} px`);
-      assertOpenApart(there, back, axis, `${side}, ${gap} px`);
+      assertOpenApart(there, back, `${side}, ${gap} px`);
+    }
+  }
+});
+
+// The ways from one thing to the other: across the page, down it and slanting, each in both directions.
+const WAYS = [[1, 0], [0, 1], [1, 1], [1, 0.4], [0.4, 1], [1, -1], [1, -0.4], [0.4, -1]].flatMap(([x, y]) => [[x, y], [-x, -y]]);
+/** Where `one` and `other` stand when the middle of `other` is along `way` from that of `one`, `gap` px between them. */
+function placedAlong([one, other], [wayX, wayY], gap) {
+  const [first, second] = [one, other].map((thing) => footprint(thing, 100));
+  const middle = [wayX * ((first.width + second.width) / 2 + gap), wayY * ((first.height + second.height) / 2 + gap)];
+  const around = ([x, y], { width, height }) => ({ x: x - width / 2, y: y - height / 2, width, height });
+  return new Map([[one.name, around([0, 0], first)], [other.name, around(middle, second)]]);
+}
+/** That each two opposite ones of `arrows` between the two `things`, all around each other, near and far, open away from each other, written in this order or the other way round. */
+function assertOppositeOpenApart(things, arrows) {
+  for (const way of WAYS) {
+    for (const gap of [60, 298]) {
+      for (const written of [arrows, [...arrows].reverse()]) {
+        const ends = arrowEnds(written, things, placedAlong(things, way, gap));
+        const going = (from) => ends.filter((_, index) => written[index].from === from);
+        const where = `${things.map(({ kind, shape = kind, text }) => `${shape} "${text}"`).join(' and ')}, ${way}, ${gap} px`;
+        for (const there of going(things[0].name)) for (const back of going(things[1].name)) assertOpenApart(there, back, where);
+      }
+    }
+  }
+}
+const NAMES = ['you', 'the person at the cash desk', 'who opens<br>the store<br>early<br>in the<br>morning'];
+
+test('two opposite arrows open away from each other whatever they join, a thing of one part or a figure with its name beside it or under it, its name short or long', () => {
+  const till = [{ line: [[22, 4], [78, 4], [78, 60], [22, 60], [22, 4]] }];
+  const kinds = [{ kind: 'card' }, { kind: 'person' }, { kind: 'claude' }, { kind: 'figure', figure: FIGURES.database.strokes }, { kind: 'figure', figure: till }];
+  for (const one of kinds) {
+    for (const other of kinds) {
+      for (const text of NAMES) assertOppositeOpenApart([{ ...card('A'), ...one, text }, { ...card('B'), ...other }], [arrow('A', 'B'), arrow('B', 'A')]);
     }
   }
 });
@@ -168,7 +204,7 @@ test('the same between a fence and a thing it holds', () => {
   const around = new Map([['F', store], ['A', sink]]);
   const [there, back] = arrowEnds([arrow('F', 'A'), arrow('A', 'F')], things, around);
   assert.deepEqual(arrowEnds([arrow('A', 'F'), arrow('F', 'A')], things, around), [back, there]);
-  assertOpenApart(there, back, 0, 'the fence and the thing');
+  assertOpenApart(there, back, 'the fence and the thing');
 });
 
 test('arrows that go the same way between two things stand side by side in the order of the text, wherever one that goes the other way is written among them', () => {

@@ -55,20 +55,28 @@ function linesToward(lines, from, target) {
     : lines.flat().sort((one, other) => distance(one, target) - distance(other, target))[0];
 }
 
+const drawnLinesOf = (parts) => parts.flatMap((part) => part.lines ?? []);
+const middleShifted = (box, shift) => centre(box).map((value, axis) => value + shift[axis]);
+
+/** Of the `parts` of a thing with no `lines`, the one whose border an arrow toward `target` leaves nearest it, `{ part, end }`: `end` is where. */
+const partToward = (parts, shift, target) => parts.map((part) => ({ part, end: borderToward(part, middleShifted(part, shift), target) }))
+  .sort((one, other) => distance(one.end, target) - distance(other.end, target))[0];
+
 /**
  * The point of a thing where an arrow toward `target` leaves it: on the `lines` its parts are drawn by, seen from the middle of the whole
  * thing, so an arrow from its side meets the part that stands at that height; when it has none, on the border of the part nearest the target.
  */
 function endOn(parts, shift, target) {
-  const lines = parts.flatMap((part) => part.lines ?? []);
-  const middleOf = (box) => centre(box).map((value, axis) => value + shift[axis]);
-  return lines.length > 0 ? linesToward(lines, middleOf(bounds(parts)), target)
-    : parts.map((part) => borderToward(part, middleOf(part), target)).sort((one, other) => distance(one, target) - distance(other, target))[0];
+  const lines = drawnLinesOf(parts);
+  return lines.length > 0 ? linesToward(lines, middleShifted(bounds(parts), shift), target) : partToward(parts, shift, target).end;
 }
+
+/** The `parts` of a thing that opposite arrows from and to `target` land on, all of them on the same: those drawn by lines, seen as one thing, else the one toward it. */
+const partsFacing = (parts, target) => (drawnLinesOf(parts).length > 0 ? parts : [partToward(parts, NOT_SHIFTED, target).part]);
 
 /** What an arrow that ends at the point `end` stands on, of the `parts` of a thing, as `endsApart` (ends-apart.mjs) asks it: the lines the parts are drawn by, or the part it touches. */
 function landingAt(parts, end) {
-  const lines = parts.flatMap((part) => part.lines ?? []);
+  const lines = drawnLinesOf(parts);
   const away = ({ x, y, width, height }) => Math.hypot(Math.max(x - end[0], 0, end[0] - x - width), Math.max(y - end[1], 0, end[1] - y - height));
   const part = parts.reduce((nearest, other) => (away(other) < away(nearest) ? other : nearest));
   // Past the point, inside the thing, as far as its middle stands.
@@ -110,7 +118,8 @@ const inSideOrder = (together) => [...together].sort((one, other) => Number(one.
 /**
  * The ends of each of `together`, the arrows with no bends between the two things `names` (sorted), side by side, in their order,
  * the last on the side the arrows from the second bow to.
- * Each thing is seen at its middle. But a fence that holds the other is seen at a point of its border, since from inside it
+ * Each thing is seen at its middle. When some go one way and some the other, it is that of the part of the thing they all land on
+ * (`partsFacing`): each arrow on a part of its own would not run beside the others, and two could cross. But a fence that holds the other is seen at a point of its border, since from inside it
  * an arrow reaches it there and not on the way to its own middle: of the point of each side nearest the middle of the other,
  * the nearest that all of `together` reach passing over nothing of `barringBut(names)`, judged on the lines the page draws
  * (MEASURED in THE-WAY.md); the nearest when none is free, and the measure says it.
@@ -123,14 +132,21 @@ function straightEnds(together, names, { partsByName, barringBut }) {
     : borderPointsNearest(boxes[holding], middles.get(names[1 - holding])).map((point) => new Map([...middles, [names[holding], point]]));
   const spacing = PARALLEL_SPACING + Math.max(0, ...together.filter(({ label }) => label).map(({ label }) => measure(label, ARROW_LABEL_SIZE).height));
 
+  const areOpposite = together.some(({ from }) => from !== together[0].from);
+
   const endsSeen = (way) => {
-    const [first, second] = names.map((name) => way.get(name));
+    const landedOn = new Map(names.map((name, index) => {
+      const parts = partsByName.get(name);
+      return [name, areOpposite ? partsFacing(parts, way.get(names[1 - index])) : parts];
+    }));
+    const seenAt = new Map(names.map((name) => [name, name === names[holding] ? way.get(name) : centre(bounds(landedOn.get(name)))]));
+    const [first, second] = names.map((name) => seenAt.get(name));
     const across = leftOf(second, first);
     return together.map(({ from, to }, place) => {
       const shift = across.map((value) => value * (place - (together.length - 1) / 2) * spacing);
-      const seen = (name) => way.get(name).map((value, axis) => value + shift[axis]);
+      const seen = (name) => seenAt.get(name).map((value, axis) => value + shift[axis]);
       // The holder ends the arrow at the very point it is seen at: a point of its border nearer the other may be on a barred side.
-      const endOf = (name, target) => (name === names[holding] ? seen(name) : endOn(partsByName.get(name), shift, target));
+      const endOf = (name, target) => (name === names[holding] ? seen(name) : endOn(landedOn.get(name), shift, target));
       const start = endOf(from, seen(to));
       return inWholePixels([start, endOf(to, start)]);
     });
