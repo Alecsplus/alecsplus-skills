@@ -199,6 +199,18 @@ test('two opposite arrows open away from each other whatever they join, a thing 
   }
 });
 
+test('they do also when one of them, as far aside as its label asks, passes beside a thing too narrow for it, or between a figure and its name', () => {
+  const diamond = { ...card('A'), shape: 'diamond', text: 'ok?' };
+  const database = { ...card('A'), kind: 'figure', figure: FIGURES.database.strokes, text: NAMES[2] };
+  for (const thing of [diamond, database]) {
+    for (const other of [card('B'), { ...card('B'), kind: 'person' }, { ...diamond, name: 'B' }]) {
+      assertOppositeOpenApart([thing, other], [arrow('A', 'B', 'yes'), arrow('A', 'B', 'no'), arrow('B', 'A', 'again')]);
+      assertOppositeOpenApart([thing, other], [arrow('A', 'B', 'one<br>two<br>three'), arrow('B', 'A')]);
+      assertOppositeOpenApart([thing, other], [arrow('A', 'B'), arrow('A', 'B'), arrow('B', 'A')]);
+    }
+  }
+});
+
 test('the same between a fence and a thing it holds', () => {
   const things = [fenceHolding('F'), card('A')];
   const around = new Map([['F', store], ['A', sink]]);
