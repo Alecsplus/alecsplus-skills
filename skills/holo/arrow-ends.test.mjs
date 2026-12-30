@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
+import { drawnLine } from './drawn-line.mjs';
 import { FIGURES } from './figures.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
 import { footprint } from './thing-room.mjs';
@@ -56,6 +57,7 @@ test('the arrows there and back between a fence and a thing it holds run side by
   const [there, back] = arrowEnds([arrow('A', 'F'), arrow('F', 'A')], [fenceHolding('F'), card('A')], near);
   assert.deepEqual([there, back], [[[243, 20], [243, 0]], [[257, 0], [257, 20]]]);
 });
+
 
 // The store with a thing high in it, so its sides are, the nearest first: top, left, right, bottom; `wall` stands across the way to one of them.
 const sink = { x: 250, y: 60, width: 100, height: 60 };
@@ -134,4 +136,45 @@ test('an arrow to a card with a shape ends on the outline of the shape, from whi
   }
   const [[, end]] = arrowEnds([arrow('A', 'S')], [{ ...card('S'), shape: 'diamond' }, card('A')], new Map([['S', { x: 100, y: 100, width: 200, height: 100 }], ['A', { x: 500, y: -100, width: 100, height: 60 }]]));
   assert.ok(end[0] < 260 && end[1] > 110, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
+});
+
+/**
+ * That `there` and `back`, the ends of two opposite arrows that are alike turned round, are never nearer along the lines the page draws
+ * than at their ends, nor do they change side: `axis` is the one of the page that goes from one line to the other.
+ */
+function assertOpenApart(there, back, axis, where) {
+  const reversed = [...drawnLine(back)].reverse();
+  const apart = drawnLine(there).map((point, index) => reversed[index][axis] - point[axis]);
+  assert.ok(apart.every((value) => value / apart[0] > 0.99), `${where}: ${apart[0]} px apart at the start, then ${apart.map(Math.round)}`);
+}
+
+test('two opposite arrows between the same two things stand at the same points whichever is written first, and open away from each other, in every direction and at every distance', () => {
+  const things = ['Forno', 'Banco'].map(card);
+  // By the side the second card stands on: where it is, `gap` px from the first, and the axis the two arrows are apart along.
+  const sides = { below: [(gap) => [0, 60 + gap], 0], above: [(gap) => [0, -60 - gap], 0], right: [(gap) => [200 + gap, 0], 1], left: [(gap) => [-200 - gap, 0], 1] };
+  for (const [side, [at, axis]] of Object.entries(sides)) {
+    for (const gap of [60, 298, 900]) {
+      const [x, y] = at(gap);
+      const around = new Map([['Forno', { x: 0, y: 0, width: 200, height: 60 }], ['Banco', { x, y, width: 200, height: 60 }]]);
+      const [there, back] = arrowEnds([arrow('Forno', 'Banco'), arrow('Banco', 'Forno')], things, around);
+      assert.deepEqual(arrowEnds([arrow('Banco', 'Forno'), arrow('Forno', 'Banco')], things, around), [back, there], `${side}, ${gap} px`);
+      assertOpenApart(there, back, axis, `${side}, ${gap} px`);
+    }
+  }
+});
+
+test('the same between a fence and a thing it holds', () => {
+  const things = [fenceHolding('F'), card('A')];
+  const around = new Map([['F', store], ['A', sink]]);
+  const [there, back] = arrowEnds([arrow('F', 'A'), arrow('A', 'F')], things, around);
+  assert.deepEqual(arrowEnds([arrow('A', 'F'), arrow('F', 'A')], things, around), [back, there]);
+  assertOpenApart(there, back, 0, 'the fence and the thing');
+});
+
+test('arrows that go the same way between two things stand side by side in the order of the text, wherever one that goes the other way is written among them', () => {
+  const things = ['A', 'B'].map(card);
+  const [first, second, opposite] = [arrow('A', 'B', 'one'), arrow('A', 'B', 'two'), arrow('B', 'A')];
+  const ends = arrowEnds([first, second, opposite], things, boxes);
+  assert.ok(ends[0][0][0] > ends[1][0][0] && ends[1][0][0] > ends[2][0][0], JSON.stringify(ends));
+  assert.deepEqual(arrowEnds([opposite, first, second], things, boxes), [ends[2], ends[0], ends[1]]);
 });

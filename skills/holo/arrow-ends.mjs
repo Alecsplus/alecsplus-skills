@@ -1,7 +1,7 @@
 // Where the arrows of a holo text start and end, once its things are placed: from the border of one thing to the border
 // of the other, so each end lands on what it names (MEASURED in THE-WAY.md), through the
 // points of its `bends` when the arrow has them, which Claude gives in the command (`--bend`).
-import { drawnLine } from './drawn-line.mjs';
+import { drawnLine, leftOf } from './drawn-line.mjs';
 import { endsApart } from './ends-apart.mjs';
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { remembered } from './remembered.mjs';
@@ -101,7 +101,15 @@ const bentEnds = ({ from, to, bends }, partsByName) => inWholePixels(
 );
 
 /**
- * The ends of each of `together`, the arrows with no bends between the two things `names` (sorted), side by side, in their order.
+ * The arrows with no bends between the same two things in the order they stand side by side, as `straightEnds` places them: those from
+ * the first of the two, by name, then those from the second, each way in the order of the text. An arrow bows to its left
+ * (drawn-line.mjs), so each way stands on the side it bows to, and two opposite arrows open away from each other.
+ */
+const inSideOrder = (together) => [...together].sort((one, other) => Number(one.from > one.to) - Number(other.from > other.to));
+
+/**
+ * The ends of each of `together`, the arrows with no bends between the two things `names` (sorted), side by side, in their order,
+ * the last on the side the arrows from the second bow to.
  * Each thing is seen at its middle. But a fence that holds the other is seen at a point of its border, since from inside it
  * an arrow reaches it there and not on the way to its own middle: of the point of each side nearest the middle of the other,
  * the nearest that all of `together` reach passing over nothing of `barringBut(names)`, judged on the lines the page draws
@@ -117,8 +125,7 @@ function straightEnds(together, names, { partsByName, barringBut }) {
 
   const endsSeen = (way) => {
     const [first, second] = names.map((name) => way.get(name));
-    const length = distance(first, second) || 1;
-    const across = [-(second[1] - first[1]) / length, (second[0] - first[0]) / length];
+    const across = leftOf(second, first);
     return together.map(({ from, to }, place) => {
       const shift = across.map((value) => value * (place - (together.length - 1) / 2) * spacing);
       const seen = (name) => way.get(name).map((value, axis) => value + shift[axis]);
@@ -139,7 +146,7 @@ function straightEnds(together, names, { partsByName, barringBut }) {
 /**
  * The start and end of each arrow, `[[x, y], [x, y]]` in whole pixels, for the things of a flowchart block (as
  * `readFlowchart` gives them) placed in `boxes` (by name). Arrows that join the same two things, in either
- * direction, run side by side instead of one on the other, a label apart if they carry one; those that join one thing to different
+ * direction, run side by side instead of one on the other (`inSideOrder`), a label apart if they carry one; those that join one thing to different
  * ones are parted by `pathsApart`, for the page to judge before it takes them (flowchart-page.mjs). An arrow with `bends`
  * (`[[x, y], ...]`, in the order it passes them) leaves toward its first bend and arrives from its last, and takes no
  * place among those side by side.
@@ -155,7 +162,7 @@ function arrowEndsOn(ground) {
   return (arrows) => {
     const sideBySide = new Map();
     for (const arrow of arrows.filter((one) => bendsOf(one).length === 0)) sideBySide.set(pairOnce(arrow), [...(sideBySide.get(pairOnce(arrow)) ?? []), arrow]);
-    const endsOfStraight = new Map([...sideBySide.values()].flatMap((together) => together.map((arrow, place) => [arrow, endsSideBySide(together)[place]])));
+    const endsOfStraight = new Map([...sideBySide.values()].map(inSideOrder).flatMap((together) => together.map((arrow, place) => [arrow, endsSideBySide(together)[place]])));
     return arrows.map((arrow) => endsOfStraight.get(arrow) ?? endsOfBent(arrow));
   };
 }

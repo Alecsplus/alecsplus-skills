@@ -21,7 +21,7 @@ const LABEL_SLIDES = [0.3, 0.7, 0.2, 0.8];
 
 
 /** The unit step to the left of the way from `from` to `to`, the side an arrow with no bends bows to; (0, 0) for no way. */
-const leftOf = ([ax, ay], [bx, by]) => {
+export const leftOf = ([ax, ay], [bx, by]) => {
   const length = Math.hypot(bx - ax, by - ay) || 1;
   return [(by - ay) / length, -(bx - ax) / length];
 };

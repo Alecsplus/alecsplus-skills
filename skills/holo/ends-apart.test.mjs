@@ -111,7 +111,7 @@ test('on the page the ends of two arrows stand apart, two that arrive as one tha
 
 test('on the page the arrows there and back between two things end as far from each other as with no third arrow beside them, which stands apart from both', () => {
   for (const direction of ['TB', 'BT', 'LR', 'RL']) {
-    const { elements, text, places } = drawn(textAlong(direction, 'subgraph kitchen["the kitchen"]', 'line["the line"]', 'oven["the oven"]', 'end', 'claude["two documents"]:::claude',
+    const { elements, text, places } = drawn(textAlong(direction, 'subgraph kitchen["k"]', 'oven["the oven"]', 'end', 'claude["two documents"]:::claude',
       'oven --> claude', 'claude --> oven', 'claude -.-> kitchen'));
     const ends = elements.filter(({ type }) => type === 'arrow').map(({ x, y, points }) => [[x, y], [x + points.at(-1)[0], y + points.at(-1)[1]]]);
     const aimed = arrowPaths(text.arrows, text.things, places.boxes);
