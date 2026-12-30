@@ -3,7 +3,7 @@
 //
 // How it is drawn: the first time as layout.mjs lays it out, each arrow that passes over a thing, or then over the label
 // of another or the name of a fence, turned around it when a detour clears it (detours.mjs), its bends kept as those of
-// --bend, and with more room where something is still covered (widening.mjs), then turned around another it runs along (arrows-along.mjs, detours-apart.mjs); then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
+// --bend, and with more room where something is still covered (widening.mjs), then turned around another it runs along (arrows-along.mjs, detours-apart.mjs), and two opposite ones together where one alone does not free them (detours-together.mjs); then where the drawing before put each thing, read back from what it saved (flowchart-positions.mjs, place-again.mjs),
 // with what is new beside what ties it; `--move` moves one thing by its name, `--bend` makes an arrow pass through points
 // (none: takes them away), each as often as given, in order, the last of one thing or arrow winning, and the bends stay in
 // later drawings (bends.mjs); then the name of each fence takes the room it needs (fence-names.mjs). Then it is drawn on the
@@ -17,6 +17,7 @@ import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
 import { blockCorner } from './block-corner.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
 import { detouredApart } from './detours-apart.mjs';
+import { detouredTogether } from './detours-together.mjs';
 import { detoured } from './detours.mjs';
 import { roomForNames } from './fence-names.mjs';
 import { arrowsJudgedOn, drawText } from './flowchart-page.mjs';
@@ -102,11 +103,12 @@ function placesFor(text, before, moves, bentNow, newPage, { corner = ALONE, anew
   const byRules = { stood, steps: { before: steps, after: room.steps } };
   const expected = cornerGiven === undefined ? byRules : carriedRigid(byRules, before, keptArrows, cornerGiven);
   assert(wide === undefined || places === wide.places, 'the layout leaves a fence no room for its name');
-  // Around what they pass over, then none along another when a detour parts them. The command places the arrows it bent, so no detour turns them.
+  // Around what they pass over, then none along another when a detour parts them, then two opposite ones together. The command places the arrows it bent, so no detour turns them.
   const turned = () => {
     const { crossingsWith, linesOf } = wide?.judged ?? arrowsJudgedOn(text.things, places, newPage);
     const around = wide?.arrows ?? detoured(carried, places.boxes, crossingsWith, linesOf, bentNow);
-    return detouredApart(around, places.boxes, crossingsWith, linesOf, bentNow);
+    const apart = detouredApart(around, places.boxes, crossingsWith, linesOf, bentNow);
+    return detouredTogether(apart, places.boxes, crossingsWith, linesOf, bentNow);
   };
   const arrows = before === undefined ? turned() : carried;
   const wholeBlock = (ones) => (movedBy === undefined ? [] : [['block', ones]]);

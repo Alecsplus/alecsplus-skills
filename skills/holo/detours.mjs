@@ -19,13 +19,10 @@ import { pairOf } from './arrow-ends.mjs';
 import { isOnAnother } from './arrows-along.mjs';
 import { bounds, centre } from './thing-room.mjs';
 import { isOverThing, sameCrossing } from './refusals.mjs';
-import { distance } from './strokes.mjs';
+import { lengthOf } from './strokes.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there
 const JUDGED_ON_WHOLE = 6;      // detours of an arrow the whole page judges, at most
-
-
-const lengthOf = (points) => points.slice(1).reduce((length, point, index) => length + distance(points[index], point), 0);
 
 /**
  * The bends of each detour of an arrow from the box `from` to the box `to` around the box `around`: first those of one bend,

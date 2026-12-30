@@ -25,16 +25,16 @@ export const TB = {
   atMost: { 1: [2, 20, 5], 2: [0, 21, 3], 3: [0, 29, 11], 4: [0, 19, 11] },
 };
 
-export const BT = along('BT', { 1: [2, 40, 7], 2: [4, 48, 16] });
+export const BT = along('BT', { 1: [2, 40, 7], 2: [3, 48, 16] });
 
 // Along the page the name of a fence stands beside the way of the arrows, not across it, so fewer are covered.
-export const LR = along('LR', { 1: [1, 44, 8], 2: [2, 47, 11] });
-export const RL = along('RL', { 1: [1, 41, 7], 2: [0, 44, 8] });
+export const LR = along('LR', { 1: [0, 44, 8], 2: [1, 47, 11] });
+export const RL = along('RL', { 1: [0, 41, 7], 2: [0, 44, 8] });
 
 // The texts in which a card with no mark and no corner word is as often a diamond, a document, a cloud or a database as a plain card. A shape
 // is taller than a card, so arrows and labels have more to pass beside.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [7, 54, 16], 2: [3, 53, 20] },
+  atMost: { 1: [5, 54, 16], 2: [3, 53, 20] },
 };

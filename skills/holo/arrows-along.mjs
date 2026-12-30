@@ -3,7 +3,7 @@
 // apart at that thing, where they are near for a short way already; two between the same two things, or that leave one thing together, are near
 // from their start (arrow-ends.mjs), and are read as one when the bends of either bring them one on the other most of the way.
 import { areToldApart } from './ends-apart.mjs';
-import { distance, rectangleAround } from './strokes.mjs';
+import { distance, lengthOf, rectangleAround } from './strokes.mjs';
 
 const NEAR = 16;     // between two lines, each with its head, that are read as one
 const ALONG = 40;    // how long two lines that run one along the other are that near: two that cross are for less
@@ -11,9 +11,9 @@ const ON_TOP = 8;    // between two lines drawn one on the other
 const MOST = 0.5;    // of the shorter of two such lines, that far from the other at most
 
 const thingsOf = ({ from, to }) => [from, to];
-const joinOneThing = (one, other) => thingsOf(one).some((name) => thingsOf(other).includes(name));
+/** Whether two arrows join a same thing: the only ones whose lines can move each other, and run one along the other. */
+export const joinOneThing = (one, other) => thingsOf(one).some((name) => thingsOf(other).includes(name));
 const isBent = ({ bends }) => bends.length > 0;
-const lengthOf = (line) => line.slice(1).reduce((sum, point, index) => sum + distance(line[index], point), 0);
 
 /** The points of `line` nearer than `near` to the line `other`, when `line` is that near for `along` px or more; none otherwise. */
 function stretchAlong(line, other, near, along) {

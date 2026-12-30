@@ -14,6 +14,9 @@ export const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
 /** The straight lines between the points of `path`, `[[from, to], ...]`, one for each stretch. */
 export const strokesOf = (path) => path.slice(1).map((point, index) => [path[index], point]);
 
+/** How long the way through the points of `path` is. */
+export const lengthOf = (path) => strokesOf(path).reduce((sum, [from, to]) => sum + distance(from, to), 0);
+
 // A box may have an `outline`, the points of the convex shape drawn in it, when that leaves its corners empty (`judgedBox`,
 // card-shapes.mjs): then what passes over it or overlaps it is judged on the outline.
 
