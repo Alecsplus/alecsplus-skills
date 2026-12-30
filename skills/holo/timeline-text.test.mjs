@@ -40,7 +40,7 @@ const REFUSED = [
   ['accTitle: the road', /accessibility words are not drawn/], ['accDescr: the road', /accessibility words are not drawn/],
   ['19 ott : <b>one</b>', /holo reads no tag/], ['title the <b>road</b>', /holo reads no tag/],
   ...['19 #ott : one', '#94 : one', '# note', '#35; : one'].map((line) => [line, /: Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it$/]),
-  ...['title x #35;', 'section x #35;', '19 ott : x #35; y', '19 ott : one : #35;', ': #35;'].map((line) => [line, /: Mermaid reads "#35;" as one character, where holo would write its signs: write the words without it, or without its ";" to show it$/]),
+  ...['title x #35;', 'section x #35;', '19 ott : x #35; y', '19 ott : one : #35;', ': #35;'].map((line) => [line, /: Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself, or, to show the signs, "#35" with no ";" stuck to it$/]),
   ...['title style x:#b c;', '19 ott : style x:#b c;', 'style : x:#b : c;', ': style x:#b : c;'].map((line) => [line, /: Mermaid reads "style .*;" as a line of style, and does not show its last ";": write a space before the "#"$/]),
   ['3.5 : one', /holds a "\."/], ['2 : x : y : : z', /an event needs its words/],
   ...['10:30 : one', '19 ott:one', '19 ott :one', ':one', ':: one', '19 ott :%%one', 'section :one'].map((line) => [line, /holds a ":" with no space after it, which Mermaid does not read there: write a space after it where an event begins, or the moment without it$/]),

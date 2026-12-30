@@ -707,19 +707,18 @@ test('a row of thirty links with their labels in line is read, or refused, in le
 });
 
 test('a code Mermaid turns into one character is refused in every label', () => {
-  const said = (code) => `Mermaid reads "${code}" as one character, where holo would write its signs: write the character itself`;
-  for (const [written, code] of [
-    ['a[x #35; y]', '#35;'], ['a{x #35; y}', '#35;'], ['a[("x #35; y")]', '#35;'], ['a@{ shape: cyl, label: "x #35; y" }', '#35;'],
-  ]) assertRefused([], written, said(code));
-  for (const written of ['a -->|x #35; y| b', 'a -->|"x #35; y"| b', 'a -- x #35; y --> b']) assertRefused(declaring('a', 'b'), written, said('#35;'));
+  const said = 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself, or, to show the signs, "#35" with no ";" stuck to it';
+  for (const written of ['a[x #35; y]', 'a{x #35; y}', 'a[("x #35; y")]', 'a@{ shape: cyl, label: "x #35; y" }']) assertRefused([], written, said);
+  for (const written of ['a -->|x #35; y| b', 'a -->|"x #35; y"| b', 'a -- x #35; y --> b']) assertRefused(declaring('a', 'b'), written, said);
   const fence = ['subgraph g["x #35; y"]', 'a["w"]', 'end'];
-  assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${said('#35;')}`]);
+  assert.deepEqual(problemsOf(...fence), [`line ${lineOf(fence, fence[0])}: ${said}`]);
   assert.deepEqual(problemsOf('a["# 35; y, #35, a;b"]'), []);
 });
 
 test('the code of a quote is refused with the quotes a label can hold, and those are read', () => {
-  for (const code of ['#quot;', '#34;']) {
-    assertRefused([], `a["dice ${code}ciao${code}"]`, `Mermaid reads "${code}" as one character, where holo would write its signs: write ' or “ ”, since a label cannot hold the quote itself`);
+  for (const code of ['#quot', '#34']) {
+    assertRefused([], `a["dice ${code};ciao${code};"]`,
+      `Mermaid reads "${code};" as one character, where holo would write its signs: write ' or “ ”, since words between quotes cannot hold the quote itself, or, to show the signs, "${code}" with no ";" stuck to it`);
   }
   assert.deepEqual(problemsOf('a["dice \'ciao\'"]', 'b["dice “ciao”"]', 'c[dice “ciao”]', "a -- dice 'ciao' --> b"), []);
 });
@@ -754,14 +753,14 @@ function assertWordsSaid(writtenIn, words, said) {
 
 test('words Mermaid shows other than as they are written are refused wherever a flowchart writes them', () => {
   const everywhere = [...QUOTED_IN, ...UNQUOTED_IN, IN_SHAPE];
-  assertWordsSaid(everywhere, 'x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself');
+  assertWordsSaid(everywhere, 'x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"');
   assertWordsSaid(everywhere, 'a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"');
   assertWordsSaid(everywhere, 'fa:fa-car x', 'Mermaid draws "fa:fa-car" as an icon, which holo does not have: write the words without it');
   assertWordsSaid([...QUOTED_IN, ...UNQUOTED_IN], 'x\\ny', 'Mermaid breaks the line at "\\n": write <br> for a new line, or the words without it');
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
   for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`', '100%%', '< nome>.holo.md']) assertWordsSaid(everywhere, words);
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %% {y}');
-  assertWordsSaid([(words) => [[`a["x<br><small>${words}</small>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself');
+  assertWordsSaid([(words) => [[`a["x<br><small>${words}</small>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"');
 });
 
 test('words that start with a backtick are refused between quotes, where Mermaid reads Markdown, and read with none', () => {

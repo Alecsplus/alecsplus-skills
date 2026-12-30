@@ -10,14 +10,18 @@ const BARE_CODES = 'AElig|AMP|Aacute|Acirc|Agrave|Aring|Atilde|Auml|COPY|Ccedil|
   + 'brvbar|ccedil|cedil|cent|copy|curren|deg|divide|eacute|ecirc|egrave|eth|euml|frac12|frac14|frac34|gt|iacute|icirc|iexcl|igrave|iquest|iuml|'
   + 'laquo|lt|macr|micro|middot|nbsp|not|ntilde|oacute|ocirc|ograve|ordf|ordm|oslash|otilde|ouml|para|plusmn|pound|quot|raquo|reg|sect|shy|sup1|'
   + 'sup2|sup3|szlig|thorn|times|uacute|ucirc|ugrave|uml|uuml|yacute|yen|yuml';
-// The codes of the quote, the one character a label cannot hold as it is: it would close the label.
+// The codes of the quote, the one character words between quotes cannot hold as it is: it would close them.
 const QUOTE_CODE = /^(?:#|&#?)(?:quot|34);?$/i;
 
+/** What a refusal says of `code`, the code of a character: what to write for the character, and for the signs, as in `issue #94;`. */
 function codeSaid(code) {
-  const instead = QUOTE_CODE.test(code) ? 'write \' or “ ”, since a label cannot hold the quote itself'
-    : `write the character itself${code.endsWith(';') ? '' : ', or a space after "&"'}`;
-  return `Mermaid reads "${code}" as one character, where holo would write its signs: ${instead}`;
+  const character = QUOTE_CODE.test(code) ? '\' or “ ”, since words between quotes cannot hold the quote itself' : 'the character itself';
+  const signs = code.startsWith('#') ? `"${code.slice(0, -1)}" with no ";" stuck to it` : `a space after "${/^&#?/.exec(code)[0]}"`;
+  return `Mermaid reads "${code}" as one character, where holo would write its signs: write ${character}, or, to show the signs, ${signs}`;
 }
+// The code of a character as Mermaid writes it, which it reads in every block, and as HTML does.
+const CODE = [/#\w+;/, codeSaid];
+const HTML_CODE = [new RegExp(`&(?:#\\d+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]+;|${BARE_CODES})`), codeSaid];
 
 const SPACE_KEEPS_IT = 'write the words without it, or a space after "<" to show it';
 // Mermaid looks for a directive, `%%{init: …}%%`, in the whole text of a block, before it reads the block.
@@ -25,7 +29,8 @@ const DIRECTIVE = [/%%\{/, (opening) => `Mermaid reads "${opening}" as the start
 const FORMULA = [/\$\$.*?\$\$/, (formula) => `Mermaid draws "${formula}" as a formula, where holo would write its signs: write it without "$$"`];
 const WHOLE_TAG = /<\/?[a-z][^>]*>/i;
 const ANYWHERE = [
-  [new RegExp(`#\\w+;|&(?:#\\d+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]+;|${BARE_CODES})`), codeSaid],
+  HTML_CODE, // before the other, which is the end of a `&#35;`
+  CODE,
   [/<(?:[a-z!?]|\/.)\S*/i, (opening) => `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`],
   [/fa[bklrs]?:fa-[\w-]+/, (icon) => `Mermaid draws "${icon}" as an icon, which holo does not have: write the words without it`],
   FORMULA,
@@ -52,7 +57,7 @@ const IN_SEQUENCE = [
 // A chart shows as they are written the codes with "&", the icons, the formulas and the signs of Markdown. Words with a "<" pass
 // through what cleans HTML: Mermaid shows `a < b` as `a &lt; b`.
 const IN_CHART = [
-  [/#\w+;/, codeSaid],
+  CODE,
   [WHOLE_TAG, (tag) => `holo reads no tag in a chart: write the words without "${tag}"`],
   [/</, () => 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
   [/^%%/, () => 'Mermaid does not read words of a chart that start with "%%": write them without it'],
@@ -60,9 +65,7 @@ const IN_CHART = [
 ];
 
 const IN_TIMELINE = [
-  [/#\w+;/, (code) => `Mermaid reads "${code}" as one character, where holo would write its signs: write the words without it, or without its ";" to show it`],
-  // Before it reads any block, Mermaid takes the last ";" away from a line that looks like `style a fill:#f00;`.
-  [/(?:style|classDef).*:\S*#.*;/, (line) => `Mermaid reads "${line}" as a line of style, and does not show its last ";": write a space before the "#"`],
+  CODE,
   [/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it'],
   DIRECTIVE,
 ];
@@ -72,11 +75,19 @@ const IN_MOMENT = [
   ...IN_TIMELINE,
 ];
 
+// Before it reads any block, Mermaid takes the last ";" away from a line that looks like `style a fill:#f00;`, whatever stands between its pieces.
+const IN_LINE = [
+  [/(?:style|classDef).*:\S*#.*;/, (line) => `Mermaid reads "${line}" as a line of style, and does not show its last ";": write a space before the "#"`],
+];
+
 /** What the first of `rows` whose form is in `words` says of it, undefined with none. */
 function problemOf(rows, words) {
   const [form, said] = rows.find(([each]) => each.test(words)) ?? [];
   return form === undefined ? undefined : said(form.exec(words)[0]);
 }
+
+/** What is wrong with a whole `line` of a block of any type, its names and its words together. */
+export const problemInLine = (line) => problemOf(IN_LINE, line);
 
 /** What is wrong with `words` of a flowchart, given without the tags holo reads in them: undefined when Mermaid shows them as they are. */
 export const problemInFlowchart = (words) => problemOf(IN_FLOWCHART, words);

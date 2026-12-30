@@ -88,7 +88,7 @@ test('words Mermaid shows other than as they are written are refused in the titl
   ];
   for (const [words, said] of [
     ['a <b c', 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
-    ['x #35; y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself'],
+    ['x #35; y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself, or, to show the signs, "#35" with no ";" stuck to it'],
     ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
   ]) for (const block of chartWith(words)) {
     const line = 7 + block.findIndex((written) => written.includes(words));
