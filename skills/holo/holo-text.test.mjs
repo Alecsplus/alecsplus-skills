@@ -47,6 +47,34 @@ test('every block of the text is read, in its order, with its title, its type an
   assert.deepEqual(wait.things.map(({ name }) => name), ['quanto aspetti.A']);
 });
 
+test('a line Mermaid takes for one of style is refused in every block, once, and only where it is in the words', () => {
+  const inFlowchart = (...lines) => ['flowchart TB', 'a["A"]', 'b["B"]', 'c["C"]', ...lines];
+  const inChart = (axis, ...lines) => ['xychart-beta', axis, 'y-axis 0 --> 10', 'bar [1, 2]', ...lines];
+  const problemsOf = (block) => readHoloText(pageOf(block)).problems;
+  for (const block of [
+    ...['d["style x:#a b;"]', 'd[classDef x:#a b;]', 'mystyle["x:#a b;"]', 'a -->|style x:#a b;| b', 'a -->|style| b -->|x:#a b;| c'].map((line) => inFlowchart(line)),
+    inChart('x-axis "style x:#a b;" [a, b]'), inChart('x-axis "style" ["x:#a b;", b]'), inChart('x-axis [a, b]', 'title "classDef x:#a b;"'),
+    ['flowchart TB', 'subgraph g["style x:#a b;"]', 'a["A"]', 'end'],
+    ['stateDiagram-v2', 'state "style x:#a b;" as s'],
+
+    ['timeline', 'title style x:#a b;', 'z : y'], ['timeline', 'mystyle : x:#a b;'],
+  ]) {
+    const line = 7 + block.findIndex((written) => written.includes('#a b;'));
+    const problems = problemsOf(block);
+    assert.equal(problems.length, 1, `${block.join(' / ')}: ${problems}`);
+    assert.match(problems[0], new RegExp(`^line ${line}: Mermaid reads "(style|classDef).*#a b;" as a line of style, and does not show its last ";": write a space before the "#"$`));
+  }
+  // Refused for what they are, a line of style and words with a ";", and not as words that look like a line of style.
+  for (const [block, said] of [
+    [inFlowchart('style a fill:#f00;'), /colours are #rgb or #rrggbb/], [['sequenceDiagram', 'A->>B: style x:#a b;'], /a text holds no ";", "#" or "<"/], [['stateDiagram-v2', 's --> t : style x:#a b;'], /Mermaid ends a statement at ";"/],
+  ]) {
+    const problems = problemsOf(block);
+    assert.equal(problems.length, 1, `${block.join(' / ')}: ${problems}`);
+    assert.match(problems[0], said);
+  }
+  for (const block of [inFlowchart('d["style x: #a b;"]', 'style a fill:#f00'), ['stateDiagram-v2', 'state "x:#a b;" as mystyle']]) assert.deepEqual(problemsOf(block), []);
+});
+
 test('with one block a title is read and the names are as written', () => {
   const { blocks: [{ title, diagram }], problems } = readHoloText(pageOf(['---', 'title: la strada', '---', 'flowchart TB', 'A["ticket"]']));
   assert.deepEqual(problems, []);
