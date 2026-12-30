@@ -21,7 +21,8 @@ const along = (direction, atMost) => ({
 export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
-  atMost: { 1: [3, 42, 10], 2: [2, 49, 22] },
+  // Four parts where the others have two: these are the slowest drawings, and in halves their two files were what a run of all the tests waited for.
+  atMost: { 1: [3, 21, 7], 2: [0, 21, 3], 3: [0, 30, 11], 4: [2, 19, 11] },
 };
 
 export const BT = along('BT', { 1: [2, 40, 8], 2: [3, 50, 13] });
