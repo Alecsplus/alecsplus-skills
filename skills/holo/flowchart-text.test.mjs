@@ -788,6 +788,7 @@ test('a corner word in the label of an arrow, which holo would not draw, is refu
 });
 
 test('the words a refusal says to write between quotes are read there', () => {
+  assertRefused([], 'a@{ shape: phone, label: "`x`" }', 'holo does not read the shape "phone" in "a@{ shape: phone, label: "`x`" }": write a["x"]:::phone');
   assertRefused([], 'a[`f(x)`]', 'Mermaid does not read "(" in words with no quotes: write them as "f(x)"');
   assertRefused(declaring('a', 'b'), 'a -- `x -- y` --> b', 'Mermaid does not read "--" in the words of a "-->" link: write them as "x -- y"');
   assertRefused(declaring('a', 'b'), 'a -->|`x` "y"| b', 'Mermaid does not read quotes inside words with none around them: write them as "x \'y\'"');

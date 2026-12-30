@@ -16,7 +16,7 @@
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
-import { problemInMarkdown } from './interpreted-words.mjs';
+import { betweenQuotes, problemInMarkdown } from './interpreted-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -65,7 +65,7 @@ const missingFigureSaid = (name, boxName = name) => `holo has no figure "${name}
 /** How the figure of the row `figureName` is written for the thing `name` with its `words`. */
 function figureWritten(figureName, name, words) {
   const { className, node } = FIGURES[figureName];
-  return className === undefined ? `${name}@{ shape: ${node.short}, label: "${words}" }` : `${name}["${words}"]:::${className}`;
+  return className === undefined ? `${name}@{ shape: ${node.short}, label: ${betweenQuotes(words)} }` : `${name}[${betweenQuotes(words)}]:::${className}`;
 }
 
 /** What a refusal says of the class `className` given to the thing `name`, when holo reads it as no mark and no `classDef` makes it a colour. */
@@ -83,7 +83,7 @@ function unreadShapeSaid(shape, name, words, declared) {
   const why = wordlessName !== undefined ? `Mermaid draws it without its words, and holo has it as the figure "${wordlessName}": `
     : figureName !== undefined ? ''
       : `it reads ${READ_SAID}; ${missingFigureSaid(shape, className)}, and `;
-  const written = figureName === undefined ? `${name}["${words}"]:::${className}` : figureWritten(figureName, name, words);
+  const written = figureName === undefined ? `${name}[${betweenQuotes(words)}]:::${className}` : figureWritten(figureName, name, words);
   return `holo does not read the shape "${shape}" in "${declared}": ${why}write ${written}`;
 }
 
