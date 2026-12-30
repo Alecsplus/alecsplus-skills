@@ -42,11 +42,13 @@ export const LINK_READS = {
   ...Object.fromEntries(Object.values(LINKS).map(({ inline: [open, close] }) => [`label in line ${open} … ${close}`, new RegExp(`^[A-Za-z0-9_]+\\s*${escaped(open)}\\s.*\\s${escaped(close)}`)])),
 };
 
+/** The signs a link starts with, after the head it may have there, as the part of a regular expression. */
+export const LINK_BODY = '(?:--|==|-\\.|~{3})';
 /**
  * What starts a link in a line of names, read or not, as the part of a regular expression. An `o` or `x` is the head of the
  * link only behind a name and a space: `a x--x b`; anywhere else it is a name, or the end of one.
  */
-export const LINK_START = '(?:<|(?<=[^&\\s]\\s+)[ox])?(?:--|==|-\\.|~{3})';
+export const LINK_START = `(?:<|(?<=[^&\\s]\\s+)[ox])?${LINK_BODY}`;
 // The two things that start so, in the order Mermaid tries them: a whole link, or what opens a label written in line.
 const WHOLE_LINK = /^\s*([<ox]?(?:-{2,}[->ox]|={2,}[=>ox]|-\.+-[>ox]?|~{3,}))/;
 const LABEL_OPENING = /^\s*([<ox]?(?:--|==|-\.))/;

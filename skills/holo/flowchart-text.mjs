@@ -143,18 +143,16 @@ function statementsOf(written, problems) {
     const subgraph = form === 'subgraph' ? subgraphOf(match, text) : undefined;
     const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
-    const writing = node?.problem ?? row?.problem;
-    if (subgraph?.problem !== undefined) problems.push(at(line, subgraph.problem));
-    if (writing !== undefined) problems.push(at(line, writing));
-    else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
-    else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
-      problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
-    } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
-    else {
-      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
-      if (kind === 'subgraph') inside.push({ name: subgraph.name, line });
-      if (kind === 'end') inside.pop();
-    }
+    const problem = node?.problem ?? row?.problem ?? subgraph?.problem
+      ?? (kind === undefined || outOfPlace ? `holo does not read "${text}"`
+        : inside.length > 0 && !IN_SUBGRAPH.includes(kind) ? 'a subgraph holds only things and its direction; write this line after the end of every subgraph'
+          : kind === 'end' && inside.length === 0 ? '"end" closes no subgraph'
+            : undefined);
+    if (problem !== undefined) problems.push(at(line, problem));
+    // A subgraph that is refused still opens and, when its name is read, is declared: what follows is not refused for it.
+    if (problem === undefined || subgraph?.name !== undefined) statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
+    if (subgraph !== undefined) inside.push({ name: subgraph.name ?? subgraph.words, line });
+    if (kind === 'end') inside.pop();
   }
   inside.forEach(({ name, line }) => problems.push(at(line, `subgraph "${name}" has no end`)));
   return statements;
