@@ -76,11 +76,14 @@ function problemOfLineWords(written, words) {
           : undefined;
 }
 
-/** What to say of the `sign` that closes a label in line whose words are `isQuoted`, when holo does not read it there: a link it has not, or one `isStuck` to the words. */
-function problemOfClosing(sign, isStuck, isQuoted) {
+/**
+ * What to say of the `sign` that closes a label in line whose words are `isQuoted`, when holo does not read it there: a link it
+ * has not, one it has but not with that `opening`, which `close` closes, or one `isStuck` to the words.
+ */
+function problemOfClosing(sign, { opening, close, isStuck, isQuoted }) {
   const partOfWords = `if "${sign}" is part of the words, write the words between quotes`;
   return isStuck ? `Mermaid closes a label written in line at "${sign}", which holo reads only after a space${isQuoted ? '' : `: ${partOfWords}`}`
-    : isQuoted ? problemOfUnreadLink(sign)
+    : isQuoted ? (sign in LINKS ? `holo does not read "${sign}" after a label that "${opening}" opens: write "${close}" there` : problemOfUnreadLink(sign))
       : `Mermaid closes a label written in line at "${sign}", which holo does not read there: ${partOfWords}`;
 }
 
@@ -97,7 +100,7 @@ function lineLabelled(opening, text) {
   const mayStartWords = words === '' && /^\S/.test(text.slice(spaced.length + sign.length));
   const problem = sign === '' ? `the label that "${opening}" opens is never closed: write "${close}" after its words, or "${whole}" in place of "${opening}" if it has none`
     : !/^\s/.test(spaced) ? `Mermaid reads what is stuck after "${opening}" as a label, which holo reads only after a space`
-      : written === undefined || isStuck || mayStartWords ? problemOfClosing(sign, written !== undefined && isStuck, QUOTED.test(words))
+      : written === undefined || isStuck || mayStartWords ? problemOfClosing(sign, { opening, close, isStuck: written !== undefined && isStuck, isQuoted: QUOTED.test(words) })
         : problemOfLineWords(written, words);
   return { written, sign, label: words.replace(QUOTED, '$1'), length: spaced.length + sign.length, problem };
 }

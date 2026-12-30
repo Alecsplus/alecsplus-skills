@@ -44,18 +44,20 @@ function groupAt(row, start, before) {
   return { start, end: start + group.length, names: group.split('&').map((name) => name.trim()), problem: problemOfNames(group, before) };
 }
 
-// Mermaid takes an `o` or `x` stuck before `--`, `==` or `-.` for the head of the link: with only digits before it, what is left
-// of the name is another name, or none.
-function problemOfNameBeforeLink(row, { start, end }) {
-  const name = /(?<![A-Za-z0-9_])\d*[ox]$/.exec(row.slice(start, end))?.[0];
-  return name !== undefined && /^[-=]/.test(row.slice(end))
-    ? `Mermaid does not read the link as leaving "${name}" when they are stuck together: write ${spacedAt(row, end)}` : undefined;
-}
+/** The name at the end of a group that Mermaid takes for the head of the link stuck to it: `o` or `x` before `--`, `==` or `-.`, with only digits before it, since what is left is another name, or none. */
+const nameStuckBefore = (row, { start, end }) => (/^[-=]/.test(row.slice(end)) ? /(?<![A-Za-z0-9_])\d*[ox]$/.exec(row.slice(start, end))?.[0] : undefined);
 
-// Mermaid reads an `o` or `x` stuck after `---` as the head of the link, where the row means it as a name, or the start of one.
-function problemOfNameAfterLink(row, { sign, end }) {
-  const isName = /^---[ox]$/.test(sign) && !/^(?:\s*\||\s+\w)/.test(row.slice(end));
-  return isName ? `Mermaid reads "${sign}" as one link, not "---" and a name: write ${spacedAt(row, end - 1)}` : undefined;
+/** Whether Mermaid reads an `o` or `x` stuck after `---` as the head of the link, where the row means it as a name, or the start of one. */
+const isNameStuckAfter = (row, { sign, end }) => /^---[ox]$/.test(sign) && !/^(?:\s*\||\s+\w)/.test(row.slice(end));
+
+/** What is wrong with a `link` of `row` and with how it stands by its names, `group` being the one it leaves: stuck to one that can be its head, it is to be written apart, when holo has it. */
+function problemOfLink(row, group, link) {
+  const before = nameStuckBefore(row, group);
+  const isStuckAfter = isNameStuckAfter(row, link);
+  const apartAfter = isStuckAfter ? spacedAt(row, link.end - 1) : row;
+  const apart = before === undefined ? apartAfter : spacedAt(apartAfter, group.end);
+  return isStuckAfter ? `Mermaid reads "${link.sign}" as one link, not "---" and a name: write ${apart}`
+    : link.problem ?? (before === undefined ? undefined : `Mermaid does not read the link as leaving "${before}" when they are stuck together: write ${apart}`);
 }
 
 /**
@@ -73,7 +75,7 @@ export function rowOf(text) {
   do {
     const group = groupAt(text, link?.end ?? 0, link?.sign);
     link = group.end < text.length ? linkAt(text, group.end) : undefined;
-    problem = group.problem ?? (link && (problemOfNameBeforeLink(text, group) ?? problemOfNameAfterLink(text, link) ?? link.problem));
+    problem = group.problem ?? (link && problemOfLink(text, group, link));
     groups.push(group);
     if (link !== undefined) links.push(link);
   } while (link !== undefined && problem === undefined);

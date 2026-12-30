@@ -792,3 +792,19 @@ test('the words a refusal says to write between quotes are read there', () => {
   assertRefused(declaring('a', 'b'), 'a -- `x -- y` --> b', 'Mermaid does not read "--" in the words of a "-->" link: write them as "x -- y"');
   assertRefused(declaring('a', 'b'), 'a -->|`x` "y"| b', 'Mermaid does not read quotes inside words with none around them: write them as "x \'y\'"');
 });
+
+test('a link holo does not have is refused as such also when it is stuck to a name o or x, and a name stuck on both sides is written apart from both', () => {
+  const declared = declaring('a', 'b', 'o', 'x', 'xb');
+  for (const [written, link] of [['o===b', '==='], ['o---->b', '---->'], ['x-.-b', '-.-'], ['o--o b', '--o'], ['a ----x', '----x']]) assertRefused(declared, written, problemOfUnreadLink(link));
+  assertRefused(declared, 'o---xb', 'Mermaid reads "---x" as one link, not "---" and a name: write o --- xb');
+  assert.deepEqual(problemsOf(...declared, 'o --- xb'), []);
+});
+
+test('a label between quotes closed by a link that its opening does not have is refused with what closes it, and that is read', () => {
+  const declared = declaring('a', 'b');
+  for (const [written, opening, sign] of [['a <-- "l" --- b', '<--', '---'], ['a <-- "l" --x b', '<--', '--x'], ['a -- "l" <--> b', '--', '<-->'], ['a -. "l" -.-> b', '-.', '-.->']]) {
+    const close = opening === '-.' ? '.->' : '-->';
+    assertRefused(declared, written, `holo does not read "${sign}" after a label that "${opening}" opens: write "${close}" there`);
+    assert.deepEqual(problemsOf(...declared, written.replace(sign, close)), []);
+  }
+});
