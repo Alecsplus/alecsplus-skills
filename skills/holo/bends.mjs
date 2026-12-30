@@ -1,24 +1,29 @@
 // The bends of the arrows of a holo text, which Claude gives in the command (`--bend`) and the zone of holo carries (flowchart-positions.mjs):
 // an arrow is the one the text names by the things it joins, and by its label too (none, when it has none) when
 // another arrow goes between the same things, so the bends of an arrow stay with it when the text is drawn again, and
-// changing the words of the only arrow between two things does not lose them. The drawing saves the label of every
-// arrow it bent, and which it is of those the text names alike, with the same things and label (`nth`, from the second on):
-// each bend saved is of one arrow only. A bend no arrow of the text takes is given back as dropped, so the command can say it.
-import { Refusal } from './refusals.mjs';
+// changing the words of the only arrow between two things does not lose them. Arrows with the same things and label are
+// told apart by which each is of them, in the order of the text (`nth`, 1 for the first): `--bend` says it when there are
+// two or more, and the drawing saves it from the second on, with the label of every arrow it bent: each bend saved is of
+// one arrow only. A bend no arrow of the text takes is given back as dropped, so the command can say it.
+import { Refusal, nthWord } from './refusals.mjs';
 
 const sameThings = (one, other) => one.from === other.from && one.to === other.to;
 const between = (arrows, joined) => arrows.filter((arrow) => sameThings(arrow, joined));
+/** Those of `arrows` named as `named` is, with the same things and label. */
+const alike = (arrows, named) => between(arrows, named).filter(({ label }) => label === named.label);
 const labelled = (label) => (label === undefined ? 'with no label' : `labelled "${label}"`);
 const theOne = (label) => (label === undefined ? 'the one with no label' : `the one labelled "${label}"`);
+const nthWords = (count) => Array.from({ length: count }, (_, index) => nthWord(index + 1)).join(', ');
 
-/** How `--bend` names `arrow` of `arrows`: the things it joins, and its label only when another arrow goes between them. */
+/** Which `arrow` is of those of `arrows` named as it is: 1 for the first. */
+const nthOf = (arrow, arrows) => alike(arrows, arrow).indexOf(arrow) + 1;
+
+/** How `--bend` names `arrow` of `arrows`: the things it joins, its label only when another arrow goes between them, its `nth` only when another is named alike. */
 export function nameOfArrow(arrow, arrows) {
   const { from, to } = arrow;
-  return { from, to, label: between(arrows, arrow).length > 1 ? arrow.label : undefined };
+  const label = between(arrows, arrow).length > 1 ? arrow.label : undefined;
+  return { from, to, label, ...(alike(arrows, arrow).length > 1 && { nth: nthOf(arrow, arrows) }) };
 }
-
-/** Which `arrow` is of those of `arrows` named as it is, with the same things and label: 1 for the first. */
-const nthOf = (arrow, arrows) => between(arrows, arrow).filter(({ label }) => label === arrow.label).indexOf(arrow) + 1;
 
 /** Those of `arrows` that have bends as the drawing saves them, `{ from, to, label, nth, bends }`, for `withBends` to give each its own; `nth` only from the second named alike on. */
 export const bentToSave = (arrows) => arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => {
@@ -47,21 +52,40 @@ export function withBends(arrows, kept) {
   };
 }
 
+/** The arrows of `joining`, all between the same things, as a refusal offers them to choose from: by label, and by `nth` those that share one. */
+const choicesAmong = (joining) => [...new Set(joining.map(({ label }) => label))].map((label) => {
+  const count = joining.filter((arrow) => arrow.label === label).length;
+  return count === 1 ? theOne(label) : `${count} ${labelled(label)} (${nthWords(count)})`;
+}).join(' and ');
+
+/** Why `bend` asks for no one arrow of the text: `joining` are the arrows between its two things, `named` those of them it names. */
+function whyNotOne({ from, to, label, nth }, joining, named) {
+  const ends = `from "${from}" to "${to}"`;
+  let why;
+  if (named.length === 0) {
+    const instead = joining.length === 0 ? '' : ` ${labelled(label)}, only ${choicesAmong(joining)}`;
+    why = `the text has no arrow ${ends}${instead}`;
+  } else {
+    const has = `the text has ${named.length} ${named.length === 1 ? 'arrow' : 'arrows'} ${ends} ${labelled(named[0].label)}`;
+    why = nth === undefined ? `${has}: say which, in the order of the text: ${nthWords(named.length)}` : `${has}, not ${nth}`;
+  }
+  return why;
+}
+
 /**
  * `{ arrows, bentNow }`: the `arrows` with the one from `from` to `to` made to pass through `points` (`[[x, y], ...]`),
  * and `bentNow`, the arrows it bent (the one, as it is in `arrows` now), so who looks does not have to find it. With no
  * points the arrow loses its bends. `label` tells which when two arrows go between the same things (none: the one
- * with no label); the only one between them needs none. Throws a Refusal naming the arrow the text does not have,
- * and what it has between the same things.
+ * with no label); the only one between them needs none. `nth` tells which of those with the same things and label, and
+ * is needed when there are two or more. Throws a Refusal when that is no one arrow: naming the arrow the text does not
+ * have and what it has between the same things, or how many it has and the `nth` that names each.
  */
-export function bendArrow(arrows, { from, to, label, points }) {
-  const joining = between(arrows, { from, to });
-  const asked = joining.length === 1 && label === undefined ? joining[0] : joining.find((arrow) => arrow.label === label);
-  if (asked === undefined) {
-    const instead = joining.length === 0 ? '' : ` ${labelled(label)}, only ${joining.map((arrow) => theOne(arrow.label)).join(' and ')}`;
-    throw new Refusal(`draw.mjs did not bend anything: the text has no arrow from "${from}" to "${to}"${instead}`);
-  }
-  const bent = { ...asked, bends: points };
+export function bendArrow(arrows, bend) {
+  const joining = between(arrows, bend);
+  const named = joining.length === 1 && bend.label === undefined ? joining : alike(arrows, bend);
+  const asked = bend.nth === undefined && named.length > 1 ? undefined : named[(bend.nth ?? 1) - 1];
+  if (asked === undefined) throw new Refusal(`draw.mjs did not bend anything: ${whyNotOne(bend, joining, named)}`);
+  const bent = { ...asked, bends: bend.points };
   return { arrows: arrows.map((arrow) => (arrow === asked ? bent : arrow)), bentNow: [bent] };
 }
 

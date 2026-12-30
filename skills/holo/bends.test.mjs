@@ -95,3 +95,42 @@ test('several bends are applied in order, the last of an arrow winning, and bent
   assert.deepEqual(bentNow, [bent[2], bent[0]]);
   assert.deepEqual(bendArrows(arrows, []), { arrows, bentNow: [] });
 });
+
+const twins = [arrow('A', 'B'), arrow('B', 'C'), arrow('A', 'B')];
+const bendsAfter = (arrowsNow, ask) => bendArrow(arrowsNow, { from: 'A', to: 'B', points: [[5, 6]], ...ask }).arrows.map(({ bends }) => bends);
+
+test('of the arrows with the same things and label --bend says which by nth, in the order of the text; the others stay as they are', () => {
+  assert.deepEqual(bendsAfter(twins, { nth: 2 }), [undefined, undefined, [[5, 6]]]);
+  assert.deepEqual(bendsAfter(twins, { nth: 1 }), [[[5, 6]], undefined, undefined]);
+  assert.deepEqual(bendsAfter(twins, { nth: 2, points: [] }), [undefined, undefined, []]);
+  const read = [arrow('A', 'B', 'reads'), arrow('A', 'B'), arrow('A', 'B', 'reads')];
+  assert.deepEqual(bendsAfter(read, { label: 'reads', nth: 2 }), [undefined, undefined, [[5, 6]]]);
+  assert.deepEqual(bendsAfter([arrow('A', 'B', 'reads')], { nth: 1 }), [[[5, 6]]]);
+});
+
+test('arrows named alike asked with no nth are refused, saying how many they are and how each is named, to straighten one too, though one alone is bent', () => {
+  const refused = (arrowsNow, ask, expected) => assert.throws(() => bendsAfter(arrowsNow, ask),
+    (error) => error instanceof Refusal && error.message === `draw.mjs did not bend anything: ${expected}`);
+  const which = 'the text has 2 arrows from "A" to "B" with no label: say which, in the order of the text: nth=1, nth=2';
+  refused(twins, {}, which);
+  refused([twins[0], { ...twins[2], bends: [[1, 2]] }], { points: [] }, which);
+  refused([arrow('A', 'B', 'reads'), arrow('A', 'B', 'reads'), arrow('A', 'B', 'reads')], { label: 'reads' },
+    'the text has 3 arrows from "A" to "B" labelled "reads": say which, in the order of the text: nth=1, nth=2, nth=3');
+});
+
+test('an nth over how many arrows are named so is refused, saying how many they are', () => {
+  assert.throws(() => bendsAfter(twins, { nth: 3 }), { message: 'draw.mjs did not bend anything: the text has 2 arrows from "A" to "B" with no label, not 3' });
+  assert.throws(() => bendsAfter([arrow('A', 'B', 'reads')], { nth: 2 }), { message: 'draw.mjs did not bend anything: the text has 1 arrow from "A" to "B" labelled "reads", not 2' });
+});
+
+test('a label the arrows between two things do not have is refused counting those named alike, with the nth that names each', () => {
+  assert.throws(() => bendsAfter(twins, { label: '2' }), { message: 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" labelled "2", only 2 with no label (nth=1, nth=2)' });
+  assert.throws(() => bendsAfter([arrow('A', 'B', 'reads'), arrow('A', 'B', 'reads'), arrow('A', 'B', 'writes')], {}),
+    { message: 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" with no label, only 2 labelled "reads" (nth=1, nth=2) and the one labelled "writes"' });
+});
+
+test('--bend names one of the arrows with the same things and label by its nth too', () => {
+  assert.deepEqual(twins.map((one) => nameOfArrow(one, twins)), [
+    { from: 'A', to: 'B', label: undefined, nth: 1 }, { from: 'B', to: 'C', label: undefined }, { from: 'A', to: 'B', label: undefined, nth: 2 },
+  ]);
+});

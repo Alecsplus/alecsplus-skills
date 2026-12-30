@@ -1,9 +1,10 @@
 // The --bend of the command of draw.mjs: the arrows that keep their bends, and what a bend or a move with it is refused or said for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drawIn, inDirectory, placesIn } from './command-for-tests.mjs';
+import { stradaPageText, titled } from './texts-for-tests.mjs';
 
 // The arrow elements of the `.excalidraw` drawn beside the text, as the points they pass, in absolute pixels.
 const pathsDrawn = (directory) => JSON.parse(readFileSync(join(directory, 'store.excalidraw'), 'utf8')).elements.filter(({ type }) => type === 'arrow')
@@ -190,5 +191,63 @@ test('--bend with an arrow the text does not have is refused by its things, and 
     assert.equal(unlabelled.output, 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" labelled "reads", only the one with no label\n');
     const incomplete = drawIn(directory, 'store.holo.md', '--bend', 'A', '--no-png');
     assert.match(incomplete.output, /^draw\.mjs: usage: node draw\.mjs.*--move .*\.\.\. .*--bend .*\.\.\. \(--move and --bend can be repeated\)/);
+  });
+});
+
+const TWINS = ['A["Forno"]', 'B["Banco"]', 'A --> B', 'A --> B'];
+const bendsSaved = (directory) => arrowLines(directory).map((line) => JSON.parse(line)).map(({ nth, bends }) => [nth, bends]);
+
+test('--bend says by nth=<n> which of two arrows alike it bends or straightens, and drawn again each bend stays with its arrow', () => {
+  inDirectory((directory, write) => {
+    write('store', ...TWINS);
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    const second = drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', 'nth=2', '500,20', '--no-png');
+    assert.equal(second.status, 0, second.output);
+    assert.deepEqual(bendsSaved(directory), [[2, [[500, 20]]]]);
+    assert.equal(drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', 'nth=1', '600,30', '--no-png').status, 0);
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    assert.deepEqual(bendsSaved(directory), [[undefined, [[600, 30]]], [2, [[500, 20]]]]);
+    assert.equal(drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', 'nth=2', '--no-png').status, 0);
+    assert.deepEqual(bendsSaved(directory), [[undefined, [[600, 30]]]]);
+  });
+});
+
+test('--bend of two arrows alike with no nth, or with one that is not a count from 1, is refused and nothing is written', () => {
+  inDirectory((directory, write) => {
+    write('store', ...TWINS);
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    const before = readFileSync(join(directory, 'store.holo.md'), 'utf8');
+    const unsaid = drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', '500,20', '--no-png');
+    assert.deepEqual([unsaid.status, unsaid.output], [1, 'draw.mjs did not bend anything: the text has 2 arrows from "A" to "B" with no label: say which, in the order of the text: nth=1, nth=2\n']);
+    for (const words of [['nth=0', '500,20'], ['nth=due', '500,20'], ['nth=2', 'reads', '500,20']]) {
+      const badly = drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', ...words, '--no-png');
+      assert.match(badly.output, /^draw\.mjs: usage: .*--bend <from> <to> \[<label>\] \[nth=<n>\]/, words.join(' '));
+    }
+    assert.equal(readFileSync(join(directory, 'store.holo.md'), 'utf8'), before);
+  });
+});
+
+test('nth names the arrow also on a page of more blocks and in a state diagram', () => {
+  inDirectory((directory) => {
+    const textPath = join(directory, 'store.holo.md');
+    writeFileSync(textPath, stradaPageText(titled('uno', 'flowchart TB', 'A["Forno"]', 'B["Banco"]', 'A --> B', 'A --> B'),
+      titled('due', 'stateDiagram-v2', 'new --> waiting: domande', 'new --> waiting: domande')));
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    const bent = drawIn(directory, 'store.holo.md', '--bend', 'uno.A', 'B', 'nth=2', '500,20', '--bend', 'new', 'waiting', 'domande', 'nth=2', '500,400', '--no-png');
+    assert.equal(bent.status, 0, bent.output);
+    // On a page of more blocks each line of the zone starts with its block.
+    const saved = readFileSync(textPath, 'utf8').split('\n').filter((line) => line.includes('"kind":"arrow"')).map((line) => JSON.parse(line));
+    assert.deepEqual(saved.map(({ block, nth, bends }) => [block, nth, bends]), [['uno', 2, [[500, 20]]], ['due', 2, [[500, 400]]]]);
+  });
+});
+
+test('a refusal of what --bend brought one of two arrows alike over writes its --bend with nth', () => {
+  inDirectory((directory, write) => {
+    write('store', ...TWINS, 'C["Cassa"]', 'B --> C');
+    assert.equal(drawIn(directory, 'store.holo.md', '--no-png').status, 0);
+    const { x, y, width, height } = placesIn(join(directory, 'store.svg')).boxes.get('C');
+    const refused = drawIn(directory, 'store.holo.md', '--bend', 'A', 'B', 'nth=2', `${x + width / 2},${y + height / 2}`, '--no-png');
+    assert.equal(refused.status, 1, refused.output);
+    assert.match(refused.output, /the bends of the arrow \(--bend A B nth=2 <x>,<y> \.\.\.\)/);
   });
 });
