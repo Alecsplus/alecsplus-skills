@@ -42,7 +42,7 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - an event begins at a `:` with a space after it: any other `:` is part of the words of an event or of the title (`z : at 10:30`). `title` and `section` are read with any capital letters.
 - refused: `accTitle`, `accDescr`, a direction, everything else.
 - refused with their line and what to write instead, since Mermaid does not read them: a `:` in a moment with no space after it (`10:30 : opens`), any `:` in the name of a section, a moment that starts with the word `timeline`.
-- refused with their line and what to write instead, since Mermaid does not show them: the moments above the first `section`, when there is one; a moment that starts with `%`, or with `%%` after its first letter; `%%{` in any words. `#` and `<` are refused in any words too.
+- refused with their line and what to write instead, since Mermaid does not show them: the moments above the first `section`, when there is one; a moment that starts with `%`, or with `%%` after its first letter; a `#` in a moment (`issue #94 : closed`; `z : issue #94` passes); in any words `%%{`, the code of a character (`#94;`), and a `;` after a `style` or `classDef` and a `#` stuck behind a `:` (`style x:#a b;`). `<` is refused in any words too.
 
 ## xychart-beta (or xychart)
 

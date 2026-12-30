@@ -38,8 +38,10 @@ const REFUSED = [
   [':', /an event needs its words/], [': : one', /an event needs its words/],
   ['title', /title needs its words/], ['section', /section needs its words/],
   ['accTitle: the road', /accessibility words are not drawn/], ['accDescr: the road', /accessibility words are not drawn/],
-  ['19 ott : <b>one</b>', /holo reads no tag/], ['19 #ott : one', /holo reads no "#"/], ['19 ott : issue #35; one', /holo reads no "#"/],
-  ['title the <b>road</b>', /holo reads no tag/], ['section a#b', /holo reads no "#"/],
+  ['19 ott : <b>one</b>', /holo reads no tag/], ['title the <b>road</b>', /holo reads no tag/],
+  ...['19 #ott : one', '#94 : one', '# note', '#35; : one'].map((line) => [line, /: Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it$/]),
+  ...['title x #35;', 'section x #35;', '19 ott : x #35; y', '19 ott : one : #35;', ': #35;'].map((line) => [line, /: Mermaid reads "#35;" as one character, where holo would write its signs: write the words without it, or without its ";" to show it$/]),
+  ...['title style x:#b c;', '19 ott : style x:#b c;', 'style : x:#b : c;', ': style x:#b : c;'].map((line) => [line, /: Mermaid reads "style .*;" as a line of style, and does not show its last ";": write a space before the "#"$/]),
   ['3.5 : one', /holds a "\."/], ['2 : x : y : : z', /an event needs its words/],
   ...['10:30 : one', '19 ott:one', '19 ott :one', ':one', ':: one', '19 ott :%%one', 'section :one'].map((line) => [line, /holds a ":" with no space after it, which Mermaid does not read there: write a space after it where an event begins, or the moment without it$/]),
   ...['section a:b', 'section a: b', 'section a : b', 'Section a : b'].map((line) => [line, /: the name of a section holds no ":", which Mermaid does not read there: write the name without it$/]),
@@ -72,6 +74,10 @@ test('a ":" with no space after it is part of the words of an event and of the t
 
 test('a ";" is part of the words in every place of a timeline, as Mermaid reads it', () => {
   assert.deepEqual(saidOf('title a; b', 'section c; d', 'e;f : prima; poi', ': x &amp; y;'), ['a; b', '§ c; d', '• e;f', 'prima; poi', 'x &amp; y;']);
+});
+
+test('a "#" is part of the words of the title, of a section and of an event, as Mermaid reads it', () => {
+  assert.deepEqual(saidOf('title #1', 'section C# e F#', 'z : issue #94 : #95, #96', ': #'), ['#1', '§ C# e F#', '• z', 'issue #94', '#95, #96', '#']);
 });
 
 test('title and section are read with any capital letters, and what follows them with a ":" is a moment, as Mermaid reads them', () => {
