@@ -11,7 +11,8 @@ const ON_TOP = 8;    // between two lines drawn one on the other
 const MOST = 0.5;    // of the shorter of two such lines, that far from the other at most
 
 const thingsOf = ({ from, to }) => [from, to];
-const joinOneThing = (one, other) => thingsOf(one).some((name) => thingsOf(other).includes(name));
+/** Whether two arrows join a same thing: the only ones whose lines can move each other, and run one along the other. */
+export const joinOneThing = (one, other) => thingsOf(one).some((name) => thingsOf(other).includes(name));
 const isBent = ({ bends }) => bends.length > 0;
 
 /** The points of `line` nearer than `near` to the line `other`, when `line` is that near for `along` px or more; none otherwise. */
