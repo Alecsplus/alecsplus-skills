@@ -21,14 +21,14 @@ const FLOWCHART_WORDS = [
   [new RegExp(`^(?:${Object.getOwnPropertyNames(Object.prototype).join('|')})$`), (after, namesSubgraph) => namesSubgraph],
 ];
 
-/** Whether Mermaid takes `name` for a word of its own, written with `after` behind it; `namesSubgraph` when it opens a subgraph. */
-export const isTakenByMermaid = (name, after, namesSubgraph = false) => FLOWCHART_WORDS.some(([form, takes]) => form.test(name) && takes(after, namesSubgraph));
+/** Whether Mermaid takes `name` for a word of its own in a flowchart, written with `after` behind it; `namesSubgraph` when it opens a subgraph. */
+export const isTakenInFlowchart = (name, after, namesSubgraph = false) => FLOWCHART_WORDS.some(([form, takes]) => form.test(name) && takes(after, namesSubgraph));
 
 /**
  * Whether Mermaid can take `name` for a word of its own as the name of a class, before any use of it is known: a use has
  * at worst a space behind it and a line that starts with a direction.
  */
-export const isTakenAsClassName = (name) => isTakenByMermaid(name, ' TB');
+export const isTakenAsClassName = (name) => isTakenInFlowchart(name, ' TB');
 
 /** What a refusal says of a `name` Mermaid takes where a line of a block writes it. */
 export const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;

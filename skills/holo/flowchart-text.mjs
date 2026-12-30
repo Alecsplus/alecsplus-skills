@@ -23,7 +23,7 @@ import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownCla
 import { figureNamed } from './figures.mjs';
 import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
-import { isTakenByMermaid, takenSaid } from './mermaid-words.mjs';
+import { isTakenInFlowchart, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
@@ -175,7 +175,7 @@ function refuseMermaidWords(statements, described, problems) {
     const taken = nameSpansOf(statement)
       .flatMap(([start, end]) => [...text.slice(start, end).matchAll(new RegExp(NAME, 'g'))]
         .map((found) => ({ name: found[0], after: `${text.slice(start + found.index + found[0].length)}\n${nextText}` })))
-      .filter(({ name, after }) => !described.has(name) && isTakenByMermaid(name, after, kind === 'subgraph'));
+      .filter(({ name, after }) => !described.has(name) && isTakenInFlowchart(name, after, kind === 'subgraph'));
     new Set(taken.map(({ name }) => name)).forEach((name) => problems.push(at(line, takenSaid(name))));
   });
 }
