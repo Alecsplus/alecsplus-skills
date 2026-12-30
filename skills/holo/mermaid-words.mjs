@@ -56,6 +56,12 @@ const CHART_WORDS = /(?<![A-Za-z])(?:(?:title|bar|line|[xy]-axis|xychart)\b|vert
 /** Whether Mermaid finds a word of its own in `category`, a category of a chart written without quotes. */
 export const isTakenInChart = (category) => CHART_WORDS.test(category);
 
+/** Whether Mermaid takes the start of `moment`, the words of a moment of a timeline, for a word of its own. */
+export const isTakenInTimeline = (moment) => /^timeline\b/i.test(moment);
+
+/** What a refusal says of a `moment` Mermaid takes in a timeline. */
+export const takenInTimelineSaid = (moment) => `Mermaid reads "timeline" at the start of a moment as a word of its own, and would not read the block as written: write a word before it, "the ${moment}"`;
+
 /** What a refusal says of a `name` Mermaid takes where a line of a block writes it. */
 export const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
 

@@ -43,7 +43,7 @@ test('a moment new stands on the row of the moment before it in the text, one a 
   const later = drawn(text, low.positions);
   assert.deepEqual(['4 nov', '4 nov sera'].map((name) => placeOf(later, name).y), [160, 160]);
   assert.deepEqual(['8 ott 2026', '19 ott'].map((name) => placeOf(later, name).y), ['8 ott 2026', '19 ott'].map((name) => placeOf(first, name).y));
-  const ahead = drawn(textOf(['timeline', 'z : zero', ...VERSIONS.slice(1)]), low.positions);
+  const ahead = drawn(textOf(['timeline', 'section settembre', 'z : zero', ...VERSIONS.slice(1)]), low.positions);
   assert.equal(placeOf(ahead, 'z').y, placeOf(low, '8 ott 2026').y);
 });
 

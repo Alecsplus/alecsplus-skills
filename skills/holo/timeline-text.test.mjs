@@ -38,9 +38,16 @@ const REFUSED = [
   [':', /an event needs its words/], [': : one', /an event needs its words/],
   ['title', /title needs its words/], ['section', /section needs its words/],
   ['accTitle: the road', /accessibility words are not drawn/], ['accDescr: the road', /accessibility words are not drawn/],
-  ['19 ott : one; two', /holds no ";", "#" or "<"/], ['19 ott : <b>one</b>', /holds no ";", "#" or "<"/], ['19 #ott : one', /holds no ";", "#" or "<"/],
-  ['title the <b>road</b>', /holds no ";", "#" or "<"/], ['section a;b', /holds no ";", "#" or "<"/],
+  ['19 ott : <b>one</b>', /holo reads no tag/], ['19 #ott : one', /holo reads no "#"/], ['19 ott : issue #35; one', /holo reads no "#"/],
+  ['title the <b>road</b>', /holo reads no tag/], ['section a#b', /holo reads no "#"/],
   ['3.5 : one', /holds a "\."/], ['2 : x : y : : z', /an event needs its words/],
+  ...['10:30 : one', '19 ott:one', '19 ott :one', ':one', ':: one', '19 ott :%%one', 'section :one'].map((line) => [line, /holds a ":" with no space after it, which Mermaid does not read there: write a space after it where an event begins, or the moment without it$/]),
+  ...['section a:b', 'section a: b', 'section a : b', 'Section a : b'].map((line) => [line, /: the name of a section holds no ":", which Mermaid does not read there: write the name without it$/]),
+  ...['timeline', 'Timeline', 'TIMELINE 2026', 'timeline-x'].map((words) => [`${words} : one`, new RegExp(`: Mermaid reads "timeline" at the start of a moment as a word of its own, and would not read the block as written: write a word before it, "the ${words}"$`)]),
+  ...[['%x : one', '%'], ['% x', '%'], ['x%%y : one', 'x%%']].map(([line, start]) => [line, new RegExp(`: Mermaid takes a moment that starts with "${start}" for a comment, and does not show it: write its words without "%" there$`)]),
+  ...['title x %%{y}', 'section x %%{y}', 'x %%{y} : one', '19 ott : x %%{y}', '19 ott : one : x %%{y}', ': x %%{y}'].map((line) => [line, /: Mermaid reads "%%\{" as the start of a directive, and does not show it: write a space after "%%"$/]),
+  ['Title', /title needs its words/], ['SECTION', /section needs its words/],
+  ...['AccTitle: x', 'ACCDESCR : x', 'accDescr {', 'accTitle'].map((line) => [line, /accessibility words are not drawn/]),
 ];
 
 test('every line of the grammar holo does not read is refused with its line and why', () => {
@@ -50,6 +57,36 @@ test('every line of the grammar holo does not read is refused with its line and 
     assert.match(problems[0], /^line 10: /, line);
     assert.match(problems[0], problem, line);
   }
+});
+
+/** What a timeline of the lines `lines` says as a list, each section with "§", each moment with "•", each event as it is; the problems when it has some. */
+const saidOf = (...lines) => {
+  const { diagram: { title, moments }, problems } = readOf('timeline', ...lines);
+  return problems.length > 0 ? problems : [...(title === undefined ? [] : [title]), ...moments.flatMap(({ section, text, events }) => [...(section === undefined ? [] : [`§ ${section}`]), `• ${text}`, ...events])];
+};
+
+test('a ":" with no space after it is part of the words of an event and of the title, as Mermaid reads it, and one with a space begins another event', () => {
+  assert.deepEqual(saidOf('title at 10:30: the shop', 'z : alle 10:30 : https://x.y/a', ': b :c'), ['at 10:30: the shop', '• z', 'alle 10:30', 'https://x.y/a', 'b :c']);
+  assert.deepEqual(saidOf('z: y'), ['• z', 'y']);
+});
+
+test('a ";" is part of the words in every place of a timeline, as Mermaid reads it', () => {
+  assert.deepEqual(saidOf('title a; b', 'section c; d', 'e;f : prima; poi', ': x &amp; y;'), ['a; b', '§ c; d', '• e;f', 'prima; poi', 'x &amp; y;']);
+});
+
+test('title and section are read with any capital letters, and what follows them with a ":" is a moment, as Mermaid reads them', () => {
+  assert.deepEqual(saidOf('Title T', 'SECTION S', 'a : b'), ['T', '§ S', '• a', 'b']);
+  assert.deepEqual(saidOf('Title: x', 'Section : y', 'AccTitle z : w', 'accDescr z : w'), ['• Title', 'x', '• Section', 'y', '• AccTitle z', 'w', '• accDescr z', 'w']);
+});
+
+test('a moment that only looks like what Mermaid takes for its own is read', () => {
+  for (const moment of ['timelines', 'the timeline', '50%', '100%%', '}%%', '%{x}', 'titled', 'sections']) assert.deepEqual(saidOf(`${moment} : one`), [`• ${moment}`, 'one']);
+});
+
+test('the moments above the first section, which Mermaid does not draw, are refused once, on the first of them', () => {
+  const said = (line, moment) => `line ${line}: Mermaid does not draw the moments above the first section: write a section line above "${moment}"`;
+  assert.deepEqual(saidOf('title T', 'z : y', ': w', 'x : w', 'section S', 'a : b', 'section R', 'c : d'), [said(9, 'z')]);
+  assert.deepEqual(saidOf('section', 'z : y', 'section S', 'a : b'), ['line 8: section needs its words']);
 });
 
 test('a section with no moment, an event with no moment above it in its section, a second title, and a name said twice are refused with their line', () => {

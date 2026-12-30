@@ -59,6 +59,14 @@ const IN_CHART = [
   DIRECTIVE,
 ];
 
+const IN_TIMELINE = [
+  [/#/, () => 'holo reads no "#" in a timeline, where Mermaid ends the words of a moment at it: write the words without it'],
+  [/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it'],
+  DIRECTIVE,
+];
+// What Mermaid takes for a comment where a moment starts.
+const COMMENT_START = [/^(?:%(?!\{)|[^}]%%)/, (start) => `Mermaid takes a moment that starts with "${start}" for a comment, and does not show it: write its words without "%" there`];
+
 /** What the first of `rows` whose form is in `words` says of it, undefined with none. */
 function problemOf(rows, words) {
   const [form, said] = rows.find(([each]) => each.test(words)) ?? [];
@@ -84,6 +92,12 @@ export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);
 
 /** What is wrong with `words` of a chart: its title, the title of an axis or a category. */
 export const problemInChart = (words) => problemOf(IN_CHART, words);
+
+/** What is wrong with `words` of a timeline, wherever they stand. */
+export const problemInTimeline = (words) => problemOf(IN_TIMELINE, words);
+
+/** What is wrong with `words` of a timeline that are a moment. */
+export const problemInMoment = (words) => problemOf([COMMENT_START, ...IN_TIMELINE], words);
 
 /** What is wrong with `words` a flowchart has between quotes, where a "`" at their start opens Markdown. */
 export const problemOfQuoted = (words) => (words.startsWith('`')

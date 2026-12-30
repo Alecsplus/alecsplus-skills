@@ -31,9 +31,9 @@ test('the name of a section just born is said wider, and says nothing of the mom
   const wide = (drawing, index) => `wider: ${WIDE_NAME}, ${fences(drawing)[index].width} px so its words fit`;
   const parted = drawn(block(`section ${WIDE_NAME}`, 'b : two'), drawn(block('b : two')).positions);
   assert.deepEqual(parted.saying, [wide(parted.drawing, 1), ...movedAfter([['b', 'a'], ['d', 'b']])]);
-  const loose = (...lines) => textOf(['timeline', ...lines, 'b : two', 'section december', 'd : four']);
-  const gathered = drawn(loose(`section ${WIDE_NAME}`), drawn(loose()).positions);
-  assert.deepEqual(gathered.saying, [wide(gathered.drawing, 0), ...movedAfter([['d', 'b']])]);
+  const loose = textOf(['timeline', 'b : two', 'd : four']);
+  const gathered = drawn(textOf(['timeline', `section ${WIDE_NAME}`, 'b : two', 'section december', 'd : four']), drawn(loose).positions);
+  assert.deepEqual(gathered.saying, [wide(gathered.drawing, 0), `wider: december, ${fences(gathered.drawing)[1].width} px so its words fit`, ...movedAfter([['d', 'b']])]);
 });
 
 test('two moments parted by a section line stay where they stood when their fences have room: far enough across, or on rows apart', () => {
