@@ -11,6 +11,7 @@
 // or a sign Mermaid takes for its own; and so is one in line that Mermaid closes at a sign holo does not read there.
 
 import assert from 'node:assert/strict';
+import { betweenQuotes, problemOfQuoted } from './interpreted-words.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,11 +43,13 @@ export const LINK_READS = {
   ...Object.fromEntries(Object.values(LINKS).map(({ inline: [open, close] }) => [`label in line ${open} … ${close}`, new RegExp(`^[A-Za-z0-9_]+\\s*${escaped(open)}\\s.*\\s${escaped(close)}`)])),
 };
 
+/** The signs a link starts with, after the head it may have there, as the part of a regular expression. */
+export const LINK_BODY = '(?:--|==|-\\.|~{3})';
 /**
  * What starts a link in a line of names, read or not, as the part of a regular expression. An `o` or `x` is the head of the
  * link only behind a name and a space: `a x--x b`; anywhere else it is a name, or the end of one.
  */
-export const LINK_START = '(?:<|(?<=[^&\\s]\\s+)[ox])?(?:--|==|-\\.|~{3})';
+export const LINK_START = `(?:<|(?<=[^&\\s]\\s+)[ox])?${LINK_BODY}`;
 // The two things that start so, in the order Mermaid tries them: a whole link, or what opens a label written in line.
 const WHOLE_LINK = /^\s*([<ox]?(?:-{2,}[->ox]|={2,}[=>ox]|-\.+-[>ox]?|~{3,}))/;
 const LABEL_OPENING = /^\s*([<ox]?(?:--|==|-\.))/;
@@ -60,23 +63,27 @@ export const problemOfUnreadLink = (written) => `holo does not read the link "${
   + Object.entries(LINKS).map(([link, { mermaid }]) => `"${link}" (${mermaid})`).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const emptyLabelSaid = (written) => `Mermaid does not read a label with no words: write "${written}" alone`;
-const innerQuotesSaid = (words) => `Mermaid does not read quotes inside words with none around them: write them as "${words.trim().replace(QUOTED, '$1').replaceAll('"', '\'')}"`;
+const innerQuotesSaid = (words) => `Mermaid does not read quotes inside words with none around them: write them as ${betweenQuotes(words.trim().replace(QUOTED, '$1'))}`;
 
 /** What Mermaid does not read in `words` written in line in the link `written`, quotes included. */
 function problemOfLineWords(written, words) {
   const { sign } = STROKES[LINKS[written].stroke];
-  return words === '' || words === '""' ? emptyLabelSaid(written)
-    : QUOTED.test(words) ? undefined
+  const quoted = QUOTED.exec(words)?.[1];
+  return words === '' || quoted === '' ? emptyLabelSaid(written)
+    : quoted !== undefined ? problemOfQuoted(quoted)
       : words.includes('"') ? innerQuotesSaid(words)
-        : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as "${words}"`
+        : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as ${betweenQuotes(words)}`
           : undefined;
 }
 
-/** What to say of the `sign` that closes a label in line whose words are `isQuoted`, when holo does not read it there: a link it has not, or one `isStuck` to the words. */
-function problemOfClosing(sign, isStuck, isQuoted) {
+/**
+ * What to say of the `sign` that closes a label in line whose words are `isQuoted`, when holo does not read it there: a link it
+ * has not, one it has but not with that `opening`, which `close` closes, or one `isStuck` to the words.
+ */
+function problemOfClosing(sign, { opening, close, isStuck, isQuoted }) {
   const partOfWords = `if "${sign}" is part of the words, write the words between quotes`;
   return isStuck ? `Mermaid closes a label written in line at "${sign}", which holo reads only after a space${isQuoted ? '' : `: ${partOfWords}`}`
-    : isQuoted ? problemOfUnreadLink(sign)
+    : isQuoted ? (sign in LINKS ? `holo does not read "${sign}" after a label that "${opening}" opens: write "${close}" there` : problemOfUnreadLink(sign))
       : `Mermaid closes a label written in line at "${sign}", which holo does not read there: ${partOfWords}`;
 }
 
@@ -93,7 +100,7 @@ function lineLabelled(opening, text) {
   const mayStartWords = words === '' && /^\S/.test(text.slice(spaced.length + sign.length));
   const problem = sign === '' ? `the label that "${opening}" opens is never closed: write "${close}" after its words, or "${whole}" in place of "${opening}" if it has none`
     : !/^\s/.test(spaced) ? `Mermaid reads what is stuck after "${opening}" as a label, which holo reads only after a space`
-      : written === undefined || isStuck || mayStartWords ? problemOfClosing(sign, written !== undefined && isStuck, QUOTED.test(words))
+      : written === undefined || isStuck || mayStartWords ? problemOfClosing(sign, { opening, close, isStuck: written !== undefined && isStuck, isQuoted: QUOTED.test(words) })
         : problemOfLineWords(written, words);
   return { written, sign, label: words.replace(QUOTED, '$1'), length: spaced.length + sign.length, problem };
 }
@@ -105,7 +112,7 @@ function barsLabelled(written, text) {
   const quoted = QUOTED.exec(words)?.[1];
   const problem = bar === '' ? 'the label that "|" opens is never closed: write "|" after its words'
     : words === '' || quoted === '' ? emptyLabelSaid(written)
-      : quoted !== undefined ? undefined
+      : quoted !== undefined ? problemOfQuoted(quoted)
         : words.includes('"') ? innerQuotesSaid(words) : problemOfUnquoted(words.trim());
   return { label: quoted ?? (words.trim() || undefined), length: words.length + bar.length, problem };
 }

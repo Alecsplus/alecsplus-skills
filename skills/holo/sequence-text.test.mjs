@@ -100,6 +100,16 @@ test('title, accTitle and accDescr are refused only where a message or a note re
   }
 });
 
+test('title is refused as who speaks with a space before the arrow, where Mermaid reads a title and loses the message; accTitle and accDescr are read there', () => {
+  for (const name of ['title', 'Title', 'TITLE']) {
+    for (const arrow of ['->>', '-->>', '-)']) {
+      for (const line of [`${name} ${arrow} b: ciao`, `${name} ${arrow}b: ciao`, `${name}\t${arrow} b: ciao`]) assert.deepEqual(problemsOfLine(line), taken(name), line);
+      assert.deepEqual(problemsOfLine(`${name}${arrow} b: ciao`), []);
+    }
+  }
+  for (const name of ['accTitle', 'accDescr', 'titled']) assert.deepEqual(problemsOfLine(`${name} ->> b: ciao`), [], name);
+});
+
 test('a name that only begins with a word Mermaid keeps, or one it reads, is read', () => {
   for (const name of ['altro', 'parent', 'notes', '1end', '1loop', 'endpoint', 'offer', 'titled', 'as', 'links']) {
     for (const written of [...SPOKEN, ...REACHED]) assert.deepEqual(problemsOfLine(written(name)), [], written(name));
@@ -109,4 +119,11 @@ test('a name that only begins with a word Mermaid keeps, or one it reads, is rea
 test('a line refused for its name is the only problem of the block, also with spaces around the arrow and with no other participant', () => {
   assert.deepEqual(problemsOfLine('loop ->> b: ciao'), taken('loop'));
   assert.deepEqual(readOf('sequenceDiagram', 'participant end').problems, taken('end').map((problem) => problem.replace('line 9', 'line 8')));
+});
+
+test('a formula, which Mermaid draws in place of its signs, is refused in the words of a participant, of a message and of a note', () => {
+  for (const line of ['participant e as the $$x$$', 'b->>c: the $$x$$', 'Note over b: the $$x$$']) {
+    assert.deepEqual(problemsOfLine(line), ['line 9: Mermaid draws "$$x$$" as a formula, where holo would write its signs: write it without "$$"'], line);
+  }
+  assert.deepEqual(problemsOfLine('b->>c: $5, `x`, **x** & y'), []);
 });

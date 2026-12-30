@@ -16,13 +16,14 @@
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 // A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
-// (mermaid-words.mjs), and so is every other writing Mermaid does not read, or reads as something else: each is refused with
-// what to write instead.
+// (mermaid-words.mjs), and so are words it shows other than as they are written (interpreted-words.mjs) and every other writing
+// it does not read, or reads as something else: each is refused with what to write instead.
 
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
-import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
+import { SUBGRAPH, subgraphOf } from './flowchart-subgraphs.mjs';
+import { problemInFlowchart } from './interpreted-words.mjs';
 import { isTakenInFlowchart, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
@@ -52,7 +53,7 @@ const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 // Every statement but the row of links, a line of none of these forms, or of the form of a thing, with a link in it (`rowOf`).
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
-  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(\\[.*)?$`, 'd'),
+  subgraph: SUBGRAPH,
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
   thing: new RegExp(`^(${NAME})\\s*[\\[({>@].*?(?::::(${NAME}))?$`, 'd'),
@@ -99,19 +100,13 @@ function percent(opacity) {
   return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
-// The codes of the quote, the one character a label cannot hold as it is: it would close the label.
-const QUOTE_CODES = ['#quot;', '#34;'];
-
-/** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word. */
+/** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word; words Mermaid shows otherwise are a problem. */
 function wordsOf(raw, line, problems) {
   const broken = raw.replace(/<br\s*\/?>/gi, '\n');
   const corner = /<small>([^<]*)<\/small>$/.exec(broken);
   const text = corner ? broken.slice(0, corner.index).replace(/\n$/, '') : broken;
-  if (/<\/?[a-z][^>]*>/i.test(text)) problems.push(at(line, 'a label holds words, <br> and a final <small> corner word; no other tag'));
-  // Also between quotes: Mermaid puts the character where `#35;` or `#quot;` stands.
-  const code = /#\w+;/.exec(raw)?.[0];
-  const instead = QUOTE_CODES.includes(code) ? 'write \' or “ ”, since a label cannot hold the quote itself' : 'write the character itself';
-  if (code !== undefined) problems.push(at(line, `Mermaid reads "${code}" as one character, where holo would write its signs: ${instead}`));
+  const problem = problemInFlowchart(text) ?? problemInFlowchart(corner?.[1] ?? '');
+  if (problem !== undefined) problems.push(at(line, problem));
   return { text, corner: corner?.[1] };
 }
 
@@ -140,19 +135,19 @@ function statementsOf(written, problems) {
     const [form, match] = Object.entries(STATEMENTS).map(([name, each]) => [name, each.exec(text)]).find(([, found]) => found) ?? [];
     const row = form === undefined || form === 'thing' ? rowOf(text) : undefined;
     const node = form === 'thing' && row === undefined ? nodeOf(match[1], text) : undefined;
+    const subgraph = form === 'subgraph' ? subgraphOf(match, text) : undefined;
     const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
-    const writing = node?.problem ?? row?.problem;
-    if (writing !== undefined) problems.push(at(line, writing));
-    else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
-    else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
-      problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
-    } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
-    else {
-      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row });
-      if (kind === 'subgraph') inside.push({ name: match[1], line });
-      if (kind === 'end') inside.pop();
-    }
+    const problem = node?.problem ?? row?.problem ?? subgraph?.problem
+      ?? (kind === undefined || outOfPlace ? `holo does not read "${text}"`
+        : inside.length > 0 && !IN_SUBGRAPH.includes(kind) ? 'a subgraph holds only things and its direction; write this line after the end of every subgraph'
+          : kind === 'end' && inside.length === 0 ? '"end" closes no subgraph'
+            : undefined);
+    if (problem !== undefined) problems.push(at(line, problem));
+    // A subgraph that is refused still opens and, when its name is read, is declared: what follows is not refused for it.
+    if (problem === undefined || subgraph?.name !== undefined) statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
+    if (subgraph !== undefined) inside.push({ name: subgraph.name ?? subgraph.words, line });
+    if (kind === 'end') inside.pop();
   }
   inside.forEach(({ name, line }) => problems.push(at(line, `subgraph "${name}" has no end`)));
   return statements;
@@ -206,21 +201,13 @@ function fenceDirectionsOf(statements, declared, arrows, problems) {
   return new Map([...directions].map(([fence, { word }]) => [fence, word]));
 }
 
-/** The words a fence shows, those in its brackets or its name, from the `match` of its line `text`; a title holo, or Mermaid, does not read, or something after it, is a problem. */
-function titleOf([, name, brackets], text, line, problems) {
-  const title = brackets === undefined ? { words: name, after: '' } : wordsBetween(['[', ']'], brackets);
-  const following = title?.after.trimStart() ?? '';
-  const problem = title === undefined ? `holo does not read "${text}"` : title.problem ?? problemOfFollowing(following, text.slice(0, text.length - following.length).trimEnd());
-  if (problem !== undefined) problems.push(at(line, problem));
-  return title?.words ?? name;
-}
 
 /** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
 function declarationsOf(statements, problems) {
   const declared = new Map();
-  for (const { kind, match, text, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
+  for (const { kind, match, line, parent, node, subgraph } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
-    const raw = fence ? titleOf(match, text, line, problems) : node.words;
+    const raw = (subgraph ?? node).words;
     const { shape, kind: madeKind, figureName } = node ?? {};
     const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[2], shape, madeKind, figureName };
     const before = declared.get(thing.name);
@@ -246,8 +233,9 @@ function arrowsOf(statements, declared, problems) {
     found.forEach((problem) => problems.push(at(line, problem)));
     return steps.flatMap(({ from, to, written, label }) => {
       const { stroke, start, end } = LINKS[written];
-      const words = label ? wordsOf(label, line, problems).text : undefined;
-      return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words, line })));
+      const words = label ? wordsOf(label, line, problems) : undefined;
+      if (words?.corner !== undefined) problems.push(at(line, 'the label of an arrow has no corner word: write it without <small>'));
+      return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words?.text, line })));
     });
   });
 }

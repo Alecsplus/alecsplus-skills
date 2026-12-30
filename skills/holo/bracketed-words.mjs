@@ -1,5 +1,6 @@
 // The words between the brackets of a thing or a subgraph of a flowchart, and where they end: as in Mermaid (tried on 12.4.1)
 // at the first bracket that closes theirs, whatever the line writes after it.
+import { problemOfQuoted } from './interpreted-words.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const QUOTED = /^"([^"]*)"/;
@@ -38,8 +39,8 @@ function endOfUnquoted(text, closing) {
 
 /**
  * The words that `text` starts with between the brackets `[opening, closing]`: `{ words, after, problem }`, with `after` what
- * follows the closing one and `problem` what Mermaid does not read in words with no quotes; undefined when `text` does not
- * start so.
+ * follows the closing one and `problem` what Mermaid does not read, or reads as something else, for the quotes the words have
+ * or have not; undefined when `text` does not start so.
  */
 export function wordsBetween([opening, closing], text) {
   const inside = text.slice(opening.length);
@@ -50,7 +51,7 @@ export function wordsBetween([opening, closing], text) {
   return isRead ? {
     words,
     after: inside.slice(end + closing.length),
-    problem: quoted === undefined ? problemOfUnquoted(words, { afterSquare: opening === '[' }) : undefined,
+    problem: quoted === undefined ? problemOfUnquoted(words, { afterSquare: opening === '[' }) : problemOfQuoted(words),
   } : undefined;
 }
 

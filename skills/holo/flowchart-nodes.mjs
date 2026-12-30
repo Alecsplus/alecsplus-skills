@@ -8,12 +8,15 @@
 // A figure Mermaid has no shape for is a class of holo after the node, `name["words"]:::clock` (figures.mjs), as is one the text describes
 // (described-figures.mjs).
 // Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`,
-// a space between the name and a bracket, or some signs in words with no quotes (unquoted-words.mjs). A node is read from left to
-// right, its words up to the bracket that closes them (bracketed-words.mjs), and refused for the first thing that is not read.
+// a space between the name and a bracket, or some signs in words with no quotes (unquoted-words.mjs). In the label of `@{ … }` it
+// shows the name in place of empty words, takes a `\` for the start of a code and reads Markdown (interpreted-words.mjs): that is
+// refused too. A node is read from left to right, its words up to the bracket that closes them (bracketed-words.mjs), and refused
+// for the first thing that is not read.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
+import { betweenQuotes, problemInMarkdown } from './interpreted-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,7 +65,7 @@ const missingFigureSaid = (name, boxName = name) => `holo has no figure "${name}
 /** How the figure of the row `figureName` is written for the thing `name` with its `words`. */
 function figureWritten(figureName, name, words) {
   const { className, node } = FIGURES[figureName];
-  return className === undefined ? `${name}@{ shape: ${node.short}, label: "${words}" }` : `${name}["${words}"]:::${className}`;
+  return className === undefined ? `${name}@{ shape: ${node.short}, label: ${betweenQuotes(words)} }` : `${name}[${betweenQuotes(words)}]:::${className}`;
 }
 
 /** What a refusal says of the class `className` given to the thing `name`, when holo reads it as no mark and no `classDef` makes it a colour. */
@@ -80,9 +83,14 @@ function unreadShapeSaid(shape, name, words, declared) {
   const why = wordlessName !== undefined ? `Mermaid draws it without its words, and holo has it as the figure "${wordlessName}": `
     : figureName !== undefined ? ''
       : `it reads ${READ_SAID}; ${missingFigureSaid(shape, className)}, and `;
-  const written = figureName === undefined ? `${name}["${words}"]:::${className}` : figureWritten(figureName, name, words);
+  const written = figureName === undefined ? `${name}[${betweenQuotes(words)}]:::${className}` : figureWritten(figureName, name, words);
   return `holo does not read the shape "${shape}" in "${declared}": ${why}write ${written}`;
 }
+
+/** What Mermaid shows otherwise of the `label` a thing `name` has in `@{ … }`. */
+const problemOfLabel = (label, name) => (label === '' ? `Mermaid writes "${name}", the name of the thing, in place of empty words: write its words, or label: " " for none`
+  : label.includes('\\') ? 'Mermaid reads "\\" in the label of @{ … } as the start of a code: write <br> for a new line, or the words without it'
+    : problemInMarkdown(label));
 
 /** What holo reads, by the name of each construct as its reader says it, as the form of a line that has it (the proof asks each an example). */
 export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap(([short, { brackets }]) => [
@@ -111,9 +119,11 @@ export function nodeOf(name, line) {
   const problem = aliased ? `holo reads the shape "${shapeName}" as "${named[0]}": write @{ shape: ${named[0]}, label: "…" }`
     : refusedName !== undefined ? unreadShapeSaid(refusedName, name, words, declared)
       : bracketed === undefined && named === undefined ? `holo does not read "${line}"`
-        : spaced ? `Mermaid does not read a space between a name and its bracket: write ${name}${written}`
-          : bracketed?.inside.words === '' ? `Mermaid does not read "${declared}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
-            : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${declared}": write "class ${name} ${className}" on its own line, outside every subgraph`
-              : bracketed?.inside.problem ?? problemOfFollowing(following, declared);
+        : bracketed?.inside.words === '' ? `Mermaid does not read "${declared}", with nothing between its brackets: a segment, a card with no words, is written [" "]`
+          // The words before the space: what the refusal of the space says to write is read.
+          : (label === undefined ? bracketed.inside.problem : problemOfLabel(label, name))
+            ?? (spaced ? `Mermaid does not read a space between a name and its bracket: write ${name}${written}`
+              : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${declared}": write "class ${name} ${className}" on its own line, outside every subgraph`
+                : problemOfFollowing(following, declared));
   return problem === undefined ? { words, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }

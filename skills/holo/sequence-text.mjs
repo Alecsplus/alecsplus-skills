@@ -15,6 +15,7 @@
 // and every other arrow are refused, each with the line and why, until a holo of ours asks for one. So is a name Mermaid
 // takes for a word of its own (mermaid-words.mjs).
 
+import { problemInSequence } from './interpreted-words.mjs';
 import { isTakenInSequence, takenInSequenceSaid } from './mermaid-words.mjs';
 import { at, forbiddenWordsProblem } from './problem-at.mjs';
 
@@ -36,10 +37,11 @@ const STATEMENTS = {
   autonumber: /^autonumber$/,
   message: new RegExp(`^(${NAME})\\s*(${ANY_ARROW})\\s*([+-]?)(${NAME})\\s*:\\s*(.*)$`),
 };
-// The names a statement writes, from its match in `STATEMENTS`, each with whether a message or a note reaches it.
+// The names a statement writes, from its match in `STATEMENTS`, each with whether a message or a note has `reached` it, and
+// whether it speaks `apart` from its arrow.
 const NAMES = {
   participant: ([, , name]) => [{ name }],
-  message: ([, from, , , to]) => [{ name: from }, { name: to, reached: true }],
+  message: ([line, from, , , to]) => [{ name: from, apart: /^\w+\s/.test(line) }, { name: to, reached: true }],
   sidedNote: ([, , name]) => [{ name, reached: true }],
   overNote: ([, , first, second]) => [first, second].filter((name) => name !== undefined).map((name) => ({ name, reached: true })),
 };
@@ -61,8 +63,10 @@ export const SEQUENCE_READS = {
   'statement autonumber': STATEMENTS.autonumber,
 };
 
+/** The problem of the words `words` a participant shows, or a statement has: none for words that are read. */
+const shownWordsProblem = (words) => forbiddenWordsProblem(words) ?? problemInSequence(words);
 /** The problem of the words `words` of a statement: none for words that are read. */
-const wordsProblem = (words) => (words === '' ? 'a message needs its words' : forbiddenWordsProblem(words));
+const wordsProblem = (words) => (words === '' ? 'a message needs its words' : shownWordsProblem(words));
 /** The words of a note, and their problem. */
 const noteWordsProblem = (words) => (words === '' ? 'a note needs its words' : wordsProblem(words));
 
@@ -95,13 +99,13 @@ export function readSequence(written, named) {
   for (const { line, text } of rest) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const refusedWords = REFUSED_WORDS.find(([form]) => form.test(text));
-    const taken = NAMES[kind]?.(match).find(({ name, reached }) => isTakenInSequence(name, reached));
+    const taken = NAMES[kind]?.(match).find(({ name, ...place }) => isTakenInSequence(name, place));
     let problem;
     if (taken !== undefined) {
       problem = takenInSequenceSaid(taken.name);
     } else if (kind === 'participant') {
       const [, word, id, alias] = match;
-      problem = (alias !== undefined ? forbiddenWordsProblem(alias) : undefined)
+      problem = (alias !== undefined ? shownWordsProblem(alias) : undefined)
         ?? (declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined);
       if (problem === undefined) {
         appear(id);
