@@ -2,6 +2,7 @@
 // and the size of each: first along the column (`stackAlong`), then across it (`spreadAcross`). Both work in the frame of
 // the direction (directions.mjs), and take the unit, the column and the sides as `unitOf`, `columnOf` and `sidesOf` of
 // layout.mjs give them.
+import { pairOf } from './arrow-ends.mjs';
 import { ARROW_LABEL_SIZE, measure } from './holo.mjs';
 import { roomBefore } from './layout-things.mjs';
 import { COLUMN_GAP, LANE_GAP, boundsOn, fenceRoom } from './thing-room.mjs';
@@ -20,16 +21,33 @@ export const frameBounds = (boxes) => boundsOn(FRAME_AXES, boxes);
 export const laneOf = ({ container, side }) => `${container}\u0000${side}`;
 
 /** The size in the frame of `direction` the label of an arrow along it takes beside the arrow, with room from it. */
-export const labelSize = (label, direction) => {
+const labelSize = (label, direction) => {
   const { length, breadth } = direction.frameSize(measure(label, ARROW_LABEL_SIZE));
   return { length, breadth: breadth + 30 };
 };
 
 /**
- * How far apart two things one after the other stand, for the labels of the arrows between them, `sizes`
- * as `labelSize` gives them: `least`, or what the longest asks with `LANE_GAP` before and after it, when that is more.
+ * The room kept for each label of `arrows`, all of those that go from one place to the next along `direction`: `{ length, breadth, across }`,
+ * `across` from the arrows. It starts where the drawing writes the label (`labelAcross`); of two labels or more between the same two things
+ * (`pairOf`), going down or up, the drawing writes one on each side of the arrows (drawn-line.mjs), whichever goes where: each then keeps
+ * its breadth on both. Two things and not two places: a group placed whole is one place, and the arrows to two things of it are not a pair.
  */
-export const gapFor = (sizes, least) => Math.max(least, ...sizes.map(({ length }) => length + 2 * LANE_GAP));
+export const labelRooms = (arrows, direction) => {
+  const labelled = arrows.filter(({ label }) => label);
+  return labelled.map((arrow) => {
+    const { length, breadth } = labelSize(arrow.label, direction);
+    const isOneOfMore = labelled.filter((other) => pairOf(other) === pairOf(arrow)).length > 1;
+    return isOneOfMore && !direction.goesSideways
+      ? { length, breadth: 2 * breadth, across: -breadth }
+      : { length, breadth, across: direction.labelAcross(breadth) };
+  });
+};
+
+/**
+ * How far apart two things one after the other stand, for the labels of the arrows between them, `rooms`
+ * as `labelRooms` gives them: `least`, or what the longest asks with `LANE_GAP` before and after it, when that is more.
+ */
+export const gapFor = (rooms, least) => Math.max(least, ...rooms.map(({ length }) => length + 2 * LANE_GAP));
 
 /**
  * Where a column that goes along `direction` can start the fences that open around its next thing, `inside` how far in them the thing
@@ -40,12 +58,12 @@ export const gapFor = (sizes, least) => Math.max(least, ...sizes.map(({ length }
 const clearOfBorders = ({ end, border, labelLength }, inside, direction) => (direction.goesSideways && labelLength > 0
   ? Math.max(2 * (border + LANE_GAP) + labelLength - end - inside, end + inside + labelLength + 2 * LANE_GAP) : -Infinity);
 
-/** How far the label of an arrow along a lane reaches toward the column past the edge of `side`, whose middle the arrow leaves or meets. */
-export const reachToColumn = ({ side, size }, label, direction) => {
-  const { breadth } = labelSize(label, direction);
-  const from = direction.labelAcross(breadth);
-  return (side === 'acrossEnd' ? -from : from + breadth) - size.breadth / 2;
-};
+/**
+ * How far the labels of `arrows`, those of `side` along its lane, reach toward the column past the edge of `side`, whose middle
+ * the arrows leave or meet: `-Infinity` when there is none.
+ */
+export const reachToColumn = ({ side, size }, arrows, direction) => Math.max(...labelRooms(arrows, direction)
+  .map(({ across, breadth }) => (side === 'acrossEnd' ? -across : across + breadth) - size.breadth / 2));
 
 /**
  * Along the column: each column fence opening before its first thing and closing after its last and its lanes; each
@@ -53,7 +71,7 @@ export const reachToColumn = ({ side, size }, label, direction) => {
  * one for the labels of the arrows between the two. Gives each placed thing where it stands along, each column fence its
  * `start` and `end` along, the boxes of the frame the labels of the column's arrows take beside it, `besideLabels`,
  * the stretches along the labels of the side things' arrows take, and `laneLabels`, those the labels of the arrows between two
- * things of a lane take, with how broad each is and the two `sides` it stands between.
+ * things of a lane take, each with its room across (`labelRooms`) and the two `sides` it stands between.
  */
 export function stackAlong({ arrows, context, standsFor, fencesAround, direction }, column, sides) {
   const alongs = new Map();
@@ -101,7 +119,7 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
       const key = laneOf(side);
       const earliest = Math.max((laneEnd.get(key) ?? -Infinity) + LANE_GAP, floor);
       const previous = lastInLane.get(key) ?? { end: -Infinity, inside: new Set() };
-      const joining = side.crossing.filter(({ other, label }) => label && previous.inside.has(other)).map(({ label }) => labelSize(label, direction));
+      const joining = labelRooms(side.crossing.filter(({ other }) => previous.inside.has(other)), direction);
       const clearOfPrevious = previous.end + gapFor(joining, LANE_GAP);
       // Its arrows cross the gap about halfway between its middle and its anchor's, which moves half as far as it does.
       const anchorMiddle = start + column.sizes.get(name).length / 2;
@@ -112,17 +130,17 @@ export function stackAlong({ arrows, context, standsFor, fencesAround, direction
       laneEnd.set(key, Math.max(sideAlong + side.size.length, ...stretches.map(({ along, length }) => along + length)));
       lastInLane.set(key, { end: sideAlong + side.size.length, inside: side.inside, side });
       besideLabels.push(...stretches);
-      laneLabels.push(...joining.map(({ length, breadth }) => ({ sides: [previous.side, side], along: (previous.end + sideAlong - length) / 2, length, breadth })));
+      laneLabels.push(...joining.map((room) => ({ ...room, sides: [previous.side, side], along: (previous.end + sideAlong - room.length) / 2 })));
     }
     const next = column.names[index + 1];
-    const between = arrows.filter(({ from, to, label }) => label && [standsFor.get(from), standsFor.get(to)].sort().join() === [name, next].sort().join())
-      .map(({ label }) => labelSize(label, direction));
+    const toNext = arrows.filter(({ from, to }) => pairOf({ from: standsFor.get(from), to: standsFor.get(to) }) === pairOf({ from: name, to: next }));
+    const between = labelRooms(toNext, direction);
     const labelLength = Math.max(0, ...between.map(({ length }) => length));
     const end = start + column.sizes.get(name).length;
     along = end + gapFor(between, COLUMN_GAP);
     last = { end, border: end, labelLength };
-    between.forEach(({ breadth }) => labels.push({
-      ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, direction.labelAcross(breadth)], { length: labelLength, breadth }),
+    between.forEach(({ across, breadth }) => labels.push({
+      ends: [name, next], ...frameBoxAt([(end + along) / 2 - labelLength / 2, across], { length: labelLength, breadth }),
     }));
   });
   while (open.length > 0) along = close(open.pop(), along);
@@ -157,7 +175,7 @@ export function spreadAcross({ context, fencesAround, direction }, column, sides
     }
     const middleOf = (side) => acrosses.get(side.thing.name) + side.size.breadth / 2;
     const alongLanes = laneLabels.filter(({ sides: [first] }) => lanes.includes(first))
-      .map(({ sides: [first, second], along, length, breadth }) => frameBoxAt([along, (middleOf(first) + middleOf(second)) / 2 + direction.labelAcross(breadth)], { length, breadth }));
+      .map(({ sides: [first, second], along, across, length, breadth }) => frameBoxAt([along, (middleOf(first) + middleOf(second)) / 2 + across], { length, breadth }));
     laneLabelBoxes.push(...alongLanes);
     if (container !== null) {
       const room = fenceRoom(context.byName.get(container), direction);

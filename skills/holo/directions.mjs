@@ -23,7 +23,8 @@ export const DOWN = {
   crossesName: ({ comesIn }) => comesIn,
   /**
    * Where across the column the label of an arrow along it starts, for a label of `breadth`: the drawing puts it on the
-   * right of an arrow going down the page (drawn-line.mjs).
+   * right of an arrow going down the page (drawn-line.mjs). The room of two or more between the same two things is
+   * `labelRooms` (layout-column.mjs).
    */
   labelAcross: () => 0,
   /**
