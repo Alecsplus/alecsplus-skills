@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { betweenQuotes, problemInFlowchart, problemInMarkdown, problemInSequence, problemInState, problemOfQuoted } from './interpreted-words.mjs';
+import { betweenQuotes, problemInChart, problemInFlowchart, problemInMarkdown, problemInSequence, problemInState, problemOfQuoted } from './interpreted-words.mjs';
 
 const EVERYWHERE = { 'a flowchart': problemInFlowchart, 'a state diagram': problemInState };
 
@@ -28,13 +28,39 @@ test('a "<" that Mermaid takes for the start of a tag is refused, and one it sho
   for (const words of ['a < b', '<', 'a <', '<3', 'a <- b', '<=', '<>', '< /b', 'x </', '<é', '<_x', 'a > b', 'a>b', '->']) assertSaid(EVERYWHERE, words);
 });
 
-test('a whole tag is refused, with what each block reads of tags', () => {
-  for (const tag of ['<b>', '</b>', '<a href=x>', '<small>']) {
-    assert.equal(problemInFlowchart(`x ${tag} y`), 'a label holds words, <br> and a final <small> corner word; no other tag');
+test('a whole tag is refused, with what each block reads of tags and how a word in "< >" is kept', () => {
+  for (const tag of ['<b>', '</b>', '<a href=x>', '<small>', '<nome>']) {
+    assert.equal(problemInFlowchart(`x ${tag} y`), 'a label holds words, <br> and a final <small> corner word; no other tag: write the words without it, or a space after "<" to show it');
   }
-  for (const tag of ['<b>', '<br>', '<br/>']) {
-    assert.equal(problemInState(`x${tag}y`), `holo reads no tag in a state diagram, as Mermaid does with "${tag}": write the words without it`);
+  for (const tag of ['<b>', '<br>', '<br/>', '<String>']) {
+    assert.equal(problemInState(`x${tag}y`), `holo reads no tag in a state diagram, as Mermaid does with "${tag}": write the words without it, or a space after "<" to show it`);
   }
+  for (const words of ['< nome>.holo.md', 'List< String>']) assertSaid(EVERYWHERE, words);
+});
+
+test('"%%{", which Mermaid takes for a directive, is refused in every block, and every other "%" is read', () => {
+  const everywhere = { ...EVERYWHERE, 'a sequence': problemInSequence, 'a chart': problemInChart };
+  for (const words of ['x %%{y}', 'x %%{ y } z', 'x%%{init: {}}%%', 'x %%%{y}']) {
+    assertSaid(everywhere, words, 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
+  }
+  for (const words of ['x %% {y}', '50%', '100%%', '100%% x', 'x %{y}']) assertSaid(everywhere, words);
+});
+
+test('"wrap:" and "nowrap:" at the start of the words of a sequence are refused, and read anywhere else', () => {
+  for (const sign of ['wrap:', 'nowrap:', ':wrap:', ':nowrap:']) for (const words of [`${sign} ciao`, `${sign}ciao`, sign]) {
+    assertSaid({ 'a sequence': problemInSequence }, words, `Mermaid takes "${sign}" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"`);
+  }
+  for (const words of ['wrap : ciao', 'Wrap: ciao', 'wrap ciao', 'wrapping: ciao', 'the wrap: ciao', '::wrap: ciao']) assertSaid({ 'a sequence': problemInSequence }, words);
+  assertSaid(EVERYWHERE, 'wrap: ciao');
+});
+
+test('in a chart the codes with "#", every "<" and a "%%" at the start are refused, and what Mermaid shows there as it is written is read', () => {
+  const inChart = { 'a chart': problemInChart };
+  for (const code of ['#35;', '#lt;']) assertSaid(inChart, `x ${code} y`, `Mermaid reads "${code}" as one character, where holo would write its signs: write the character itself`);
+  for (const [words, tag] of [['List<String>', '<String>'], ['x<br>y', '<br>'], ['<b>x</b>', '<b>']]) assertSaid(inChart, words, `holo reads no tag in a chart: write the words without "${tag}"`);
+  for (const words of ['a <b c', 'a < b', '<3']) assertSaid(inChart, words, 'Mermaid does not show "<" as it is written in a chart: write the words without it');
+  for (const words of ['%% x', '%%x', '%%{x}']) assertSaid(inChart, words, 'Mermaid does not read words of a chart that start with "%%": write them without it');
+  for (const words of ['x; y', 'x # y', '#1', 'a & b', '&amp; x', '&lt', 'a > b', '**x**', '__init__', '`x`', 'fa:fa-car', '$$x$$', 'x\\ny', 'wrap: x', 'x %% y']) assertSaid(inChart, words);
 });
 
 test('an icon and a formula are refused, and what only looks like one is read', () => {
@@ -57,8 +83,8 @@ test('a line break written "\\n" is refused in a flowchart, and read in a state 
 test('words with the emphasis or the escapes of Markdown are refused where Mermaid reads them so', () => {
   const readers = { 'a state diagram': problemInState, Markdown: problemInMarkdown };
   for (const [sign, ...written] of [
-    ['*', '*x*', '**x**', '***x***', 'a **b** c', 'a*b*c', '2*3*4', '*(x)*', 'a *(x)* b', 'src/*.mjs,*.md', '*x**'],
-    ['_', '_x_', '__init__', 'the _x y_', '_a_, b', '$_x_$', 'a._b_.c'],
+    ['*', '*x*', '**x**', '***x***', 'a **b** c', 'a*b*c', '2*3*4', '*(x)*', 'a *(x)* b', 'src/*.mjs,*.md', '*x**', '**nota*', '2**3*4', '**/*/*.mjs', '*a *b*', '**a**b'],
+    ['_', '_x_', '__init__', 'the _x y_', '_a_, b', '$_x_$', 'a._b_.c', '__._'],
   ]) for (const words of written) assertSaid(readers, words, `Mermaid reads "${sign}" around words as Markdown, and does not show it: write the words without it`);
   for (const [words, escaped] of [['a\\.b', '\\.'], ['x \\* y', '\\*'], ['\\\\x', '\\\\']]) {
     assertSaid(readers, words, `Mermaid reads "${escaped}" as Markdown, and shows only "${escaped[1]}": write the words without that "\\"`);
@@ -66,6 +92,7 @@ test('words with the emphasis or the escapes of Markdown are refused where Merma
   for (const words of ['*x', 'x*', 'a * b * c', '* x', '*.mjs e *.md', 'a*(x)*b', '***', 'a_b_c', '_x', 'x_', '_a_b', 'a_b_', '_ _ _', '`a*b*`', '`_x_`', 'https://x.y/_a_', 'a\\b', '\\', '[x](y)', '~~x~~']) {
     assertSaid(readers, words);
   }
+  for (const words of ['**/*.mjs', 'src/**/*.mjs', 'lancia **/*.test.mjs', '**/*.mjs e **/*.md', '**/b*', '2*3**4', 'test_*.py e spec_*.py', '_a__b', '']) assertSaid(readers, words);
   for (const words of ['**x**', '_x_', 'a\\.b']) assert.equal(problemInFlowchart(words), undefined);
 });
 
@@ -73,5 +100,5 @@ test('words between quotes that start with a backtick are refused, and written w
   const said = 'Mermaid reads words between quotes that start with "`" as Markdown, and does not show its signs: write them without that "`"';
   for (const words of ['`x`', '`**x**`', '`x', '` x`', '`x` y', '`']) assert.equal(problemOfQuoted(words), said);
   for (const words of ['x `y` z', 'x`', '']) assert.equal(problemOfQuoted(words), undefined);
-  assert.deepEqual(['x (y)', 'x "y"', '`f(x)`', 'the `f(x)`'].map(betweenQuotes), ['"x (y)"', '"x \'y\'"', '"f(x)"', '"the `f(x)`"']);
+  assert.deepEqual(['x (y)', 'x "y"', '`f(x)`', 'the `f(x)`', ''].map(betweenQuotes), ['"x (y)"', '"x \'y\'"', '"f(x)"', '"the `f(x)`"', '" "']);
 });

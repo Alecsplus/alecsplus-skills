@@ -22,7 +22,7 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - a thing and a subgraph are declared alone on their line. A line with a link outside the words of its things is a line of links, where only names stand: `a[one] --> b[two]` and `a["x"] --> b`, which Mermaid reads, are refused; write `a[one]`, `b[two]` and `a --> b` on three lines. A link among the words, as in `a["x --> y"]`, is part of them.
 - a line of links is read from left to right, and refused for the first thing in it that is not read: `a -- reads --> my-db --> b` for `my-db`, since a name there has only letters, digits and `_`.
 - refused with their line and what to write instead, since Mermaid does not read them or reads something else: a space between a name and its bracket (`a ["x"]`; before the title of a subgraph and before `@{` it passes); `&` without a space on each side; a name `o` or `x`, alone or after digits, stuck to the link that leaves it (`o-->q`, `1x==>q`; `o<-->q` passes); `---`, also after a label in line, stuck to a name that starts with `o` or `x` (`a ---x1`); words with no quotes that hold `( ) [ ] { } |` (between bars, any bracket) or that, in the `[ ]` of a card or a subgraph, start with `/` or `\`; a link with an empty label (`||`, `|""|`, `-- "" -->`); in a label in line with no quotes around it, a quote, or the sign of its own link (`--` in `-- … -->`, `=` in `== … ==>`, `.` in `-. … .->`), or a sign at which Mermaid closes the label and holo does not read it there (`--o` in `-- git log --oneline -->`, `.-` in `-. x .- y .->`); a label never closed (`a -- l`), or in line and stuck to its link (`-- reads-->`).
-- refused with their line in the words of a thing, a subgraph or a link, since Mermaid shows something else, or nothing: the code of a character, `#35;` or `&amp;`, also with no `;` where HTML reads it so (`&lt`, `?a=1&copy=2`), in whose place goes the character itself; a `<` stuck to what follows it (`a <b`; `a < b` and `<3` pass) and every tag but `<br>` and the final `<small>` of a card; `\n` (write `<br>`); an icon (`fa:fa-car`); a formula (`$$x$$`); words between quotes that start with a backtick. In the label of `@{ … }` also empty words (`label: ""`), any `\`, and the signs of Markdown around words (`**x**`, `__init__`).
+- refused with their line in the words of a thing, a subgraph or a link, since Mermaid shows something else, or nothing: the code of a character, `#35;` or `&amp;`, also with no `;` where HTML reads it so (`&lt`, `?a=1&copy=2`), in whose place goes the character itself; a `<` stuck to what follows it (`a <b`; `a < b` and `<3` pass) and every tag but `<br>` and the final `<small>` of a card (`< name>` keeps the word); `%%{` (write `%% {`); `\n` (write `<br>`); an icon (`fa:fa-car`); a formula (`$$x$$`); words between quotes that start with a backtick. In the label of `@{ … }` also empty words (`label: ""`), any `\`, and the signs of Markdown around words (`**x**`, `__init__`).
 
 ## sequenceDiagram
 
@@ -31,8 +31,8 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `Note right of A: words`, `Note left of A: words`, `Note over A: words`, `Note over A,B: words`.
 - `autonumber`: numbers the messages after it from 1.
 - refused until a holo asks: `loop`, `alt`, `opt`, `par`, `critical`, `break`, `rect`, `box`, activation (`+`/`-`), `create`, `destroy`, every other arrow.
-- refused with their line, since Mermaid keeps them for itself wherever a name stands, in any case: `loop`, `alt`, `else`, `opt`, `par`, `par_over`, `and`, `critical`, `option`, `break`, `rect`, `box`, `end`, `note`, `over`, `create`, `destroy`, `activate`, `deactivate`, `participant`, `actor`, `autonumber`, `off`, `sequenceDiagram`; `title`, `accTitle` and `accDescr` only as the receiver of a message and under a note, `title` also as who speaks with a space before the arrow (`title ->> b`; `title->>b` is read). A name that only begins with one (`parent`, `notes`, `1end`) is read, and the word stays on the page with `participant e as end`.
-- refused with its line in any words: a formula (`$$x$$`), which Mermaid draws in place of its signs.
+- refused with their line, since Mermaid keeps them for itself wherever a name stands, in any case: its own words, such as `loop` and `end`; `title`, `accTitle` and `accDescr` only as the receiver of a message and under a note, `title` also as who speaks with a space before the arrow (`title ->> b`; `title->>b` is read). A name that only begins with one (`parent`, `notes`, `1end`) is read, and the word stays on the page with `participant e as end`.
+- refused with their line in any words: `;`, `#` and `<`; `%%{`; a formula (`$$x$$`); `wrap:` or `nowrap:` at the start.
 
 ## timeline
 
@@ -47,6 +47,7 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `x-axis ["title"] [one, "two words"]`: the categories, and optionally the axis title.
 - `y-axis ["title"] 0 --> 100`: the range, and optionally the axis title.
 - `bar [1, 2]`, `line [1, 2]`: one value per category, inside the range; one bar and one line at most.
+- refused with their line in the words of a title or a category: `<`, the code of a character (`#35;`), `%%{`, and `%%` at the start.
 - A chart has nothing to name: `--move` names only its block, by its title.
 
 ## stateDiagram-v2 (or stateDiagram)
@@ -56,6 +57,6 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `[*] --> s1`, `s1 --> [*]`: the one start (a dot, named `root_start`) and the one end (a ringed dot, `root_end`), as Mermaid draws them.
 - refused until a holo asks: a composite state, fork, join, choice, note, concurrent states, direction, colours (`s1:::hot`), a description under a state, everything else.
 - refused with its line: a block with no state.
-- refused with their line, since Mermaid keeps them for itself as the name of a state, in any case: `style`, `click`, `href`, `default`, `class`, `classDef`, `state`, `scale`, `note`, `stateDiagram`. `end` is read, and so is a name that only begins with one (`styles`); the word stays on the page with `state "note" as n`.
+- refused with their line, since Mermaid keeps them for itself as the name of a state, in any case: its own words, such as `style` and `note`. `end` is read, and so is a name that only begins with one (`styles`); the word stays on the page with `state "note" as n`.
 - refused with their line, since Mermaid reads something else: a state with empty words (`state "" as s1`, `state " " as s1`), and a `;` in the label of a transition; a `::` there, which Mermaid does not read.
-- refused with their line in the words of a state and in the label of a transition, since Mermaid shows something else, or nothing: the codes, the `<`, the icons and the formulas refused in a flowchart, every tag, `<br>` too, and the signs of Markdown (`**x**`, `_x_`, `\*`). A state with no words shows its name, so `__init__` is refused too: write `state "init" as __init__`.
+- refused with their line in the words of a state and in the label of a transition, since Mermaid shows something else, or nothing: the codes, the `<`, the `%%{`, the icons and the formulas refused in a flowchart, every tag, `<br>` too, and the signs of Markdown (`**x**`, `_x_`, `\*`). A state with no words shows its name, so `__init__` is refused too: write `state "init" as __init__`.

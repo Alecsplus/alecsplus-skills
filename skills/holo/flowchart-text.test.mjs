@@ -235,7 +235,7 @@ test('what a mark cannot be or have is a problem with its line', () => {
     'K["plum"]:::legend', 'A -.-> K', 'A --> A', 'style B fill:red,stroke-width:4px', 'linkStyle 5 stroke:#fff',
   ];
   assert.deepEqual(problemsOf(...block), [
-    `line ${lineOf(block, block[2])}: a label holds words, <br> and a final <small> corner word; no other tag`,
+    `line ${lineOf(block, block[2])}: a label holds words, <br> and a final <small> corner word; no other tag: write the words without it, or a space after "<" to show it`,
     `line ${lineOf(block, block[6])}: "K" is a legend entry: an arrow goes between things`,
     `line ${lineOf(block, block[7])}: an arrow from "A" to itself cannot be drawn straight`,
     `line ${lineOf(block, block[8])}: "fill:red": colours are #rgb or #rrggbb, opacity is above 0 and at most 1, font-size is above 0, in px`,
@@ -758,7 +758,9 @@ test('words Mermaid shows other than as they are written are refused wherever a 
   assertWordsSaid(everywhere, 'a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"');
   assertWordsSaid(everywhere, 'fa:fa-car x', 'Mermaid draws "fa:fa-car" as an icon, which holo does not have: write the words without it');
   assertWordsSaid([...QUOTED_IN, ...UNQUOTED_IN], 'x\\ny', 'Mermaid breaks the line at "\\n": write <br> for a new line, or the words without it');
-  for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`']) assertWordsSaid(everywhere, words);
+  assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
+  for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`', '100%%', '< nome>.holo.md']) assertWordsSaid(everywhere, words);
+  assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %% {y}');
   assertWordsSaid([(words) => [[`a["x<br><small>${words}</small>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself');
 });
 
@@ -779,6 +781,16 @@ test('between the quotes of @{ … }, empty words, a "\\" and the signs of Markd
   }
   assertWordsSaid([IN_SHAPE], ' ');
   assertWordsSaid([IN_SHAPE], 'a_b * c');
+  assertWordsSaid([IN_SHAPE], 'src/**/*.mjs');
+});
+
+test('a thing that is refused is declared all the same: what names it is not refused for it', () => {
+  const named = ['b["w"]', 'a --> b', 'b --> a', 'a -.-> b', 'class a slot', 'style a fill:#fff'];
+  for (const thing of ['a["`npm test`"]', 'a["x &amp; y"]', 'a[x (y)]', 'a[""]', 'a ["x"]', 'a((x))', 'a@{ shape: cyl, label: "**x**" }', 'a["x"]:::clock b', 'a["x" y]']) {
+    assert.deepEqual(problemsOf(thing, ...named).length, 1, thing);
+    assert.deepEqual(problemsOf('subgraph g', thing, 'end', ...named).length, 1, `${thing} in a subgraph`);
+  }
+  assert.deepEqual(problemsOf('a["`x`"]', 'a["y"]', ...named).length, 1);
 });
 
 test('a corner word in the label of an arrow, which holo would not draw, is refused', () => {
@@ -789,6 +801,9 @@ test('a corner word in the label of an arrow, which holo would not draw, is refu
 
 test('the words a refusal says to write between quotes are read there', () => {
   assertRefused([], 'a@{ shape: phone, label: "`x`" }', 'holo does not read the shape "phone" in "a@{ shape: phone, label: "`x`" }": write a["x"]:::phone');
+  const [emptyShape, ...others] = problemsOf('a@{ shape: circle, label: "" }');
+  assert.deepEqual(others, []);
+  assert.ok(emptyShape.endsWith('write a[" "]:::circle'), emptyShape);
   assertRefused([], 'a[`f(x)`]', 'Mermaid does not read "(" in words with no quotes: write them as "f(x)"');
   assertRefused(declaring('a', 'b'), 'a -- `x -- y` --> b', 'Mermaid does not read "--" in the words of a "-->" link: write them as "x -- y"');
   assertRefused(declaring('a', 'b'), 'a -->|`x` "y"| b', 'Mermaid does not read quotes inside words with none around them: write them as "x \'y\'"');

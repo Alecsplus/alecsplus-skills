@@ -126,6 +126,8 @@ function propertiesOf(list, line, problems) {
 // What a subgraph holds, and of that what is read only inside one.
 const ONLY_IN_SUBGRAPH = ['direction'];
 const IN_SUBGRAPH = ['subgraph', 'end', 'thing', ...ONLY_IN_SUBGRAPH];
+// The kind of the statement of a thing that is refused: of what it says only the name is read.
+const REFUSED_THING = 'refused thing';
 
 /** The statements of the block, one per line, as they are written; the problems of their form. */
 function statementsOf(written, problems) {
@@ -144,8 +146,11 @@ function statementsOf(written, problems) {
           : kind === 'end' && inside.length === 0 ? '"end" closes no subgraph'
             : undefined);
     if (problem !== undefined) problems.push(at(line, problem));
-    // A subgraph that is refused still opens and, when its name is read, is declared: what follows is not refused for it.
-    if (problem === undefined || subgraph?.name !== undefined) statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
+    const isRefusedThing = problem !== undefined && kind === 'thing';
+    // What is refused is declared all the same when its name is read, and a subgraph still opens: what follows is not refused for it.
+    if (problem === undefined || isRefusedThing || subgraph?.name !== undefined) {
+      statements.push({ kind: isRefusedThing ? REFUSED_THING : kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
+    }
     if (subgraph !== undefined) inside.push({ name: subgraph.name ?? subgraph.words, line });
     if (kind === 'end') inside.pop();
   }
@@ -202,7 +207,7 @@ function fenceDirectionsOf(statements, declared, arrows, problems) {
 }
 
 
-/** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
+/** Each name declared once, as a thing or a fence, one of a refused thing too; a second declaration that says something else is a problem. */
 function declarationsOf(statements, problems) {
   const declared = new Map();
   for (const { kind, match, line, parent, node, subgraph } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
@@ -214,6 +219,9 @@ function declarationsOf(statements, problems) {
     const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
     if (!before) declared.set(thing.name, thing);
+  }
+  for (const { match: [, name], line, parent } of statements.filter(({ kind }) => kind === REFUSED_THING)) {
+    if (!declared.has(name)) declared.set(name, { name, text: '', parent, line, fence: false });
   }
   return declared;
 }
