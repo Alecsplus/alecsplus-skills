@@ -34,7 +34,7 @@ export const isTakenAsClassName = (name) => isTakenInFlowchart(name, ' TB');
 // Each row: the form of its words, in any case, and, from whether a message or a note reaches the name, whether Mermaid
 // takes it there.
 const SEQUENCE_WORDS = [
-  // A bare `participant end` Mermaid reads, and no message or note that then names it: refused where it is declared too.
+  // Mermaid reads a bare `participant end`, and then no message or note that names it: refused where it is declared too.
   [/^(?:loop|alt|else|opt|par|par_over|and|critical|option|break|rect|box|end|note|over|create|destroy|activate|deactivate|participant|actor|autonumber|off|sequenceDiagram)$/i, () => true],
   // Before the ":" of the words of a message or of a note Mermaid reads a title or a description from there on.
   [/^(?:title|accTitle|accDescr)$/i, (reached) => reached],
