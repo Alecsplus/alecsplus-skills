@@ -3,7 +3,26 @@
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const QUOTED = /^"([^"]*)"/;
-const OPENED_BY = { ']': '[', ')': '(', '}': '{' };
+const QUOTES = /"[^"]*"/g;
+const INNERMOST_BRACKETS = /\[[^[\]]*\]|\([^()]*\)|\{[^{}]*\}/g;
+
+const blank = (written) => '_'.repeat(written.length);
+
+/** The `text` with every bracket that is closed blanked out together with what it holds, each sign still at its place. */
+function bracketsBlanked(text) {
+  const blanked = text.replace(INNERMOST_BRACKETS, blank);
+  return blanked === text ? text : bracketsBlanked(blanked);
+}
+
+/**
+ * The pieces of `text` between the places with the form `separator`, the part of a regular expression; one inside the words of
+ * a thing, between quotes or brackets, separates nothing.
+ */
+export function piecesOutsideWords(text, separator) {
+  const places = [...bracketsBlanked(text.replace(QUOTES, blank)).matchAll(new RegExp(separator, 'g'))];
+  const starts = [0, ...places.map(({ 0: found, index }) => index + found.length)];
+  return starts.map((start, index) => text.slice(start, places[index]?.index));
+}
 
 /**
  * Where words with no quotes, at the start of `text`, end: at `closing`, or undefined when a bracket of `closing` stands alone
@@ -12,13 +31,8 @@ const OPENED_BY = { ']': '[', ')': '(', '}': '{' };
  */
 function endOfUnquoted(text, closing) {
   const closers = closing.match(/[\])}]/g);
-  const openers = closers.map((closer) => OPENED_BY[closer]);
-  let depth = 0;
-  const unopened = [...text.matchAll(/[()[\]{}]/g)].find(([sign]) => {
-    depth += openers.includes(sign) ? 1 : closers.includes(sign) ? -1 : 0;
-    return depth < 0;
-  });
-  const end = unopened === undefined ? text.indexOf(closing) : unopened.index - closing.indexOf(unopened[0]);
+  const unopened = bracketsBlanked(text).split('').findIndex((sign) => closers.includes(sign));
+  const end = unopened === -1 ? text.indexOf(closing) : unopened - closing.indexOf(text[unopened]);
   return end >= 0 && text.startsWith(closing, end) ? end : undefined;
 }
 
@@ -42,4 +56,4 @@ export function wordsBetween([opening, closing], text) {
 
 /** What is wrong with what `follows` a thing or a subgraph on the line that declares it, as `declared`: undefined with nothing there. */
 export const problemOfFollowing = (follows, declared) => (follows === '' ? undefined
-  : `holo does not read "${follows}" after "${declared}": a thing or a subgraph is declared alone on its line, and a link goes between names, on another`);
+  : `holo does not read "${follows}" after "${declared}": a thing or a subgraph is declared alone on its line`);

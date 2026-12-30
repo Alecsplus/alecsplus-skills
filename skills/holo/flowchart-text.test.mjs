@@ -536,17 +536,35 @@ test('words with no quotes are refused with a sign of Mermaid in them, and in a 
   assert.deepEqual(problemsOf('a[x/]', 'b[x\\]', 'c{/x}', 'd[(\\x)]', 'e[ /x]', 'f["/x"]'), []);
 });
 
-const afterSaid = (following, declared) => `holo does not read "${following}" after "${declared}": a thing or a subgraph is declared alone on its line, and a link goes between names, on another`;
+const declaredInRowSaid = (declared, where) => `holo does not read "${declared}" ${where}: a row of links has only names: write "${/^\w+/.exec(declared)[0]}" there, and declare the thing on a line of its own`;
+
+test('a line with a link outside the words of its things is a row of links, where a thing declared is refused', () => {
+  for (const [declared, following] of [
+    ['a[one]', ' --> b[two]'], ['a["one"]', ' --> b'], ['a[one]', '-->b[two]'], ['a{one}', ' --> b{two}'], ['a[(one)]', ' --> b[(two)]'], ['a((one))', ' --> b((two))'], ['a>one]', ' --> b>two]'],
+    ['a[one]', ' & b[two] --> c'], ['a["x & y"]', ' & b --> c'], ['a[one]:::slot', ' --> b[two]'], ['a@{ shape: cyl, label: "one" }', ' --> b'], ['a [one]', ' --> b'], ['a[]', ' --> b'],
+    ['a["x --> y"]', ' --> b'], ['a[x --> y]', ' --> b'], ['a[f(g[0])]', ' --> b'], ['a[f[0] --> y]', ' --> b'], ['a[one', ' --> b[two]'], ['a[one]', ' --o b'], ['a[one]', ' -- l'],
+  ]) assertRefused([], `${declared}${following}`, declaredInRowSaid(declared, 'at the start of the line'));
+  for (const [before, declared, after] of [
+    ['a --> ', 'b["x"]', ''], ['a --> ', 'b[x --> y]', ' --> c'], ['a --> ', 'b[two words]', ' --> c'], ['a --> c & ', 'b["x & y"]', ''],
+  ]) assertRefused(declaring('a', 'c'), `${before}${declared}${after}`, declaredInRowSaid(declared, 'after "-->"'));
+  assert.deepEqual(problemsOf('a[one]', 'b[two]', 'a --> b'), []);
+});
+
+test('a link between the words of a thing is part of them', () => {
+  const block = ['a["x --> y"]', 'b[x-->y]', 'c{"x --> y"}', 'd[("x -- y")]', 'e@{ shape: cyl, label: "x ==> y" }', 'f["x] --> y"]'];
+  const { blocks: [{ diagram: { things, arrows } }], problems } = readHoloText(textWith(...block));
+  assert.deepEqual([problems, arrows, things.map(({ text }) => text)], [[], [], ['x --> y', 'x-->y', 'x --> y', 'x -- y', 'x ==> y', 'x] --> y']]);
+  assertRefused([], 'a[f[0] --> y]', 'Mermaid does not read "[" in words with no quotes: write them as "f[0] --> y"');
+});
+
+const afterSaid = (following, declared) => `holo does not read "${following}" after "${declared}": a thing or a subgraph is declared alone on its line`;
 
 test('the words of a thing end where its bracket closes, and what follows on the line is refused by itself', () => {
-  for (const [declared, following] of [
-    ['a[one]', '--> b[two]'], ['a{one}', '--> b{two}'], ['a[(one)]', '--> b[(two)]'], ['b[(two)]', '--> a[one]'], ['a["one"]', '--> b["two"]'], ['a[one]', '--> b["two"]'],
-    ['a[one]', '--> b'], ['a[one]', '& b[two] --> c'], ['a[one]:::slot', '--> b[two]'], ['a[one]', '--> b[two]:::slot'], ['a@{ shape: cyl, label: "one" }', '--> b[two]'],
-    ['a{x}', 'y'], ['a[one]', 'y]'],
-  ]) assertRefused([], `${declared} ${following}`, afterSaid(following, declared));
+  for (const [declared, following] of [['a{x}', 'y'], ['a[one]', 'y]'], ['a[one]', '& b[two]'], ['a[one]:::slot', 'b[two]']]) {
+    assertRefused([], `${declared} ${following}`, afterSaid(following, declared));
+  }
   assertRefused([], 'a[one]; b[two]', afterSaid('; b[two]', 'a[one]'));
-  assertRefused([], 'a[one]-->b[two]', afterSaid('-->b[two]', 'a[one]'));
-  assert.deepEqual(problemsOf('a[one]', 'b[two]', 'a --> b'), []);
+  assert.deepEqual(problemsOf('a[🍕🍕 one]', 'b[(🍕🍕)]'), []);
 });
 
 test('the words of a subgraph end where its bracket closes, and what follows on the line is refused by itself', () => {
@@ -561,13 +579,13 @@ test('the words of a subgraph end where its bracket closes, and what follows on 
 test('of a thing followed by something else, what is wrong in the thing is said first, and only of the thing', () => {
   const signSaid = (sign, words) => `Mermaid does not read "${sign}" in words with no quotes: write them as "${words}"`;
   for (const [written, said] of [
-    ['a[x (y)] --> b[two]', signSaid('(', 'x (y)')], ['a[f[g[0]]] --> b[two]', signSaid('[', 'f[g[0]]')], ['a[x [y] --> b', signSaid('[', 'x [y')], ['a[(x (y))] --> b[(two)]', signSaid('(', 'x (y)')], ['a[(one] --> b[(two)]', signSaid('(', '(one')],
-    ['a[] --> b[two]', 'Mermaid does not read "a[]", with nothing between its brackets: a segment, a card with no words, is written [" "]'],
-    ['a [one] --> b [two]', 'Mermaid does not read a space between a name and its bracket: write a[one] --> b [two]'],
-    ['a[/x] --> b[/y/]', 'Mermaid reads "/" at the start of words with no quotes as another shape: write them as "/x"'],
+    ['a[x (y)]; b[two]', signSaid('(', 'x (y)')], ['a[f[g[0]]]; b[two]', signSaid('[', 'f[g[0]]')], ['a[f(g[0])]', signSaid('(', 'f(g[0])')], ['a[x [y]; b', signSaid('[', 'x [y')], ['a[(x (y))]; b[(two)]', signSaid('(', 'x (y)')], ['a[(one]; b[(two)]', signSaid('(', '(one')],
+    ['a[]; b[two]', 'Mermaid does not read "a[]", with nothing between its brackets: a segment, a card with no words, is written [" "]'],
+    ['a [one]; b [two]', 'Mermaid does not read a space between a name and its bracket: write a[one]; b [two]'],
+    ['a[/x]; b[/y/]', 'Mermaid reads "/" at the start of words with no quotes as another shape: write them as "/x"'],
   ]) assertRefused([], written, said);
   for (const [open, close, shape] of [['((', '))', 'circle'], ['(', ')', 'rounded'], ['[[', ']]', 'fr-rect'], ['[/', '/]', 'lean-r'], ['>', ']', 'odd']]) {
-    const [problem, ...others] = problemsOf(`a${open}one${close} --> b${open}two${close}`);
+    const [problem, ...others] = problemsOf(`a${open}one${close}; b${open}two${close}`);
     assert.deepEqual(others, []);
     assert.ok(problem.includes(`the shape "${shape}" in "a${open}one${close}": `) && problem.endsWith('write a["one"]:::' + shape.replace('-', '_')), problem);
   }
@@ -654,7 +672,7 @@ test('what stands where a name goes and is none is refused by itself, whatever f
   const declared = declaring('a', 'b', 'c');
   for (const [written, unread, link] of [
     ['a -- reads --> my-db --> b', 'my-db', '-->'], ['a -- l --> città --> b', 'città', '-->'], ['a -- l --> my-node', 'my-node', '-->'], ['a -->|l| my-db --o b', 'my-db', '-->'],
-    ['a -- l --> b["x"]', 'b["x"]', '-->'], ['a -- l --- c["x --> y"] --> b', 'c["x --> y"]', '---'], ['a --> b[two words] --> c', 'b[two words]', '-->'], ['a -- l --> b;', 'b;', '-->'],
+    ['a -- l --> b;', 'b;', '-->'],
     ['a -- l --- c d --> b', 'c d', '---'], ['a -- cmd --xml file --> b', 'ml file', '--x'], ['a -. l .-> b & my-db -- m --> c', 'my-db', '.->'], ['a ==> & b', '& b', '==>'],
   ]) assertRefused(declared, written, `holo does not read "${unread}" after "${link}": a name there has only letters, digits and "_"`);
   assertRefused(declared, 'my-db --> b', 'holo does not read "my-db" at the start of the line: a name there has only letters, digits and "_"');

@@ -49,7 +49,7 @@ const NAME = '[A-Za-z0-9_]+';
 // only as the direction of the block.
 const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
 const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
-// Every statement but the row of links, a line of none of these forms with a link in it (`rowOf`).
+// Every statement but the row of links, a line of none of these forms, or of the form of a thing, with a link in it (`rowOf`).
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(\\[.*)?$`, 'd'),
@@ -138,8 +138,8 @@ function statementsOf(written, problems) {
   const inside = [];
   for (const { line, text } of written) {
     const [form, match] = Object.entries(STATEMENTS).map(([name, each]) => [name, each.exec(text)]).find(([, found]) => found) ?? [];
-    const node = form === 'thing' ? nodeOf(match[1], text) : undefined;
-    const row = form === undefined ? rowOf(text) : undefined;
+    const row = form === undefined || form === 'thing' ? rowOf(text) : undefined;
+    const node = form === 'thing' && row === undefined ? nodeOf(match[1], text) : undefined;
     const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
     const writing = node?.problem ?? row?.problem;

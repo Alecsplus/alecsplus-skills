@@ -53,7 +53,7 @@ const LABEL_OPENING = /^\s*([<ox]?(?:--|==|-\.))/;
 const QUOTED = /^"([^"]*)"$/;
 
 /** The first place in `text` with the form `pattern`, outside what stands between quotes, as the match of a regular expression; undefined with none. */
-export const firstOutsideQuotes = (text, pattern) => [...text.matchAll(new RegExp(`"[^"]*"|(${pattern})`, 'g'))].find(([, found]) => found !== undefined);
+const firstOutsideQuotes = (text, pattern) => [...text.matchAll(new RegExp(`"[^"]*"|(${pattern})`, 'g'))].find(([, found]) => found !== undefined);
 
 /** The problem to say of a link holo does not read: the link as written, and the ones it reads with their names in Mermaid. */
 export const problemOfUnreadLink = (written) => `holo does not read the link "${written}": it reads `

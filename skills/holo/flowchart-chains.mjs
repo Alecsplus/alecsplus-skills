@@ -4,12 +4,17 @@
 // of a row into the arrows of the block; this file only says what a row is made of.
 // A row is read from left to right, a group and a link at a time, as Mermaid does, and the reading stops at the first thing
 // that holo, or Mermaid, does not read: the refusal is about that thing, and guesses nothing of what follows it.
+// A thing declared in a row, `a["x"] --> b`, which Mermaid reads, is one of these: a line with a link outside the words of its
+// things is a row, whatever stands before the link, and a row of holo has only names.
 
-import { LINK_START, READ_LINK, firstOutsideQuotes, linkAt } from './flowchart-links.mjs';
+import { piecesOutsideWords } from './bracketed-words.mjs';
+import { LINK_START, READ_LINK, linkAt } from './flowchart-links.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const ONE_NAME = new RegExp(`^${NAME}$`);
 const SEVERAL_NAMES = new RegExp(`^${NAME}(?:\\s*&\\s*${NAME})+$`);
+// A name with a bracket, or `@{`, after it.
+const DECLARED_THING = new RegExp(`^(${NAME})\\s*[\\[({>@]`);
 
 /** What a row holds that a single link between two names does not, as the form of a line that has it (the proof gives each an example). */
 export const CHAIN_READS = {
@@ -23,18 +28,19 @@ const spacedAt = (row, index) => `${row.slice(0, index)} ${row.slice(index)}`;
 /** What is wrong with the names of `group`, the first of them that holo, or Mermaid, does not read; `before` is the writing of the link they follow, undefined at the start of the row. */
 function problemOfNames(group, before) {
   const written = group.trim();
-  const unread = written.split(/\s+&\s+/).find((name) => !ONE_NAME.test(name));
+  const unread = piecesOutsideWords(written, '\\s+&\\s+').find((name) => !ONE_NAME.test(name));
+  const [, declared] = DECLARED_THING.exec(unread ?? '') ?? [];
   const where = before === undefined ? 'at the start of the line' : `after "${before}"`;
   return unread === undefined ? undefined
     : SEVERAL_NAMES.test(unread) ? `Mermaid reads "&" only with a space on each side: write ${written.replace(/\s*&\s*/g, ' & ')}`
       : unread === '' ? `there is no name ${where}`
-        : `holo does not read "${unread}" ${where}: a name there has only letters, digits and "_"`;
+        : declared !== undefined ? `holo does not read "${unread}" ${where}: a row of links has only names: write "${declared}" there, and declare the thing on a line of its own`
+          : `holo does not read "${unread}" ${where}: a name there has only letters, digits and "_"`;
 }
 
 /** The group of names that starts at `start` in `row`, up to the next link: `{ start, end, names, problem }`. */
 function groupAt(row, start, before) {
-  const rest = row.slice(start);
-  const group = rest.slice(0, firstOutsideQuotes(rest, LINK_START)?.index);
+  const [group] = piecesOutsideWords(row.slice(start), LINK_START);
   return { start, end: start + group.length, names: group.split('&').map((name) => name.trim()), problem: problemOfNames(group, before) };
 }
 
@@ -53,10 +59,11 @@ function problemOfNameAfterLink(row, { sign, end }) {
 }
 
 /**
- * What the row of links `text` says, undefined when no link stands in it: `{ steps, groups, problem }`. The `steps`, left to
- * right, are `{ from, to, written, label, labelledTwice }`, with `from` and `to` the names of the two groups each joins and the
- * rest as `linkAt` gives it; `groups` says where each group stands in `text`, as `[start, end]`. `problem` is what to say of the
- * first thing holo, or Mermaid, does not read, or Mermaid reads as something else; the row is good only when it is undefined.
+ * What the row of links `text` says, undefined when no link stands in it outside the words of a thing: `{ steps, groups, problem }`.
+ * The `steps`, left to right, are `{ from, to, written, label, labelledTwice }`, with `from` and `to` the names of the two groups
+ * each joins and the rest as `linkAt` gives it; `groups` says where each group stands in `text`, as `[start, end]`. `problem` is
+ * what to say of the first thing holo, or Mermaid, does not read, or Mermaid reads as something else; the row is good only when it
+ * is undefined.
  */
 export function rowOf(text) {
   const groups = [];
