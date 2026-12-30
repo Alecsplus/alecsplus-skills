@@ -21,7 +21,7 @@
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf } from './flowchart-chains.mjs';
-import { isTakenByMermaid } from './mermaid-words.mjs';
+import { isTakenByMermaid, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
@@ -170,7 +170,7 @@ function refuseMermaidWords(statements, described, problems) {
       .flatMap(([start, end]) => [...text.slice(start, end).matchAll(new RegExp(NAME, 'g'))]
         .map((found) => ({ name: found[0], after: `${text.slice(start + found.index + found[0].length)}\n${nextText}` })))
       .filter(({ name, after }) => !described.has(name) && isTakenByMermaid(name, after, kind === 'subgraph'));
-    new Set(taken.map(({ name }) => name)).forEach((name) => problems.push(at(line, `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`)));
+    new Set(taken.map(({ name }) => name)).forEach((name) => problems.push(at(line, takenSaid(name))));
   });
 }
 

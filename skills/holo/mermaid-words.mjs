@@ -24,3 +24,9 @@ export const isTakenByMermaid = (name, after, namesSubgraph = false) => MERMAID_
  * at worst a space behind it and a line that starts with a direction.
  */
 export const isTakenAsClassName = (name) => isTakenByMermaid(name, ' TB');
+
+/** What a refusal says of a `name` Mermaid takes where a line of a block writes it. */
+export const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
+
+/** What a refusal says of a `name` Mermaid can take as a class, where the figure of that name is described. */
+export const takenAsClassNameSaid = (name) => `Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`;
