@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { holo, fenceLabelBox } from './holo.mjs';
-import { crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
+import { bendSaid, crossingNamed, crossingSaid, sameCrossing } from './refusals.mjs';
 import { FILLED_KINDS, THING_KINDS } from './thing-kinds.mjs';
 import { named, thingOfAnyKind } from './things-for-tests.mjs';
 import { says, sources, assertRefused, assertNotRefused, joins } from './drawn-by-hand-for-tests.mjs';
@@ -345,4 +345,9 @@ test('what an arrow passes over, of a kind strokes.mjs gives and refusals.mjs do
   assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'card', name: 'C' } }), { from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } });
   assert.deepEqual(crossingNamed({ arrow, part: 'line', over: { kind: 'fence', name: 'F' } }).over, { kind: 'border', fence: 'F' });
   assert.throws(() => crossingNamed({ arrow, part: 'line', over: { kind: 'banner', name: 'C' } }), /"banner"/);
+});
+
+test('a refusal writes the --bend of one of the arrows alike with its nth, ready to paste', () => {
+  assert.equal(bendSaid({ from: 'Forno', to: 'il banco', label: 'legge', nth: 2 }), 'the bends of the arrow (--bend Forno "il banco" legge nth=2 <x>,<y> ...)');
+  assert.equal(bendSaid({ from: 'A', to: 'B', nth: 1 }), 'the bends of the arrow (--bend A B nth=1 <x>,<y> ...)');
 });

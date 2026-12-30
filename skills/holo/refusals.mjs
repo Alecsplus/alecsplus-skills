@@ -379,8 +379,17 @@ export const moveSaid = ({ asGiven, ...move }) => {
   return `--move ${[quoted(name), x, y, ...size].join(' ')}`;
 };
 
-/** A `--bend` as the command line gives it, for a refusal to say what to fix: the arrow by the things it joins, and its label when it has one. */
-export const bendSaid = ({ from, to, label }) => `the bends of the arrow (--bend ${[from, to, label].filter((word) => word !== undefined).map(quoted).concat('<x>,<y> ...').join(' ')})`;
+/** Which a `--bend` means of the arrows with the same things and label, 1 for the first, as the command line takes it (`bendOf`, draw.mjs). */
+export const nthWord = (nth) => `nth=${nth}`;
+
+/**
+ * A `--bend` as the command line gives it (`{ from, to, label, nth }`), for a refusal to say what to fix: the arrow by the things it joins,
+ * its label when it has one and its `nth` when it has one.
+ */
+export const bendSaid = ({ from, to, label, nth }) => {
+  const words = [...[from, to, label].filter((word) => word !== undefined).map(quoted), ...(nth === undefined ? [] : [nthWord(nth)])];
+  return `the bends of the arrow (--bend ${words.join(' ')} <x>,<y> ...)`;
+};
 
 export { Refusal };
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Draws a holo text: `node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]...
-// [--bend <from> <to> [<label>] [<x>,<y> ...]]...`, or `node draw.mjs <name>.holo.md --check`, which only says whether the
+// [--bend <from> <to> [<label>] [nth=<n>] [<x>,<y> ...]]...`, or `node draw.mjs <name>.holo.md --check`, which only says whether the
 // drawing is still the text. This file reads the command line; what a drawing does is drawing.mjs, a check check.mjs.
 // Imported, it gives `drawCommand`: the command run in the directory, with the environment and the two outputs it is given
 // (command.mjs), ending with the code the command ends with.
@@ -15,9 +15,11 @@ const isCommand = isLaunchedAsCommand(import.meta.url);
 // What draws is loaded for a launch that may draw: a check launched answers without it (check.mjs).
 const { draw } = isCommand && process.argv.includes(CHECK) ? {} : await import('./drawing.mjs');
 
-const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [<x>,<y> ...]]... (--move and --bend can be repeated), or node draw.mjs <name>.holo.md --check';
+const USAGE = 'usage: node draw.mjs <name>.holo.md [--no-png] [--excalidraw] [--move <name> <x> <y> [<width> [<height>]]]... [--bend <from> <to> [<label>] [nth=<n>] [<x>,<y> ...]]... (--move and --bend can be repeated), or node draw.mjs <name>.holo.md --check';
 const FLAGS = ['--no-png', '--excalidraw', CHECK];
 const POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
+const NTH = 'nth=';
+const COUNT_FROM_ONE = /^[1-9]\d*$/;
 
 /** What `--move` takes, `{ name, x, y, size }`, or null when its words are not a move. */
 function moveOf([name, ...numbers]) {
@@ -25,12 +27,19 @@ function moveOf([name, ...numbers]) {
   return name !== undefined && numbers.length >= 2 && numbers.length <= 4 && [x, y, ...size].every(Number.isFinite) ? { name, x, y, size } : null;
 }
 
-/** What `--bend` takes, `{ from, to, label, points }`, or null when its words are not a bend: the label is the word before the points that is not one. */
+/** `[first, others]`: the first of `words` when there is one and `isIt`, and the words after it; else undefined and all of them. */
+const headOf = (words, isIt) => (words.length > 0 && isIt(words[0]) ? [words[0], words.slice(1)] : [undefined, words]);
+
+/**
+ * What `--bend` takes, `{ from, to, label, nth, points }`, or null when its words are not a bend: the label is the word before the points
+ * that is neither a point nor `nth=<n>`, and `nth=<n>`, which of the arrows alike (bends.mjs), comes after it.
+ */
 function bendOf([from, to, ...rest]) {
-  const labelled = rest.length > 0 && !POINT.test(rest[0]);
-  const [label, points] = labelled ? [rest[0], rest.slice(1)] : [undefined, rest];
-  return from !== undefined && to !== undefined && points.every((point) => POINT.test(point))
-    ? { from, to, label, points: points.map((point) => point.split(',').map(Number)) } : null;
+  const [label, afterLabel] = headOf(rest, (word) => !POINT.test(word) && !word.startsWith(NTH));
+  const [counted, points] = headOf(afterLabel, (word) => word.startsWith(NTH));
+  const count = counted?.slice(NTH.length);
+  const formed = from !== undefined && to !== undefined && (count === undefined || COUNT_FROM_ONE.test(count)) && points.every((point) => POINT.test(point));
+  return formed ? { from, to, label, nth: count && Number(count), points: points.map((point) => point.split(',').map(Number)) } : null;
 }
 
 // The flags that take words after them, up to the next flag, and how each reads them.
