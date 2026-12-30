@@ -39,7 +39,10 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `title words`
 - `section words`: the moments after it, up to the next section.
 - `moment : event`, `moment : event : event`; `: event` on its own adds to the moment above. A moment has at least one event, a section at least one moment; the words of a moment hold no dot (they are its name for `--move`).
+- an event begins at a `:` with a space after it: any other `:` is part of the words of an event or of the title (`z : at 10:30`). `title` and `section` are read with any capital letters.
 - refused: `accTitle`, `accDescr`, a direction, everything else.
+- refused with their line and what to write instead, since Mermaid does not read them: a `:` in a moment with no space after it (`10:30 : opens`), any `:` in the name of a section, a moment that starts with the word `timeline`.
+- refused with their line and what to write instead, since Mermaid does not show them: the moments above the first `section`, when there is one; a moment that starts with `%`, or with `%%` after its first letter; a `#` in a moment (`issue #94 : closed`; `z : issue #94` passes); in any words `%%{`, the code of a character (`#94;`), and a `;` after a `style` or `classDef` and a `#` stuck behind a `:` (`style x:#a b;`). `<` is refused in any words too.
 
 ## xychart-beta (or xychart)
 
@@ -48,6 +51,8 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `y-axis ["title"] 0 --> 100`: the range, and optionally the axis title.
 - `bar [1, 2]`, `line [1, 2]`: one value per category, inside the range; one bar and one line at most.
 - refused with their line in the words of a title or a category: `<`, the code of a character (`#35;`), `%%{`, and `%%` at the start.
+- refused with their line and the same words in quotes to write, since Mermaid does not read them without: a category with anything but plain letters, digits and `+ - = * # . _ &` (`venerdì`, `a/b`), or with a word of its own (`bar`, `x-axis`).
+- refused with their line, since Mermaid puts the values one on the other: a category written twice, and a `bar` or a `line` above the `x-axis`.
 - A chart has nothing to name: `--move` names only its block, by its title.
 
 ## stateDiagram-v2 (or stateDiagram)

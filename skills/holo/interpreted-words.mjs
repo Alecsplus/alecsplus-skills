@@ -59,6 +59,19 @@ const IN_CHART = [
   DIRECTIVE,
 ];
 
+const IN_TIMELINE = [
+  [/#\w+;/, (code) => `Mermaid reads "${code}" as one character, where holo would write its signs: write the words without it, or without its ";" to show it`],
+  // Before it reads any block, Mermaid takes the last ";" away from a line that looks like `style a fill:#f00;`.
+  [/(?:style|classDef).*:\S*#.*;/, (line) => `Mermaid reads "${line}" as a line of style, and does not show its last ";": write a space before the "#"`],
+  [/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it'],
+  DIRECTIVE,
+];
+const IN_MOMENT = [
+  [/^(?:%(?!\{)|[^}]%%)/, (start) => `Mermaid takes a moment that starts with "${start}" for a comment, and does not show it: write its words without "%" there`],
+  [/#/, () => 'Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it'],
+  ...IN_TIMELINE,
+];
+
 /** What the first of `rows` whose form is in `words` says of it, undefined with none. */
 function problemOf(rows, words) {
   const [form, said] = rows.find(([each]) => each.test(words)) ?? [];
@@ -84,6 +97,12 @@ export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);
 
 /** What is wrong with `words` of a chart: its title, the title of an axis or a category. */
 export const problemInChart = (words) => problemOf(IN_CHART, words);
+
+/** What is wrong with `words` of a timeline, wherever they stand, or with a whole line of it. */
+export const problemInTimeline = (words) => problemOf(IN_TIMELINE, words);
+
+/** What is wrong with `words` of a timeline that are a moment. */
+export const problemInMoment = (words) => problemOf(IN_MOMENT, words);
 
 /** What is wrong with `words` a flowchart has between quotes, where a "`" at their start opens Markdown. */
 export const problemOfQuoted = (words) => (words.startsWith('`')

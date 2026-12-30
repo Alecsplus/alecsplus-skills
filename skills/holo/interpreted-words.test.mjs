@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { betweenQuotes, problemInChart, problemInFlowchart, problemInMarkdown, problemInSequence, problemInState, problemOfQuoted } from './interpreted-words.mjs';
+import { betweenQuotes, problemInChart, problemInFlowchart, problemInMarkdown, problemInMoment, problemInSequence, problemInState, problemInTimeline, problemOfQuoted } from './interpreted-words.mjs';
 
 const EVERYWHERE = { 'a flowchart': problemInFlowchart, 'a state diagram': problemInState };
 
@@ -39,7 +39,7 @@ test('a whole tag is refused, with what each block reads of tags and how a word 
 });
 
 test('"%%{", which Mermaid takes for a directive, is refused in every block, and every other "%" is read', () => {
-  const everywhere = { ...EVERYWHERE, 'a sequence': problemInSequence, 'a chart': problemInChart };
+  const everywhere = { ...EVERYWHERE, 'a sequence': problemInSequence, 'a chart': problemInChart, 'a timeline': problemInTimeline };
   for (const words of ['x %%{y}', 'x %%{ y } z', 'x%%{init: {}}%%', 'x %%%{y}']) {
     assertSaid(everywhere, words, 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
   }
@@ -61,6 +61,25 @@ test('in a chart the codes with "#", every "<" and a "%%" at the start are refus
   for (const words of ['a <b c', 'a < b', '<3']) assertSaid(inChart, words, 'Mermaid does not show "<" as it is written in a chart: write the words without it');
   for (const words of ['%% x', '%%x', '%%{x}']) assertSaid(inChart, words, 'Mermaid does not read words of a chart that start with "%%": write them without it');
   for (const words of ['x; y', 'x # y', '#1', 'a & b', '&amp; x', '&lt', 'a > b', '**x**', '__init__', '`x`', 'fa:fa-car', '$$x$$', 'x\\ny', 'wrap: x', 'x %% y']) assertSaid(inChart, words);
+});
+
+test('in a timeline the codes with "#", every "<" and the "#" of a style line are refused, and every other sign is read', () => {
+  const inTimeline = { 'a timeline': problemInTimeline };
+  for (const [words, code] of [['#35;', '#35;'], ['issue #94; then', '#94;'], ['x #lt; y', '#lt;'], ['&#35;', '#35;']]) {
+    assertSaid(inTimeline, words, `Mermaid reads "${code}" as one character, where holo would write its signs: write the words without it, or without its ";" to show it`);
+  }
+  for (const [words, line] of [['style x:#a b; c', 'style x:#a b;'], ['restyle https://x.y/#a b;', 'style https://x.y/#a b;'], ['classDef x:a#b c;', 'classDef x:a#b c;']]) {
+    assertSaid(inTimeline, words, `Mermaid reads "${line}" as a line of style, and does not show its last ";": write a space before the "#"`);
+  }
+  for (const words of ['issue #94', 'C#', '#', '#94', '#35 ;', 'a # b; c', 'x #é;', '&#35', 'style x: #a b;', 'style x:a #b c;', 'Style x:#a b;', 'x:#a b;', 'style x:#a b']) assertSaid(inTimeline, words);
+  for (const words of ['<b>x</b>', 'a < b', '<3']) assertSaid(inTimeline, words, 'holo reads no tag and no "<" in a timeline: write the words without it');
+  for (const words of ['prima; poi', 'x &amp; y', '2>&1; x', 'a: b', 'alle 10:30', '**x**', '`x`', '$$x$$', 'fa:fa-car', 'x\\ny', 'wrap: x', '']) assertSaid(inTimeline, words);
+});
+
+test('in a moment every "#" is refused, a code too', () => {
+  for (const words of ['issue #94', '#94', 'C#', '#35;', 'a #lt; b #c']) {
+    assertSaid({ 'a moment': problemInMoment }, words, 'Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it');
+  }
 });
 
 test('an icon and a formula are refused, and what only looks like one is read', () => {

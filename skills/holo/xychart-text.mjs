@@ -9,9 +9,11 @@
 //   x-axis ["title"] [one, "two words"]  the categories, and optionally the title of the axis
 //   y-axis ["title"] 0 --> 100           the range of the values, and optionally the title of the axis
 //   bar [1, 2]   line [1, 2]             a value for each category, inside the range: one bar and one line at most
-// Words Mermaid shows other than as they are written are a problem too, whether of a title or of a category (interpreted-words.mjs).
+// Words Mermaid shows other than as they are written are a problem too, whether of a title or of a category (interpreted-words.mjs), and so
+// is what Mermaid does not read, or draws as another chart: a category that needs quotes, one written twice, a bar or a line above the x-axis.
 
 import { problemInChart } from './interpreted-words.mjs';
+import { isTakenInChart } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
 const NUMBER = '-?\\d+(?:\\.\\d+)?';
@@ -45,7 +47,8 @@ export const XYCHART_READS = {
   'number with decimals or a minus': /-\d|\d\.\d/,
 };
 
-const categoriesOf = (list) => [...list.matchAll(new RegExp(ITEM, 'g'))].map(([item]) => item.replace(/^"|"$/g, ''));
+const itemsOf = (list) => [...list.matchAll(new RegExp(ITEM, 'g'))].map(([item]) => item);
+const categoriesOf = (list) => itemsOf(list).map((item) => item.replace(/^"|"$/g, ''));
 const numbersOf = (list) => [...list.matchAll(new RegExp(NUMBER, 'g'))].map(([number]) => Number(number));
 
 /** What each statement gives the chart, from the match of its form. */
@@ -82,9 +85,32 @@ function statementsOf(rest, problems) {
   return { statements, said: new Set(first.keys()) };
 }
 
+// The signs Mermaid reads in a category without quotes.
+const BARE_SIGNS = /^[A-Za-z0-9+=*#._&-]+$/;
+const needsQuotes = (item) => !item.startsWith('"') && (!BARE_SIGNS.test(item) || isTakenInChart(item));
+
+/** The problems of the categories of the x-axis among `statements`: the ones Mermaid reads only in quotes, and the first written twice. */
+function categoryProblems(statements) {
+  return statements.filter(({ keyword }) => keyword === 'x-axis').flatMap(({ line, match: [, , list] }) => {
+    const bare = itemsOf(list).filter(needsQuotes);
+    const names = categoriesOf(list).map((name) => name.trim());
+    const twice = names.find((name, index) => names.indexOf(name) < index);
+    return [
+      ...(bare.length === 0 ? [] : [at(line, `Mermaid does not read ${bare.join(', ')} without quotes in a category: write ${bare.map((item) => `"${item}"`).join(', ')}`)]),
+      ...(twice === undefined ? [] : [at(line, `"${twice}" is a category twice, and Mermaid puts their values one on the other: write two names, such as "${twice} 2025" and "${twice} 2026"`)]),
+    ];
+  });
+}
+
+const isSeries = ({ keyword }) => keyword === 'bar' || keyword === 'line';
+
+/** The problems of the order of `statements`: a bar or a line above the x-axis. */
+const orderProblems = (statements) => statements.slice(0, Math.max(0, statements.findIndex(({ keyword }) => keyword === 'x-axis'))).filter(isSeries)
+  .map(({ keyword, line }) => at(line, `Mermaid puts all the values of a ${keyword} written above the x-axis on one point: write the x-axis above it`));
+
 /** The problems of the series `statements` as the chart `read` has them: a value for each category, each inside the range. */
 function seriesProblems(statements, { categories, range }) {
-  return statements.filter(({ keyword }) => keyword === 'bar' || keyword === 'line').flatMap(({ keyword, line, match }) => {
+  return statements.filter(isSeries).flatMap(({ keyword, line, match }) => {
     const values = numbersOf(match[1]);
     const short = categories !== undefined && values.length !== categories.length
       ? [at(line, `${keyword} has ${values.length} values and the x-axis has ${categories.length} categories: one value for each`)] : [];
@@ -121,6 +147,8 @@ export function readXychart(written) {
     problems: [
       ...(HEADER.test(opening.text) ? [] : [at(opening.line, `holo does not read "${opening.text}": the block opens with xychart-beta or xychart alone, the bars stand (horizontal is not drawn)`)]),
       ...problems,
+      ...categoryProblems(statements),
+      ...orderProblems(statements),
       ...(goesUp ? [] : [at(rangeLine, `the y-axis goes from ${read.range.min} to ${read.range.max}: the first number is the lower, the second the higher`)]),
       ...(goesUp ? seriesProblems(statements, read) : []),
       ...missingOf(said, opening.line),
