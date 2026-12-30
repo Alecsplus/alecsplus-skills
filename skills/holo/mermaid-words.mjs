@@ -1,5 +1,6 @@
-// The words Mermaid takes for its own where a flowchart writes a name, and where it takes each: a block that has one there is
-// not read, or loses part of what it says (tried on Mermaid 11.17.2, 12.2.0 and 12.4.1; the names of every object on 12.4.1).
+// The words Mermaid takes for its own where a block writes a name, a table for each type of block, and what a refusal says
+// of one: a block that has one there is not read, or loses part of what it says (the flowchart's tried on Mermaid 11.17.2,
+// 12.2.0 and 12.4.1; the names of every object, the sequence's and the state diagram's on 12.4.1).
 
 // The form of a name that is one of `words`, also with digits before it, which do not hide it from Mermaid (`1end`).
 const behindDigits = (words) => new RegExp(`^\\d*(?:${words})$`);
@@ -30,8 +31,30 @@ export const isTakenInFlowchart = (name, after, namesSubgraph = false) => FLOWCH
  */
 export const isTakenAsClassName = (name) => isTakenInFlowchart(name, ' TB');
 
+// Each row: the form of its words, in any case, and, from whether a message or a note reaches the name, whether Mermaid
+// takes it there.
+const SEQUENCE_WORDS = [
+  // A bare `participant end` Mermaid reads, and no message or note that then names it: refused where it is declared too.
+  [/^(?:loop|alt|else|opt|par|par_over|and|critical|option|break|rect|box|end|note|over|create|destroy|activate|deactivate|participant|actor|autonumber|off|sequenceDiagram)$/i, () => true],
+  // Before the ":" of the words of a message or of a note Mermaid reads a title or a description from there on.
+  [/^(?:title|accTitle|accDescr)$/i, (reached) => reached],
+];
+
+/** Whether Mermaid takes `name` for a word of its own in a sequence; `reached` when a message or a note names it. */
+export const isTakenInSequence = (name, reached = false) => SEQUENCE_WORDS.some(([form, takes]) => form.test(name) && takes(reached));
+
+// Not "end": a state diagram reads it as a name.
+const STATE_WORDS = /^(?:style|click|href|default|class|classDef|state|scale|note|stateDiagram)$/i;
+
+/** Whether Mermaid takes `name` for a word of its own as the name of a state. */
+export const isTakenInState = (name) => STATE_WORDS.test(name);
+
 /** What a refusal says of a `name` Mermaid takes where a line of a block writes it. */
 export const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
+
+/** What a refusal says of a `name` Mermaid takes in a sequence, and in a state diagram: also how the word stays on the page. */
+export const takenInSequenceSaid = (name) => `${takenSaid(name)}, and keep the word with participant e as ${name}`;
+export const takenInStateSaid = (name) => `${takenSaid(name)}, and keep the word with state "${name}" as n`;
 
 /** What a refusal says of a `name` Mermaid can take as a class, where the figure of that name is described. */
 export const takenAsClassNameSaid = (name) => `Mermaid reads "${name}" as a word of its own, and would not read the block that uses it: give the figure another name`;

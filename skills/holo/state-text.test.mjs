@@ -96,3 +96,29 @@ test('a block that does not open with its type alone, a state given two differen
     'line 12: "root_end" is the name holo gives the end, [*]: name the state otherwise',
   ]);
 });
+
+// Each way of writing the name `n` in a line.
+const NAMED_AS = [(n) => n, (n) => `${n} --> b`, (n) => `b --> ${n}`, (n) => `state "words" as ${n}`];
+const problemsOfLine = (line) => readState(written('stateDiagram-v2', line)).problems;
+
+test('a name Mermaid keeps for itself in a state diagram is refused with its line wherever it stands, in any case', () => {
+  const words = ['style', 'click', 'href', 'default', 'class', 'classDef', 'state', 'scale', 'note', 'stateDiagram', 'Style', 'CLASS', 'Note', 'classdef'];
+  for (const name of words) {
+    const taken = `line 11: Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name, and keep the word with state "${name}" as n`;
+    for (const write of NAMED_AS) assert.deepEqual(problemsOfLine(write(name)), [taken], write(name));
+  }
+});
+
+test('end, a name that only begins with a word Mermaid keeps, or one it reads, is read as a state', () => {
+  for (const name of ['end', 'End', 'styles', 'notes', 'states', '1style', 'title', 'as']) {
+    for (const write of NAMED_AS) assert.deepEqual(problemsOfLine(write(name)), [], write(name));
+  }
+});
+
+test('empty words of a state, and a ";" in the label of a transition, are refused since Mermaid reads something else', () => {
+  for (const words of ['', ' ']) {
+    assert.deepEqual(problemsOfLine(`state "${words}" as s1`), ['line 11: Mermaid does not keep empty words for a state: give it words, or write s1 alone']);
+  }
+  assert.deepEqual(problemsOfLine('s1 --> s2 : x; y'), ['line 11: Mermaid ends a statement at ";": write the label without it']);
+  for (const line of ['s1 --> s2 : x # y', 's1 --> s2 : x: y', 'state "x; y" as s1']) assert.deepEqual(problemsOfLine(line), [], line);
+});
