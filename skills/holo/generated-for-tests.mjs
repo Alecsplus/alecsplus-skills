@@ -1,5 +1,5 @@
 // The 1000 texts generated from a seed each, and what the tests on them ask of their first drawing and of the drawing again: used by the
-// flowchart-generated-*.test.mjs, one file for each kind of text and half of the seeds, so that `node --test` runs them at the same time.
+// flowchart-generated-*.test.mjs, one file for each kind of text and part of the seeds, so that `node --test` runs them at the same time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawingOf } from './flowchart.mjs';
@@ -116,25 +116,29 @@ function once(make) {
   return () => (made ??= make());
 }
 
-// The seeds of each of the two halves of the 1000.
-const HALVES = { 1: [1, 500], 2: [501, 1000] };
+// The first and the last seed of the part `part` (from 1) of the `parts` equal ones the 1000 are cut into.
+function seedsOfPart(part, parts) {
+  const size = 1000 / parts;
+  return [(part - 1) * size + 1, part * size];
+}
 
 /**
- * Declares the test of the first drawings of the half `half` (1 or 2) of the seeds of a kind of generated text, one of those of
- * generated-ceilings-for-tests.mjs. Returns that half, for `testNeverRefused` to ask of the same drawings: they are made once.
+ * Declares the test of the first drawings of the part `part` (from 1) of the seeds of a kind of generated text, one of those of
+ * generated-ceilings-for-tests.mjs: the seeds are cut into as many parts as its `atMost` has. Returns that part, for `testNeverRefused` to ask
+ * of the same drawings: they are made once.
  */
-export function testFirstDrawings({ title, textOfSeed, atMost, where }, half) {
-  const [firstSeed, lastSeed] = HALVES[half];
+export function testFirstDrawings({ title, textOfSeed, atMost, where }, part) {
+  const [firstSeed, lastSeed] = seedsOfPart(part, Object.keys(atMost).length);
   const seeds = `seeds ${firstSeed} to ${lastSeed}`;
   const drawings = once(() => firstDrawingsOf(textOfSeed, firstSeed, lastSeed));
   test(`${title} (${seeds})`, () => {
-    assertCrossingsAtMost(countsOf(drawings()), atMost[half], where);
+    assertCrossingsAtMost(countsOf(drawings()), atMost[part], where);
   });
   return { seeds, drawings };
 }
 
 /**
- * Declares the test that the texts of a half returned by `testFirstDrawings`, drawn again from the positions their first drawing carries after a
+ * Declares the test that the texts of a part returned by `testFirstDrawings`, drawn again from the positions their first drawing carries after a
  * card more or an arrow more, are never refused.
  */
 export function testNeverRefused({ seeds, drawings }) {

@@ -1,6 +1,6 @@
-// The kinds of generated texts and what the first drawings of each may have. `atMost` holds, for each half of the seeds (generated-for-tests.mjs),
-// how many drawings may have an arrow passing over a thing, a label covered, the name of a fence covered: each is the count of its half today, and
-// a change that covers less writes the lower count here.
+// The kinds of generated texts and what the first drawings of each may have. `atMost` holds, for each part of the seeds (generated-for-tests.mjs),
+// how many drawings may have an arrow passing over a thing, a label covered, the name of a fence covered: each is the count of its part today, and
+// a change that covers less writes the lower count here. The seeds are cut into as many equal parts as `atMost` has, one for each test file.
 //
 // What is still covered, after the detours (detours.mjs) and the room added where something is (widening.mjs), comes from two things:
 // - texts far more crowded than those a person writes: over the seeds 1 to 300 of TB and LR, the median of those with something covered has 12
