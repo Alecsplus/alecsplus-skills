@@ -37,10 +37,11 @@ const STATEMENTS = {
   autonumber: /^autonumber$/,
   message: new RegExp(`^(${NAME})\\s*(${ANY_ARROW})\\s*([+-]?)(${NAME})\\s*:\\s*(.*)$`),
 };
-// The names a statement writes, from its match in `STATEMENTS`, each with whether a message or a note reaches it.
+// The names a statement writes, from its match in `STATEMENTS`, each with whether a message or a note has `reached` it, and
+// whether it speaks `apart` from its arrow.
 const NAMES = {
   participant: ([, , name]) => [{ name }],
-  message: ([, from, , , to]) => [{ name: from }, { name: to, reached: true }],
+  message: ([line, from, , , to]) => [{ name: from, apart: /^\w+\s/.test(line) }, { name: to, reached: true }],
   sidedNote: ([, , name]) => [{ name, reached: true }],
   overNote: ([, , first, second]) => [first, second].filter((name) => name !== undefined).map((name) => ({ name, reached: true })),
 };
@@ -98,7 +99,7 @@ export function readSequence(written, named) {
   for (const { line, text } of rest) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const refusedWords = REFUSED_WORDS.find(([form]) => form.test(text));
-    const taken = NAMES[kind]?.(match).find(({ name, reached }) => isTakenInSequence(name, reached));
+    const taken = NAMES[kind]?.(match).find(({ name, ...place }) => isTakenInSequence(name, place));
     let problem;
     if (taken !== undefined) {
       problem = takenInSequenceSaid(taken.name);

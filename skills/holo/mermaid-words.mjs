@@ -31,17 +31,18 @@ export const isTakenInFlowchart = (name, after, namesSubgraph = false) => FLOWCH
  */
 export const isTakenAsClassName = (name) => isTakenInFlowchart(name, ' TB');
 
-// Each row: the form of its words, in any case, and, from whether a message or a note reaches the name, whether Mermaid
-// takes it there.
+// Each row: the form of its words, in any case, and, from whether a message or a note has `reached` the name and whether it
+// speaks `apart` from its arrow, with a space between them, whether Mermaid takes it there.
 const SEQUENCE_WORDS = [
   // Mermaid reads a bare `participant end`, and then no message or note that names it: refused where it is declared too.
   [/^(?:loop|alt|else|opt|par|par_over|and|critical|option|break|rect|box|end|note|over|create|destroy|activate|deactivate|participant|actor|autonumber|off|sequenceDiagram)$/i, () => true],
-  // Before the ":" of the words of a message or of a note Mermaid reads a title or a description from there on.
-  [/^(?:title|accTitle|accDescr)$/i, (reached) => reached],
+  // Before the ":" of the words of a message or of a note, or before a space, Mermaid reads a title or a description from there on.
+  [/^title$/i, ({ reached, apart }) => reached || apart],
+  [/^(?:accTitle|accDescr)$/i, ({ reached }) => reached],
 ];
 
-/** Whether Mermaid takes `name` for a word of its own in a sequence; `reached` when a message or a note names it. */
-export const isTakenInSequence = (name, reached = false) => SEQUENCE_WORDS.some(([form, takes]) => form.test(name) && takes(reached));
+/** Whether Mermaid takes `name` for a word of its own in a sequence; `reached` when a message or a note names it, `apart` when it speaks with a space before its arrow. */
+export const isTakenInSequence = (name, { reached = false, apart = false } = {}) => SEQUENCE_WORDS.some(([form, takes]) => form.test(name) && takes({ reached, apart }));
 
 // Not "end": a state diagram reads it as a name.
 const STATE_WORDS = /^(?:style|click|href|default|class|classDef|state|scale|note|stateDiagram)$/i;

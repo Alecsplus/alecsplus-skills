@@ -100,6 +100,16 @@ test('title, accTitle and accDescr are refused only where a message or a note re
   }
 });
 
+test('title is refused as who speaks with a space before the arrow, where Mermaid reads a title and loses the message; accTitle and accDescr are read there', () => {
+  for (const name of ['title', 'Title', 'TITLE']) {
+    for (const arrow of ['->>', '-->>', '-)']) {
+      for (const line of [`${name} ${arrow} b: ciao`, `${name} ${arrow}b: ciao`, `${name}\t${arrow} b: ciao`]) assert.deepEqual(problemsOfLine(line), taken(name), line);
+      assert.deepEqual(problemsOfLine(`${name}${arrow} b: ciao`), []);
+    }
+  }
+  for (const name of ['accTitle', 'accDescr', 'titled']) assert.deepEqual(problemsOfLine(`${name} ->> b: ciao`), [], name);
+});
+
 test('a name that only begins with a word Mermaid keeps, or one it reads, is read', () => {
   for (const name of ['altro', 'parent', 'notes', '1end', '1loop', 'endpoint', 'offer', 'titled', 'as', 'links']) {
     for (const written of [...SPOKEN, ...REACHED]) assert.deepEqual(problemsOfLine(written(name)), [], written(name));
