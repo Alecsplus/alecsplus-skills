@@ -176,17 +176,19 @@ const seenOf = (before, crossings, ungiven, roomless) => (before === undefined ?
 /**
  * Where a flowchart `text` stands on the page, its things where `places` puts them (a Map of boxes by name and the legends):
  * `box`, all it draws, its things, the legends, the bends of its arrows and their labels, which stand where the page puts
- * them when it draws it; and `beneathTitle`, the top left corner of its things, its legends and its bends, with those labels.
+ * them when it draws it; `beneathTitle`, the top left corner of its things, its legends and its bends, with those labels; and
+ * `drawnAlone`, the page it was drawn on to know it, as `drawText` gives it from `placedIn` and `bentIn` too: the drawing itself when nothing else is on its page.
  */
-function whereItStands(text, places, newPage, corner) {
+function whereItStands({ text, places, placedIn, bentIn }, newPage, corner) {
   const { boxes, legends } = places;
   const legendBoxes = legends.map(({ x, y, items }) => ({ x, y, ...legendSize(items) }));
   const bendBoxes = text.arrows.flatMap(({ bends }) => bends.map(([x, y]) => ({ x, y, width: 0, height: 0 })));
   const all = [...boxes.values(), ...legendBoxes, ...bendBoxes];
   // A block that holds nothing, its entries drawn in the legend of another, stands at its corner all the same.
   const drawn = bounds(all.length > 0 ? all : [{ ...corner, width: 0, height: 0 }]);
-  const labels = drawText(text, places, newPage).arrowLabels();
-  return { box: bounds([drawn, ...labels]), beneathTitle: { x: drawn.x, y: drawn.y, labels } };
+  const drawnAlone = drawText(text, places, newPage, placedIn, bentIn);
+  const labels = drawnAlone.arrowLabels();
+  return { box: bounds([drawn, ...labels]), beneathTitle: { x: drawn.x, y: drawn.y, labels }, drawnAlone };
 }
 
 /**
@@ -207,7 +209,7 @@ function carriedInto(placed, where, at, newPage) {
     text: { ...placed.text, arrows },
     bentIn: (arrow) => placed.bentIn(uncarried.get(arrow) ?? arrow, placed.text.arrows),
   };
-  return [carried, whereItStands(carried.text, carried.places, newPage, at)];
+  return [carried, whereItStands(carried, newPage, at)];
 }
 
 /**
@@ -218,7 +220,7 @@ function carriedInto(placed, where, at, newPage) {
  * Where nothing of the drawing before stays, what is new starts from where the page saw the block (`stood`, the box it saved), as far `shift`.
  * `{ text, places, changes, dropped, box, beforeRoom, ... }`: the text with the bends of its arrows, where each thing stands, what the drawing
  * says of it (`placesFor`), the bends kept in `before` that no arrow of the text took, the box it takes, the same block as it stood before the names
- * of its fences took room (undefined when none did), and what `drawFlowchart` needs to draw it.
+ * of its fences took room (undefined when none did), the page it is drawn alone on (`drawnAlone`), and what `drawFlowchart` needs to draw it.
  */
 function placeFlowchart(read, { before: saved, stood, shift = NOT_SHIFTED, at = ALONE, anew = false, given: { moves = [], bends = [] } = {}, movedBy, cornerGiven, isGivenElsewhere = false, newPage }) {
   const corner = blockCorner(stood, shift, at);
@@ -228,26 +230,26 @@ function placeFlowchart(read, { before: saved, stood, shift = NOT_SHIFTED, at = 
   const isAnyGiven = isGivenElsewhere || movedBy !== undefined || moves.length > 0 || bends.length > 0;
   const placed = placesFor({ ...read, arrows }, before, moves, bentNow, newPage, { corner, anew, movedBy, cornerGiven, keptArrows: kept, isGivenElsewhere });
   const byText = before === undefined && movedBy === undefined && moves.length === 0 && bends.length === 0;
-  const where = whereItStands(placed.text, placed.places, newPage, corner);
+  const where = whereItStands(placed, newPage, corner);
   const [inside, whereInside] = byText && where.box.x < at.x ? carriedInto(placed, where, at, newPage) : [placed, where];
   const block = { ...inside, dropped, ...whereInside, withNothingGiven: { ...read, arrows: kept }, before, isAnyGiven, newPage };
   const { beforeRoom } = placed;
-  return { ...block, beforeRoom: beforeRoom && { ...block, ...beforeRoom, ...whereItStands(beforeRoom.text, beforeRoom.places, newPage, corner), beforeRoom: undefined } };
+  return { ...block, beforeRoom: beforeRoom && { ...block, ...beforeRoom, ...whereItStands(beforeRoom, newPage, corner), beforeRoom: undefined } };
 }
 
 /**
- * The flowchart placed by `placeFlowchart` drawn on `page`: `{ crossings, seen }`, what its arrows pass over and what of
- * it the measure of the page lets stand (`seenOf`). The page may hold other blocks: of what passes over, only what its
+ * The flowchart placed by `placeFlowchart` drawn on `page`, unless that is the page it is drawn alone on already: `{ crossings, seen }`, what its arrows
+ * pass over and what of it the measure of the page lets stand (`seenOf`). The page may hold other blocks: of what passes over, only what its
  * own arrows do is its, and over the legend of another block, as over a title, nothing may pass.
  */
-function drawnOn({ text, places, placedIn, bentIn, withNothingGiven, before, isAnyGiven, beforeRoom, newPage }, page) {
-  drawText(text, places, () => page, placedIn, bentIn);
+function drawnOn({ text, places, placedIn, bentIn, drawnAlone, withNothingGiven, before, isAnyGiven, beforeRoom, newPage }, page) {
+  if (page !== drawnAlone) drawText(text, places, () => page, placedIn, bentIn);
   const own = new Set(text.things.map(({ name }) => name));
   const crossings = page.crossings().filter(({ from, over }) => own.has(from) && (over.kind !== 'legend' || own.has(over.entry)));
   // Only a drawing made again compares with the one with nothing given: a first drawing says all it passes over.
   const compared = before !== undefined && isAnyGiven;
   const ungiven = compared ? crossingsWithNothingGiven(withNothingGiven, before, newPage) : crossings;
-  const roomless = compared && beforeRoom !== undefined ? drawText(beforeRoom.text, beforeRoom.places, newPage).crossings() : crossings;
+  const roomless = compared && beforeRoom !== undefined ? beforeRoom.drawnAlone.crossings() : crossings;
   return { crossings, seen: seenOf(before, crossings, ungiven, roomless) };
 }
 
@@ -258,10 +260,9 @@ function drawnOn({ text, places, placedIn, bentIn, withNothingGiven, before, isA
  */
 export function drawingOf(read, before, given, svgPath, newPage) {
   const placed = placeFlowchart(read, { before, given, newPage });
-  const page = newPage();
-  const { crossings, seen } = drawnOn(placed, page);
-  const { text, places, changes, dropped } = placed;
-  return { text, places, changes, dropped, drawing: page.drawingFor(svgPath, seen), crossings };
+  const { text, places, changes, dropped, drawnAlone } = placed;
+  const { crossings, seen } = drawnOn(placed, drawnAlone);
+  return { text, places, changes, dropped, drawing: drawnAlone.drawingFor(svgPath, seen), crossings };
 }
 
 const provisional = (where) => `in a provisional place ${where}`;
