@@ -78,3 +78,27 @@ test('a line needs two categories at least to be a line: with one it is refused,
   assert.deepEqual(readOf('xychart-beta', 'x-axis [a]', 'y-axis 0 --> 10', 'line [5]').problems, ['line 10: line has one value: it goes through two at least, so the x-axis needs two categories']);
   assert.deepEqual(readOf('xychart-beta', 'x-axis [a]', 'y-axis 0 --> 10', 'bar [5]').problems, []);
 });
+
+test('words Mermaid shows other than as they are written are refused in the title, in the titles of the axes and in the categories', () => {
+  const chartWith = (words) => [
+    ['xychart-beta', `title "${words}"`, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]'],
+    ['xychart-beta', `x-axis "${words}" [a, b]`, 'y-axis 0 --> 10', 'bar [1, 2]'],
+    ['xychart-beta', `x-axis ["${words}", b]`, 'y-axis 0 --> 10', 'bar [1, 2]'],
+    ['xychart-beta', 'x-axis [a, b]', `y-axis "${words}" 0 --> 10`, 'bar [1, 2]'],
+  ];
+  for (const [words, said] of [
+    ['a <b c', 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
+    ['x #35; y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself'],
+    ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
+  ]) for (const block of chartWith(words)) {
+    const line = 7 + block.findIndex((written) => written.includes(words));
+    assert.deepEqual(readOf(...block).problems, [`line ${line}: ${said}`], block.join(' / '));
+  }
+  for (const block of chartWith('x; y # z & 100%% **w**')) assert.deepEqual(readOf(...block).problems, [], block.join(' / '));
+  assert.deepEqual(readOf('xychart-beta', 'x-axis [a<b, #35;]', 'y-axis 0 --> 10', 'bar [1, 2]').problems, ['line 8: Mermaid does not show "<" as it is written in a chart: write the words without it']);
+});
+
+test('an empty title is refused, which Mermaid does not read, and an empty title of an axis is read', () => {
+  assert.deepEqual(readOf('xychart-beta', 'title ""', 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]').problems, ['line 8: title takes its words in quotes, title "the words"']);
+  assert.deepEqual(readOf('xychart-beta', 'x-axis "" [a, b]', 'y-axis "" 0 --> 10', 'bar [1, 2]').problems, []);
+});

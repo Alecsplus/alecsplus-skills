@@ -128,10 +128,11 @@ test('words Mermaid shows other than as they are written are refused as the word
     ['x #35; y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself'],
     ['x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself'],
     ['a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"'],
-    ['x<br>y', 'holo reads no tag in a state diagram, as Mermaid does with "<br>": write the words without it'],
+    ['x<br>y', 'holo reads no tag in a state diagram, as Mermaid does with "<br>": write the words without it, or a space after "<" to show it'],
+    ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
     ['**x**', 'Mermaid reads "*" around words as Markdown, and does not show it: write the words without it'],
   ]) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [`line 11: ${said}`], line);
-  for (const words of ['a & b', 'a < b', '`x`', 'a_b']) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [], line);
+  for (const words of ['a & b', 'a < b', '`x`', 'a_b', '**/*.mjs', 'lancia **/*.test.mjs', 'List< String>', '100%%', 'x %% {y}']) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [], line);
 });
 
 test('a name Mermaid would show without its "_" is refused where the state has no words, and read where it has', () => {

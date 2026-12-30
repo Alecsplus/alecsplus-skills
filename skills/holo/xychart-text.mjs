@@ -9,7 +9,9 @@
 //   x-axis ["title"] [one, "two words"]  the categories, and optionally the title of the axis
 //   y-axis ["title"] 0 --> 100           the range of the values, and optionally the title of the axis
 //   bar [1, 2]   line [1, 2]             a value for each category, inside the range: one bar and one line at most
+// Words Mermaid shows other than as they are written are a problem too, whether of a title or of a category (interpreted-words.mjs).
 
+import { problemInChart } from './interpreted-words.mjs';
 import { at } from './problem-at.mjs';
 
 const NUMBER = '-?\\d+(?:\\.\\d+)?';
@@ -55,18 +57,26 @@ const GIVES = {
   line: ([, list]) => ({ line: numbersOf(list) }),
 };
 
-/** The statements of the block, `{ keyword, line, match }` one per line, each keyword once; the problems of their form. */
+/** What is wrong with what a statement `keyword` has `given`, undefined when its line has not its form: nothing where words are needed, or words Mermaid shows otherwise. */
+function problemOfGiven(keyword, given) {
+  const isEmpty = given?.title === '' || given?.categories?.includes('');
+  const words = Object.values(given ?? {}).flat().filter((each) => typeof each === 'string');
+  return given === undefined || isEmpty ? FORMS[keyword] : words.map(problemInChart).find((problem) => problem !== undefined);
+}
+
+/** The statements of the block, `{ keyword, line, match, given }` one per line, each keyword once; the problems of their form and of their words. */
 function statementsOf(rest, problems) {
   const statements = [];
   const first = new Map();
   for (const { line, text } of rest) {
     const keyword = KEYWORD.exec(text)?.[1];
     const match = keyword === undefined ? null : STATEMENTS[keyword].exec(text);
-    const empty = match !== null && keyword === 'x-axis' && categoriesOf(match[2]).some((category) => category === '');
+    const given = match === null ? undefined : GIVES[keyword](match);
+    const problem = problemOfGiven(keyword, given);
     if (keyword === undefined) problems.push(at(line, `holo does not read "${text}"`));
     else if (first.has(keyword)) problems.push(at(line, `a second "${keyword}": the first is on line ${first.get(keyword)}, and holo draws one bar and one line, each once`));
-    else if (match === null || empty) problems.push(at(line, FORMS[keyword]));
-    else statements.push({ keyword, line, match });
+    else if (problem !== undefined) problems.push(at(line, problem));
+    else statements.push({ keyword, line, match, given });
     if (keyword !== undefined && !first.has(keyword)) first.set(keyword, line);
   }
   return { statements, said: new Set(first.keys()) };
@@ -103,7 +113,7 @@ export function readXychart(written) {
   const [opening, ...rest] = written;
   const problems = [];
   const { statements, said } = statementsOf(rest, problems);
-  const read = Object.assign({}, ...statements.map(({ keyword, match }) => GIVES[keyword](match)));
+  const read = Object.assign({}, ...statements.map(({ given }) => given));
   const goesUp = read.range === undefined || read.range.min < read.range.max;
   const rangeLine = statements.find(({ keyword }) => keyword === 'y-axis')?.line;
   return {
