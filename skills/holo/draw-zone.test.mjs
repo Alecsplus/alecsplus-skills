@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { readHoloText } from './holo-text.mjs';
 import { placeThings } from './layout.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
-import { textOf } from './texts-for-tests.mjs';
+import { ROAD, CHART, stradaPageText, textOf, titled } from './texts-for-tests.mjs';
 import { readZone, withZone } from './zone.mjs';
 import { drawIn, inDirectory, placesIn, svgBeforeTheZone } from './command-for-tests.mjs';
 import { OPENING, sha256 } from './zone-for-tests.mjs';
@@ -86,6 +86,24 @@ test('a text saved with Windows line breaks, or with a blank after the opening l
     const { x, y } = placesIn(join(directory, 'store.svg')).boxes.get('B');
     assert.deepEqual([x, y], [400, 300], name);
     assert.equal(readZone(readFileSync(textPath, 'utf8')).text, readZone(written).text.replace('MySQL row', 'MySQL key'), name);
+  }));
+});
+
+test('the SVG written has no line break, so git on Windows, which may change the line breaks of a file it gives out, has nothing to change in it and its stamp stays valid', () => {
+  const till = ['```figure till', 'shape 22,4 78,4 78,34 22,34', 'line 28,52 74,52', '```', ''].join('\n');
+  const text = stradaPageText(
+    titled('the till', 'flowchart TB', 'a["the till<br>at night"]:::till', 'b["the cashier"]', 'b -->|rings<br>up| a'),
+    titled('the strada', ...ROAD),
+    titled('the commits', ...CHART),
+  ).replace('```mermaid', `${till}\n\`\`\`mermaid`);
+  const asSaved = { 'Unix line breaks': text, 'Windows line breaks': text.replaceAll('\n', '\r\n') };
+  Object.entries(asSaved).forEach(([name, saved]) => inDirectory((directory) => {
+    writeFileSync(join(directory, 'store.holo.md'), saved);
+    const drawn = drawIn(directory, 'store.holo.md', '--no-png');
+    assert.equal(drawn.status, 0, `${name}: ${drawn.output}`);
+    const svg = readFileSync(join(directory, 'store.svg'), 'utf8');
+    assert.ok(svg.includes('>at night</text>'), `${name}: the words on two lines are not drawn`);
+    assert.doesNotMatch(svg, /[\r\n]/, name);
   }));
 });
 
