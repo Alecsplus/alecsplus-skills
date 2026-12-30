@@ -17,7 +17,7 @@
 
 import { problemInSequence } from './interpreted-words.mjs';
 import { isTakenInSequence, takenInSequenceSaid } from './mermaid-words.mjs';
-import { at, forbiddenWordsProblem } from './problem-at.mjs';
+import { at } from './problem-at.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const HEADER = /^sequenceDiagram$/;
@@ -62,6 +62,11 @@ export const SEQUENCE_READS = {
   'note over two': new RegExp(`^Note\\s+over\\s+${NAME}\\s*,`),
   'statement autonumber': STATEMENTS.autonumber,
 };
+
+// The words of a statement end at ";" and "#" in Mermaid, and holo reads no tag in them.
+const FORBIDDEN_IN_WORDS = /[;#<]/;
+const HOLDS_NO = 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag';
+const forbiddenWordsProblem = (words) => (FORBIDDEN_IN_WORDS.test(words) ? HOLDS_NO : undefined);
 
 /** The problem of the words `words` a participant shows, or a statement has: none for words that are read. */
 const shownWordsProblem = (words) => forbiddenWordsProblem(words) ?? problemInSequence(words);
