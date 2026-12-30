@@ -12,8 +12,10 @@
 //   autonumber                 numbers the messages that come after it, from 1
 // A participant a message or a note names and no line declares comes in as Mermaid does: where it first appears.
 // The groups of messages (loop, alt, opt, par, critical, break, rect, box), activation, the creation or end of a participant
-// and every other arrow are refused, each with the line and why, until a holo of ours asks for one.
+// and every other arrow are refused, each with the line and why, until a holo of ours asks for one. So is a name Mermaid
+// takes for a word of its own (mermaid-words.mjs).
 
+import { isTakenInSequence, takenInSequenceSaid } from './mermaid-words.mjs';
 import { at, forbiddenWordsProblem } from './problem-at.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
@@ -33,6 +35,13 @@ const STATEMENTS = {
   overNote: new RegExp(`^Note\\s+(over)\\s+(${NAME})(?:\\s*,\\s*(${NAME}))?\\s*:\\s*(.*)$`),
   autonumber: /^autonumber$/,
   message: new RegExp(`^(${NAME})\\s*(${ANY_ARROW})\\s*([+-]?)(${NAME})\\s*:\\s*(.*)$`),
+};
+// The names a statement writes, from its match in `STATEMENTS`, each with whether a message or a note reaches it.
+const NAMES = {
+  participant: ([, , name]) => [{ name }],
+  message: ([, from, , , to]) => [{ name: from }, { name: to, reached: true }],
+  sidedNote: ([, , name]) => [{ name, reached: true }],
+  overNote: ([, , first, second]) => [first, second].filter((name) => name !== undefined).map((name) => ({ name, reached: true })),
 };
 
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
@@ -86,8 +95,11 @@ export function readSequence(written, named) {
   for (const { line, text } of rest) {
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
     const refusedWords = REFUSED_WORDS.find(([form]) => form.test(text));
+    const taken = NAMES[kind]?.(match).find(({ name, reached }) => isTakenInSequence(name, reached));
     let problem;
-    if (kind === 'participant') {
+    if (taken !== undefined) {
+      problem = takenInSequenceSaid(taken.name);
+    } else if (kind === 'participant') {
       const [, word, id, alias] = match;
       problem = (alias !== undefined ? forbiddenWordsProblem(alias) : undefined)
         ?? (declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined);
@@ -95,13 +107,13 @@ export function readSequence(written, named) {
         appear(id);
         declared.set(id, { line, text: alias ?? id, human: word === 'actor' });
       }
-    } else if (kind === 'message' && !refusedWords) {
+    } else if (kind === 'message') {
       problem = messageProblem(match);
       if (problem === undefined) {
         const number = autonumberAt === undefined ? undefined : events.filter((event) => event.number !== undefined).length + 1;
         events.push({ kind: 'message', from: appear(match[1]), to: appear(match[4]), arrow: match[2], text: match[5], number });
       }
-    } else if ((kind === 'sidedNote' || kind === 'overNote') && !refusedWords) {
+    } else if (kind === 'sidedNote' || kind === 'overNote') {
       const [place, ...ids] = match.slice(1, kind === 'sidedNote' ? 3 : 4);
       const words = match.at(-1);
       problem = noteWordsProblem(words);
@@ -119,5 +131,7 @@ export function readSequence(written, named) {
     if (problem !== undefined) problems.push(at(line, problem));
   }
   const participants = order.map((id) => ({ name: named(id), text: declared.get(id)?.text ?? id, human: declared.get(id)?.human ?? false }));
-  return { participants, events, problems: [...problems, ...(order.length === 0 ? [at(opening.line, 'the sequence has no participant: participant A, or a message A->>B: hello')] : [])] };
+  // Only with no other problem: a line already refused may be the one that names a participant.
+  if (order.length === 0 && problems.length === 0) problems.push(at(opening.line, 'the sequence has no participant: participant A, or a message A->>B: hello'));
+  return { participants, events, problems };
 }

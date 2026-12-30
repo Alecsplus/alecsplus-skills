@@ -77,3 +77,36 @@ test('a participant with only participant lines and no message is read, with no 
   const { diagram, problems } = readOf('sequenceDiagram', 'participant A');
   assert.deepEqual([problems, diagram.events], [[], []]);
 });
+
+// Each way of writing the name `n` in a line: those in which it speaks or is declared, and those in which a message or a note reaches it.
+const SPOKEN = [(n) => `participant ${n}`, (n) => `actor ${n} as words`, (n) => `${n}->>b: ciao`];
+const REACHED = [(n) => `b->>${n}: ciao`, (n) => `Note over ${n}: ciao`, (n) => `Note right of ${n}: ciao`, (n) => `Note left of ${n}: ciao`, (n) => `Note over b,${n}: ciao`];
+// What the line `written` of a block gives, after the participant b.
+const problemsOfLine = (written) => readOf('sequenceDiagram', 'participant b', written).problems;
+const taken = (name) => [`line 9: Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name, and keep the word with participant e as ${name}`];
+
+test('a name Mermaid keeps for itself in a sequence is refused with its line wherever it stands as a name, in any case', () => {
+  const words = ['loop', 'alt', 'else', 'opt', 'par', 'par_over', 'and', 'critical', 'option', 'break', 'rect', 'box', 'end', 'note', 'over', 'create', 'destroy',
+    'activate', 'deactivate', 'participant', 'actor', 'autonumber', 'off', 'sequenceDiagram', 'End', 'LOOP', 'Note'];
+  for (const name of words) {
+    for (const written of [...SPOKEN, ...REACHED]) assert.deepEqual(problemsOfLine(written(name)), taken(name), written(name));
+  }
+});
+
+test('title, accTitle and accDescr are refused only where a message or a note reaches them', () => {
+  for (const name of ['title', 'accTitle', 'accDescr', 'Title', 'ACCDESCR']) {
+    for (const written of SPOKEN) assert.deepEqual(problemsOfLine(written(name)), [], written(name));
+    for (const written of REACHED) assert.deepEqual(problemsOfLine(written(name)), taken(name), written(name));
+  }
+});
+
+test('a name that only begins with a word Mermaid keeps, or one it reads, is read', () => {
+  for (const name of ['altro', 'parent', 'notes', '1end', '1loop', 'endpoint', 'offer', 'titled', 'as', 'links']) {
+    for (const written of [...SPOKEN, ...REACHED]) assert.deepEqual(problemsOfLine(written(name)), [], written(name));
+  }
+});
+
+test('a line refused for its name is the only problem of the block, also with spaces around the arrow and with no other participant', () => {
+  assert.deepEqual(problemsOfLine('loop ->> b: ciao'), taken('loop'));
+  assert.deepEqual(readOf('sequenceDiagram', 'participant end').problems, taken('end').map((problem) => problem.replace('line 9', 'line 8')));
+});

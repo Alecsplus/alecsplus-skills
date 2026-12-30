@@ -30,6 +30,7 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `Note right of A: words`, `Note left of A: words`, `Note over A: words`, `Note over A,B: words`.
 - `autonumber`: numbers the messages after it from 1.
 - refused until a holo asks: `loop`, `alt`, `opt`, `par`, `critical`, `break`, `rect`, `box`, activation (`+`/`-`), `create`, `destroy`, every other arrow.
+- refused with their line, since Mermaid keeps them for itself wherever a name stands, in any case: `loop`, `alt`, `else`, `opt`, `par`, `par_over`, `and`, `critical`, `option`, `break`, `rect`, `box`, `end`, `note`, `over`, `create`, `destroy`, `activate`, `deactivate`, `participant`, `actor`, `autonumber`, `off`, `sequenceDiagram`; `title`, `accTitle` and `accDescr` only as the receiver of a message and under a note. A name that only begins with one (`parent`, `notes`, `1end`) is read, and the word stays on the page with `participant e as end`.
 
 ## timeline
 
@@ -53,3 +54,5 @@ After `flowchart TB` (`TD`), `BT`, `LR` or `RL`:
 - `[*] --> s1`, `s1 --> [*]`: the one start (a dot, named `root_start`) and the one end (a ringed dot, `root_end`), as Mermaid draws them.
 - refused until a holo asks: a composite state, fork, join, choice, note, concurrent states, direction, colours (`s1:::hot`), a description under a state, everything else.
 - refused with its line: a block with no state.
+- refused with their line, since Mermaid keeps them for itself as the name of a state, in any case: `style`, `click`, `href`, `default`, `class`, `classDef`, `state`, `scale`, `note`, `stateDiagram`. `end` is read, and so is a name that only begins with one (`styles`); the word stays on the page with `state "note" as n`.
+- refused with their line, since Mermaid reads something else: a state with empty words (`state "" as s1`, `state " " as s1`), and a `;` in the label of a transition.

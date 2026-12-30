@@ -11,9 +11,11 @@
 //                                 at its right the one end, as Mermaid draws them in a diagram
 // A composite state, a fork, a join, a choice, a note, concurrent states, a direction, colours, a description under a state
 // and every other line of the block are a problem with its line number in the file, so nothing is drawn by half; the forms
-// refused by name are a row each of `REFUSED`, until a holo asks for one (Strategy pattern).
+// refused by name are a row each of `REFUSED`, until a holo asks for one (Strategy pattern). So is a state named by a word
+// Mermaid takes for its own (mermaid-words.mjs), and what Mermaid reads as something else: empty words, a ";" in a label.
 
 import { LINKS } from './flowchart-links.mjs';
+import { isTakenInState, takenInStateSaid } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
@@ -26,6 +28,8 @@ const STATEMENTS = {
   words: new RegExp(`^state\\s+"([^"]*)"\\s+as\\s+(${NAME})$`),
   transition: new RegExp(`^${SIDE}\\s*-->\\s*${SIDE}(?:\\s*:\\s*(\\S.*))?$`),
 };
+// The groups of a match in `STATEMENTS` that name a state, or a [*].
+const NAMED = { state: [1], words: [2], transition: [1, 2] };
 // What Mermaid draws of a state diagram and holo does not, by its form, with why, in the order they are tried: colours first,
 // since `s1:::hot` is written as a description is.
 const REFUSED = [
@@ -86,19 +90,24 @@ export function readState(written, named = (name) => name) {
     words: ([, text, name], line) => {
       thingOf(name, line);
       const before = words.get(name);
-      if (before === undefined) words.set(name, { text, line });
+      if (text.trim() === '') problem(line, `Mermaid does not keep empty words for a state: give it words, or write ${name} alone`);
+      else if (before === undefined) words.set(name, { text, line });
       else if (before.text !== text) problem(line, `"${name}" is given its words again, differently from line ${before.line}: one name, one state`);
     },
     transition: ([, from, to, label], line) => {
       const arrow = { from: thingOf(from, line, 'start'), to: thingOf(to, line, 'end'), ...TRANSITION, label };
       if (from === to && from !== STARTS_OR_ENDS) problem(line, `an arrow from "${from}" to itself cannot be drawn straight`);
+      else if (label?.includes(';')) problem(line, 'Mermaid ends a statement at ";": write the label without it');
       else arrows.push(arrow);
     },
   };
   for (const { line, text } of rest) {
     const [refused, why] = REFUSED.find(([form]) => form.test(text)) ?? [];
     const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
-    if (refused !== undefined) problem(line, why(refused.exec(text)));
+    // Before the forms holo refuses: `note --> b` names a state, and writes no note.
+    const taken = NAMED[kind]?.map((group) => match[group]).find(isTakenInState);
+    if (taken !== undefined) problem(line, takenInStateSaid(taken));
+    else if (refused !== undefined) problem(line, why(refused.exec(text)));
     else if (kind === undefined) problem(line, `holo does not read "${text}"`);
     else READ[kind](match, line);
   }
