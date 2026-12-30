@@ -21,10 +21,10 @@
 
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
-import { ANY_ROW, CHAIN_READS, READ_ROW, chainOf, groupSpansOf, problemOfLineLabel, problemOfRow } from './flowchart-chains.mjs';
+import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 import { isTakenByMermaid, takenSaid } from './mermaid-words.mjs';
-import { LINKS, LINK_READS, problemOfUnreadLink } from './flowchart-links.mjs';
+import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
 import { DIRECTIONS } from './directions.mjs';
 import { fencesAround } from './fences.mjs';
@@ -46,21 +46,17 @@ const madeByClass = (name, described) => (described.has(name) ? figureMade(name)
 const calledAs = ({ kind, figureName }) => figureName ?? kind;
 const NAME = '[A-Za-z0-9_]+';
 const LABEL = '\\["([^"]*)"\\]|\\[([^"]*)\\]';
-// The statements of a row of links: each link the table reads is a construct of its own (`LINK_READS`), a row holds chains and groups
-// (`CHAIN_READS`), and a link it does not read is refused.
-const LINK_STATEMENTS = ['arrow', 'refusedLink'];
 // The words of a direction: every one after `flowchart`; after `direction` in a subgraph all but TD, which Mermaid reads
 // only as the direction of the block.
 const BLOCK_DIRECTIONS = Object.keys(DIRECTIONS);
 const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
+// Every statement but the row of links, a line of none of these forms with a link in it (`rowOf`).
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
   subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(?:${LABEL})?$`, 'd'),
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
   thing: new RegExp(`^(${NAME})\\s*([\\[({>@].*?)(?::::(${NAME}))?$`, 'd'),
-  arrow: READ_ROW,
-  refusedLink: ANY_ROW,
   classDef: new RegExp(`^classDef\\s+(${NAME})\\s+(.+)$`, 'd'),
   class: new RegExp(`^class\\s+(${NAME}(?:,${NAME})*)\\s+(${NAME})$`, 'd'),
   style: new RegExp(`^style\\s+(${NAME})\\s+(.+)$`, 'd'),
@@ -76,7 +72,7 @@ const PROPERTIES = {
 };
 /** What this reader reads, by the name of the construct, as the form of a line of it (the proof gives each an example). */
 export const FLOWCHART_READS = {
-  ...Object.fromEntries(Object.entries(STATEMENTS).filter(([name]) => !LINK_STATEMENTS.includes(name)).map(([name, form]) => [`statement ${name}`, form])),
+  ...Object.fromEntries(Object.entries(STATEMENTS).map(([name, form]) => [`statement ${name}`, form])),
   ...Object.fromEntries(BLOCK_DIRECTIONS.map((word) => [`direction ${word}`, new RegExp(`^(?:flowchart|direction)\\s+${word}$`)])),
   ...LINK_READS,
   ...CHAIN_READS,
@@ -142,21 +138,19 @@ function statementsOf(written, problems) {
   const statements = [];
   const inside = [];
   for (const { line, text } of written) {
-    const [kind, match] = Object.entries(STATEMENTS).map(([name, form]) => [name, form.exec(text)]).find(([, found]) => found) ?? [];
-    const node = kind === 'thing' ? nodeOf({ name: match[1], tail: match[2], className: match[3] }, text) : undefined;
+    const [form, match] = Object.entries(STATEMENTS).map(([name, each]) => [name, each.exec(text)]).find(([, found]) => found) ?? [];
+    const node = form === 'thing' ? nodeOf({ name: match[1], tail: match[2], className: match[3] }, text) : undefined;
+    const row = form === undefined ? rowOf(text) : undefined;
+    const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
-    const isUnreadRow = kind === undefined || kind === 'refusedLink';
-    // What Mermaid does not read comes before what holo does not, and where it closes a label before both: the links and the
-    // names after that sign, and the link holo refuses, may be ones the writing only seems to hold.
-    const writing = node?.problem ?? (isUnreadRow ? problemOfLineLabel(text) : undefined) ?? (LINK_STATEMENTS.includes(kind) ? problemOfRow(text) : undefined);
-    if (kind === 'refusedLink') problems.push(at(line, writing ?? problemOfUnreadLink(chainOf(text).find(({ written }) => !(written in LINKS)).written)));
-    else if (kind === undefined || outOfPlace) problems.push(at(line, writing ?? `holo does not read "${text}"`));
+    const writing = node?.problem ?? row?.problem;
+    if (writing !== undefined) problems.push(at(line, writing));
+    else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
-    else if (writing !== undefined) problems.push(at(line, writing));
     else {
-      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node });
+      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row });
       if (kind === 'subgraph') inside.push({ name: match[1], line });
       if (kind === 'end') inside.pop();
     }
@@ -169,7 +163,7 @@ function statementsOf(written, problems) {
 const NAME_GROUPS = { subgraph: [1], thing: [1, 3], classDef: [1], class: [1, 2], style: [1] };
 
 /** Where a statement writes names, each span as `[start, end]` in its text. */
-const nameSpansOf = ({ kind, match, text }) => (kind === 'arrow' ? groupSpansOf(text) : (NAME_GROUPS[kind] ?? []).map((group) => match.indices[group]).filter(Boolean));
+const nameSpansOf = ({ kind, match, row }) => row?.groups ?? (NAME_GROUPS[kind] ?? []).map((group) => match.indices[group]).filter(Boolean);
 
 /**
  * A name Mermaid takes for a word of its own, where the statement writes it, is a problem on its line. The name of a
@@ -233,8 +227,7 @@ function declarationsOf(statements, problems) {
 
 /** The arrows of the rows of links, in the order the block writes them (the order linkStyle counts): a row from left to right, and in a step each start name with every end name. */
 function arrowsOf(statements, declared, problems) {
-  return statements.filter(({ kind }) => kind === 'arrow').flatMap(({ text, line }) => {
-    const steps = chainOf(text);
+  return statements.filter(({ kind }) => kind === 'arrow').flatMap(({ text, line, row: { steps } }) => {
     const found = new Set();
     for (const name of new Set(steps.flatMap(({ from, to }) => [...from, ...to]))) {
       if (!declared.has(name)) found.add(`the arrow names "${name}", which no thing declares`);

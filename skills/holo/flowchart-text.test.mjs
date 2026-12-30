@@ -122,7 +122,7 @@ test('an arrow naming what no thing declares is a problem with its line, and so 
 });
 
 test('a line outside what holo reads is a problem with its line in the file, never drawn by half', () => {
-  const block = ['A["MySQL row"]', 'direction LR', 'B["Mongo document"] x', 'A --> B["x"] --> A'];
+  const block = ['A["MySQL row"]', 'direction LR', 'B["Mongo document"] x', 'A then B'];
   const problems = problemsOf(...block);
   assert.deepEqual(problems, block.slice(1).map((written) => `line ${lineOf(block, written)}: holo does not read "${written}"`));
 });
@@ -182,7 +182,7 @@ test('a link of a chain that holo does not read is refused with the link as writ
 
 test('a row of links that ends on a link is refused with its line, not crashed on', () => {
   const block = ['A["one"]', 'B["two"]', 'A --> B -->'];
-  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[2])}: holo does not read "A --> B -->"`]);
+  assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[2])}: there is no name after "-->"`]);
 });
 
 test('an arrow written inside a subgraph is a problem, as any line but things, subgraphs and its direction', () => {
@@ -581,8 +581,9 @@ test('a label written in line that Mermaid closes where holo does not read it is
   for (const [written, sign] of [
     ['a -- git log --oneline --> b', '--o'], ['a -- cmd --output --> b', '--o'], ['a -- --oneline --> b', '--o'], ['a -- l --o c', '--o'], ['a -- l --o c --> b', '--o'],
     ['a -- l ---> c', '--->'], ['a -- l ---x c', '---x'], ['a <-- l --x c', '--x'], ['a == l === c ==> b', '==='], ['a -. x .- y .-> b', '.-'], ['a -. l -.-> b', '-.->'],
-    // A closing holo reads, but not there: more words after it, or stuck to the word before.
-    ['a -- l --- c d --> b', '---'], ['a -- cmd --xml file --> b', '--x'], ['a -- --xml --> b', '--x'], ['a -- pre--xmas --> b', '--x'],
+    ['a -- l <--> b', '<-->'],
+    // A closing holo reads, but not with no words before it, right at the start of what may be the words.
+    ['a -- --xml --> b', '--x'],
     // Not the first label of the row, and words that are no names of the row.
     ['a -- l --- c -- git log --oneline --> b', '--o'], ['a -. l .-> c -. x .- y .-> b', '.-'], ['a -- R&D --o b', '--o'],
   ]) {
@@ -591,11 +592,63 @@ test('a label written in line that Mermaid closes where holo does not read it is
   assert.deepEqual(problemsOf(...declared, 'a -- "git log --oneline" --> b', 'a -. "x .- y" .-> b'), []);
 });
 
-test('a row holo does not read for something else than where its label closes is refused for that', () => {
+test('a label written in line stuck to its link is refused saying that holo reads the link only after a space', () => {
+  const declared = declaring('a', 'b');
+  const closed = (sign) => `Mermaid closes a label written in line at "${sign}", which holo reads only after a space`;
+  for (const [written, sign] of [['a -- reads--> b', '-->'], ['a -- pre--xmas --> b', '--x'], ['a -. l.-> b', '.->']]) {
+    assertRefused(declared, written, `${closed(sign)}: if "${sign}" is part of the words, write the words between quotes`);
+  }
+  assertRefused(declared, 'a -- "reads"--> b', closed('-->'));
+  for (const [written, opening] of [['a --reads --> b', '--'], ['a <--"reads" --> b', '<--'], ['a ==reads==> b', '==']]) {
+    assertRefused(declared, written, `Mermaid reads what is stuck after "${opening}" as a label, which holo reads only after a space`);
+  }
+});
+
+test('a label never closed is refused with what closes it', () => {
   const declared = declaring('a', 'b', 'c');
-  for (const written of ['a -- l --> b["x"]', 'a -- l --- c["x"] --> b', 'a -- l --> b;', 'a -- l --> my-node', 'a -- "l" --o b']) assertRefused(declared, written, `holo does not read "${written}"`);
-  assertRefused(declared, 'a -- l --- c ~~~ b', problemOfUnreadLink('~~~'));
-  assertRefused(declared, 'a -- l -- b', problemOfUnreadLink('--'));
+  const never = (opening, close, whole) => `the label that "${opening}" opens is never closed: write "${close}" after its words, or "${whole}" in place of "${opening}" if it has none`;
+  for (const written of ['a -- l -- c', 'a -- b', 'a --', 'a -- "l --> b"', 'a --> b -- l -- c']) assertRefused(declared, written, never('--', '-->', '-->'));
+  assertRefused(declared, 'a -. l', never('-.', '.->', '-.->'));
+  assertRefused(declared, 'a <-- l', never('<--', '-->', '<-->'));
+  for (const written of ['a -->|l b', 'a -->|"l| b"']) assertRefused(declared, written, 'the label that "|" opens is never closed: write "|" after its words');
+});
+
+test('what stands where a name goes and is none is refused by itself, whatever follows it', () => {
+  const declared = declaring('a', 'b', 'c');
+  for (const [written, unread, link] of [
+    ['a -- reads --> my-db --> b', 'my-db', '-->'], ['a -- l --> città --> b', 'città', '-->'], ['a -- l --> my-node', 'my-node', '-->'], ['a -->|l| my-db --o b', 'my-db', '-->'],
+    ['a -- l --> b["x"]', 'b["x"]', '-->'], ['a -- l --- c["x --> y"] --> b', 'c["x --> y"]', '---'], ['a --> b[two words] --> c', 'b[two words]', '-->'], ['a -- l --> b;', 'b;', '-->'],
+    ['a -- l --- c d --> b', 'c d', '---'], ['a -- cmd --xml file --> b', 'ml file', '--x'], ['a -. l .-> b & my-db -- m --> c', 'my-db', '.->'], ['a ==> & b', '& b', '==>'],
+  ]) assertRefused(declared, written, `holo does not read "${unread}" after "${link}": a name there has only letters, digits and "_"`);
+  assertRefused(declared, 'my-db --> b', 'holo does not read "my-db" at the start of the line: a name there has only letters, digits and "_"');
+  for (const written of ['a --> --> b', 'a -- l --> ']) assertRefused(declared, written.trim(), 'there is no name after "-->"');
+  assertRefused(declared, '--> b', 'there is no name at the start of the line');
+});
+
+test('of the things a row has that are not read, the first from the left is said, a link holo does not have as any other', () => {
+  const declared = declaring('a', 'b', 'c', 'o');
+  for (const [written, link] of [['a -- "l" --o b', '--o'], ['a -- l --- c ~~~ b', '~~~'], ['a --o my-db', '--o'], ['a <== l ==> b', '<=='], ['a ---> b&c', '--->'], ['a o--o my-db', 'o--o']]) {
+    assertRefused(declared, written, problemOfUnreadLink(link));
+  }
+  assertRefused(declared, 'a --> b&c --o my-db', 'Mermaid reads "&" only with a space on each side: write b & c');
+  assertRefused(declared, 'a --> o-->b --o c', 'Mermaid does not read the link as leaving "o" when they are stuck together: write a --> o -->b --o c');
+  assertRefused(declared, 'a -->|| b --o c', 'Mermaid does not read a label with no words: write "-->" alone');
+});
+
+test('quotes inside words between bars, with none around them, are refused with the words between quotes', () => {
+  const declared = declaring('a', 'b');
+  for (const [written, words] of [['a -->|x "y"| b', 'x \'y\''], ['a -->| "x" | b', 'x']]) {
+    assertRefused(declared, written, `Mermaid does not read quotes inside words with none around them: write them as "${words}"`);
+  }
+});
+
+test('a row of thirty links with their labels in line is read, or refused, in less than a second', () => {
+  const names = ['a', 'b', 'c'];
+  const row = `a${Array.from({ length: 30 }, (_, index) => ` -- label ${index} --> ${names[(index + 1) % 3]}`).join('')}`;
+  const start = performance.now();
+  assert.deepEqual(problemsOf(...declaring(...names), row), []);
+  assertRefused(declaring(...names), `${row} -- last --> my-db`, 'holo does not read "my-db" after "-->": a name there has only letters, digits and "_"');
+  assert.ok(performance.now() - start < 1000);
 });
 
 test('a code Mermaid turns into one character is refused in every label', () => {

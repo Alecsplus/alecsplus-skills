@@ -1,119 +1,76 @@
 // A line of links of a flowchart block, read as Mermaid writes it: a row of groups of names (one name, or several joined by
 // `&`) with a link between each two, `a --> b --> c` or `a & b --> c & d`, each link with its label between bars or in line
 // (flowchart-links.mjs). A single link between two names is the shortest row. The reader (flowchart-text.mjs) turns the steps
-// of a row into the arrows of the block; this file only says what a row is made of, and what in the writing of one Mermaid
-// would not read, or would read as something else: a `&` without a space on each side, a name `o` or `x` stuck to the link
-// that leaves it, `---` stuck to a name that starts with `o` or `x`, a label it does not read or closes where holo does not.
+// of a row into the arrows of the block; this file only says what a row is made of.
+// A row is read from left to right, a group and a link at a time, as Mermaid does, and the reading stops at the first thing
+// that holo, or Mermaid, does not read: the refusal is about that thing, and guesses nothing of what follows it.
 
-import assert from 'node:assert/strict';
-import { ANY_LINK, INLINE_LINK, READ_LINK, emptyLabelSaid, linkOf, problemOfClosing } from './flowchart-links.mjs';
-import { problemOfUnquoted } from './unquoted-words.mjs';
+import { LINK_START, READ_LINK, firstOutsideQuotes, linkAt } from './flowchart-links.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
-const GROUP = `${NAME}(?:\\s*&\\s*${NAME})*`;
-const BARS = '(?:\\|(?:"[^"]*"|[^|"]*)\\|)?';
-const followedBy = (link) => `\\s*(?:${INLINE_LINK}|${link})\\s*${BARS}\\s*${GROUP}`;
-const rowOf = (link, from) => new RegExp(`^${GROUP}(?:${followedBy(link)}){${from},}$`);
+const ONE_NAME = new RegExp(`^${NAME}$`);
+const SEVERAL_NAMES = new RegExp(`^${NAME}(?:\\s*&\\s*${NAME})+$`);
 
-/** The form of a row whose links holo reads, and of a row with a link it does not: the second also matches the first. */
-export const READ_ROW = rowOf(READ_LINK, 1);
-export const ANY_ROW = rowOf(ANY_LINK, 1);
-
-/** What a row holds that a single link between two names does not (the proof gives each an example). */
+/** What a row holds that a single link between two names does not, as the form of a line that has it (the proof gives each an example). */
 export const CHAIN_READS = {
-  'chain a --> b --> c': rowOf(READ_LINK, 2),
+  'chain a --> b --> c': new RegExp(`(?:${READ_LINK})\\s*${NAME}\\s*(?:${READ_LINK})`),
   'group a & b': new RegExp(`^${NAME}\\s*&|&\\s*${NAME}$`),
 };
-
-const GROUP_AT = new RegExp(GROUP, 'y');
-// A step is followed by what the rest of the row says, so the regular expression takes the link the whole row needs (`a --o b` is
-// the link `--o`, not `--` and a name `o` after it) exactly as the form of the row does.
-const STEP_AT = new RegExp(`\\s*(${INLINE_LINK}|${ANY_LINK})\\s*(?:\\|(?:"([^"]*)"|([^|"]*))\\|)?\\s*(?=${GROUP}(?:${followedBy(ANY_LINK)})*$)`, 'y');
-
-// What a line has of a row holo reads, from its start: up to the last link whose group is followed by what Mermaid lets stand after a name.
-const AFTER_NAME = '(?=\\s*(?:$|[[({>@:;]|[<xo]?(?:--|==|~~~|-\\.)))';
-const READ_START = new RegExp(`^${GROUP}(?:${followedBy(READ_LINK)}${AFTER_NAME})*`);
-
-/** What to say of a `line` that is no row holo reads when it stops being one at a label in line that Mermaid closes at a sign holo does not read there; undefined for any other line. */
-export function problemOfLineLabel(line) {
-  const start = READ_START.exec(line)?.[0];
-  return start === undefined ? undefined : problemOfClosing(line.slice(start.length));
-}
-
-// What Mermaid does not read in a label between bars, as it stands there: nothing at all, or with no quotes a sign it takes for its own.
-function problemOfBars(written, quoted, plain) {
-  return quoted === '' || plain === '' ? emptyLabelSaid(written) : plain === undefined ? undefined : problemOfUnquoted(plain.trim());
-}
-
-/** The link a step of a row says, with its label from the bars or in line, and the `problem` of that label, if Mermaid does not read it. */
-function linkOfStep([, piece, quoted, plain]) {
-  const { written, label: inLine, problem } = linkOf(piece);
-  const betweenBars = quoted ?? plain?.trim();
-  return { written, label: inLine ?? (betweenBars || undefined), labelledTwice: inLine !== undefined && Boolean(betweenBars), problem: problemOfBars(written, quoted, plain) ?? problem };
-}
-
-// A row taken apart, left to right: where each of its groups stands, as `[start, end]`, and the link between each two.
-function partsOf(row) {
-  const spans = [];
-  const links = [];
-  let position = 0;
-  let step = null;
-  do {
-    GROUP_AT.lastIndex = position;
-    const [group] = GROUP_AT.exec(row);
-    spans.push([position, position + group.length]);
-    STEP_AT.lastIndex = position + group.length;
-    step = STEP_AT.exec(row);
-    position += group.length + (step?.[0].length ?? 0);
-    if (step !== null) links.push(linkOfStep(step));
-  } while (step !== null);
-  assert.equal(position, row.length, `"${row}" is a row of links`);
-  return { spans, links };
-}
-
-/** Where the groups of names of a `row` of links stand in it, left to right, each as `[start, end]`. */
-export const groupSpansOf = (row) => partsOf(row).spans;
 
 // The `row` as it is to be written with a space at `index`.
 const spacedAt = (row, index) => `${row.slice(0, index)} ${row.slice(index)}`;
 
-function problemOfGroup(group) {
-  return /\S&|&\S/.test(group) ? `Mermaid reads "&" only with a space on each side: write ${group.replace(/\s*&\s*/g, ' & ')}` : undefined;
+/** What is wrong with the names of `group`, the first of them that holo, or Mermaid, does not read; `before` is the writing of the link they follow, undefined at the start of the row. */
+function problemOfNames(group, before) {
+  const written = group.trim();
+  const unread = written.split(/\s+&\s+/).find((name) => !ONE_NAME.test(name));
+  const where = before === undefined ? 'at the start of the line' : `after "${before}"`;
+  return unread === undefined ? undefined
+    : SEVERAL_NAMES.test(unread) ? `Mermaid reads "&" only with a space on each side: write ${written.replace(/\s*&\s*/g, ' & ')}`
+      : unread === '' ? `there is no name ${where}`
+        : `holo does not read "${unread}" ${where}: a name there has only letters, digits and "_"`;
+}
+
+/** The group of names that starts at `start` in `row`, up to the next link: `{ start, end, names, problem }`. */
+function groupAt(row, start, before) {
+  const rest = row.slice(start);
+  const group = rest.slice(0, firstOutsideQuotes(rest, LINK_START)?.index);
+  return { start, end: start + group.length, names: group.split('&').map((name) => name.trim()), problem: problemOfNames(group, before) };
 }
 
 // Mermaid takes an `o` or `x` stuck before `--`, `==` or `-.` for the head of the link: with only digits before it, what is left
 // of the name is another name, or none.
-function problemOfNameBeforeLink(row, [start, end]) {
+function problemOfNameBeforeLink(row, { start, end }) {
   const name = /(?<![A-Za-z0-9_])\d*[ox]$/.exec(row.slice(start, end))?.[0];
   return name !== undefined && /^[-=]/.test(row.slice(end))
     ? `Mermaid does not read the link as leaving "${name}" when they are stuck together: write ${spacedAt(row, end)}` : undefined;
 }
 
-// Mermaid reads an `o` or `x` stuck after `---` as the head of the link. `end` is where the group before the link ends and
-// `next` where the one after it starts: the form of a row may have taken that letter for the start of a name, or not.
-function problemOfNameAfterLink(row, end, next) {
-  const stuck = /---[ox](?=\w?$)/.exec(row.slice(end, next + 1));
-  return stuck === null ? undefined
-    : `Mermaid reads "${stuck[0]}" as one link, not "---" and a name: write ${spacedAt(row, end + stuck.index + '---'.length)}`;
-}
-
-/** What Mermaid would not read, or would read as something else, in how a `row` is written: the first of it, undefined when it reads it as holo does. */
-export function problemOfRow(row) {
-  const { spans, links } = partsOf(row);
-  return [
-    ...spans.map(([start, end]) => problemOfGroup(row.slice(start, end))),
-    ...links.flatMap((link, index) => [problemOfNameBeforeLink(row, spans[index]), problemOfNameAfterLink(row, spans[index][1], spans[index + 1][0]), link.problem]),
-  ].find((problem) => problem !== undefined);
+// Mermaid reads an `o` or `x` stuck after `---` as the head of the link, where the row means it as a name, or the start of one.
+function problemOfNameAfterLink(row, { sign, end }) {
+  const isName = /^---[ox]$/.test(sign) && !/^(?:\s*\||\s+\w)/.test(row.slice(end));
+  return isName ? `Mermaid reads "${sign}" as one link, not "---" and a name: write ${spacedAt(row, end - 1)}` : undefined;
 }
 
 /**
- * The steps of a `row` that has the form `READ_ROW` or `ANY_ROW`, left to right: `{ from, to, written, label, labelledTwice, problem }`,
- * with `from` and `to` the names of the two groups it joins, `written` the link as written (the row of the table it is, if
- * holo reads it), `label` its label, from the bars or in line, `labelledTwice` when it has both, and `problem` what Mermaid
- * does not read in that label.
+ * What the row of links `text` says, undefined when no link stands in it: `{ steps, groups, problem }`. The `steps`, left to
+ * right, are `{ from, to, written, label, labelledTwice }`, with `from` and `to` the names of the two groups each joins and the
+ * rest as `linkAt` gives it; `groups` says where each group stands in `text`, as `[start, end]`. `problem` is what to say of the
+ * first thing holo, or Mermaid, does not read, or Mermaid reads as something else; the row is good only when it is undefined.
  */
-export function chainOf(row) {
-  const { spans, links } = partsOf(row);
-  const groups = spans.map(([start, end]) => row.slice(start, end).split('&').map((name) => name.trim()));
-  return links.map((link, index) => ({ ...link, from: groups[index], to: groups[index + 1] }));
+export function rowOf(text) {
+  const groups = [];
+  const links = [];
+  let link;
+  let problem;
+  do {
+    const group = groupAt(text, link?.end ?? 0, link?.sign);
+    link = group.end < text.length ? linkAt(text, group.end) : undefined;
+    problem = group.problem ?? (link && (problemOfNameBeforeLink(text, group) ?? problemOfNameAfterLink(text, link) ?? link.problem));
+    groups.push(group);
+    if (link !== undefined) links.push(link);
+  } while (link !== undefined && problem === undefined);
+  const steps = links.slice(0, groups.length - 1)
+    .map(({ written, label, labelledTwice }, index) => ({ from: groups[index].names, to: groups[index + 1].names, written, label, labelledTwice }));
+  return links.length === 0 ? undefined : { steps, groups: groups.map(({ start, end }) => [start, end]), problem };
 }
