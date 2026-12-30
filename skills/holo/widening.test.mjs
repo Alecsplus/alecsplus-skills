@@ -33,7 +33,7 @@ test('a first drawing given a --move or a --bend stands as laid out, and one sav
   const oven = placeThings(text).boxes.get('oven');
   assert.notDeepEqual(boxesOf(drawnWith(undefined, {})), asIs(text));
   assert.deepEqual(boxesOf(drawnWith(undefined, { moves: [{ name: 'oven', x: oven.x, y: oven.y, size: [] }], bends: [] })), asIs(text));
-  const covering = drawnWith(undefined, { moves: [], bends: [{ from: 'orders', to: 'ada', label: undefined, points: [] }] });
+  const covering = drawnWith(undefined, { moves: [], bends: [{ from: 'orders', to: 'ada', label: undefined, nth: 1, points: [] }] });
   assert.equal(covering.crossings.length, 1);
   const again = drawnWith(savedAndReadBack(positionsOf(covering.places, text.things, covering.text.arrows, covering.crossings)), {});
   assert.deepEqual([boxesOf(again), again.crossings], [asIs(text), covering.crossings]);
