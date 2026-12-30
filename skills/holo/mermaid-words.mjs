@@ -1,6 +1,6 @@
 // The words Mermaid takes for its own where a block writes a name, a table for each type of block, and what a refusal says
 // of one: a block that has one there is not read, or loses part of what it says (the flowchart's tried on Mermaid 11.17.2,
-// 12.2.0 and 12.4.1; the names of every object, the sequence's and the state diagram's on 12.4.1).
+// 12.2.0 and 12.4.1; the names of every object, the sequence's, the state diagram's, the chart's and the timeline's on 12.4.1).
 
 // The form of a name that is one of `words`, also with digits before it, which do not hide it from Mermaid (`1end`).
 const behindDigits = (words) => new RegExp(`^\\d*(?:${words})$`);
@@ -49,6 +49,12 @@ const STATE_WORDS = /^(?:style|click|href|default|class|classDef|state|scale|not
 
 /** Whether Mermaid takes `name` for a word of its own as the name of a state. */
 export const isTakenInState = (name) => STATE_WORDS.test(name);
+
+// Mermaid finds them where a run of letters starts, also behind a digit or a sign; the first ones only as a whole word.
+const CHART_WORDS = /(?<![A-Za-z])(?:(?:title|bar|line|[xy]-axis|xychart)\b|vertical|horizontal)/i;
+
+/** Whether Mermaid finds a word of its own in `category`, a category of a chart written without quotes. */
+export const isTakenInChart = (category) => CHART_WORDS.test(category);
 
 /** What a refusal says of a `name` Mermaid takes where a line of a block writes it. */
 export const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
