@@ -12,9 +12,11 @@
 // A composite state, a fork, a join, a choice, a note, concurrent states, a direction, colours, a description under a state
 // and every other line of the block are a problem with its line number in the file, so nothing is drawn by half; the forms
 // refused by name are a row each of `REFUSED`, until a holo asks for one (Strategy pattern). So is a state named by a word
-// Mermaid takes for its own (mermaid-words.mjs), and what Mermaid reads as something else: empty words, a ";" in a label.
+// Mermaid takes for its own (mermaid-words.mjs), words it shows other than as they are written, a name shown as words too
+// (interpreted-words.mjs), and what it does not read, or reads as something else: empty words, a ";" or a "::" in a label.
 
 import { LINKS } from './flowchart-links.mjs';
+import { problemInMarkdown, problemInState } from './interpreted-words.mjs';
 import { isTakenInState, takenInStateSaid } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
@@ -34,7 +36,8 @@ const NAMED = { state: [1], words: [2], transition: [1, 2] };
 // since `s1:::hot` is written as a description is.
 const REFUSED = [
   [/:::|^classDef\s|^class\s/, () => 'holo does not colour states: it does not read classDef, class or :::'],
-  [new RegExp(`^(${NAME})\\s*:`), ([, name]) => `holo does not draw the description of a state: give the state its words with state "words" as ${name}`],
+  [new RegExp(`^(${NAME})\\s*:`), ([, name]) => (isTakenInState(name) ? takenInStateSaid(name)
+    : `holo does not draw the description of a state: give the state its words with state "words" as ${name}`)],
   [/^direction\s/, () => 'holo draws a state diagram top to bottom: it does not read "direction"'],
   [/^state\s.*\{$|^\}$/, () => 'holo does not draw a composite state yet'],
   [new RegExp(`^state\\s+${NAME}\\s+<<(choice|fork|join)>>$`), ([, form]) => `holo does not draw a <<${form}>> yet`],
@@ -54,6 +57,11 @@ export const STATE_READS = {
   'start [*]': /^\[\*\]\s*-->/,
   'end [*]': /-->\s*\[\*\](?:\s*:|$)/,
 };
+
+/** What is wrong with the `label` of a transition. */
+const problemOfLabel = (label) => problemInState(label)
+  ?? (label.includes(';') ? 'Mermaid ends a statement at ";": write the label without it'
+    : label.includes('::') ? 'Mermaid does not read "::" in the label of a transition: write the label without it' : undefined);
 
 // A transition is drawn as a flowchart draws `-->`: its stroke and what stands at its two ends.
 const TRANSITION = { stroke: LINKS['-->'].stroke, start: LINKS['-->'].start, end: LINKS['-->'].end };
@@ -82,7 +90,7 @@ export function readState(written, named = (name) => name) {
     const name = written === STARTS_OR_ENDS ? ENDS[ends] : written;
     const taken = Object.entries(ENDS).find(([, own]) => own === written);
     if (taken !== undefined) problem(line, `"${written}" is the name holo gives the ${taken[0]}, [*]: name the state otherwise`);
-    if (!things.has(name)) things.set(name, { name, kind: written === STARTS_OR_ENDS ? ends : 'card' });
+    if (!things.has(name)) things.set(name, { name, kind: written === STARTS_OR_ENDS ? ends : 'card', line });
     return name;
   };
   const READ = {
@@ -90,14 +98,16 @@ export function readState(written, named = (name) => name) {
     words: ([, text, name], line) => {
       thingOf(name, line);
       const before = words.get(name);
+      const interpreted = problemInState(text);
+      if (before === undefined) words.set(name, { text, line });
       if (text.trim() === '') problem(line, `Mermaid does not keep empty words for a state: give it words, or write ${name} alone`);
-      else if (before === undefined) words.set(name, { text, line });
-      else if (before.text !== text) problem(line, `"${name}" is given its words again, differently from line ${before.line}: one name, one state`);
+      else if (interpreted !== undefined) problem(line, interpreted);
+      else if (before !== undefined && before.text !== text) problem(line, `"${name}" is given its words again, differently from line ${before.line}: one name, one state`);
     },
     transition: ([, from, to, label], line) => {
       const arrow = { from: thingOf(from, line, 'start'), to: thingOf(to, line, 'end'), ...TRANSITION, label };
-      if (from === to && from !== STARTS_OR_ENDS) problem(line, `an arrow from "${from}" to itself cannot be drawn straight`);
-      else if (label?.includes(';')) problem(line, 'Mermaid ends a statement at ";": write the label without it');
+      const wrong = from === to && from !== STARTS_OR_ENDS ? `an arrow from "${from}" to itself cannot be drawn straight` : problemOfLabel(label ?? '');
+      if (wrong !== undefined) problem(line, wrong);
       else arrows.push(arrow);
     },
   };
@@ -110,6 +120,11 @@ export function readState(written, named = (name) => name) {
     else if (refused !== undefined) problem(line, why(refused.exec(text)));
     else if (kind === undefined) problem(line, `holo does not read "${text}"`);
     else READ[kind](match, line);
+  }
+  // A state with no words shows its name, and Mermaid reads the words of a state as Markdown.
+  for (const { name, line } of [...things.values()].filter(({ kind, name }) => kind === 'card' && !words.has(name))) {
+    const interpreted = problemInMarkdown(name);
+    if (interpreted !== undefined) problem(line, `${interpreted}, state "${name.replace(/^_+|_+$/g, '')}" as ${name}`);
   }
   // Only with no other problem: a line already refused may be the state the block writes.
   if (things.size === 0 && problems.length === 0) problem(opening.line, 'the state diagram has no state: s1, or a transition [*] --> s1');

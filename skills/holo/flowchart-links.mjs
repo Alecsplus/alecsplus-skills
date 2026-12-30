@@ -11,6 +11,7 @@
 // or a sign Mermaid takes for its own; and so is one in line that Mermaid closes at a sign holo does not read there.
 
 import assert from 'node:assert/strict';
+import { betweenQuotes, problemOfQuoted } from './interpreted-words.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,15 +63,16 @@ export const problemOfUnreadLink = (written) => `holo does not read the link "${
   + Object.entries(LINKS).map(([link, { mermaid }]) => `"${link}" (${mermaid})`).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const emptyLabelSaid = (written) => `Mermaid does not read a label with no words: write "${written}" alone`;
-const innerQuotesSaid = (words) => `Mermaid does not read quotes inside words with none around them: write them as "${words.trim().replace(QUOTED, '$1').replaceAll('"', '\'')}"`;
+const innerQuotesSaid = (words) => `Mermaid does not read quotes inside words with none around them: write them as ${betweenQuotes(words.trim().replace(QUOTED, '$1'))}`;
 
 /** What Mermaid does not read in `words` written in line in the link `written`, quotes included. */
 function problemOfLineWords(written, words) {
   const { sign } = STROKES[LINKS[written].stroke];
-  return words === '' || words === '""' ? emptyLabelSaid(written)
-    : QUOTED.test(words) ? undefined
+  const quoted = QUOTED.exec(words)?.[1];
+  return words === '' || quoted === '' ? emptyLabelSaid(written)
+    : quoted !== undefined ? problemOfQuoted(quoted)
       : words.includes('"') ? innerQuotesSaid(words)
-        : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as "${words}"`
+        : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as ${betweenQuotes(words)}`
           : undefined;
 }
 
@@ -107,7 +109,7 @@ function barsLabelled(written, text) {
   const quoted = QUOTED.exec(words)?.[1];
   const problem = bar === '' ? 'the label that "|" opens is never closed: write "|" after its words'
     : words === '' || quoted === '' ? emptyLabelSaid(written)
-      : quoted !== undefined ? undefined
+      : quoted !== undefined ? problemOfQuoted(quoted)
         : words.includes('"') ? innerQuotesSaid(words) : problemOfUnquoted(words.trim());
   return { label: quoted ?? (words.trim() || undefined), length: words.length + bar.length, problem };
 }

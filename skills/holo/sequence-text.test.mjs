@@ -110,3 +110,10 @@ test('a line refused for its name is the only problem of the block, also with sp
   assert.deepEqual(problemsOfLine('loop ->> b: ciao'), taken('loop'));
   assert.deepEqual(readOf('sequenceDiagram', 'participant end').problems, taken('end').map((problem) => problem.replace('line 9', 'line 8')));
 });
+
+test('a formula, which Mermaid draws in place of its signs, is refused in the words of a participant, of a message and of a note', () => {
+  for (const line of ['participant e as the $$x$$', 'b->>c: the $$x$$', 'Note over b: the $$x$$']) {
+    assert.deepEqual(problemsOfLine(line), ['line 9: Mermaid draws "$$x$$" as a formula, where holo would write its signs: write it without "$$"'], line);
+  }
+  assert.deepEqual(problemsOfLine('b->>c: $5, `x`, **x** & y'), []);
+});

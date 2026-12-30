@@ -732,3 +732,63 @@ test('a subgraph named as something every object of JavaScript has is refused, a
   }
   assert.deepEqual(problemsOf('subgraph prototype', 'subgraph 1constructor', 'a["w"]', 'end', 'end'), []);
 });
+
+// Every place a flowchart writes words in, by the lines around `words` and which of them has them; between quotes in the first group.
+const QUOTED_IN = [
+  (words) => [[`a["${words}"]`], 0], (words) => [[`a{"${words}"}`], 0], (words) => [[`a[("${words}")]`], 0], (words) => [[`subgraph g["${words}"]`, 'a["w"]', 'end'], 0],
+  (words) => [[...declaring('a', 'b'), `a -->|"${words}"| b`], 2], (words) => [[...declaring('a', 'b'), `a -- "${words}" --> b`], 2],
+];
+const UNQUOTED_IN = [
+  (words) => [[`a[${words}]`], 0], (words) => [[`subgraph g[${words}]`, 'a["w"]', 'end'], 0],
+  (words) => [[...declaring('a', 'b'), `a -->|${words}| b`], 2], (words) => [[...declaring('a', 'b'), `a -- ${words} --> b`], 2],
+];
+const IN_SHAPE = (words) => [[`a@{ shape: cyl, label: "${words}" }`], 0];
+
+/** That `words`, in each of the places `writtenIn`, are refused with `said` and nothing else; with no `said`, that they are read. */
+function assertWordsSaid(writtenIn, words, said) {
+  for (const write of writtenIn) {
+    const [block, index] = write(words);
+    assert.deepEqual(problemsOf(...block), said === undefined ? [] : [`line ${lineOf(block, block[index])}: ${said}`], block[index]);
+  }
+}
+
+test('words Mermaid shows other than as they are written are refused wherever a flowchart writes them', () => {
+  const everywhere = [...QUOTED_IN, ...UNQUOTED_IN, IN_SHAPE];
+  assertWordsSaid(everywhere, 'x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself');
+  assertWordsSaid(everywhere, 'a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"');
+  assertWordsSaid(everywhere, 'fa:fa-car x', 'Mermaid draws "fa:fa-car" as an icon, which holo does not have: write the words without it');
+  assertWordsSaid([...QUOTED_IN, ...UNQUOTED_IN], 'x\\ny', 'Mermaid breaks the line at "\\n": write <br> for a new line, or the words without it');
+  for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`']) assertWordsSaid(everywhere, words);
+  assertWordsSaid([(words) => [[`a["x<br><small>${words}</small>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself');
+});
+
+test('words that start with a backtick are refused between quotes, where Mermaid reads Markdown, and read with none', () => {
+  for (const words of ['`**x**`', '`x']) {
+    assertWordsSaid(QUOTED_IN, words, 'Mermaid reads words between quotes that start with "`" as Markdown, and does not show its signs: write them without that "`"');
+    assertWordsSaid(UNQUOTED_IN, words);
+  }
+  assertWordsSaid(QUOTED_IN, '**x**');
+});
+
+test('between the quotes of @{ … }, empty words, a "\\" and the signs of Markdown are refused in every shape', () => {
+  for (const shape of ['cyl', 'diam', 'doc', 'person', 'text']) {
+    const inShape = [(words) => [[`a@{ shape: ${shape}, label: "${words}" }`], 0]];
+    assertWordsSaid(inShape, '', `Mermaid writes "a", the name of the thing, in place of empty words: write its words, or label: " " for none`);
+    assertWordsSaid(inShape, 'C:\\dir', 'Mermaid reads "\\" in the label of @{ … } as the start of a code: write <br> for a new line, or the words without it');
+    assertWordsSaid(inShape, '__init__', 'Mermaid reads "_" around words as Markdown, and does not show it: write the words without it');
+  }
+  assertWordsSaid([IN_SHAPE], ' ');
+  assertWordsSaid([IN_SHAPE], 'a_b * c');
+});
+
+test('a corner word in the label of an arrow, which holo would not draw, is refused', () => {
+  for (const written of ['a -->|"x<br><small>y</small>"| b', 'a -- <small>y</small> --> b']) {
+    assertRefused(declaring('a', 'b'), written, 'the label of an arrow has no corner word: write it without <small>');
+  }
+});
+
+test('the words a refusal says to write between quotes are read there', () => {
+  assertRefused([], 'a[`f(x)`]', 'Mermaid does not read "(" in words with no quotes: write them as "f(x)"');
+  assertRefused(declaring('a', 'b'), 'a -- `x -- y` --> b', 'Mermaid does not read "--" in the words of a "-->" link: write them as "x -- y"');
+  assertRefused(declaring('a', 'b'), 'a -->|`x` "y"| b', 'Mermaid does not read quotes inside words with none around them: write them as "x \'y\'"');
+});

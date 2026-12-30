@@ -122,3 +122,35 @@ test('empty words of a state, and a ";" in the label of a transition, are refuse
   assert.deepEqual(problemsOfLine('s1 --> s2 : x; y'), ['line 11: Mermaid ends a statement at ";": write the label without it']);
   for (const line of ['s1 --> s2 : x # y', 's1 --> s2 : x: y', 'state "x; y" as s1']) assert.deepEqual(problemsOfLine(line), [], line);
 });
+
+test('words Mermaid shows other than as they are written are refused as the words of a state and as a label, with one refusal each', () => {
+  for (const [words, said] of [
+    ['x #35; y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself'],
+    ['x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself'],
+    ['a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"'],
+    ['x<br>y', 'holo reads no tag in a state diagram, as Mermaid does with "<br>": write the words without it'],
+    ['**x**', 'Mermaid reads "*" around words as Markdown, and does not show it: write the words without it'],
+  ]) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [`line 11: ${said}`], line);
+  for (const words of ['a & b', 'a < b', '`x`', 'a_b']) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [], line);
+});
+
+test('a name Mermaid would show without its "_" is refused where the state has no words, and read where it has', () => {
+  const block = ['stateDiagram-v2', '[*] --> __init__', '__init__ --> b'];
+  assert.deepEqual(readState(written(...block)).problems, [
+    'line 11: Mermaid reads "_" around words as Markdown, and does not show it: write the words without it, state "init" as __init__',
+  ]);
+  assert.deepEqual(readState(written(...block, 'state "init" as __init__')).problems, []);
+});
+
+test('"::" in the label of a transition is refused, which Mermaid does not read, and read in the words of a state', () => {
+  assert.deepEqual(problemsOfLine('s1 --> s2 : Shop::open'), ['line 11: Mermaid does not read "::" in the label of a transition: write the label without it']);
+  for (const line of ['s1 --> s2 : a:b', 'state "Shop::open" as s1']) assert.deepEqual(problemsOfLine(line), [], line);
+});
+
+test('the description of a state with a name Mermaid keeps is refused for its name, not saying to write it so', () => {
+  for (const line of ['note : x', 'note: x', 'style : x']) {
+    const name = /^\w+/.exec(line)[0];
+    assert.deepEqual(problemsOfLine(line), [`line 11: Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name, and keep the word with state "${name}" as n`], line);
+  }
+  assert.deepEqual(problemsOfLine('s1 : x'), ['line 11: holo does not draw the description of a state: give the state its words with state "words" as s1']);
+});

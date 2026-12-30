@@ -16,13 +16,14 @@
 //                                                   a link between two declared names (flowchart-links.mjs)
 //   classDef c …, class a,b c, style a …, linkStyle 0,1 …   colours, opacity and text size, in Mermaid's own form
 // A name of a thing, a subgraph or a class that Mermaid takes for a word of its own where it is written is a problem too
-// (mermaid-words.mjs), and so is every other writing Mermaid does not read, or reads as something else: each is refused with
-// what to write instead.
+// (mermaid-words.mjs), and so are words it shows other than as they are written (interpreted-words.mjs) and every other writing
+// it does not read, or reads as something else: each is refused with what to write instead.
 
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
 import { SUBGRAPH, subgraphOf } from './flowchart-subgraphs.mjs';
+import { problemInFlowchart } from './interpreted-words.mjs';
 import { isTakenInFlowchart, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
@@ -99,19 +100,13 @@ function percent(opacity) {
   return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
-// The codes of the quote, the one character a label cannot hold as it is: it would close the label.
-const QUOTE_CODES = ['#quot;', '#34;'];
-
-/** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word. */
+/** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word; words Mermaid shows otherwise are a problem. */
 function wordsOf(raw, line, problems) {
   const broken = raw.replace(/<br\s*\/?>/gi, '\n');
   const corner = /<small>([^<]*)<\/small>$/.exec(broken);
   const text = corner ? broken.slice(0, corner.index).replace(/\n$/, '') : broken;
-  if (/<\/?[a-z][^>]*>/i.test(text)) problems.push(at(line, 'a label holds words, <br> and a final <small> corner word; no other tag'));
-  // Also between quotes: Mermaid puts the character where `#35;` or `#quot;` stands.
-  const code = /#\w+;/.exec(raw)?.[0];
-  const instead = QUOTE_CODES.includes(code) ? 'write \' or “ ”, since a label cannot hold the quote itself' : 'write the character itself';
-  if (code !== undefined) problems.push(at(line, `Mermaid reads "${code}" as one character, where holo would write its signs: ${instead}`));
+  const problem = problemInFlowchart(text) ?? problemInFlowchart(corner?.[1] ?? '');
+  if (problem !== undefined) problems.push(at(line, problem));
   return { text, corner: corner?.[1] };
 }
 
@@ -238,8 +233,9 @@ function arrowsOf(statements, declared, problems) {
     found.forEach((problem) => problems.push(at(line, problem)));
     return steps.flatMap(({ from, to, written, label }) => {
       const { stroke, start, end } = LINKS[written];
-      const words = label ? wordsOf(label, line, problems).text : undefined;
-      return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words, line })));
+      const words = label ? wordsOf(label, line, problems) : undefined;
+      if (words?.corner !== undefined) problems.push(at(line, 'the label of an arrow has no corner word: write it without <small>'));
+      return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words?.text, line })));
     });
   });
 }

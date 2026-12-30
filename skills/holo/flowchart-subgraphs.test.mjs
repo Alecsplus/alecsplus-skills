@@ -36,7 +36,7 @@ test('a subgraph that is refused holds what one that is read does, and its missi
 });
 
 test('a thing named subgraph is refused as a name Mermaid keeps, and opens nothing', () => {
-  for (const line of ['subgraph["x"]', 'subgraph --> b', 'subgraph & b --> c', 'subgraph <--> b', 'subgraph ~~~ b']) {
+  for (const line of ['subgraph["x"]', 'subgraph --> b', 'subgraph  --> b', 'subgraph & b --> c', 'subgraph <--> b', 'subgraph ~~~ b']) {
     const problems = problemsOf(line);
     assert.ok(problems.every((problem) => !problem.includes('has no end')), `${line}: ${problems}`);
   }

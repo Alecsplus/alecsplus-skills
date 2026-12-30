@@ -15,6 +15,7 @@
 // and every other arrow are refused, each with the line and why, until a holo of ours asks for one. So is a name Mermaid
 // takes for a word of its own (mermaid-words.mjs).
 
+import { problemInSequence } from './interpreted-words.mjs';
 import { isTakenInSequence, takenInSequenceSaid } from './mermaid-words.mjs';
 import { at, forbiddenWordsProblem } from './problem-at.mjs';
 
@@ -61,8 +62,10 @@ export const SEQUENCE_READS = {
   'statement autonumber': STATEMENTS.autonumber,
 };
 
+/** The problem of the words `words` a participant shows, or a statement has: none for words that are read. */
+const shownWordsProblem = (words) => forbiddenWordsProblem(words) ?? problemInSequence(words);
 /** The problem of the words `words` of a statement: none for words that are read. */
-const wordsProblem = (words) => (words === '' ? 'a message needs its words' : forbiddenWordsProblem(words));
+const wordsProblem = (words) => (words === '' ? 'a message needs its words' : shownWordsProblem(words));
 /** The words of a note, and their problem. */
 const noteWordsProblem = (words) => (words === '' ? 'a note needs its words' : wordsProblem(words));
 
@@ -101,7 +104,7 @@ export function readSequence(written, named) {
       problem = takenInSequenceSaid(taken.name);
     } else if (kind === 'participant') {
       const [, word, id, alias] = match;
-      problem = (alias !== undefined ? forbiddenWordsProblem(alias) : undefined)
+      problem = (alias !== undefined ? shownWordsProblem(alias) : undefined)
         ?? (declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined);
       if (problem === undefined) {
         appear(id);

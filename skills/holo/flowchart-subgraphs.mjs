@@ -12,7 +12,7 @@ const NAME = '[A-Za-z0-9_]+';
  * The form of the line, with its name and what is written after it as the groups of the match; one with no name that is read
  * has all that is written as the second. Before a link or "&", `subgraph` is not the start of one but a name in a row of links.
  */
-export const SUBGRAPH = new RegExp(`^subgraph(?:\\s+(?!<?${LINK_BODY}|&)(?:(${NAME})(?=\\s*(?:[\\[{(>@:]|$)))?\\s*(.*))?$`, 'd');
+export const SUBGRAPH = new RegExp(`^subgraph(?:\\s+(?!\\s*(?:<?${LINK_BODY}|&))(?:(${NAME})(?=\\s*(?:[\\[{(>@:]|$)))?\\s*(.*))?$`, 'd');
 
 const EXAMPLE = 'subgraph name["words"]';
 
