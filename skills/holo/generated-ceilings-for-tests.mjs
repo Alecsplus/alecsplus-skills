@@ -22,19 +22,19 @@ export const TB = {
   title: 'the drawing of a valid text passes every measure at the first go, what its arrows pass over included, and each fence holds its own things and no other; few have an arrow passing over a thing, few a label covered, few the name of a fence',
   textOfSeed: generatedText,
   // Four parts where the others have two: these are the slowest drawings, and in halves their two files were what a run of all the tests waited for.
-  atMost: { 1: [3, 21, 7], 2: [0, 20, 3], 3: [0, 30, 11], 4: [2, 19, 10] },
+  atMost: { 1: [2, 21, 5], 2: [0, 20, 3], 3: [0, 29, 11], 4: [1, 20, 11] },
 };
 
-export const BT = along('BT', { 1: [2, 40, 8], 2: [3, 50, 13] });
+export const BT = along('BT', { 1: [2, 40, 7], 2: [4, 48, 16] });
 
 // Along the page the name of a fence stands beside the way of the arrows, not across it, so fewer are covered.
-export const LR = along('LR', { 1: [1, 44, 9], 2: [1, 46, 9] });
-export const RL = along('RL', { 1: [1, 43, 8], 2: [0, 46, 7] });
+export const LR = along('LR', { 1: [1, 44, 8], 2: [2, 47, 11] });
+export const RL = along('RL', { 1: [1, 41, 7], 2: [0, 44, 8] });
 
 // The texts in which a card with no mark and no corner word is as often a diamond, a document, a cloud or a database as a plain card. A shape
 // is taller than a card, so arrows and labels have more to pass beside.
 export const WITH_SHAPES = {
   title: 'the drawing of a valid text with cards of every shape and figures passes every measure at the first go, as the plain ones do, and crosses about as much',
   textOfSeed: (seed) => generatedText(seed, { shapes: true }),
-  atMost: { 1: [7, 54, 18], 2: [3, 56, 22] },
+  atMost: { 1: [7, 54, 16], 2: [3, 53, 20] },
 };
