@@ -9,6 +9,17 @@ import { readZone, withZone } from './zone.mjs';
 // The blank pages of a holo text read by `readHoloText`, as draw.mjs gives them to the drawer of its block.
 export const newPageOf = ({ says, sources }, writtenIn = 'the text topic.holo.md') => () => holo({ says, sources, writtenIn });
 
+/** How many pages `draw(newPage)` draws the arrows on, when it takes its blank pages from the `newPage` it is given, those of the holo text `read`. */
+export function pagesDrawnBy(read, draw) {
+  const blank = newPageOf(read);
+  const drawn = [];
+  draw(() => {
+    const page = blank();
+    return { ...page, arrows: (list) => { drawn.push(page); page.arrows(list); } };
+  });
+  return drawn.length;
+}
+
 export function drawn(markdown) {
   const read = readHoloText(markdown);
   assert.deepEqual(read.problems, []);

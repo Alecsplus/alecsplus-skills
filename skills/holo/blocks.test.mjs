@@ -1,11 +1,13 @@
 // The page of more blocks: where each block and its title stand, what the page saves of each block and how it finds it again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titleCorner } from './blocks.mjs';
+import { drawPage, titleCorner } from './blocks.mjs';
 import { blockTitleRoom } from './holo.mjs';
 import { Refusal } from './refusals.mjs';
 import { bottom, titledFlowchart } from './blocks-for-tests.mjs';
-import { drawn, placeOf, wordNamed } from './pages-for-tests.mjs';
+import { pagesDrawnBy } from './drawings-for-tests.mjs';
+import { readHoloText } from './holo-text.mjs';
+import { NOTHING_GIVEN, drawn, placeOf, wordNamed } from './pages-for-tests.mjs';
 import { stradaPageText as textOf } from './texts-for-tests.mjs';
 
 // The lines of the things of a drawing, without the line of the place of each block, which carries no kind.
@@ -40,6 +42,15 @@ test('a page of one block is drawn as before the blocks, its title not drawn; wi
   assert.deepEqual(untitled.map(({ block, name }) => [block, name]), [[undefined, 'A']]);
   const [{ name, kind, ...box }] = untitled;
   assert.deepEqual(alone.positions, [{ block: 'la strada', ...box }, ...untitled.map((line) => ({ block: 'la strada', ...line }))]);
+});
+
+test('the first drawing of a page of one block, titled or not, draws the page once: the one its drawer drew to place it', () => {
+  const lines = ['A["ticket"]', 'B["piece"]', 'A -->|asks| B', 'B --> A'];
+  const pages = [['flowchart TB', ...lines], titledFlowchart('la strada', ...lines)].map((block) => {
+    const read = readHoloText(textOf(block));
+    return pagesDrawnBy(read, (newPage) => drawPage(read, { newPage, given: NOTHING_GIVEN, svgPath: 't.svg' }));
+  });
+  assert.deepEqual(pages, [1, 1]);
 });
 
 test('the title of a block stands above the label of an arrow too, which stands over the top of the things: the words of a card grown are said wider, not refused as an arrow over the title', () => {

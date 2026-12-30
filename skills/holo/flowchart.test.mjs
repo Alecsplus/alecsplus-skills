@@ -13,7 +13,7 @@ import { placeAgain } from './place-again.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
 import { isOverThing } from './refusals.mjs';
 import { EVOLVO, textAlong, textOf } from './texts-for-tests.mjs';
-import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
+import { apart, drawn, holds, newPageOf, pagesDrawnBy, savedAndReadBack } from './drawings-for-tests.mjs';
 import { wordNamed } from './pages-for-tests.mjs';
 
 
@@ -229,9 +229,21 @@ test('the box a placed flowchart takes holds its legend and its bends', () => {
   assert.ok(placed.box.x + placed.box.width === 520 && placed.box.y + placed.box.height > 400 + 26, JSON.stringify(placed.box));
 });
 
+// A text whose first drawing has a label left of its things, so it is carried right.
+const carriedRight = textAlong('LR', 'tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'k1["blu: lo tiene il fornitore"]:::legend', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A',
+  'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8', 'classDef legend fill:#1f4e8c');
+
+test('a first drawing draws its page once, the one that says how much room its labels take; twice when it is carried right', () => {
+  const pagesOf = (markdown) => {
+    const read = readHoloText(markdown);
+    return pagesDrawnBy(read, (newPage) => drawingOf(read.blocks[0].diagram, undefined, {}, 'topic.svg', newPage));
+  };
+  assert.equal(pagesOf(textOf('A["row"]', 'B["document"]', 'A -->|asks| B', 'B --> A')), 1);
+  assert.equal(pagesOf(carriedRight), 2);
+});
+
 test('a first drawing carried right because a label stands left of its things still has everything placed by the text: no arrow bent and no thing placed by the command', () => {
-  const read = readHoloText(textAlong('LR', 'tu["tu"]:::persona', 'A["chiedi"]', 'B["leggi"]', 'k1["blu: lo tiene il fornitore"]:::legend', 'tu -->|scrive una richiesta molto lunga davvero lunghissima| A',
-    'A -->|passa la palla a chi legge con calma tutto quanto| B', 'B -->|torna indietro con le domande che restano aperte| tu', 'classDef persona fill:#fde7c8', 'classDef legend fill:#1f4e8c'));
+  const read = readHoloText(carriedRight);
   const placed = flowchartDrawer.place(read.blocks[0].diagram, { newPage: newPageOf(read) });
   const thingsStart = Math.min(...[...placed.places.boxes.values()].map(({ x }) => x));
   assert.ok(thingsStart > ORIGIN && placed.box.x >= ORIGIN && placed.box.x < ORIGIN + 1, `not carried: the things start at ${thingsStart}, the block at ${placed.box.x}`);

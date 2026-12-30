@@ -196,11 +196,12 @@ function writeTitle(sheet, { title, subtitle }, own, asked) {
 }
 
 /**
- * The blocks `placed`, by their index in the page, one not placed yet undefined, drawn on one page `newPage()` gives, each under its title: `{ sheet, drawn, seen }`, the page,
+ * The blocks `placed`, by their index in the page, one not placed yet undefined, drawn on one page, each under its title: a page `newPage()` gives, or, of a block that is alone on
+ * its page, the one its drawer drew it on to place it (`drawnAlone`, by the contract at the top of drawers.mjs), if it did. `{ sheet, drawn, seen }`, the page,
  * what the drawer of each block drawn gives (`draw`, by the contract at the top of drawers.mjs) with its `room`, the box it takes with its title, and all their arrows pass over that whoever draws has been told of.
  */
 function drawnTogether(page, placed, given, newPage) {
-  const sheet = newPage();
+  const sheet = (page.length === 1 ? placed[0].drawnAlone : undefined) ?? newPage();
   const drawn = page.map((block, index) => ({ block, own: placed[index], asked: given[index] })).filter(({ own }) => own !== undefined).map(({ block, own, asked }) => {
     const titles = block.titleRoom > 0 ? [writeTitle(sheet, block, own, asked)] : [];
     return { ...block.drawer.draw(own, sheet), room: bounds([own.box, ...titles]) };

@@ -42,10 +42,12 @@
 //                    its things, and the boxes of the words it writes beside its arrows, which the title rises above
 //                    only where it would stand over one; and, of a drawer whose fences have names that may take room
 //                    (fence-names.mjs), `beforeRoom`, the block as `place` would give it before they did (undefined when none did), by
-//                    which the page knows how far the blocks after it make room, also when the command asked it.
+//                    which the page knows how far the blocks after it make room, also when the command asked it; and, of a
+//                    drawer that draws the block to know where it stands, `drawnAlone`, the page of its own it drew it on as
+//                    `draw` draws it on a blank one: of a block alone in the text it is the page of the text, drawn once.
 //   draw(placed, page)
 //                    draws what `place` gave on the page of the text `page`, or, to see what of a block stands over another before
-//                    the page is made, on a blank one, and gives `{ positions, saying, sayingOfArrows, seen }`:
+//                    the page is made, on a blank one (on `drawnAlone` nothing: the block is there already), and gives `{ positions, saying, sayingOfArrows, seen }`:
 //                    the lines of the positions for the next drawing in the form `readPositions` reads, which the
 //                    command saves (none for a drawer with no positions), each an object with no key `block` and some
 //                    key besides `x`, `y`, `width` and `height`: the page adds `block` to them, and saves the box of
