@@ -22,7 +22,7 @@
 import { FIGURE_CLASSES, NODE_READS, NODE_SHAPES, figureMade, nodeOf, unknownClassSaid } from './flowchart-nodes.mjs';
 import { figureNamed } from './figures.mjs';
 import { CHAIN_READS, rowOf } from './flowchart-chains.mjs';
-import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
+import { SUBGRAPH, subgraphOf } from './flowchart-subgraphs.mjs';
 import { isTakenInFlowchart, takenSaid } from './mermaid-words.mjs';
 import { LINKS, LINK_READS } from './flowchart-links.mjs';
 import { at } from './problem-at.mjs';
@@ -52,7 +52,7 @@ const FENCE_DIRECTIONS = BLOCK_DIRECTIONS.filter((word) => word !== 'TD');
 // Every statement but the row of links, a line of none of these forms, or of the form of a thing, with a link in it (`rowOf`).
 const STATEMENTS = {
   header: new RegExp(`^flowchart\\s+(${BLOCK_DIRECTIONS.join('|')})$`),
-  subgraph: new RegExp(`^subgraph\\s+(${NAME})\\s*(\\[.*)?$`, 'd'),
+  subgraph: SUBGRAPH,
   end: /^end$/,
   direction: new RegExp(`^direction\\s+(${FENCE_DIRECTIONS.join('|')})$`),
   thing: new RegExp(`^(${NAME})\\s*[\\[({>@].*?(?::::(${NAME}))?$`, 'd'),
@@ -140,17 +140,19 @@ function statementsOf(written, problems) {
     const [form, match] = Object.entries(STATEMENTS).map(([name, each]) => [name, each.exec(text)]).find(([, found]) => found) ?? [];
     const row = form === undefined || form === 'thing' ? rowOf(text) : undefined;
     const node = form === 'thing' && row === undefined ? nodeOf(match[1], text) : undefined;
+    const subgraph = form === 'subgraph' ? subgraphOf(match, text) : undefined;
     const kind = row === undefined ? form : 'arrow';
     const outOfPlace = kind === 'header' || (ONLY_IN_SUBGRAPH.includes(kind) && inside.length === 0);
     const writing = node?.problem ?? row?.problem;
+    if (subgraph?.problem !== undefined) problems.push(at(line, subgraph.problem));
     if (writing !== undefined) problems.push(at(line, writing));
     else if (kind === undefined || outOfPlace) problems.push(at(line, `holo does not read "${text}"`));
     else if (inside.length > 0 && !IN_SUBGRAPH.includes(kind)) {
       problems.push(at(line, 'a subgraph holds only things and its direction; write this line after the end of every subgraph'));
     } else if (kind === 'end' && inside.length === 0) problems.push(at(line, '"end" closes no subgraph'));
     else {
-      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row });
-      if (kind === 'subgraph') inside.push({ name: match[1], line });
+      statements.push({ kind, match, text, line, parent: inside.at(-1)?.name ?? null, node, row, subgraph });
+      if (kind === 'subgraph') inside.push({ name: subgraph.name, line });
       if (kind === 'end') inside.pop();
     }
   }
@@ -206,21 +208,13 @@ function fenceDirectionsOf(statements, declared, arrows, problems) {
   return new Map([...directions].map(([fence, { word }]) => [fence, word]));
 }
 
-/** The words a fence shows, those in its brackets or its name, from the `match` of its line `text`; a title holo, or Mermaid, does not read, or something after it, is a problem. */
-function titleOf([, name, brackets], text, line, problems) {
-  const title = brackets === undefined ? { words: name, after: '' } : wordsBetween(['[', ']'], brackets);
-  const following = title?.after.trimStart() ?? '';
-  const problem = title === undefined ? `holo does not read "${text}"` : title.problem ?? problemOfFollowing(following, text.slice(0, text.length - following.length).trimEnd());
-  if (problem !== undefined) problems.push(at(line, problem));
-  return title?.words ?? name;
-}
 
 /** Each name declared once, as a thing or a fence; a second declaration that says something else is a problem. */
 function declarationsOf(statements, problems) {
   const declared = new Map();
-  for (const { kind, match, text, line, parent, node } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
+  for (const { kind, match, line, parent, node, subgraph } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
-    const raw = fence ? titleOf(match, text, line, problems) : node.words;
+    const raw = (subgraph ?? node).words;
     const { shape, kind: madeKind, figureName } = node ?? {};
     const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[2], shape, madeKind, figureName };
     const before = declared.get(thing.name);
