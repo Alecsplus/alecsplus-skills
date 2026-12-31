@@ -2,14 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrowEnds, arrowPaths } from './arrow-ends.mjs';
 import { CARD_SHAPES } from './card-shapes.mjs';
-import { drawnLine, leftOf } from './drawn-line.mjs';
 import { FIGURES } from './figures.mjs';
+import { assertOpenApart } from './opposite-arrows-for-tests.mjs';
 import { distanceToOutline } from './outlines-for-tests.mjs';
-import { passingOver } from './strokes.mjs';
-import { footprint, partsAt } from './thing-room.mjs';
-import { arrow } from './things-for-tests.mjs';
+import { footprint } from './thing-room.mjs';
+import { arrow, card } from './things-for-tests.mjs';
 
-const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
 const boxes = new Map([['A', { x: 0, y: 0, width: 200, height: 60 }], ['B', { x: 0, y: 160, width: 200, height: 60 }], ['C', { x: 400, y: 0, width: 100, height: 60 }]]);
 
 test('an arrow goes straight from the border of one thing to the border of the other', () => {
@@ -137,147 +135,12 @@ test('an arrow to a card with a shape ends on the outline of the shape, from whi
   assert.ok(end[0] < 260 && end[1] > 110, `a diamond is reached at its slanting side, not at the side of its box: ${end}`);
 });
 
-/**
- * That `there` and `back`, the ends of two opposite arrows, are never nearer along the lines the page draws than at their ends, nor do
- * they meet: how far apart they are is measured square to `there`, which bows away from `back`.
- */
-function assertOpenApart(there, back, where) {
-  const [awayX, awayY] = leftOf(...there);
-  const reversed = [...drawnLine(back)].reverse();
-  const apart = drawnLine(there).map(([x, y], index) => (x - reversed[index][0]) * awayX + (y - reversed[index][1]) * awayY);
-  const atEnds = Math.min(apart[0], apart.at(-1));
-  assert.ok(apart.every((value) => value > 0 && value >= atEnds), `${where}: from start to end ${apart.map(Math.round)} px apart, between ${JSON.stringify([there, back])}`);
-}
-
-test('two opposite arrows between the same two things stand at the same points whichever is written first, and open away from each other, in every direction and at every distance', () => {
-  const things = ['Forno', 'Banco'].map(card);
-  // By the side the second card stands on: where it is, `gap` px from the first.
-  const sides = { below: (gap) => [0, 60 + gap], above: (gap) => [0, -60 - gap], right: (gap) => [200 + gap, 0], left: (gap) => [-200 - gap, 0] };
-  for (const [side, at] of Object.entries(sides)) {
-    for (const gap of [60, 298, 900]) {
-      const [x, y] = at(gap);
-      const around = new Map([['Forno', { x: 0, y: 0, width: 200, height: 60 }], ['Banco', { x, y, width: 200, height: 60 }]]);
-      const [there, back] = arrowEnds([arrow('Forno', 'Banco'), arrow('Banco', 'Forno')], things, around);
-      assert.deepEqual(arrowEnds([arrow('Banco', 'Forno'), arrow('Forno', 'Banco')], things, around), [back, there], `${side}, ${gap} px`);
-      assertOpenApart(there, back, `${side}, ${gap} px`);
-    }
-  }
-});
-
-// The ways from one thing to the other: across the page, down it and slanting, each in both directions.
-const WAYS = [[1, 0], [0, 1], [1, 1], [1, 0.4], [0.4, 1], [1, -1], [1, -0.4], [0.4, -1]].flatMap(([x, y]) => [[x, y], [-x, -y]]);
-/** Where `one` and `other` stand when the middle of `other` is along `way` from that of `one`, `gap` px between them. */
-function placedAlong([one, other], [wayX, wayY], gap) {
-  const [first, second] = [one, other].map((thing) => footprint(thing, 100));
-  const middle = [wayX * ((first.width + second.width) / 2 + gap), wayY * ((first.height + second.height) / 2 + gap)];
-  const around = ([x, y], { width, height }) => ({ x: x - width / 2, y: y - height / 2, width, height });
-  return new Map([[one.name, around([0, 0], first)], [other.name, around(middle, second)]]);
-}
-/** That each two opposite ones of `arrows` between the two `things`, all around each other, near and far, open away from each other, written in this order or the other way round. */
-function assertOppositeOpenApart(things, arrows) {
-  for (const way of WAYS) {
-    for (const gap of [60, 298]) {
-      for (const written of [arrows, [...arrows].reverse()]) {
-        const ends = arrowEnds(written, things, placedAlong(things, way, gap));
-        const going = (from) => ends.filter((_, index) => written[index].from === from);
-        const where = `${things.map(({ kind, shape = kind, text }) => `${shape} "${text}"`).join(' and ')}, ${way}, ${gap} px`;
-        for (const there of going(things[0].name)) for (const back of going(things[1].name)) assertOpenApart(there, back, where);
-      }
-    }
-  }
-}
-const NAMES = ['you', 'the person at the cash desk', 'who opens<br>the store<br>early<br>in the<br>morning'];
-
-test('two opposite arrows open away from each other whatever they join, a thing of one part or a figure with its name beside it or under it, its name short or long', () => {
-  const till = [{ line: [[22, 4], [78, 4], [78, 60], [22, 60], [22, 4]] }];
-  const kinds = [{ kind: 'card' }, { kind: 'person' }, { kind: 'claude' }, { kind: 'figure', figure: FIGURES.database.strokes }, { kind: 'figure', figure: till }];
-  for (const one of kinds) {
-    for (const other of kinds) {
-      for (const text of NAMES) assertOppositeOpenApart([{ ...card('A'), ...one, text }, { ...card('B'), ...other }], [arrow('A', 'B'), arrow('B', 'A')]);
-    }
-  }
-});
-
-test('they do also when one of them, as far aside as its label asks, passes beside a thing too narrow for it, or between a figure and its name', () => {
-  const diamond = { ...card('A'), shape: 'diamond', text: 'ok?' };
-  const database = { ...card('A'), kind: 'figure', figure: FIGURES.database.strokes, text: NAMES[2] };
-  for (const thing of [diamond, database]) {
-    for (const other of [card('B'), { ...card('B'), kind: 'person' }, { ...diamond, name: 'B' }]) {
-      assertOppositeOpenApart([thing, other], [arrow('A', 'B', 'yes'), arrow('A', 'B', 'no'), arrow('B', 'A', 'again')]);
-      assertOppositeOpenApart([thing, other], [arrow('A', 'B', 'one<br>two<br>three'), arrow('B', 'A')]);
-      assertOppositeOpenApart([thing, other], [arrow('A', 'B'), arrow('A', 'B'), arrow('B', 'A')]);
-    }
-  }
-});
-
-test('the same between a fence and a thing it holds', () => {
+test('two opposite arrows between a fence and a thing it holds stand at the same points whichever is written first, and open away from each other', () => {
   const things = [fenceHolding('F'), card('A')];
   const around = new Map([['F', store], ['A', sink]]);
   const [there, back] = arrowEnds([arrow('F', 'A'), arrow('A', 'F')], things, around);
   assert.deepEqual(arrowEnds([arrow('A', 'F'), arrow('F', 'A')], things, around), [back, there]);
   assertOpenApart(there, back, 'the fence and the thing');
-});
-
-test('of four arrows no two opposite ones end on the same point of a person or of Claude, where they would cross, when the figure or the name has room for them', () => {
-  const [there, ...back] = [arrow('A', 'B', 'one<br>two<br>three'), arrow('B', 'A', 'yes'), arrow('B', 'A'), arrow('B', 'A')];
-  for (const kind of ['person', 'claude']) {
-    for (const other of ['person', 'claude']) {
-      const things = [{ ...card('A'), kind }, { ...card('B'), kind: other, text: NAMES[1] }];
-      for (const way of WAYS) {
-        const [ends, ...opposite] = arrowEnds([there, ...back], things, placedAlong(things, way, 60)).map((points) => points.map(String));
-        for (const others of opposite) assert.ok(!ends.some((point) => others.includes(point)), `${kind} and ${other}, ${way}: ${ends.join(' to ')} and ${others.join(' to ')} meet`);
-      }
-    }
-  }
-});
-
-/** That the arrows there and back between the two `things`, placed in `around`, with no label and with one each, pass over neither the figure nor the name of either. */
-function assertPassOverNoPart(things, around) {
-  // The ends stand in whole pixels, so one may be less than a pixel inside the part it lands on.
-  const within = ({ x, y, width, height }) => ({ x: x + 1, y: y + 1, width: width - 2, height: height - 2 });
-  const parts = things.flatMap((thing) => partsAt(thing, around.get(thing.name)));
-  for (const labels of [[], ['chiede', 'risponde']]) {
-    for (const ends of arrowEnds([arrow('A', 'B', labels[0]), arrow('B', 'A', labels[1])], things, around)) {
-      assert.ok(!parts.map(within).some(passingOver(drawnLine(ends))),
-        `${things.map(({ kind, text }) => `${kind} "${text}"`).join(' and ')}, labels ${labels}: ${JSON.stringify(ends)} passes over one of ${JSON.stringify(parts)}`);
-    }
-  }
-}
-
-test('two opposite arrows between two people one above the other pass over neither the figure nor the name of the one they reach, however long the names', () => {
-  const names = ['Io', 'il cliente', 'la cucina', 'la persona alla cassa', 'chi apre il negozio la mattina'];
-  for (const text of names) {
-    for (const other of names) {
-      const things = [{ ...card('A'), kind: 'person', text }, { ...card('B'), kind: 'person', text: other }];
-      const [above, below] = things.map((thing) => footprint(thing));
-      assertPassOverNoPart(things, new Map([['A', { ...above, x: 0, y: 0 }], ['B', { ...below, x: 0, y: above.height + 65.5 }]]));
-    }
-  }
-});
-
-for (const [one, other] of [['person', 'claude'], ['claude', 'person'], ['claude', 'claude']]) {
-  test(`nor do those between a ${one} and a ${other}, wherever the second stands around the first`, () => {
-    for (const text of NAMES) {
-      for (const otherText of NAMES) {
-        const things = [{ ...card('A'), kind: one, text }, { ...card('B'), kind: other, text: otherText }];
-        for (const way of WAYS) for (const gap of [60, 298]) assertPassOverNoPart(things, placedAlong(things, way, gap));
-      }
-    }
-  });
-}
-
-test('where the way to the figure and the way to the name are both clear, two opposite arrows land on the nearer of the two', () => {
-  for (const kind of ['person', 'claude']) {
-    const thing = { ...card('A'), kind, text: 'the person at the cash desk' };
-    const [figure, name] = partsAt(thing, { ...footprint(thing), x: 0, y: 0 });
-    for (const [near, where] of [[figure, 'figure'], [name, 'name']]) {
-      for (const [side, y] of [['above', -300], ['below', 300]]) {
-        const around = new Map([['A', { ...footprint(thing), x: 0, y: 0 }], ['B', { x: near.x + near.width / 2 - 50, y, width: 100, height: 60 }]]);
-        const [[start], [, end]] = arrowEnds([arrow('A', 'B'), arrow('B', 'A')], [thing, card('B')], around);
-        for (const [x] of [start, end]) assert.ok(x >= near.x - 1 && x <= near.x + near.width + 1, `${kind}, the card ${side} the ${where}: ${start} and ${end}, not on ${JSON.stringify(near)}`);
-      }
-    }
-  }
 });
 
 test('arrows that go the same way between two things stand side by side in the order of the text, wherever one that goes the other way is written among them', () => {
