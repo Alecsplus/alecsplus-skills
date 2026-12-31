@@ -13,7 +13,8 @@
 // placing things again puts it, passes, said, and so does what the room for the name of a fence brings.
 
 import assert from 'node:assert/strict';
-import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
+import { nameOfArrow } from './arrow-names.mjs';
+import { bendArrows, withBends } from './bends.mjs';
 import { blockCorner } from './block-corner.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
 import { detouredApart } from './detours-apart.mjs';
@@ -27,7 +28,7 @@ import { ORIGIN, bounds } from './thing-room.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
-import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossing } from './refusals.mjs';
+import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossingByArrow } from './refusals.mjs';
 import { widened } from './widening.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);
@@ -162,18 +163,18 @@ function fixedIn({ thing, bend, isAnyGiven, movedBy }) {
  */
 function crossingsWithNothingGiven(read, before, newPage) {
   const { text, places } = placesFor(read, before, [], [], newPage);
-  return drawText(text, places, newPage).crossings();
+  return drawText(text, places, newPage).crossingsByArrow();
 }
 
 /**
- * What the arrows passing over things in `crossings` (as `crossingsOf` gives them) the measure of the page lets stand.
+ * What the arrows passing over things in `crossings` (as `crossingsByArrowOf` gives them) the measure of the page lets stand.
  * Claude looks at a first drawing (no `before`) whole, so all it passes over stands, said; a drawing made again from
  * `before` (as `readPositionLines` gives it) keeps what that one passed over, says what passes over anew when the drawing
  * with nothing given by this launch has it too (`ungiven`, as `crossingsWithNothingGiven` gives it) or the one before the names of the
  * fences took their room has it not (`roomless`), and the measure refuses the rest, which the command brings there now.
  */
 const seenOf = (before, crossings, ungiven, roomless) => (before === undefined ? crossings
-  : [...before.crossings, ...crossings.filter((crossing) => ungiven.some(sameCrossing(crossing)) || !roomless.some(sameCrossing(crossing)))]);
+  : [...before.crossings, ...crossings.filter((crossing) => ungiven.some(sameCrossingByArrow(crossing)) || !roomless.some(sameCrossingByArrow(crossing)))]);
 
 /**
  * Where a flowchart `text` stands on the page, its things where `places` puts them (a Map of boxes by name and the legends):
@@ -247,11 +248,11 @@ function placeFlowchart(read, { before: saved, stood, shift = NOT_SHIFTED, at = 
 function drawnOn({ text, places, placedIn, bentIn, drawnAlone, withNothingGiven, before, isAnyGiven, beforeRoom, newPage }, page) {
   if (page !== drawnAlone) drawText(text, places, () => page, placedIn, bentIn);
   const own = new Set(text.things.map(({ name }) => name));
-  const crossings = page.crossings().filter(({ from, over }) => own.has(from) && (over.kind !== 'legend' || own.has(over.entry)));
+  const crossings = page.crossingsByArrow().filter(({ from, over }) => own.has(from) && (over.kind !== 'legend' || own.has(over.entry)));
   // Only a drawing made again compares with the one with nothing given: a first drawing says all it passes over.
   const compared = before !== undefined && isAnyGiven;
   const ungiven = compared ? crossingsWithNothingGiven(withNothingGiven, before, newPage) : crossings;
-  const roomless = compared && beforeRoom !== undefined ? beforeRoom.drawnAlone.crossings() : crossings;
+  const roomless = compared && beforeRoom !== undefined ? beforeRoom.drawnAlone.crossingsByArrow() : crossings;
   return { crossings, seen: seenOf(before, crossings, ungiven, roomless) };
 }
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FIGURES } from './figures.mjs';
 import { holo } from './holo.mjs';
 import { named } from './things-for-tests.mjs';
 import { says, sources, assertRefused, assertNotRefused, arrowBetweenAAndB, labelOn } from './drawn-by-hand-for-tests.mjs';
@@ -52,6 +53,20 @@ test('the page gives what its arrows pass over, once for two arrows between the 
   page.card(40, 140, 140, 'in the way', { thing: named('C') });
   assert.deepEqual(page.crossings(), [{ from: 'A', to: 'B', over: { kind: 'thing', name: 'C' } }, { from: 'A', to: 'B', label: 'becomes', over: { kind: 'thing', name: 'C' } }]);
   assert.ok(page.drawingFor('topic.excalidraw', page.crossings()).elements.length > 0);
+});
+
+test('the page gives arrow by arrow what those between the same things pass over, once for each whatever boxes the thing has, and refuses the one whoever draws has not been told of', () => {
+  const page = holo({ says, sources });
+  arrowBetweenAAndB(page);
+  page.arrows([{ from: [110, 54], to: [110, 300], joins: { from: 'A', to: 'B' } }]);
+  // A figure has its name under its strokes: an arrow going down passes over both of its boxes.
+  page.figure(80, 120, FIGURES.database.strokes, 'in the way of both', { thing: named('C') });
+  const over = { kind: 'thing', name: 'C' };
+  const [first, second] = [1, 2].map((nth) => ({ from: 'A', to: 'B', which: { label: undefined, nth }, over }));
+  assert.deepEqual(page.crossingsByArrow(), [first, second]);
+  assert.throws(() => page.drawingFor('topic.excalidraw', [first]), (error) => error.message.endsWith('not the check:\n- arrow from "A" to "B" nth=2 passes over figure "C"'));
+  assert.doesNotThrow(() => page.drawingFor('topic.excalidraw', [first, second]));
+  assert.doesNotThrow(() => page.drawingFor('topic.excalidraw', [{ from: 'A', to: 'B', over }]));
 });
 
 test('the label of an arrow across the border of a fence is given by the page, by its words and its arrow, and is not refused', () => {

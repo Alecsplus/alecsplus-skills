@@ -7,10 +7,12 @@
 //   {"kind":"arrow","from":"A","to":"B","label":"reads","bends":[[300,40],[300,90]]}      (an arrow Claude bent with --bend)
 //   {"kind":"arrow","from":"A","to":"B","nth":2,"bends":[[300,40]]}      (the second of the arrows from A to B with that label, or none: bends.mjs)
 //   {"kind":"crossing","from":"A","to":"B","over":"C"}      (an arrow from A to B passes over C, and draw.mjs said so)
+//   {"kind":"crossing","from":"A","to":"B","which":{"label":"reads","nth":1},"over":"C"}      (of more arrows from A to B, the first labelled "reads")
 // The height is what the next drawing measures a thing grown in its words against. An arrow is written with what it joins
 // and its label (none, when it has none), for bends.mjs to find it again; only an arrow with bends is written, one with none
 // has no bends. What the arrows pass over is carried so the next drawing tells what Claude was told of from what is new:
 // an arrow over a thing, the only crossing a drawing is refused for; one with a label is said each time, never refused.
+// `which` is written only when more arrows go between the same things; a line without it holds for all of them.
 // Only the flowchart writes them, and it reads back only this form: anything else is said, never guessed (No coincidences).
 import { bentToSave } from './bends.mjs';
 import { legendSize } from './holo.mjs';
@@ -23,7 +25,7 @@ const BOXED = new Set(Object.keys(THING_KINDS));
 /**
  * The positions of a drawing, in the form `readPositionLines` gives them: the box of every thing of a flowchart block (as
  * `readFlowchart` gives them), placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
- * `arrows` (`{ from, to, label, bends }`) that have some, and the things they pass over, of `crossings` as `crossingsOf`
+ * `arrows` (`{ from, to, label, bends }`) that have some, and the things they pass over, of `crossings` as `crossingsByArrowOf`
  * (refusals.mjs) gives them.
  */
 export function positionsOf({ boxes, legends }, things, arrows = [], crossings = []) {
@@ -34,7 +36,8 @@ export function positionsOf({ boxes, legends }, things, arrows = [], crossings =
     })),
     legends: legends.map(({ x, y, items }) => ({ names: items.map(({ name }) => name), x, y, width: legendSize(items).width })),
     arrows: bentToSave(arrows),
-    crossings: crossings.filter(isOverThing).map(({ from, to, over }) => ({ from, to, over: { kind: 'thing', name: over.name } })),
+    crossings: crossings.filter(isOverThing).map(({ from, to, which, over }) => (
+      { from, to, ...(which && { which: { label: which.label, nth: which.nth ?? 1 } }), over: { kind: 'thing', name: over.name } })),
   };
 }
 
@@ -69,12 +72,13 @@ export function positionLines({ boxes, legends, arrows, crossings }) {
     ...[...boxes].map(([name, box]) => ({ name, ...box })),
     ...legends.map((legend) => ({ kind: 'legend', ...legend })),
     ...arrows.map((arrow) => ({ kind: 'arrow', ...arrow })),
-    ...crossings.map(({ from, to, over }) => ({ kind: 'crossing', from, to, over: over.name })),
+    ...crossings.map(({ from, to, which, over }) => ({ kind: 'crossing', from, to, which, over: over.name })),
   ];
 }
 
 const isName = (value) => typeof value === 'string' && value !== '';
 const isPoint = (value) => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
+const isWhich = ({ label, nth }) => (label === undefined || isName(label)) && Number.isInteger(nth) && nth > 0;
 const allNumbers = (...values) => values.every(Number.isFinite);
 
 // What a line of the positions needs, by what it is: for its name, then for where it stands, a test and what is said when it fails.
@@ -90,6 +94,7 @@ const NEEDS = {
   ],
   crossing: [
     [(entry) => [entry.from, entry.to, entry.over].every(isName), 'a crossing needs "from" and "to", the things the arrow joins, and "over", the thing it passes over'],
+    [(entry) => entry.which === undefined || isWhich(entry.which ?? {}), 'its "which" needs "nth", which it is of the arrows named alike, 1 or more, and their "label" if they have one'],
   ],
   thing: [
     [(entry) => BOXED.has(entry.kind) && isName(entry.name), 'it needs a "name" and a "kind" holo draws'],
@@ -107,7 +112,8 @@ const positionsIn = (lines, named) => ({
   boxes: new Map(lines.filter(({ kind }) => BOXED.has(kind)).map(({ name, ...box }) => [named(name), box])),
   legends: lines.filter(({ kind }) => kind === 'legend').map(({ names, x, y, width }) => ({ names: names.map(named), x, y, width })),
   arrows: lines.filter(({ kind }) => kind === 'arrow').map(({ from, to, label, nth, bends }) => ({ from: named(from), to: named(to), label, ...(nth !== undefined && { nth }), bends })),
-  crossings: lines.filter(({ kind }) => kind === 'crossing').map(({ from, to, over }) => ({ from: named(from), to: named(to), over: { kind: 'thing', name: named(over) } })),
+  crossings: lines.filter(({ kind }) => kind === 'crossing').map(({ from, to, which, over }) => (
+    { from: named(from), to: named(to), ...(which && { which }), over: { kind: 'thing', name: named(over) } })),
 });
 
 /**
@@ -115,8 +121,8 @@ const positionsIn = (lines, named) => ({
  * them), each name they say called as `named` calls it now (itself, unless the block was named otherwise when they were
  * saved): `{ positions, problems }`. `positions` is `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name
  * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by the command,
- * `[{ from, to, label, nth, bends }]` as `bentToSave` (bends.mjs) gives them, and `crossings` the things the arrows passed over, as `crossingsOf` (refusals.mjs) gives
- * them, `[{ from, to, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
+ * `[{ from, to, label, nth, bends }]` as `bentToSave` (bends.mjs) gives them, and `crossings` the things the arrows passed over, as `crossingsByArrowOf` (refusals.mjs) gives
+ * them, `[{ from, to, which, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
  * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what the command moved would
  * be lost, and the command says where it read them.
  */

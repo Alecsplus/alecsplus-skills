@@ -5,25 +5,11 @@
 // told apart by which each is of them, in the order of the text (`nth`, 1 for the first): `--bend` says it when there are
 // two or more, and the drawing saves it from the second on, with the label of every arrow it bent: each bend saved is of
 // one arrow only. A bend no arrow of the text takes is given back as dropped, so the command can say it.
-import { Refusal, nthWord } from './refusals.mjs';
+import { alike, between, labelled, nthOf, nthWord } from './arrow-names.mjs';
+import { Refusal } from './refusal.mjs';
 
-const sameThings = (one, other) => one.from === other.from && one.to === other.to;
-const between = (arrows, joined) => arrows.filter((arrow) => sameThings(arrow, joined));
-/** Those of `arrows` named as `named` is, with the same things and label. */
-const alike = (arrows, named) => between(arrows, named).filter(({ label }) => label === named.label);
-const labelled = (label) => (label === undefined ? 'with no label' : `labelled "${label}"`);
 const theOne = (label) => (label === undefined ? 'the one with no label' : `the one labelled "${label}"`);
 const nthWords = (count) => Array.from({ length: count }, (_, index) => nthWord(index + 1)).join(', ');
-
-/** Which `arrow` is of those of `arrows` named as it is: 1 for the first. */
-const nthOf = (arrow, arrows) => alike(arrows, arrow).indexOf(arrow) + 1;
-
-/** How `--bend` names `arrow` of `arrows`: the things it joins, its label only when another arrow goes between them, its `nth` only when another is named alike. */
-export function nameOfArrow(arrow, arrows) {
-  const { from, to } = arrow;
-  const label = between(arrows, arrow).length > 1 ? arrow.label : undefined;
-  return { from, to, label, ...(alike(arrows, arrow).length > 1 && { nth: nthOf(arrow, arrows) }) };
-}
 
 /** Those of `arrows` that have bends as the drawing saves them, `{ from, to, label, nth, bends }`, for `withBends` to give each its own; `nth` only from the second named alike on. */
 export const bentToSave = (arrows) => arrows.filter(({ bends = [] }) => bends.length > 0).map((arrow) => {

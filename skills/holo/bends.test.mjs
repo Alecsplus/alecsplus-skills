@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bendArrow, bendArrows, bentToSave, nameOfArrow, withBends } from './bends.mjs';
+import { bendArrow, bendArrows, bentToSave, withBends } from './bends.mjs';
 import { Refusal } from './refusals.mjs';
 import { arrow } from './things-for-tests.mjs';
 
@@ -16,11 +16,6 @@ test('the only arrow between two things keeps its bends when its label changes o
   assert.deepEqual(withBends([arrow('B', 'C', 'works on')], kept).arrows.map(({ bends }) => bends), [[[1, 2]]]);
   assert.deepEqual(withBends([arrow('B', 'C')], kept).arrows.map(({ bends }) => bends), [[[1, 2]]]);
   assert.deepEqual(withBends([arrow('B', 'C', 'works on')], [{ from: 'B', to: 'C', label: 'works on', bends: [[3, 4]] }]).arrows.map(({ bends }) => bends), [[[3, 4]]]);
-});
-
-test('--bend names an arrow by its label only when another arrow goes between the same things', () => {
-  assert.deepEqual(arrows.map((one) => nameOfArrow(one, arrows)), [{ from: 'A', to: 'B', label: 'becomes' }, { from: 'A', to: 'B', label: undefined }, { from: 'B', to: 'C', label: undefined }]);
-  assert.deepEqual(nameOfArrow(arrow('B', 'C', 'works on'), [arrow('B', 'C', 'works on')]), { from: 'B', to: 'C', label: undefined });
 });
 
 const bendsOfLabels = (arrowsNow, kept) => withBends(arrowsNow, kept).arrows.map(({ bends }) => bends);
@@ -127,10 +122,4 @@ test('a label the arrows between two things do not have is refused counting thos
   assert.throws(() => bendsAfter(twins, { label: '2' }), { message: 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" labelled "2", only 2 with no label (nth=1, nth=2)' });
   assert.throws(() => bendsAfter([arrow('A', 'B', 'reads'), arrow('A', 'B', 'reads'), arrow('A', 'B', 'writes')], {}),
     { message: 'draw.mjs did not bend anything: the text has no arrow from "A" to "B" with no label, only 2 labelled "reads" (nth=1, nth=2) and the one labelled "writes"' });
-});
-
-test('--bend names one of the arrows with the same things and label by its nth too', () => {
-  assert.deepEqual(twins.map((one) => nameOfArrow(one, twins)), [
-    { from: 'A', to: 'B', label: undefined, nth: 1 }, { from: 'B', to: 'C', label: undefined }, { from: 'A', to: 'B', label: undefined, nth: 2 },
-  ]);
 });
