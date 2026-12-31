@@ -9,14 +9,14 @@
 // (described-figures.mjs).
 // Nothing between the brackets, not even a space, is refused: Mermaid does not read it; nor does it read a class after `@{ … }`,
 // a space between the name and a bracket, or some signs in words with no quotes (unquoted-words.mjs). In the label of `@{ … }` it
-// shows the name in place of empty words, takes a `\` for the start of a code and reads Markdown (interpreted-words.mjs): that is
+// shows the name in place of empty words, takes a `\` for the start of a code and reads Markdown (markdown-words.mjs): that is
 // refused too. A node is read from left to right, its words up to the bracket that closes them (bracketed-words.mjs), and refused
 // for the first thing that is not read.
 // Every other form of Mermaid is refused with its name, so a block is never drawn by half. A form is a row of a table, not a
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
-import { betweenQuotes, problemInMarkdown } from './interpreted-words.mjs';
+import { betweenQuotes, problemInMarkdown } from './markdown-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

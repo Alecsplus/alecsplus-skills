@@ -11,7 +11,7 @@
 // or a sign Mermaid takes for its own; and so is one in line that Mermaid closes at a sign holo does not read there.
 
 import assert from 'node:assert/strict';
-import { betweenQuotes, problemOfQuoted } from './interpreted-words.mjs';
+import { betweenQuotes, problemOfQuoted } from './markdown-words.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
