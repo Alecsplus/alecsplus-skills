@@ -74,3 +74,54 @@ test('an arrow the text adds over the legend is drawn and said, never refused, a
   assert.throws(() => drawn(strada('A --> B'), beside, moving(['k', 20, 150])), /fix --move k 20 150, not the check:\n- arrow from "A" to "B" passes over legend "plum: the store"/);
   assert.equal(placeOf(drawn(strada('A --> B'), beside, moving(['k', 500, 150])), 'A').x, 20);
 });
+
+test('the second of two arrows between the same things brought over the legend the first passes over is refused, saying which of the two; the first stays, and so do two that passed there already', () => {
+  const legendBeside = legendBetween().map((line) => (line.kind === 'legend' ? { ...line, x: 600 } : line));
+  const { x, y, width } = legendBeside.find(({ kind }) => kind === 'legend');
+  const over = (which) => ({ from: 'A', to: 'B', ...which, points: [[Math.round(x + width / 2), y + 8]] });
+  const bending = (...bends) => ({ moves: [], bends });
+  for (const [arrows, [first, second], [saidFirst, saidSecond], refusedAs] of [
+    [['A --> B', 'A --> B'], [{ nth: 1 }, { nth: 2 }], ['nth=1', 'nth=2'], 'nth=2'],
+    [['A -->|porta| B', 'A -->|vende| B'], [{ label: 'porta' }, { label: 'vende' }], ['labelled "porta"', 'labelled "vende"'], 'labelled "vende"'],
+  ]) {
+    const text = strada(...arrows);
+    const crossesSaid = ({ saying }) => saying.filter((line) => line.startsWith('crosses: arrow'));
+    const said = (which) => `crosses: arrow A → B ${which} over the legend of k`;
+    // The bends the drawing before kept bring an arrow over the legend with nothing given by this launch, so it is said and stays.
+    const savedWith = (...bends) => [...legendBeside, ...bends.map(({ points, nth, ...arrow }) => ({ kind: 'arrow', ...arrow, ...(nth > 1 && { nth }), bends: points }))];
+    const firstOver = drawn(text, savedWith(over(first)));
+    assert.deepEqual(crossesSaid(firstOver), [said(saidFirst)]);
+    assert.throws(() => drawn(text, firstOver.positions, bending(over(second))), (error) => error instanceof Refusal
+      && error.message.split('\n').filter((line) => line.startsWith('- ')).join() === `- arrow from "A" to "B" ${refusedAs} passes over legend "plum: the store"`);
+    assert.deepEqual(crossesSaid(drawn(text, firstOver.positions, bending(over(first)))), [said(saidFirst)]);
+    const bothOver = savedWith(over(first), over(second));
+    [undefined, moving(['B', 24, 300])].forEach((given) => assert.deepEqual(crossesSaid(drawn(text, bothOver, given)), [said(saidFirst), said(saidSecond)]));
+  }
+});
+
+/** A page with the legend `k` between two cards, one below the other, and two arrows alike from the upper to the lower, at `across`. */
+const twinsAcross = (across, label) => {
+  const page = holo({ says, sources });
+  page.legend(100, 70, PLUM, { entry: 'k' });
+  page.card(0, 0, 800, 'ticket', { thing: named('A') });
+  page.card(0, 110, 800, 'piece', { thing: named('B') });
+  page.arrows(across.map((x) => ({ from: [x, 54], to: [x, 110], label, joins: { ...joins, label } })));
+  return page;
+};
+
+test('of two arrows alike over a legend, the page refuses each whoever draws has not been told of, saying which', () => {
+  const over = { kind: 'legend', entry: 'k' };
+  const [first, second] = [1, 2].map((nth) => ({ from: 'A', to: 'B', which: { label: undefined, nth }, over }));
+  const both = twinsAcross([140, 170]);
+  assert.deepEqual(both.crossingsByArrow(), [first, second]);
+  assert.throws(() => both.drawingFor('topic.excalidraw', [first]), /not the check:\n- arrow from "A" to "B" nth=2 passes over legend "plum: the store"$/);
+  assert.doesNotThrow(() => both.drawingFor('topic.excalidraw', [first, second]));
+  assert.doesNotThrow(() => both.drawingFor('topic.excalidraw', [{ from: 'A', to: 'B', over }]));
+});
+
+test('of two arrows alike, the one whose label alone stands over a legend is refused saying which', () => {
+  // The first arrow, 20 px before the other, leaves the label of the second no room but over the legend.
+  const page = twinsAcross([70, 90], 'goes');
+  assert.deepEqual(page.crossingsByArrow().filter(({ over }) => over.kind === 'legend').map(({ label }) => label), ['goes']);
+  assertRefused(page, /not the check:\n- arrow from "A" to "B" labelled "goes" nth=2 passes over legend "plum: the store"$/);
+});
