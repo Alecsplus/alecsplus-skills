@@ -777,6 +777,7 @@ test('between the quotes of @{ … }, empty words, a "\\" and the signs of Markd
     assertWordsSaid(inShape, '', `Mermaid writes "a", the name of the thing, in place of empty words: write its words, or label: " " for none`);
     assertWordsSaid(inShape, 'C:\\dir', 'Mermaid reads "\\" in the label of @{ … } as the start of a code: write <br> for a new line, or the words without it');
     assertWordsSaid(inShape, '__init__', 'Mermaid reads "_" around words as Markdown, and does not show it: write the words without it');
+    assertWordsSaid(inShape, '`x`', 'Mermaid reads words that stand all between two "`" as Markdown, and does not show the "`": write the words without them');
   }
   assertWordsSaid([IN_SHAPE], ' ');
   assertWordsSaid([IN_SHAPE], 'a_b * c');

@@ -63,15 +63,8 @@ export const SEQUENCE_READS = {
   'statement autonumber': STATEMENTS.autonumber,
 };
 
-// The words of a statement end at ";" and "#" in Mermaid, and holo reads no tag in them.
-const FORBIDDEN_IN_WORDS = /[;#<]/;
-const HOLDS_NO = 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag';
-const forbiddenWordsProblem = (words) => (FORBIDDEN_IN_WORDS.test(words) ? HOLDS_NO : undefined);
-
-/** The problem of the words `words` a participant shows, or a statement has: none for words that are read. */
-const shownWordsProblem = (words) => forbiddenWordsProblem(words) ?? problemInSequence(words);
 /** The problem of the words `words` of a statement: none for words that are read. */
-const wordsProblem = (words) => (words === '' ? 'a message needs its words' : shownWordsProblem(words));
+const wordsProblem = (words) => (words === '' ? 'a message needs its words' : problemInSequence(words));
 /** The words of a note, and their problem. */
 const noteWordsProblem = (words) => (words === '' ? 'a note needs its words' : wordsProblem(words));
 
@@ -110,7 +103,7 @@ export function readSequence(written, named) {
       problem = takenInSequenceSaid(taken.name);
     } else if (kind === 'participant') {
       const [, word, id, alias] = match;
-      problem = (alias !== undefined ? shownWordsProblem(alias) : undefined)
+      problem = (alias !== undefined ? problemInSequence(alias) : undefined)
         ?? (declared.has(id) ? `"${id}" is declared twice: the first is on line ${declared.get(id).line}` : undefined);
       if (problem === undefined) {
         appear(id);

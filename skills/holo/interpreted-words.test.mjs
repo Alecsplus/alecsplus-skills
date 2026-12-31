@@ -1,16 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problemInChart, problemInFlowchart, problemInLine, problemInMoment, problemInSequence, problemInState, problemInTimeline } from './interpreted-words.mjs';
+import {
+  problemInChart, problemInFlowchart, problemInLine, problemInMoment, problemInNodeLabel, problemInSequence, problemInState, problemInTimeline,
+} from './interpreted-words.mjs';
 import { assertSaid } from './said-for-tests.mjs';
 
-const EVERYWHERE = { 'a flowchart': problemInFlowchart, 'a state diagram': problemInState };
+const FLOWCHART_AND_STATE = { 'a flowchart': problemInFlowchart, 'a state diagram': problemInState };
+// A sequence reads no ";" and no "#", which the codes and what is written in their place may hold.
+const EVERYWHERE_BUT_SEQUENCE = { ...FLOWCHART_AND_STATE, 'a chart': problemInChart, 'a timeline': problemInTimeline };
+const EVERYWHERE = { ...EVERYWHERE_BUT_SEQUENCE, 'a sequence': problemInSequence };
 
 /** What every block says of the code of a character, by the code and what to write to show its signs. */
 const codeSaid = (code, signs, character = 'the character itself') => `Mermaid reads "${code}" as one character, where holo would write its signs: write ${character}, or, to show the signs, ${signs}`;
 
-test('the code of a character is refused, with "#" or "&", and with no ";" where HTML reads it so', () => {
+test('the code of a character is refused in every block, with "#" or "&", and with no ";" where HTML reads it so', () => {
   for (const [words, code, signs] of [
     ['x #35; y', '#35;', '"#35" with no ";" stuck to it'], ['x #amp; y', '#amp;', '"#amp" with no ";" stuck to it'], ['issue #94; then', '#94;', '"#94" with no ";" stuck to it'],
+  ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, words, codeSaid(code, signs));
+  for (const [words, code, signs] of [
     ...['&amp;', '&lt;', '&nbsp;', '&eacute;'].map((code) => [`x ${code} y`, code, 'a space after "&"']),
     ...['&#8364;', '&#x20AC;'].map((code) => [`x ${code} y`, code, 'a space after "&#"']),
     ['x &lt y', '&lt', 'a space after "&"'], ['&amp', '&amp', 'a space after "&"'], ['?a=1&copy=2', '&copy', 'a space after "&"'], ['a&region', '&reg', 'a space after "&"'],
@@ -18,17 +25,25 @@ test('the code of a character is refused, with "#" or "&", and with no ";" where
   ]) assertSaid(EVERYWHERE, words, codeSaid(code, signs));
   for (const [code, signs] of [
     ['#quot;', '"#quot" with no ";" stuck to it'], ['#34;', '"#34" with no ";" stuck to it'], ['&quot;', 'a space after "&"'], ['&#34;', 'a space after "&#"'], ['&quot', 'a space after "&"'],
-  ]) assertSaid(EVERYWHERE, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
+  ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
   // What the refusals say to write.
-  for (const words of ['issue #94 then', 'issue #94 ; then', 'x & amp; y', 'x & lt y', '?a=1& copy=2', 'x &# 8364; y', '&# 35', '&# x41 x', 'dice #34 ;ciao']) assertSaid(EVERYWHERE, words);
-  for (const words of ['a & b', 'a&b', 'R&D', '&', '&&', 'x &', 'x & lt', '& reg', '&Region', '2>&1; x', '&;', '&#', '&#;', '# 35; y', '#35', 'a;b']) assertSaid(EVERYWHERE, words);
+  for (const words of ['issue #94 then', 'issue #94 ; then', 'x & amp; y', 'x &# 8364; y', '&# 35', '&# x41 x', 'dice #34 ;ciao']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
+  for (const words of ['x & lt y', '?a=1& copy=2', 'a & region']) assertSaid(EVERYWHERE, words);
+  for (const words of ['a & b', 'a&b', 'x&y', 'R&D', '&', '&&', 'x &', 'x & lt', '& reg', '&Region']) assertSaid(EVERYWHERE, words);
+  for (const words of ['2>&1; x', '&;', '&#', '&#;', '# 35; y', '#35', 'a;b']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
+});
+
+test('in a sequence every ";", "#" and "<" is refused, a code with "#" too', () => {
+  for (const words of ['one; two', 'issue #94', '#35;', 'x #lt; y', '& amp;', '<b>x</b>', 'a < b']) {
+    assertSaid({ 'a sequence': problemInSequence }, words, 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag');
+  }
 });
 
 test('a "<" that Mermaid takes for the start of a tag is refused, and one it shows is read', () => {
   for (const [words, opening] of [['<b', '<b'], ['a <b c', '<b'], ['a<b', '<b'], ['x </b', '</b'], ['</ b', '</ b'], ['<!-- x -->', '<!--'], ['<?x', '<?x'], ['<!', '<!'], ['</>', '</>']]) {
-    assertSaid(EVERYWHERE, words, `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`);
+    assertSaid(FLOWCHART_AND_STATE, words, `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`);
   }
-  for (const words of ['a < b', '<', 'a <', '<3', 'a <- b', '<=', '<>', '< /b', 'x </', '<é', '<_x', 'a > b', 'a>b', '->']) assertSaid(EVERYWHERE, words);
+  for (const words of ['a < b', '<', 'a <', '<3', 'a <- b', '<=', '<>', '< /b', 'x </', '<é', '<_x', 'a > b', 'a>b', '->']) assertSaid(FLOWCHART_AND_STATE, words);
 });
 
 test('a whole tag is refused, with what each block reads of tags and how a word in "< >" is kept', () => {
@@ -38,15 +53,14 @@ test('a whole tag is refused, with what each block reads of tags and how a word 
   for (const tag of ['<b>', '<br>', '<br/>', '<String>']) {
     assert.equal(problemInState(`x${tag}y`), `holo reads no tag in a state diagram, as Mermaid does with "${tag}": write the words without it, or a space after "<" to show it`);
   }
-  for (const words of ['< nome>.holo.md', 'List< String>']) assertSaid(EVERYWHERE, words);
+  for (const words of ['< nome>.holo.md', 'List< String>']) assertSaid(FLOWCHART_AND_STATE, words);
 });
 
 test('"%%{", which Mermaid takes for a directive, is refused in every block, and every other "%" is read', () => {
-  const everywhere = { ...EVERYWHERE, 'a sequence': problemInSequence, 'a chart': problemInChart, 'a timeline': problemInTimeline };
   for (const words of ['x %%{y}', 'x %%{ y } z', 'x%%{init: {}}%%', 'x %%%{y}']) {
-    assertSaid(everywhere, words, 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
+    assertSaid(EVERYWHERE, words, 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
   }
-  for (const words of ['x %% {y}', '50%', '100%%', '100%% x', 'x %{y}']) assertSaid(everywhere, words);
+  for (const words of ['x %% {y}', '50%', '100%%', '100%% x', 'x %{y}']) assertSaid(EVERYWHERE, words);
 });
 
 test('"wrap:" and "nowrap:" at the start of the words of a sequence are refused, and read anywhere else', () => {
@@ -54,26 +68,35 @@ test('"wrap:" and "nowrap:" at the start of the words of a sequence are refused,
     assertSaid({ 'a sequence': problemInSequence }, words, `Mermaid takes "${sign}" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"`);
   }
   for (const words of ['wrap : ciao', 'Wrap: ciao', 'wrap ciao', 'wrapping: ciao', 'the wrap: ciao', '::wrap: ciao']) assertSaid({ 'a sequence': problemInSequence }, words);
-  assertSaid(EVERYWHERE, 'wrap: ciao');
+  assertSaid(EVERYWHERE_BUT_SEQUENCE, 'wrap: ciao');
 });
 
-test('in a chart the codes with "#", every "<" and a "%%" at the start are refused, and what Mermaid shows there as it is written is read', () => {
+test('in a chart every "<" and a "%%" at the start are refused, and what Mermaid shows there as it is written is read', () => {
   const inChart = { 'a chart': problemInChart };
-  for (const code of ['#35', '#lt']) assertSaid(inChart, `x ${code}; y`, codeSaid(`${code};`, `"${code}" with no ";" stuck to it`));
   for (const [words, tag] of [['List<String>', '<String>'], ['x<br>y', '<br>'], ['<b>x</b>', '<b>']]) assertSaid(inChart, words, `holo reads no tag in a chart: write the words without "${tag}"`);
   for (const words of ['a <b c', 'a < b', '<3']) assertSaid(inChart, words, 'Mermaid does not show "<" as it is written in a chart: write the words without it');
   for (const words of ['%% x', '%%x', '%%{x}']) assertSaid(inChart, words, 'Mermaid does not read words of a chart that start with "%%": write them without it');
-  for (const words of ['x; y', 'x # y', '#1', 'a & b', '&amp; x', '&lt', 'a > b', '**x**', '__init__', '`x`', 'fa:fa-car', '$$x$$', 'x\\ny', 'wrap: x', 'x %% y']) assertSaid(inChart, words);
+  for (const words of ['x; y', 'x # y', '#1', 'a & b', 'a > b', '**x**', '__init__', 'fa:fa-car', '$$x$$', 'wrap: x', 'x %% y']) assertSaid(inChart, words);
 });
 
-test('in a timeline the codes with "#" and every "<" are refused, and every other sign is read', () => {
+test('in a timeline every "<" is refused, and every sign that Mermaid shows there as it is written is read', () => {
   const inTimeline = { 'a timeline': problemInTimeline };
-  for (const [words, code] of [['#35;', '#35'], ['issue #94; then', '#94'], ['x #lt; y', '#lt'], ['&#35;', '#35']]) {
-    assertSaid(inTimeline, words, codeSaid(`${code};`, `"${code}" with no ";" stuck to it`));
-  }
-  for (const words of ['issue #94', 'C#', '#', '#94', '#35 ;', 'a # b; c', 'x #é;', '&#35']) assertSaid(inTimeline, words);
+  for (const words of ['issue #94', 'C#', '#', '#94', '#35 ;', 'a # b; c', 'x #é;']) assertSaid(inTimeline, words);
   for (const words of ['<b>x</b>', 'a < b', '<3']) assertSaid(inTimeline, words, 'holo reads no tag and no "<" in a timeline: write the words without it');
-  for (const words of ['prima; poi', 'x &amp; y', '2>&1; x', 'a: b', 'alle 10:30', '**x**', '`x`', '$$x$$', 'fa:fa-car', 'x\\ny', 'wrap: x', '']) assertSaid(inTimeline, words);
+  for (const words of ['prima; poi', '2>&1; x', 'a: b', 'alle 10:30', '**x**', '$$x$$', 'fa:fa-car', 'wrap: x', '']) assertSaid(inTimeline, words);
+});
+
+test('words that stand all between two "`" are refused where Mermaid takes them for Markdown: with quotes around them, those of the block or their own', () => {
+  const said = 'Mermaid reads words that stand all between two "`" as Markdown, and does not show the "`": write the words without them';
+  const inQuotes = { 'a chart': problemInChart, 'the label of a thing': problemInNodeLabel };
+  const withTheirQuotes = { 'a sequence': problemInSequence, 'a timeline': problemInTimeline, 'a moment': problemInMoment };
+  for (const words of ['`x`', '`npm test`', ' `x`', '`x` ', '` x `', '``', '` `', '`**x**`']) {
+    assertSaid(inQuotes, words, said);
+    assertSaid(withTheirQuotes, words);
+    for (const quoted of [`"${words.trim()}"`, ` "${words.trim()}" `]) assertSaid(withTheirQuotes, quoted, said);
+  }
+  for (const words of ['`npm test` secondi', 'x `y`', '`x` e `y`', '`x', 'x`', '`']) for (const written of [words, `"${words}"`]) assertSaid({ ...inQuotes, ...withTheirQuotes }, written);
+  for (const words of ['"`x`" y', 'x "`y`"', '" `x` "', '"x"']) assertSaid(withTheirQuotes, words);
 });
 
 test('a line Mermaid takes for one of style, whose last ";" it does not show, is refused, whatever stands between its pieces', () => {
@@ -92,17 +115,18 @@ test('in a moment every "#" is refused, a code too', () => {
 
 test('an icon and a formula are refused, and what only looks like one is read', () => {
   for (const icon of ['fa:fa-car', 'fab:fa-git-alt']) {
-    assertSaid(EVERYWHERE, `${icon} the car`, `Mermaid draws "${icon}" as an icon, which holo does not have: write the words without it`);
+    assertSaid(FLOWCHART_AND_STATE, `${icon} the car`, `Mermaid draws "${icon}" as an icon, which holo does not have: write the words without it`);
   }
   const formulaSaid = (formula) => `Mermaid draws "${formula}" as a formula, where holo would write its signs: write it without "$$"`;
-  for (const formula of ['$$x^2$$', '$$ b $$']) assertSaid({ ...EVERYWHERE, 'a sequence': problemInSequence }, `a ${formula} c`, formulaSaid(formula));
-  for (const words of ['fa:x', 'fa-car', 'fa:fa-', '$x$', '$$', '$$x$']) assertSaid({ ...EVERYWHERE, 'a sequence': problemInSequence }, words);
+  for (const formula of ['$$x^2$$', '$$ b $$', '$$\\neq$$']) assertSaid({ ...FLOWCHART_AND_STATE, 'a sequence': problemInSequence }, `a ${formula} c`, formulaSaid(formula));
+  for (const words of ['fa:x', 'fa-car', 'fa:fa-', '$x$', '$$', '$$x$']) assertSaid(EVERYWHERE, words);
 });
 
-test('a line break written "\\n" is refused in a flowchart, and read in a state diagram, which shows its signs', () => {
-  for (const words of ['one\\ntwo', 'C:\\new']) {
-    assert.equal(problemInFlowchart(words), 'Mermaid breaks the line at "\\n": write <br> for a new line, or the words without it');
-    assert.equal(problemInState(words), undefined);
+test('a line break written "\\n" is refused in every block, with a capital letter too, and only a flowchart, which reads <br>, says to write it', () => {
+  const { 'a flowchart': inFlowchart, ...inOthers } = { ...EVERYWHERE, 'a moment': problemInMoment };
+  for (const [words, sign] of [['one\\ntwo', '\\n'], ['C:\\new', '\\n'], ['C:\\New', '\\N'], ['x\\\\ny', '\\n'], ['\\n', '\\n']]) {
+    assert.equal(inFlowchart(words), `Mermaid breaks the line at "${sign}": write <br> for a new line, or the words without it`);
+    assertSaid(inOthers, words, `Mermaid breaks the line at "${sign}": write the words without it`);
   }
   for (const words of ['x\\y', 'x\\', 'C:\\Users']) assertSaid(EVERYWHERE, words);
 });
