@@ -4,7 +4,7 @@
 import { fencesAround } from './fences.mjs';
 import { drawText } from './flowchart-page.mjs';
 import { holo, legendSize } from './holo.mjs';
-import { sameCrossing } from './refusals.mjs';
+import { sameCrossing } from './crossings.mjs';
 import {
   BELOW_LABEL, COLUMN_GAP, FENCE_MARGIN, LANE_GAP, ORIGIN, SIDE_GAP, bounds, headerOf, labelFits, labelRoom, nameBoxAt,
 } from './thing-room.mjs';

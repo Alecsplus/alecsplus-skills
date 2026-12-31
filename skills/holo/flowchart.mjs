@@ -17,6 +17,7 @@ import { nameOfArrow } from './arrow-names.mjs';
 import { bendArrows, withBends } from './bends.mjs';
 import { blockCorner } from './block-corner.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
+import { crossingSaid, sameCrossingByArrow } from './crossings.mjs';
 import { detouredApart } from './detours-apart.mjs';
 import { detouredTogether } from './detours-together.mjs';
 import { detoured } from './detours.mjs';
@@ -28,7 +29,7 @@ import { ORIGIN, bounds } from './thing-room.mjs';
 import { moveThing, placeAgain } from './place-again.mjs';
 import { positionLines, positionsOf, positionsShifted, readPositionLines, shiftedPlaces } from './flowchart-positions.mjs';
 import { FLOWCHART_READS, readFlowchart } from './flowchart-text.mjs';
-import { bendSaid, crossingSaid, moveSaid, quoted, sameCrossingByArrow } from './refusals.mjs';
+import { bendSaid, moveSaid, quoted } from './refusals.mjs';
 import { widened } from './widening.mjs';
 
 const sameBox = (one, other) => one !== undefined && ['x', 'y', 'width', 'height'].every((side) => one[side] === other[side]);

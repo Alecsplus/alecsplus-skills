@@ -1,7 +1,8 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
-import { assertDrawable, clashesOf, crossingsByArrowOf, crossingsOf, crossingsWithMore, knownMark, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, knownMark, marksJudged } from './refusals.mjs';
+import { crossingsByArrowOf, crossingsOf, crossingsWithMore } from './crossings.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { remembered, replayed } from './remembered.mjs';
 import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
@@ -342,9 +343,9 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
     if (label) unmarkedText(labelBox.x, labelBox.y, label, { size: ARROW_LABEL_SIZE, color: color ?? ARROW_LABEL_COLOR });
   }
 
-  /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
+  /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (crossings.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
-  /** The same arrow by arrow, also of those between the same things, as `crossingsByArrowOf` (refusals.mjs) gives it. */
+  /** The same arrow by arrow, also of those between the same things, as `crossingsByArrowOf` (crossings.mjs) gives it. */
   const crossingsByArrow = () => crossingsByArrowOf(marks);
 
   /**

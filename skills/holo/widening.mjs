@@ -5,7 +5,7 @@
 // least before any detour. It always ends: each drawing kept passes over less than the one before, and none takes more than twice the page. A drawing
 // costs its arrows against its things, so the more a text has of both, the fewer times it is made wider (`CROWDED`); the command says what stays covered.
 import { fencesAround } from './fences.mjs';
-import { isOverThing } from './refusals.mjs';
+import { isOverThing } from './crossings.mjs';
 import { COLUMN_GAP, bounds } from './thing-room.mjs';
 
 // Before a thing, each time: as much again as between two things of the column, or three times as much, which an arrow that jumps over a
@@ -17,7 +17,7 @@ const CROWDED = 2000;         // things times arrows of a drawing that takes roo
 
 const areaOf = ({ boxes }) => { const { width, height } = bounds([...boxes.values()]); return width * height; };
 
-/** The names a crossing gives, as `crossingsOf` (refusals.mjs) says it: the two things its arrow joins, and what it passes over, or the two things the arrow of that label joins. */
+/** The names a crossing gives, as `crossingsOf` (crossings.mjs) says it: the two things its arrow joins, and what it passes over, or the two things the arrow of that label joins. */
 const namesIn = ({ from, to, over }) => [from, to, over.name, over.fence, over.from, over.to].filter((name) => name !== undefined);
 
 /** Whether the drawing `one` passes over less than `other`, and over no more things, nor over more of what is written. */

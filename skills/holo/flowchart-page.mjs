@@ -4,7 +4,7 @@
 
 import { pairOf, pathsAmong } from './arrow-ends.mjs';
 import { drawnLine } from './drawn-line.mjs';
-import { sameCrossing } from './refusals.mjs';
+import { sameCrossing } from './crossings.mjs';
 import { remembered } from './remembered.mjs';
 import { footprint } from './thing-room.mjs';
 import { kindNamed } from './thing-kinds.mjs';
