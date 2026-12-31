@@ -1,6 +1,7 @@
 // What holo reads of a writing, in the same shape as what Mermaid shows of it (drawing-reading.mjs).
 import { readHoloText } from '../skills/holo/holo-text.mjs';
 import { shown, shownOnOneLine, withCorner } from './shown-words.mjs';
+import { brokenOn } from './writing-name.mjs';
 
 const wordsOfThings = ({ things }) => things.map(({ text, corner }) => shown(withCorner(text, corner))).sort();
 const readThings = (diagram) => ({ things: wordsOfThings(diagram), arrows: diagram.arrows.map(({ from, to, label }) => [from, to, shown(label)]) });
@@ -36,6 +37,10 @@ const pageOf = (block) => ['Says: x', '', 'Sources:', '- a.md:1', '', '```mermai
 
 /** What holo makes of `text`, a block of `type`: why it is `refused`, or its `reading`. */
 export function holoReads(type, text) {
-  const { problems, blocks } = readHoloText(pageOf(text));
-  return problems.length > 0 ? { refused: problems[0] } : { reading: READINGS[type](blocks[0].diagram) };
+  try {
+    const { problems, blocks } = readHoloText(pageOf(text));
+    return problems.length > 0 ? { refused: problems[0] } : { reading: READINGS[type](blocks[0].diagram) };
+  } catch (error) {
+    throw brokenOn('holo', type, text, error);
+  }
 }

@@ -5,6 +5,7 @@ import { DRAWING_READINGS } from './drawing-reading.mjs';
 import { MERMAID_12 } from './mermaid-12.mjs';
 import { MERMAID_13 } from './mermaid-13.mjs';
 import { SAMPLES } from './samples.mjs';
+import { brokenOn } from './writing-name.mjs';
 
 const WAYS = [MERMAID_12, MERMAID_13];
 
@@ -31,6 +32,15 @@ const readerWith = async (way, type, { mermaid, importOfMermaid }) => (type === 
   ? emphasisReader(await way.emphasisFinder(importOfMermaid))
   : drawingReader(way, type, mermaid));
 
+/** `reads`, which says on which writing it breaks, when it does. */
+const sayingWhereItBreaks = (type, reads) => async (text) => {
+  try {
+    return await reads(text);
+  } catch (error) {
+    throw brokenOn('the reading of Mermaid', type, text, error);
+  }
+};
+
 /** What `reads` gets wrong of the samples of `type`, if anything. */
 async function problemOnSamples(type, reads) {
   const problems = [];
@@ -44,7 +54,7 @@ async function problemOnSamples(type, reads) {
 /** The reader `way` makes for `type`, or the `problem` it has on the samples. */
 async function attempt(way, type, packages) {
   try {
-    const reads = await readerWith(way, type, packages);
+    const reads = sayingWhereItBreaks(type, await readerWith(way, type, packages));
     const problem = await problemOnSamples(type, reads);
     return problem === undefined ? { reads } : { problem };
   } catch (error) {
