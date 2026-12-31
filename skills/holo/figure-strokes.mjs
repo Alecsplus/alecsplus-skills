@@ -60,7 +60,15 @@ export const readStrokes = (written) => written.trim().split(/\s*\n\s*/).map((li
 
 /** The smallest box around `strokes` as the page draws them, in their square. */
 export function strokesBox(strokes) {
-  const [xs, ys] = [0, 1].map((axis) => strokes.flatMap(({ line }) => line.map((point) => point[axis])));
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  // Every place an arrow is tried at asks this again, so it walks the points and makes no list of them.
+  for (const { line } of strokes) {
+    for (const [x, y] of line) {
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
