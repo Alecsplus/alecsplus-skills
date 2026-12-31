@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FIGURES } from './figures.mjs';
 import { holo } from './holo.mjs';
 import { named } from './things-for-tests.mjs';
 import { says, sources, assertRefused, assertNotRefused, arrowBetweenAAndB, labelOn } from './drawn-by-hand-for-tests.mjs';
@@ -58,11 +59,12 @@ test('the page gives arrow by arrow what those between the same things pass over
   const page = holo({ says, sources });
   arrowBetweenAAndB(page);
   page.arrows([{ from: [110, 54], to: [110, 300], joins: { from: 'A', to: 'B' } }]);
-  page.person(110, 120, 'in the way of both', { thing: named('C') });
+  // A figure has its name under its strokes: an arrow going down passes over both of its boxes.
+  page.figure(80, 120, FIGURES.database.strokes, 'in the way of both', { thing: named('C') });
   const over = { kind: 'thing', name: 'C' };
   const [first, second] = [1, 2].map((nth) => ({ from: 'A', to: 'B', which: { label: undefined, nth }, over }));
   assert.deepEqual(page.crossingsByArrow(), [first, second]);
-  assert.throws(() => page.drawingFor('topic.excalidraw', [first]), (error) => error.message.endsWith('not the check:\n- arrow from "A" to "B" nth=2 passes over person "C"'));
+  assert.throws(() => page.drawingFor('topic.excalidraw', [first]), (error) => error.message.endsWith('not the check:\n- arrow from "A" to "B" nth=2 passes over figure "C"'));
   assert.doesNotThrow(() => page.drawingFor('topic.excalidraw', [first, second]));
   assert.doesNotThrow(() => page.drawingFor('topic.excalidraw', [{ from: 'A', to: 'B', over }]));
 });
