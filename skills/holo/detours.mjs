@@ -18,7 +18,7 @@
 import { pairOf } from './arrow-ends.mjs';
 import { isOnAnother } from './arrows-along.mjs';
 import { bounds, centre } from './thing-room.mjs';
-import { isOverThing, sameCrossing } from './refusals.mjs';
+import { isOverThing, sameCrossing } from './crossings.mjs';
 import { lengthOf } from './strokes.mjs';
 
 const DISTANCES = [30, 60, 90]; // between what an arrow goes around and the bend that takes it there
@@ -44,7 +44,7 @@ export function detoursAround(from, to, around) {
   return [...shortestFirst(withOneBend), ...shortestFirst(withTwoBends)];
 }
 
-// What the line of `arrow` passes over, of crossings as `crossingsOf` (refusals.mjs) gives them.
+// What the line of `arrow` passes over, of crossings as `crossingsOf` (crossings.mjs) gives them.
 const lineOf = (arrow) => (crossing) => crossing.label === undefined && crossing.from === arrow.from && crossing.to === arrow.to;
 
 /** `arrows`, the one at `index` bent by `bends`. */
@@ -114,7 +114,7 @@ function turnedAround(arrows, boxes, crossingsWith, linesOf, { turning, nearOf, 
  * arrow or the name of a fence given the bends of a detour that takes it around (see above), in their order, or as it
  * is when none does.
  * `boxes` (by name) are where the things stand; `crossingsWith(arrows)` is what `arrows` pass over on the page, as
- * `crossingsOf` (refusals.mjs) gives it, a label or the name of a fence passed over with where it stands;
+ * `crossingsOf` (crossings.mjs) gives it, a label or the name of a fence passed over with where it stands;
  * `linesOf(arrows)` is the line the page draws for each.
  */
 export function detoured(arrows, boxes, crossingsWith, linesOf, fixed = []) {

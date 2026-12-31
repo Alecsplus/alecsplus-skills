@@ -11,7 +11,7 @@ import { placeThings } from './layout.mjs';
 import { ORIGIN, partsAt } from './thing-room.mjs';
 import { placeAgain } from './place-again.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
-import { isOverThing } from './refusals.mjs';
+import { isOverThing } from './crossings.mjs';
 import { EVOLVO, textAlong, textOf } from './texts-for-tests.mjs';
 import { apart, drawn, holds, newPageOf, pagesDrawnBy, savedAndReadBack } from './drawings-for-tests.mjs';
 import { wordNamed } from './pages-for-tests.mjs';

@@ -17,7 +17,7 @@
 import { bentToSave } from './bends.mjs';
 import { legendSize } from './holo.mjs';
 import { bounds } from './thing-room.mjs';
-import { isOverThing } from './refusals.mjs';
+import { isOverThing } from './crossings.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
 const BOXED = new Set(Object.keys(THING_KINDS));
@@ -26,7 +26,7 @@ const BOXED = new Set(Object.keys(THING_KINDS));
  * The positions of a drawing, in the form `readPositionLines` gives them: the box of every thing of a flowchart block (as
  * `readFlowchart` gives them), placed in `places` ({ boxes, legends }, as `placeThings` gives them), and the bends of those of its
  * `arrows` (`{ from, to, label, bends }`) that have some, and the things they pass over, of `crossings` as `crossingsByArrowOf`
- * (refusals.mjs) gives them.
+ * (crossings.mjs) gives them.
  */
 export function positionsOf({ boxes, legends }, things, arrows = [], crossings = []) {
   return {
@@ -121,7 +121,7 @@ const positionsIn = (lines, named) => ({
  * them), each name they say called as `named` calls it now (itself, unless the block was named otherwise when they were
  * saved): `{ positions, problems }`. `positions` is `{ boxes, legends, arrows, crossings }`, with `boxes` a Map from name
  * to `{ kind, x, y, width, height }`, `legends` `[{ names, x, y, width }]`, `arrows` the arrows bent by the command,
- * `[{ from, to, label, nth, bends }]` as `bentToSave` (bends.mjs) gives them, and `crossings` the things the arrows passed over, as `crossingsByArrowOf` (refusals.mjs) gives
+ * `[{ from, to, label, nth, bends }]` as `bentToSave` (bends.mjs) gives them, and `crossings` the things the arrows passed over, as `crossingsByArrowOf` (crossings.mjs) gives
  * them, `[{ from, to, which, over: { kind: 'thing', name } }]`; undefined when a line does not read. `problems` says which do
  * not, `{ index, problem }` by their index in `lines`: then the drawing is not made, since what the command moved would
  * be lost, and the command says where it read them.

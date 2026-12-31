@@ -1,32 +1,17 @@
 // What a machine can measure on a holo, checked before anything is written (SAID_FIRST and MEASURED in THE-WAY.md).
-// A mark is what the helper drew, as it knows it: { kind, name, boxes } for cards, segments, fences, slots, persons, Claude marks, figures and texts,
-// `boxes` being all the boxes it is drawn in, the only place a mark says where it stands: the checks judge a mark by all of them, and a
-// box by the `outline` drawn in it when it has one (strokes.mjs).
-// A card and a fence also have { words: [{ text, width, room }] } (each text it holds, a fence its name, and the width it leaves that text), a fence also
-// { nameBox } (the box its name is written in), the title of a block { kind: 'title', name, boxes }, a legend { kind: 'legend', name, entry, boxes }, its
-// name the words of its entries and `entry` the name in the text of the first,
-// a bar of a chart { kind, name, boxes, room } (its category, the box it is drawn in and, when it has one, the box of its column it must
-// stay in; a text may carry a `room` too), a trace, the line of a chart, { kind, name, line, placed } (the points it passes, and where whoever placed what it passes through says to fix them),
-// a dot { kind, name, boxes } (where a moment stands on its line, where a state machine starts; an arrow lands on it anywhere when it is a thing), a lifeline of a sequence { kind, name, boxes, placed } (the column it hangs from, the thin box it stands in, a message ends on it anywhere
-// along it; `placed` is where whoever placed its column says to fix it), a line { kind }, an arrow { kind, from, to, bends, joins, line, labelBox } (the points it passes, in order,
-// between `from` and `to`, the points of the line the page draws for it, with bends the parts of that line that can pass back
-// over its ends (`back`, `arrowOnPage` in drawn-line.mjs), and the box its label stands in, when it has one;
-// `joins` is { from, to, label, placed }: the names of the two things it joins, its label in the text and, when its bends are not the
-// text's, where they are fixed).
-// A mark that is a thing of a text also has { thing: { name, fence, placed } }: its name in the text, the fence the text puts it in,
-// and where whoever placed it says to fix its place (`placed`, absent when the text places it: a first drawing). Every mark of a kind
-// of thing (thing-kinds.mjs) is one, but for those `NO_THING_LANDINGS` has too, which may be none. A person, Claude or a figure
-// is drawn in its figure and its caption, and also has `captionBox`, which of its boxes its caption is written in, a word
-// as any text is; the title of a block has `placed` itself, which may be a list of places: every --move and every --bend of its block of this launch, since any of them can have put the block where its title stands.
+// What it checks are marks, what the helper drew as it knows it (marks.mjs).
 // A drawing of a holo text may also carry `seen`: what its arrows pass over that whoever draws has been told of, which stays.
 // A check gives each problem with the marks it is about, `{ problem, marks }`, so a refusal can name where to fix each; what stands in a
 // fence not its own gives that fence too, `inside`, which is no place to fix it.
 
 import assert from 'node:assert/strict';
-import { nthWord, sameWhich, whichOf, whichSaid } from './arrow-names.mjs';
+import { nthWord, whichSaid } from './arrow-names.mjs';
+import { crossingMarks, isOverThing, sameCrossingByArrow } from './crossings.mjs';
+import { distinct } from './distinct.mjs';
 import { fencesAround } from './fences.mjs';
+import { isThing, kindSaid, ofKind } from './marks.mjs';
 import { Refusal } from './refusal.mjs';
-import { contains, crossesBorder, crossingsJudgedAmong, overlaps, passingOver } from './strokes.mjs';
+import { contains, crossesBorder, overlaps, passingOver } from './strokes.mjs';
 import { THING_KINDS } from './thing-kinds.mjs';
 
 const ARROW_REACH = 12;
@@ -37,10 +22,6 @@ const filled = (value) => typeof value === 'string' && value.trim() !== '';
 const grown = ({ x, y, width, height }, by) => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by });
 const holds = (box, [x, y]) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 const pointBox = ([x, y]) => ({ x, y, width: 0, height: 0 });
-const ofKind = (marks, ...kinds) => marks.filter((mark) => kinds.includes(mark.kind));
-// Whether a mark is a thing of a text.
-const isThing = ({ thing }) => thing !== undefined;
-const distinct = (items, same) => items.filter((item, index) => items.findIndex((other) => same(item, other)) === index);
 // Whether a box of the mark `one` and a box of the mark `other` stand as `relation` (`overlaps`, `crossesBorder`) says.
 const boxesMeet = (one, other, relation) => one.boxes.some((box) => other.boxes.some((otherBox) => relation(box, otherBox)));
 const marksOverlap = (one, other) => boxesMeet(one, other, overlaps);
@@ -71,10 +52,6 @@ const NO_THING_LANDINGS = {
   text: reachesNothing, dot: reachesNothing,
 };
 const landingsOf = (mark) => (isThing(mark) ? THING_LANDINGS : NO_THING_LANDINGS);
-// The start and the end of a state are a dot and a bullseye on the page; whoever reads the text calls them start and end,
-// and so does every message and `crossingsAmong` (strokes.mjs), which judges things of a text. A mark no thing owns keeps its kind.
-const KIND_OF_MARK = Object.fromEntries(Object.entries(THING_KINDS).map(([kind, { mark }]) => [mark, kind]));
-const kindSaid = (mark) => (isThing(mark) ? KIND_OF_MARK[mark.kind] : mark.kind);
 
 // Why `mark` is not one `knownMark` takes: a mark of a kind of thing that does not say which thing it is, or a mark nobody wrote down.
 const unknownSaid = (mark) => (!isThing(mark) && Object.hasOwn(THING_LANDINGS, mark.kind)
@@ -192,133 +169,12 @@ function arrowsOverTitles({ marks }) {
     .map((arrow) => ({ problem: `${arrowJoining(arrow)} passes over title "${title.name}"`, marks: [arrow, title, ...joinedBy(marks, arrow)] })));
 }
 
-// The label of an arrow of a text by the arrow it belongs to: the names of the two things it joins and its words.
-const labelOf = ({ from, to, label }) => ({ from, to, label });
-
-/** A label as the command says it, by its words and the arrow it belongs to: two arrows can have the same words. */
-export const labelSaid = ({ from, to, label }) => `label "${label}" of ${from} → ${to}`;
-
-// Two families of kinds: the kind `crossingsAmong` (strokes.mjs) gives what a crossing passes over, by what is drawn
-// (`card`, `fence`, `label`, ...), and the kind of the crossing named, the keys of `OVERS` (`thing`, `border`, ...).
-// What a crossing passes over, by its crossing kind: how `crossingNamed` names it from what `crossingsAmong` gives, and
-// how the command says it. A thing by its name; the border of a fence, which only a label stands across, by its fence;
-// a label by the arrow it belongs to and where it stands; the name of a fence by its fence and where it is written; a legend by
-// its first entry, which a --move of draw.mjs names.
-const OVERS = {
-  thing: { named: ({ name }) => ({ name }), said: ({ name }) => name },
-  border: { named: ({ name }) => ({ fence: name }), said: ({ fence }) => `the border of ${fence}` },
-  label: { named: ({ arrow, box }) => ({ ...labelOf(arrow), box }), said: labelSaid },
-  'fence name': { named: ({ name, box }) => ({ fence: name, box }), said: ({ fence }) => `the name of ${fence}` },
-  legend: { named: ({ entry }) => ({ entry }), said: ({ entry }) => `the legend of ${entry}` },
-};
-// The crossing kind of each drawn kind `crossingsAmong` gives: the fence a label stands across the border of is a border,
-// each thing drawn filled or written is a thing.
-const OVER_OF_DRAWN = {
-  ...Object.fromEntries(Object.entries(THING_KINDS).map(([kind, { isFilled }]) => [kind, isFilled ? 'thing' : 'border'])),
-  label: 'label', 'fence name': 'fence name', legend: 'legend',
-};
-// A drawn kind that is not in the table is a kind `crossingsAmong` gives and nobody named here: it stops the program.
-const overKind = ({ kind }) => {
-  assert(Object.hasOwn(OVER_OF_DRAWN, kind), `a crossing over "${kind}" has no crossing kind: add it to OVER_OF_DRAWN (refusals.mjs)`);
-  return OVER_OF_DRAWN[kind];
-};
-
-/** What a crossing `crossingsOf` gives passes over (`over`), as the command says it. */
-export const overSaid = (over) => OVERS[over.kind].said(over);
-
-/** The line the command says for what an arrow or its label passes over, as `crossingsOf` or `crossingsByArrowOf` gives it. */
-export const crossingSaid = ({ from, to, label, which, over }) => {
-  const passing = label === undefined ? `arrow ${from} → ${to}${which === undefined ? '' : ` ${whichSaid(which)}`}` : labelSaid({ from, to, label });
-  return `crosses: ${passing} over ${overSaid(over)}`;
-};
-
-// A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
-// over `over`, `{ kind, ... }` as `OVERS` names it by its kind.
-export const crossingNamed = ({ arrow, part, over }) => {
-  const kind = overKind(over);
-  return { ...(part === 'label' ? labelOf(arrow) : { from: arrow.from, to: arrow.to }), over: { kind, ...OVERS[kind].named(over) } };
-};
-
-// The things of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its mark. What is
-// no thing (the dot of a moment, the words of a chart) has no name, so is judged by no one, but for a legend. A thing drawn in more
-// boxes is one item for each.
-const thingsJudged = (marks) => [
-  ...marks.filter(isThing).flatMap((mark) => mark.boxes
-    .map((box) => ({ name: mark.thing.name, kind: kindSaid(mark), fence: mark.thing.fence, box, nameBox: mark.nameBox, mark }))),
-  ...ofKind(marks, 'legend').flatMap((mark) => mark.boxes.map((box) => ({ entry: mark.entry, kind: mark.kind, fence: null, box, mark }))),
-];
-
-// The arrows of a text drawn in `marks`, as `crossingsAmong` (strokes.mjs) takes them, each with its label and its mark.
-const arrowsJudged = (marks) => ofKind(marks, 'arrow')
-  .map((mark) => ({ from: mark.joins.from, to: mark.joins.to, label: mark.joins.label, line: mark.line, back: mark.back, labelBox: mark.labelBox, mark }));
-
-// What gives each arrow of a text drawn in `marks` or in `more` of them, or its label, that passes over what it does not join, as `crossingsAmong`
-// (strokes.mjs) judges it, by names (`crossingNamed`) and with the marks of the arrow and of the thing it passes over (none for a label).
-// One may come more than once: for each box of the thing, for each arrow between the same things.
-function crossingsJudged(marks) {
-  const crossingsOfArrows = crossingsJudgedAmong(thingsJudged(marks));
-  const arrows = arrowsJudged(marks);
-  return (more) => crossingsOfArrows([...arrows, ...arrowsJudged(more)])
-    .map((crossing) => ({ named: crossingNamed(crossing), arrow: crossing.arrow.mark, thing: crossing.over.mark }));
-}
-// Whether a crossing is a line over what a drawing is refused for passing over: a thing or a legend.
-const isLineOverRefused = ({ label, over }) => label === undefined && ['thing', 'legend'].includes(over.kind);
-
-// What the arrows of `marks` pass over, each once, that of a line over a thing or a legend told by which arrow it is (`which`, as `whichOf` gives
-// it) when more go between the same things; with which arrow passes, whatever of it does, and the marks of the two things it joins.
-function crossingMarks(marks) {
-  const allJoins = ofKind(marks, 'arrow').map(({ joins }) => joins);
-  const crossings = crossingsJudged(marks)([]).map((crossing) => {
-    const which = whichOf(crossing.arrow.joins, allJoins);
-    const named = { ...crossing.named, ...(which && isLineOverRefused(crossing.named) && { which }) };
-    return { ...crossing, named, which, joined: joinedBy(marks, crossing.arrow) };
-  });
-  return distinct(crossings, (one, other) => sameCrossingByArrow(one.named)(other.named));
-}
-
-const namesOf = ({ box, ...names }) => names;
-const sameNames = (one, other) => Object.keys({ ...one, ...other }).every((key) => one[key] === other[key]);
-/** Whether two crossings are the same by what they name, whichever arrow between the same things passes: where a label or the name of a fence stands is not a name. */
-export const sameCrossing = (one) => (other) => ['from', 'to', 'label'].every((key) => one[key] === other[key])
-  && sameNames(namesOf(one.over), namesOf(other.over));
-
-/** Whether two crossings are the same and of the same arrow, as far as both say which (`crossingsByArrowOf`): one that does not holds for every arrow between its things. */
-export const sameCrossingByArrow = (one) => (other) => sameCrossing(one)(other) && sameWhich(one.which, other.which);
-
-/**
- * Whether a crossing `crossingsOf` gives is the line of an arrow over a thing: the only one a drawing is refused for and
- * the next drawing has to know of; one with a label is only said.
- */
-export const isOverThing = ({ label, over }) => label === undefined && over.kind === 'thing';
-
-/**
- * What the arrows of a holo text drawn in `marks` pass over: `[{ from, to, over }]`, by the names of the two things an
- * arrow joins, `[{ from, to, label, over }]` when it is the label of that arrow that stands over something. `over` is
- * `{ kind: 'thing', name }` for a thing; `{ kind: 'label', from, to, label, box }` for a label, its own arrow's too for a
- * line, one drawn before it for a label, named by the arrow it belongs to and with where it stands; `{ kind: 'fence name',
- * fence, box }` for the name of a fence, with where it is written; `{ kind: 'legend', entry }` for a legend, by its first entry;
- * `{ kind: 'border', fence }` for the border of a fence a label stands across. Two arrows between the same things passing over the same thing are one.
- */
-export const crossingsOf = (marks) => crossingsWithMore(marks)([]);
-
-/** `crossingsOf` for who draws `marks` once and asks about them with different marks of arrows `more`: `(more) => crossings`. */
-export function crossingsWithMore(marks) {
-  const crossingsOfMore = crossingsJudged(marks);
-  return (more) => distinct(crossingsOfMore(more).map(({ named }) => named), (one, other) => sameCrossing(one)(other));
-}
-
-/**
- * `crossingsOf` for who says, refuses or saves what each arrow passes over: a line over a thing or a legend comes once for each arrow between the same
- * two things, `[{ from, to, which, over }]`, `which` telling the arrow from the others (`whichOf`, arrow-names.mjs), absent when it is the only one.
- */
-export const crossingsByArrowOf = (marks) => crossingMarks(marks).map(({ named }) => named);
-
 // A line over a thing whoever draws has been told of (`seen`, as `crossingsByArrowOf` gives them) stays; any other is refused.
 function arrowsOverThings({ marks, seen }) {
   return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossingByArrow(named)))
-    .map(({ which, arrow, thing, joined }) => ({
+    .map(({ which, arrow, thing }) => ({
       problem: `${arrowJoining(arrow, which)} passes over ${kindSaid(thing)} "${thing.thing.name}"`,
-      marks: [arrow, thing, ...joined],
+      marks: [arrow, thing, ...joinedBy(marks, arrow)],
     }));
 }
 
@@ -326,7 +182,7 @@ function arrowsOverThings({ marks, seen }) {
 function arrowsOverLegends({ marks, seen }) {
   const covering = crossingMarks(marks).filter(({ named }) => named.over.kind === 'legend' && !seen.some(sameCrossingByArrow(named)));
   return distinct(covering, (one, other) => one.arrow === other.arrow && one.thing === other.thing)
-    .map(({ which, arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow, which)} passes over legend "${thing.name}"`, marks: [arrow, thing, ...joined] }));
+    .map(({ which, arrow, thing }) => ({ problem: `${arrowJoining(arrow, which)} passes over legend "${thing.name}"`, marks: [arrow, thing, ...joinedBy(marks, arrow)] }));
 }
 
 // The text says who is in a fence and the drawing shows it: they must say the same, since Claude reads only the text

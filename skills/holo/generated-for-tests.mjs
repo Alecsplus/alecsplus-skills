@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { drawingOf } from './flowchart.mjs';
 import { readHoloText } from './holo-text.mjs';
 import { positionsOf } from './flowchart-positions.mjs';
-import { isOverThing } from './refusals.mjs';
+import { isOverThing } from './crossings.mjs';
 import { textAlong } from './texts-for-tests.mjs';
 import { apart, drawn, holds, newPageOf, savedAndReadBack } from './drawings-for-tests.mjs';
 
