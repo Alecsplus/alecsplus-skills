@@ -23,7 +23,7 @@
 // fence not its own gives that fence too, `inside`, which is no place to fix it.
 
 import assert from 'node:assert/strict';
-import { nthWord } from './arrow-names.mjs';
+import { nthWord, sameWhich, whichOf, whichSaid } from './arrow-names.mjs';
 import { fencesAround } from './fences.mjs';
 import { Refusal } from './refusal.mjs';
 import { contains, crossesBorder, crossingsJudgedAmong, overlaps, passingOver } from './strokes.mjs';
@@ -164,7 +164,8 @@ function thingsCrossingFences({ marks }) {
     .map((fence) => ({ problem: `${kindSaid(mark)} "${mark.name}" crosses the border of fence "${fence.name}"`, marks: [mark, fence] })));
 }
 
-const arrowJoining = ({ joins }) => `arrow from "${joins.from}" to "${joins.to}"${joins.label ? ` labelled "${joins.label}"` : ''}`;
+// An arrow as a refusal names it: `which` (as `whichOf`, arrow-names.mjs, gives it) tells it from the others between the same things, else its label does, when it has one.
+const arrowJoining = ({ joins: { from, to, label } }, which = label ? { label } : undefined) => `arrow from "${from}" to "${to}"${which === undefined ? '' : ` ${whichSaid(which)}`}`;
 // The marks of the two things an arrow of a text joins, whose --move a refusal for the arrow names.
 const joinedBy = (marks, { joins }) => [joins.from, joins.to].map((name) => marks.find(({ thing }) => thing?.name === name)).filter((joined) => joined !== undefined);
 
@@ -225,8 +226,11 @@ const overKind = ({ kind }) => {
 /** What a crossing `crossingsOf` gives passes over (`over`), as the command says it. */
 export const overSaid = (over) => OVERS[over.kind].said(over);
 
-/** The line the command says for what an arrow or its label passes over, as `crossingsOf` gives it. */
-export const crossingSaid = ({ from, to, label, over }) => `crosses: ${label === undefined ? `arrow ${from} → ${to}` : labelSaid({ from, to, label })} over ${overSaid(over)}`;
+/** The line the command says for what an arrow or its label passes over, as `crossingsOf` or `crossingsByArrowOf` gives it. */
+export const crossingSaid = ({ from, to, label, which, over }) => {
+  const passing = label === undefined ? `arrow ${from} → ${to}${which === undefined ? '' : ` ${whichSaid(which)}`}` : labelSaid({ from, to, label });
+  return `crosses: ${passing} over ${overSaid(over)}`;
+};
 
 // A crossing as `crossingsOf` gives it, by names: the arrow from `from` to `to`, or its label when `label` is given, passes
 // over `over`, `{ kind, ... }` as `OVERS` names it by its kind.
@@ -250,22 +254,32 @@ const arrowsJudged = (marks) => ofKind(marks, 'arrow')
 
 // What gives each arrow of a text drawn in `marks` or in `more` of them, or its label, that passes over what it does not join, as `crossingsAmong`
 // (strokes.mjs) judges it, by names (`crossingNamed`) and with the marks of the arrow and of the thing it passes over (none for a label).
+// One may come more than once: for each box of the thing, for each arrow between the same things.
 function crossingsJudged(marks) {
   const crossingsOfArrows = crossingsJudgedAmong(thingsJudged(marks));
   const arrows = arrowsJudged(marks);
-  return (more) => distinct(
-    crossingsOfArrows([...arrows, ...arrowsJudged(more)]).map((crossing) => ({ named: crossingNamed(crossing), arrow: crossing.arrow.mark, thing: crossing.over.mark })),
-    (one, other) => sameCrossing(one.named)(other.named),
-  );
+  return (more) => crossingsOfArrows([...arrows, ...arrowsJudged(more)])
+    .map((crossing) => ({ named: crossingNamed(crossing), arrow: crossing.arrow.mark, thing: crossing.over.mark }));
 }
-// The same of `marks` alone, with the marks of the two things each arrow joins.
-const crossingMarks = (marks) => crossingsJudged(marks)([]).map((crossing) => ({ ...crossing, joined: joinedBy(marks, crossing.arrow) }));
+// What the arrows of `marks` pass over, each once, that of a line over a thing told by which arrow it is (`which`, as `whichOf` gives it) when
+// more go between the same things; with the marks of the two things each arrow joins.
+function crossingMarks(marks) {
+  const allJoins = ofKind(marks, 'arrow').map(({ joins }) => joins);
+  const crossings = crossingsJudged(marks)([]).map((crossing) => {
+    const which = isOverThing(crossing.named) ? whichOf(crossing.arrow.joins, allJoins) : undefined;
+    return { ...crossing, named: { ...crossing.named, ...(which && { which }) }, joined: joinedBy(marks, crossing.arrow) };
+  });
+  return distinct(crossings, (one, other) => sameCrossingByArrow(one.named)(other.named));
+}
 
-// Two crossings are the same when they name the same: where a label or the name of a fence stands is not a name.
 const namesOf = ({ box, ...names }) => names;
 const sameNames = (one, other) => Object.keys({ ...one, ...other }).every((key) => one[key] === other[key]);
+/** Whether two crossings are the same by what they name, whichever arrow between the same things passes: where a label or the name of a fence stands is not a name. */
 export const sameCrossing = (one) => (other) => ['from', 'to', 'label'].every((key) => one[key] === other[key])
   && sameNames(namesOf(one.over), namesOf(other.over));
+
+/** Whether two crossings are the same and of the same arrow, as far as both say which (`crossingsByArrowOf`): one that does not holds for every arrow between its things. */
+export const sameCrossingByArrow = (one) => (other) => sameCrossing(one)(other) && sameWhich(one.which, other.which);
 
 /**
  * Whether a crossing `crossingsOf` gives is the line of an arrow over a thing: the only one a drawing is refused for and
@@ -286,13 +300,22 @@ export const crossingsOf = (marks) => crossingsWithMore(marks)([]);
 /** `crossingsOf` for who draws `marks` once and asks about them with different marks of arrows `more`: `(more) => crossings`. */
 export function crossingsWithMore(marks) {
   const crossingsOfMore = crossingsJudged(marks);
-  return (more) => crossingsOfMore(more).map(({ named }) => named);
+  return (more) => distinct(crossingsOfMore(more).map(({ named }) => named), (one, other) => sameCrossing(one)(other));
 }
 
-// A line over a thing whoever draws has been told of (`seen`, as `crossingsOf` gives them) stays; any other is refused.
+/**
+ * `crossingsOf` for who says, refuses or saves what each arrow passes over: a line over a thing comes once for each arrow between the same
+ * two things, `[{ from, to, which, over }]`, `which` telling the arrow from the others (`whichOf`, arrow-names.mjs), absent when it is the only one.
+ */
+export const crossingsByArrowOf = (marks) => crossingMarks(marks).map(({ named }) => named);
+
+// A line over a thing whoever draws has been told of (`seen`, as `crossingsByArrowOf` gives them) stays; any other is refused.
 function arrowsOverThings({ marks, seen }) {
-  return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossing(named)))
-    .map(({ arrow, thing, joined }) => ({ problem: `${arrowJoining(arrow)} passes over ${kindSaid(thing)} "${thing.thing.name}"`, marks: [arrow, thing, ...joined] }));
+  return crossingMarks(marks).filter(({ named }) => isOverThing(named) && !seen.some(sameCrossingByArrow(named)))
+    .map(({ named: { which }, arrow, thing, joined }) => ({
+      problem: `${arrowJoining(arrow, which)} passes over ${kindSaid(thing)} "${thing.thing.name}"`,
+      marks: [arrow, thing, ...joined],
+    }));
 }
 
 // A line, or its label, over a legend: as over a thing, what whoever draws has been told of stays.

@@ -1,7 +1,7 @@
 // The page a holo text is drawn on: holo({ says, sources }) returns a page that collects elements, drawingFor() checks them
 // (refusals.mjs) and gives the Excalidraw drawing, with the sentence it says and where the source says so, for draw.mjs to write.
 // The page draws the things of the text; what it writes of its own is in page-words.mjs.
-import { assertDrawable, clashesOf, crossingsOf, crossingsWithMore, knownMark, marksJudged } from './refusals.mjs';
+import { assertDrawable, clashesOf, crossingsByArrowOf, crossingsOf, crossingsWithMore, knownMark, marksJudged } from './refusals.mjs';
 import { arrowOnPage, handDrawnPoints, labelBoxes } from './drawn-line.mjs';
 import { remembered, replayed } from './remembered.mjs';
 import { labelPlaceAmong, passingOver, placeOfItsOwn } from './strokes.mjs';
@@ -344,6 +344,8 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
 
   /** What the arrows of a holo text drawn on the page pass over, as `crossingsOf` (refusals.mjs) gives it. */
   const crossings = () => crossingsOf(marks);
+  /** The same arrow by arrow, also of those between the same things, as `crossingsByArrowOf` (refusals.mjs) gives it. */
+  const crossingsByArrow = () => crossingsByArrowOf(marks);
 
   /**
    * What says what `crossings` would give with more arrows drawn too on the page as it is now, `(list) => crossings`, `list` as `arrows` takes it, before their
@@ -359,7 +361,7 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
 
   /**
    * The drawing to be written at `path`, checked first (refusals.mjs): throws listing every problem; writes nothing.
-   * The arrows of a holo text may pass over what `seen` has, as `crossings` gives it: whoever draws has been told of it.
+   * The arrows of a holo text may pass over what `seen` has, as `crossings` or `crossingsByArrow` gives it: whoever draws has been told of it.
    */
   function drawingFor(path, seen = []) {
     assertDrawable(path, { says, sources, marks, seen }, writtenIn);
@@ -369,5 +371,5 @@ export function holo({ says, sources, writtenIn = 'the text', signed } = {}) {
     };
   }
 
-  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, crossingsWithArrows, clashes, arrowLabels, drawingFor };
+  return { text, card, segment, fence, slot, person, claude, figure, arrows, line, lifeline, dot, bullseye, bar, trace, ...pageWords({ add, unmarkedText, unmarkedLine, keep }), crossings, crossingsByArrow, crossingsWithArrows, clashes, arrowLabels, drawingFor };
 }

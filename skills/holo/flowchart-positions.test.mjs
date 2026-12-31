@@ -91,6 +91,23 @@ test('what the arrows pass over is written by the things an arrow joins and the 
   assert.deepEqual(readBack(linesOf(placeThings(text), text.things)).crossings, []);
 });
 
+test('of more arrows between the same things, what each passes over is written with which it is, its nth always, and read back so', () => {
+  const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|reads| B', 'A --> B', 'A --> B');
+  const over = { kind: 'thing', name: 'C' };
+  const crossings = [{ label: 'reads' }, { label: undefined, nth: 2 }].map((which) => ({ from: 'A', to: 'B', which, over }));
+  const lines = linesOf(placeThings(text), text.things, text.arrows, crossings);
+  assert.deepEqual(written(lines, 'crossing'), [
+    '{"kind":"crossing","from":"A","to":"B","which":{"label":"reads","nth":1},"over":"C"}', '{"kind":"crossing","from":"A","to":"B","which":{"nth":2},"over":"C"}',
+  ]);
+  assert.deepEqual(readBack(lines).crossings.map(({ which }) => which), [{ label: 'reads', nth: 1 }, { nth: 2 }]);
+});
+
+test('a line of a crossing whose "which" tells no arrow is a problem naming its line', () => {
+  const problem = 'its "which" needs "nth", which it is of the arrows named alike, 1 or more, and their "label" if they have one';
+  const unread = [null, {}, { label: 'reads' }, { nth: 0 }, { label: '', nth: 1 }];
+  assert.deepEqual(problemsOf(...unread.map((which) => ({ kind: 'crossing', from: 'A', to: 'B', which, over: 'C' }))), unread.map((_, index) => `line ${index + 1} of the positions: ${problem}`));
+});
+
 test('what passes over a label, or a label over another, is not written: it is said each time, never refused', () => {
   const text = textOf('A["MySQL row"]', 'B["Mongo document"]', 'C["Cache"]', 'A -->|reads| B', 'C --> B');
   const over = { kind: 'label', from: 'A', to: 'B', label: 'reads', box: { x: 0, y: 0, width: 30, height: 18 } };

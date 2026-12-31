@@ -12,9 +12,18 @@ export const labelled = (label) => (label === undefined ? 'with no label' : `lab
 /** An `nth` as the command line takes it (`bendOf`, draw.mjs). */
 export const nthWord = (nth) => `nth=${nth}`;
 
-/** How `--bend` names `arrow` of `arrows`: the things it joins, its label only when another arrow goes between them, its `nth` only when another is named alike. */
-export function nameOfArrow(arrow, arrows) {
-  const { from, to } = arrow;
-  const label = between(arrows, arrow).length > 1 ? arrow.label : undefined;
-  return { from, to, label, ...(alike(arrows, arrow).length > 1 && { nth: nthOf(arrow, arrows) }) };
-}
+/** Which `arrow` is of those of `arrows` between the same things: `{ label }`, with its `nth` only when another is named alike; undefined when it is the only one. */
+export const whichOf = (arrow, arrows) => (between(arrows, arrow).length === 1 ? undefined
+  : { label: arrow.label, ...(alike(arrows, arrow).length > 1 && { nth: nthOf(arrow, arrows) }) });
+
+/** How `--bend` names `arrow` of `arrows`: the things it joins and which it is of those between them (`whichOf`). */
+export const nameOfArrow = (arrow, arrows) => ({ from: arrow.from, to: arrow.to, label: undefined, ...whichOf(arrow, arrows) });
+
+/** Which arrow `which` (as `whichOf` gives it) says, for whoever reads to give it to `--bend`: by its label, by its `nth` or by both; one with neither, as having no label. */
+export const whichSaid = ({ label, nth }) => [
+  ...(label === undefined && nth !== undefined ? [] : [labelled(label)]), ...(nth === undefined ? [] : [nthWord(nth)]),
+].join(' ');
+
+/** Whether `one` and `other` (as `whichOf` gives them) say the same arrow of those between two things. Where one says none, it holds for all of them; with no `nth`, it is the first with its label. */
+export const sameWhich = (one, other) => one === undefined || other === undefined
+  || (one.label === other.label && (one.nth ?? 1) === (other.nth ?? 1));
