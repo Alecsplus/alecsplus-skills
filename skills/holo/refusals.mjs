@@ -23,6 +23,7 @@
 // fence not its own gives that fence too, `inside`, which is no place to fix it.
 
 import assert from 'node:assert/strict';
+import { nthWord } from './arrow-names.mjs';
 import { fencesAround } from './fences.mjs';
 import { Refusal } from './refusal.mjs';
 import { contains, crossesBorder, crossingsJudgedAmong, overlaps, passingOver } from './strokes.mjs';
@@ -379,8 +380,6 @@ export const moveSaid = ({ asGiven, ...move }) => {
   return `--move ${[quoted(name), x, y, ...size].join(' ')}`;
 };
 
-/** Which a `--bend` means of the arrows with the same things and label, 1 for the first, as the command line takes it (`bendOf`, draw.mjs). */
-export const nthWord = (nth) => `nth=${nth}`;
 
 /**
  * A `--bend` as the command line gives it (`{ from, to, label, nth }`), for a refusal to say what to fix: the arrow by the things it joins,

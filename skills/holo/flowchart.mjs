@@ -13,7 +13,8 @@
 // placing things again puts it, passes, said, and so does what the room for the name of a fence brings.
 
 import assert from 'node:assert/strict';
-import { bendArrows, nameOfArrow, withBends } from './bends.mjs';
+import { nameOfArrow } from './arrow-names.mjs';
+import { bendArrows, withBends } from './bends.mjs';
 import { blockCorner } from './block-corner.mjs';
 import { carriedRigid, changesOf } from './changes.mjs';
 import { detouredApart } from './detours-apart.mjs';
