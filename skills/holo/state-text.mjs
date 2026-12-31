@@ -16,7 +16,8 @@
 // (interpreted-words.mjs), and what it does not read, or reads as something else: empty words, a ";" or a "::" in a label.
 
 import { LINKS } from './flowchart-links.mjs';
-import { problemInMarkdown, problemInState } from './interpreted-words.mjs';
+import { problemInState } from './interpreted-words.mjs';
+import { problemInMarkdown } from './markdown-words.mjs';
 import { isTakenInState, takenInStateSaid } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 

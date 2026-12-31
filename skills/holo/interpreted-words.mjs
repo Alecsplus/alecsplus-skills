@@ -1,8 +1,9 @@
 // The words Mermaid shows other than as they are written, or not at all (tried on 12.4.1): the code of a character, the start
-// of a tag or of a directive, an icon, a formula, a line break written `\n`, the signs of Markdown. Holo writes the signs, so the
-// drawing and the markdown would say two things: each is refused with what to write instead. A writing is a row of a table, its
-// form and what a refusal says of it; the exported functions say which rows hold where the words stand.
-import { hasEmphasis } from './markdown-emphasis.mjs';
+// of a tag or of a directive, an icon, a formula, a line break written `\n`. Holo writes the signs, so the drawing and the
+// markdown would say two things: each is refused with what to write instead. A writing is a row of a table, its form and what
+// a refusal says of it; the exported functions say which rows hold where the words stand. What Mermaid reads as Markdown is
+// in markdown-words.mjs.
+import { problemInMarkdown } from './markdown-words.mjs';
 
 // The names of characters HTML reads also with no ";" after them, whatever follows: `&copy=2` is `©=2`.
 const BARE_CODES = 'AElig|AMP|Aacute|Acirc|Agrave|Aring|Atilde|Auml|COPY|Ccedil|ETH|Eacute|Ecirc|Egrave|Euml|GT|Iacute|Icirc|Igrave|Iuml|LT|Ntilde|'
@@ -28,47 +29,44 @@ const SPACE_KEEPS_IT = 'write the words without it, or a space after "<" to show
 const DIRECTIVE = [/%%\{/, (opening) => `Mermaid reads "${opening}" as the start of a directive, and does not show it: write a space after "%%"`];
 const FORMULA = [/\$\$.*?\$\$/, (formula) => `Mermaid draws "${formula}" as a formula, where holo would write its signs: write it without "$$"`];
 const WHOLE_TAG = /<\/?[a-z][^>]*>/i;
-const ANYWHERE = [
-  HTML_CODE, // before the other, which is the end of a `&#35;`
-  CODE,
-  [/<(?:[a-z!?]|\/.)\S*/i, (opening) => `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`],
-  [/fa[bklrs]?:fa-[\w-]+/, (icon) => `Mermaid draws "${icon}" as an icon, which holo does not have: write the words without it`],
-  FORMULA,
-  DIRECTIVE,
+
+// The rows that hold in every block, around the `rows` of one type: the code of a character is looked for before them, a
+// directive after.
+const withEveryBlock = (rows) => [CODE, ...rows, DIRECTIVE];
+
+const IN_FLOWCHART_AND_STATE = [
+  HTML_CODE, // before the code as Mermaid writes it, which is the end of a `&#35;`
+  ...withEveryBlock([
+    [/<(?:[a-z!?]|\/.)\S*/i, (opening) => `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`],
+    [/fa[bklrs]?:fa-[\w-]+/, (icon) => `Mermaid draws "${icon}" as an icon, which holo does not have: write the words without it`],
+    FORMULA,
+  ]),
 ];
 const IN_FLOWCHART = [
   [WHOLE_TAG, () => `a label holds words, <br> and a final <small> corner word; no other tag: ${SPACE_KEEPS_IT}`],
-  ...ANYWHERE,
+  ...IN_FLOWCHART_AND_STATE,
   [/\\n/, () => 'Mermaid breaks the line at "\\n": write <br> for a new line, or the words without it'],
 ];
 
-const ESCAPE = [/\\[!-/:-@[-`{-~]/, (escaped) => `Mermaid reads "${escaped}" as Markdown, and shows only "${escaped[1]}": write the words without that "\\"`];
-// What Markdown leaves as it is written, whatever it holds.
-const NOT_MARKDOWN = /`[^`]*`|\bhttps?:\/\/\S+/g;
-
-const IN_STATE = [[WHOLE_TAG, (tag) => `holo reads no tag in a state diagram, as Mermaid does with "${tag}": ${SPACE_KEEPS_IT}`], ...ANYWHERE];
+const IN_STATE = [
+  [WHOLE_TAG, (tag) => `holo reads no tag in a state diagram, as Mermaid does with "${tag}": ${SPACE_KEEPS_IT}`],
+  ...IN_FLOWCHART_AND_STATE,
+];
 
 const IN_SEQUENCE = [
-  FORMULA,
-  DIRECTIVE,
+  ...withEveryBlock([FORMULA]),
   [/^:?(?:no)?wrap:/, (sign) => `Mermaid takes "${sign}" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"`],
 ];
 
 // A chart shows as they are written the codes with "&", the icons, the formulas and the signs of Markdown. Words with a "<" pass
 // through what cleans HTML: Mermaid shows `a < b` as `a &lt; b`.
-const IN_CHART = [
-  CODE,
+const IN_CHART = withEveryBlock([
   [WHOLE_TAG, (tag) => `holo reads no tag in a chart: write the words without "${tag}"`],
   [/</, () => 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
   [/^%%/, () => 'Mermaid does not read words of a chart that start with "%%": write them without it'],
-  DIRECTIVE,
-];
+]);
 
-const IN_TIMELINE = [
-  CODE,
-  [/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it'],
-  DIRECTIVE,
-];
+const IN_TIMELINE = withEveryBlock([[/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it']]);
 const IN_MOMENT = [
   [/^(?:%(?!\{)|[^}]%%)/, (start) => `Mermaid takes a moment that starts with "${start}" for a comment, and does not show it: write its words without "%" there`],
   [/#/, () => 'Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it'],
@@ -92,13 +90,6 @@ export const problemInLine = (line) => problemOf(IN_LINE, line);
 /** What is wrong with `words` of a flowchart, given without the tags holo reads in them: undefined when Mermaid shows them as they are. */
 export const problemInFlowchart = (words) => problemOf(IN_FLOWCHART, words);
 
-/** What is wrong with `words` Mermaid reads as Markdown, for the signs of Markdown alone. */
-export function problemInMarkdown(words) {
-  const read = words.replace(NOT_MARKDOWN, (written) => '.'.repeat(written.length));
-  const sign = ['*', '_'].find((each) => hasEmphasis(each, read));
-  return problemOf([ESCAPE], read)
-    ?? (sign === undefined ? undefined : `Mermaid reads "${sign}" around words as Markdown, and does not show it: write the words without it`);
-}
 
 /** What is wrong with `words` of a state diagram: Mermaid reads all of them as Markdown. */
 export const problemInState = (words) => problemOf(IN_STATE, words) ?? problemInMarkdown(words);
@@ -114,13 +105,3 @@ export const problemInTimeline = (words) => problemOf(IN_TIMELINE, words);
 
 /** What is wrong with `words` of a timeline that are a moment. */
 export const problemInMoment = (words) => problemOf(IN_MOMENT, words);
-
-/** What is wrong with `words` a flowchart has between quotes, where a "`" at their start opens Markdown. */
-export const problemOfQuoted = (words) => (words.startsWith('`')
-  ? 'Mermaid reads words between quotes that start with "`" as Markdown, and does not show its signs: write them without that "`"' : undefined);
-
-/**
- * `words` between quotes, as a refusal says to write them: with no sign that would close them there, or open Markdown, and with
- * a space for no words, since empty quotes are refused.
- */
-export const betweenQuotes = (words) => `"${(words.startsWith('`') ? words.replaceAll('`', '') : words).replaceAll('"', '\'') || ' '}"`;

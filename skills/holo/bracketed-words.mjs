@@ -1,6 +1,6 @@
 // The words between the brackets of a thing or a subgraph of a flowchart, and where they end: as in Mermaid (tried on 12.4.1)
 // at the first bracket that closes theirs, whatever the line writes after it.
-import { problemOfQuoted } from './interpreted-words.mjs';
+import { problemOfQuoted } from './markdown-words.mjs';
 import { problemOfUnquoted } from './unquoted-words.mjs';
 
 const QUOTED = /^"([^"]*)"/;

@@ -1,7 +1,7 @@
 // What Mermaid does not read in the words of a label of a flowchart written with no quotes (tried on 12.4.1): it takes some
 // of their signs for its own, where holo would write them. Between quotes it reads every one of these.
 
-import { betweenQuotes } from './interpreted-words.mjs';
+import { betweenQuotes } from './markdown-words.mjs';
 
 const SIGNS = /[()[\]{}|]/;
 const SLANTS = /^[/\\]/;

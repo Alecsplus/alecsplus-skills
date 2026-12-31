@@ -1,5 +1,5 @@
 // The words where Markdown may find an emphasis: a state named with each. They are drawn at random, always the same ones.
-// No "`" among the signs: inside a run of two of them holo lets a rare emphasis pass (`NOT_MARKDOWN` in interpreted-words.mjs
+// No "`" among the signs: inside a run of two of them holo lets a rare emphasis pass (`NOT_MARKDOWN` in markdown-words.mjs
 // knows only the single one), a defect already known, that would hide any other here.
 
 /** The numbers under a `ceiling`, at random, that a `seed` always gives the same (mulberry32). */
