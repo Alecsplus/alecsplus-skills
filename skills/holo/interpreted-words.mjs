@@ -109,7 +109,7 @@ export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);
 /** What is wrong with `words` of a chart: its title, the title of an axis or a category. */
 export const problemInChart = (words) => problemOf(IN_CHART, words);
 
-/** What is wrong with `words` of a timeline, wherever they stand, or with a whole line of it. */
+/** What is wrong with `words` of a timeline: its title, the name of a section or an event. */
 export const problemInTimeline = (words) => problemOf(IN_TIMELINE, words);
 
 /** What is wrong with `words` of a timeline that are a moment. */
