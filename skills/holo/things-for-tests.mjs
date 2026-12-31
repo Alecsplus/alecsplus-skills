@@ -7,5 +7,8 @@ export const named = (name, fence = null, placed = undefined) => ({ name, fence,
 /** A thing of any kind called `name`, with all that the row of a kind (thing-kinds.mjs) draws of one. */
 export const thingOfAnyKind = (name) => ({ name, text: name, figure: FIGURES.database.strokes, style: {} });
 
+/** A card called `name` as `readFlowchart` gives it, that says its name, in no fence. */
+export const card = (name) => ({ name, kind: 'card', text: name, parent: null, style: {} });
+
 /** A solid arrow from the thing `from` to the thing `to` that says `label`. */
 export const arrow = (from, to, label) => ({ from, to, stroke: 'solid', label });
