@@ -54,9 +54,9 @@ const momentProblem = (first) => (first.includes(':')
   : problemInMoment(first) ?? (isTakenInTimeline(first) ? takenInTimelineSaid(first) : undefined)
     ?? (first.includes('.') ? `"${first}" holds a ".": a name of a thing holds no dot` : undefined));
 
-/** The problem of the `events` of the line `text`, that begins with the words `first`: none for events that are read. */
-const eventsProblem = (text, first, events) => (events.length === 0 ? `a moment needs an event: write "${first} : what happened"`
-  : events.includes('') ? 'an event needs its words' : problemInTimeline(text));
+/** The problem of the `events` of a line that begins with the words `first`: none for events that are read. */
+const eventsProblem = (first, events) => (events.length === 0 ? `a moment needs an event: write "${first} : what happened"`
+  : events.includes('') ? 'an event needs its words' : events.map(problemInTimeline).find(Boolean));
 
 /**
  * What a timeline block says, from its `written` lines (`{ line, text }`), each name as `named` gives it: `{ title, sections, moments, problems }`.
@@ -105,7 +105,7 @@ export function readTimeline(written, named) {
       const isContinuation = kind === 'continuation';
       const moment = isContinuation ? last : { line, text: first, name: named(first), section: section?.name, events: [] };
       const said = isContinuation && moment === undefined ? NO_MOMENT
-        : momentProblem(first) ?? eventsProblem(text, first, events) ?? (isContinuation ? undefined : claim('moment', first, line));
+        : momentProblem(first) ?? eventsProblem(first, events) ?? (isContinuation ? undefined : claim('moment', first, line));
       if (said !== undefined) problem(line, said);
       if (moment !== undefined && !isContinuation) {
         moments.push(moment);
