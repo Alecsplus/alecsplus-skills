@@ -17,3 +17,5 @@ grep -n '1\.[0-9]\.[0-9]' .claude-plugin/plugin.json skills/the-way/the-way-setu
 ```
 
 The last line must show the same version everywhere (the only other hit is the *before 1.1.0* in `the-way-setup`, which is not a version number).
+
+Holo against Mermaid itself: `node mermaid-comparison/compare.mjs [version] [type]` tries thousands of writings on holo and on the real Mermaid, and prints those holo accepts and Mermaid refuses or shows otherwise. It ends with 0 when there are none, 1 when there are some, 2 when it could not compare. With no version it takes the one holo says it reads. Run it when how holo reads a text changes, when a new Mermaid comes out (with its version), and before a release; it stays out of the full run, since it takes from 5 to 10 minutes and downloads up to 220 MB, in a temporary folder out of the repo.
