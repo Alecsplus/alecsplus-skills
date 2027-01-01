@@ -85,6 +85,12 @@ const IN_MOMENT = [
   ...IN_TIMELINE,
 ];
 
+// What Mermaid does not read in the label of a transition, and reads in the words of a state.
+const ONLY_IN_TRANSITION_LABEL = [
+  [/;/, () => 'Mermaid ends a statement at ";": write the label without it'],
+  [/::/, () => 'Mermaid does not read "::" in the label of a transition: write the label without it'],
+];
+
 // Before it reads any block, Mermaid takes the last ";" away from a line that looks like `style a fill:#f00;`, whatever stands between its pieces.
 const IN_LINE = [
   [/(?:style|classDef).*:\S*#.*;/, (line) => `Mermaid reads "${line}" as a line of style, and does not show its last ";": write a space before the "#"`],
@@ -110,6 +116,9 @@ export const problemInNodeLabel = (label) => problemOf([BETWEEN_BACKTICKS], labe
  * Mermaid looks for an icon, a formula and a code after that too.
  */
 export const problemInState = (words) => problemOf(IN_STATE, words) ?? problemInStateMarkdown(words) ?? problemOf(IN_STATE, shownInState(words));
+
+/** What is wrong with the `label` of a transition of a state diagram. */
+export const problemInTransitionLabel = (label) => problemInState(label) ?? problemOf(ONLY_IN_TRANSITION_LABEL, label);
 
 /** What is wrong with `words` of a sequence: those of a participant, of a message or of a note. */
 export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);

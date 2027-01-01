@@ -17,7 +17,7 @@
 // (interpreted-words.mjs), and what it does not read, or reads as something else: empty words, a ";" or a "::" in a label.
 
 import { LINKS } from './flowchart-links.mjs';
-import { problemInState } from './interpreted-words.mjs';
+import { problemInState, problemInTransitionLabel } from './interpreted-words.mjs';
 import { problemInStateMarkdown, shownInState } from './markdown-words.mjs';
 import { isTakenInState, takenInStateSaid } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
@@ -60,10 +60,6 @@ export const STATE_READS = {
   'end [*]': /-->\s*\[\*\](?:\s*:|$)/,
 };
 
-/** What is wrong with the `label` of a transition. */
-const problemOfLabel = (label) => problemInState(label)
-  ?? (label.includes(';') ? 'Mermaid ends a statement at ";": write the label without it'
-    : label.includes('::') ? 'Mermaid does not read "::" in the label of a transition: write the label without it' : undefined);
 
 // A transition is drawn as a flowchart draws `-->`: its stroke and what stands at its two ends.
 const TRANSITION = { stroke: LINKS['-->'].stroke, start: LINKS['-->'].start, end: LINKS['-->'].end };
@@ -109,7 +105,7 @@ export function readState(written, named = (name) => name) {
     },
     transition: ([, from, to, label], line) => {
       const arrow = { from: thingOf(from, line, 'start'), to: thingOf(to, line, 'end'), ...TRANSITION, label: label && shownInState(label) };
-      const wrong = from === to && from !== STARTS_OR_ENDS ? `an arrow from "${from}" to itself cannot be drawn straight` : problemOfLabel(label ?? '');
+      const wrong = from === to && from !== STARTS_OR_ENDS ? `an arrow from "${from}" to itself cannot be drawn straight` : problemInTransitionLabel(label ?? '');
       if (wrong !== undefined) problem(line, wrong);
       else arrows.push(arrow);
     },
