@@ -105,7 +105,7 @@ const noAngleIn = (where) => [
   [/</, () => `Mermaid does not show "<" as it is written in ${where}: write the words without it`],
 ];
 // A chart and a frontmatter show as they are written the icons, the formulas and the signs of Markdown.
-const IN_FRONTMATTER = withEveryBlock(noAngleIn('a frontmatter'), '<');
+const IN_FRONTMATTER = withEveryBlock([...noAngleIn('a frontmatter'), QUOTED_BETWEEN_BACKTICKS], '<');
 const IN_CHART = withEveryBlock([
   BETWEEN_BACKTICKS,
   ...noAngleIn('a chart'),

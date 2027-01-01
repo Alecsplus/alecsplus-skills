@@ -60,6 +60,11 @@ test('the codes, the tags and the line breaks in a title are refused as in the w
   }
 });
 
+test('words that stand all between two "`" with quotes of their own are refused in a title, and read with none', () => {
+  assert.deepEqual(readWith(["title: '\"`x`\"'"]).problems, ['line 3: Mermaid reads words that stand all between two "`" as Markdown, and does not show the "`": write the words without them']);
+  for (const words of ['`x`', '"`x`" y']) assert.deepEqual(readWith([`title: '${words}'`]), { title: words, subtitle: undefined, problems: [] });
+});
+
 test('the signs of Markdown are refused in the title of a state diagram, where Mermaid 13 alone reads them, and nowhere else', () => {
   const said = 'line 3: Mermaid 13 reads the signs of Markdown in the title of a state diagram, and does not show them: write the words without them';
   for (const words of ['a **x**', 'i file *.mjs e *.md', 'usa `npm test`', 'a _b_', 'a \\* b']) {
