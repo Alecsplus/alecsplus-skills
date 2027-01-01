@@ -43,6 +43,10 @@ export const SAMPLES = {
     },
     wrong: { text: 'timeline\nsection one : two : three\n: : four', reading: REFUSED },
   },
+  title: {
+    right: { text: '---\ntitle: "one: two"\n---\nflowchart LR\na["x"]', reading: { title: 'one: two' } },
+    wrong: { text: '---\ntitle: one: two\n---\nflowchart LR\na["x"]', reading: REFUSED },
+  },
   emphasis: {
     right: { text: 'stateDiagram-v2\nstate "one * two" as s', reading: { emphasis: false } },
     wrong: { text: 'stateDiagram-v2\nstate "one *two*" as s', reading: { emphasis: true } },
