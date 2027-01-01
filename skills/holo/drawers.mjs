@@ -9,8 +9,9 @@
 //   read(written, named, described)
 //                    reads the lines of its block, `{ line, text }` with the line in the file, and gives what the block
 //                    says and its problems, each `line N: …` (problem-at.mjs) with the words as written:
-//                    `{ ...diagram, problems }`. The block is drawn only when there is none. Each name of a thing is
-//                    given as `named(name)` calls it on the page: itself with one block, `<title>.<name>` with more.
+//                    `{ ...diagram, problems, saying }`. The block is drawn only when there is none; `saying`, none when left
+//                    out, is the lines the command says of the text when it draws it, each once for all its blocks.
+//                    Each name of a thing is given as `named(name)` calls it on the page: itself with one block, `<title>.<name>` with more.
 //                    `described` is the figures the text describes, a Map of their strokes by name (described-figures.mjs):
 //                    a thing drawn by one has those strokes, the same object, as its `figure` in the `things` of the
 //                    diagram, by which the text knows which of them its blocks use.

@@ -5,8 +5,8 @@
 //
 // A construct is named as its reader names it in `reads` (a drawer has it, holo-text.mjs has `BLOCK_READS`): the key of
 // each type is that name and its value the examples of the construct, each the lines of a whole block. A new construct
-// of a reader needs its examples here, or the proof is red with its name. The catalogue does not prove the `<small>`
-// corner word valid in Mermaid (a strong guess, not tried): its example is what holo reads, no more.
+// of a reader needs its examples here, or the proof is red with its name. Of the two forms of a corner word, both Mermaid
+// draw `<sub>`; `<small>`, of the texts saved before, Mermaid 13 shows with its signs.
 
 const flowchart = (...lines) => ['flowchart TB', ...lines];
 const withSubgraph = flowchart('subgraph shop["the shop"]', '  one["one"]', '  two["two"]', 'end');
@@ -76,6 +76,7 @@ export const EXAMPLES = {
       flowchart('card["a card"]'),
       flowchart('plain[plain words]'),
       flowchart('card["a card<br>on two lines"]'),
+      flowchart('card["a card<br><sub>corner word</sub>"]'),
       flowchart('card["a card<br><small>corner word</small>"]'),
       flowchart('segment[" "]'),
     ],

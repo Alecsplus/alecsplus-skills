@@ -95,7 +95,7 @@ const lineProblems = (written) => written.map(({ line, text }) => ({ line, said:
   .filter(({ said }) => said !== undefined).map(({ line, said }) => at(line, said));
 
 /**
- * What the `written` lines of a block after its frontmatter say, `{ type, diagram, problems }`: its type, its first word,
+ * What the `written` lines of a block after its frontmatter say, `{ type, diagram, problems, saying }`: its type, its first word,
  * and what the drawer of that type reads, the names of its things as `named` calls them, with the figures `described` in the
  * text; a type holo does not draw is a problem, said on the line of the type or, in an empty block, on the line `opening`
  * that opens it. A block its drawer reads whole is then looked at line by line (`lineProblems`).
@@ -104,12 +104,12 @@ function diagramOf(written, opening, named, described) {
   const type = written[0]?.text.split(/\s+/)[0];
   const drawer = drawerFor(type);
   const types = drawnTypes.join(', ');
-  const { problems, ...diagram } = drawer === undefined ? { problems: [] } : drawer.read(written, named, described);
+  const { problems, saying = [], ...diagram } = drawer === undefined ? { problems: [] } : drawer.read(written, named, described);
   const typeProblem = type === undefined ? [at(opening, `the block is empty: holo draws ${types}`)]
     : drawer === undefined ? [at(written[0].line, `holo does not draw "${type}": it draws ${types}`)] : [];
   const refused = [...typeProblem, ...problems];
   // Only with no other problem: the ";" of a line already refused may be in none of its words, as in `style a fill:#f00;`.
-  return { type, diagram, problems: refused.length > 0 ? refused : lineProblems(written) };
+  return { type, diagram, problems: refused.length > 0 ? refused : lineProblems(written), saying };
 }
 
 /** What a block says, by the drawer of its type, from its lines as they are written, with no blank line and no comment. */
@@ -117,8 +117,8 @@ function readBlock(lines, { opening, first, last }, count, described) {
   const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text: text.trim() }))
     .filter(({ text }) => text !== '' && !COMMENT.test(text));
   const { title, subtitle, rest, problems: frontmatterProblems } = frontmatterOf(written);
-  const { type, diagram, problems } = rest === undefined ? { problems: [] } : diagramOf(rest, opening + 1, namingOf(title, count), described);
-  return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems] };
+  const { type, diagram, problems, saying } = rest === undefined ? { problems: [], saying: [] } : diagramOf(rest, opening + 1, namingOf(title, count), described);
+  return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems], saying };
 }
 
 /** The problems of the titles of `blocks` on a page of more than one: each needs its own, said on the line of the block. */
@@ -151,5 +151,6 @@ export function readHoloText(markdown) {
   const problems = [...blockProblems(mermaid), ...figureProblems, ...read.flatMap((each) => each.problems), ...titleProblems(blocks)];
   // Only with no other problem: a line already refused may be the one that uses the figure.
   const unused = problems.length > 0 ? [] : unusedProblems(figures, blocks.flatMap(({ diagram }) => diagram.things ?? []));
-  return { says, sources, blocks, saying: describedSaid(figures), problems: [...problems, ...unused] };
+  const saying = [...describedSaid(figures), ...new Set(read.flatMap((each) => each.saying))];
+  return { says, sources, blocks, saying, problems: [...problems, ...unused] };
 }

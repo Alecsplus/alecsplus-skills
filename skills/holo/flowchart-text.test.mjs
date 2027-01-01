@@ -8,6 +8,8 @@ import { FIGURES } from './figures.mjs';
 const problemsOf = (...block) => readHoloText(textWith(...block)).problems;
 const takenSaid = (name) => `Mermaid reads "${name}" here as a word of its own, and would not read the block as written: give it another name`;
 
+const NO_OTHER_TAG = 'a label holds words, <br> and a final <sub> corner word; no other tag: write the words without it, or a space after "<" to show it';
+
 // What a refusal says of a figure holo has not: those it has, each as it is written, and the box to describe it in.
 const FIGURES_HAD = 'database (@{ shape: cyl }), document database (:::documents), procedure (:::procedure), clock (:::clock), wait (:::wait), stop (:::stop), '
   + 'cache (:::cache), phone (:::phone), document (@{ shape: doc }), files (@{ shape: docs }), cloud (@{ shape: cloud }), browser (@{ shape: browser })';
@@ -42,6 +44,17 @@ test('every kind of thing is read with its words, its corner word and its style 
     { name: 'title', kind: 'text', text: 'the Patatine', corner: undefined, parent: null, style: { fontSize: 30, color: '#9a9a9a' } },
     { name: 'key', kind: 'legend', text: 'plum: the store', corner: undefined, parent: null, style: { fill: '#5e2a4b' } },
   ]);
+});
+
+test('a final <sub> is the corner word of a card, and a final <small> is read as the same; one that is not final, or closes as the other, is refused', () => {
+  const readWith = (tag) => readHoloText(textWith(`a["x<br><${tag}>every time</${tag}>"]`, `b[x<${tag}>16 Sep</${tag}>]`, `c["<${tag}>once</${tag}>"]`));
+  const { blocks, problems } = readWith('sub');
+  assert.deepEqual(problems, []);
+  assert.deepEqual(blocks[0].diagram.things.map(({ text, corner }) => [text, corner]), [['x', 'every time'], ['x', '16 Sep'], ['', 'once']]);
+  assert.deepEqual(readWith('small').blocks, blocks);
+  for (const words of ['x<sub>y</sub> z', 'x<sub>y', 'x<sub>y</small>', 'x<small>y</sub>', 'x<sub>y</sub><sub>z</sub>']) {
+    assert.deepEqual(problemsOf(`a["${words}"]`), [`line ${lineOf([`a["${words}"]`], `a["${words}"]`)}: ${NO_OTHER_TAG}`], words);
+  }
 });
 
 const NO_THING = 'the flowchart has no thing: a["the cashier"]';
@@ -235,7 +248,7 @@ test('what a mark cannot be or have is a problem with its line', () => {
     'K["plum"]:::legend', 'A -.-> K', 'A --> A', 'style B fill:red,stroke-width:4px', 'linkStyle 5 stroke:#fff',
   ];
   assert.deepEqual(problemsOf(...block), [
-    `line ${lineOf(block, block[2])}: a label holds words, <br> and a final <small> corner word; no other tag: write the words without it, or a space after "<" to show it`,
+    `line ${lineOf(block, block[2])}: ${NO_OTHER_TAG}`,
     `line ${lineOf(block, block[6])}: "K" is a legend entry: an arrow goes between things`,
     `line ${lineOf(block, block[7])}: an arrow from "A" to itself cannot be drawn straight`,
     `line ${lineOf(block, block[8])}: "fill:red": colours are #rgb or #rrggbb, opacity is above 0 and at most 1, font-size is above 0, in px`,
@@ -302,7 +315,7 @@ test('the shapes holo draws are read with brackets where Mermaid has them and wi
 });
 
 test('a database takes no corner word and no other mark, each a problem with its line; its colour and its opacity are those the text gives', () => {
-  const block = ['A[("the store<br><small>every time</small>")]', 'B[("the store")]:::slot'];
+  const block = ['A[("the store<br><sub>every time</sub>")]', 'B[("the store")]:::slot'];
   assert.deepEqual(problemsOf(...block), [
     `line ${lineOf(block, block[0])}: "A" is a figure: only a card has a corner word`,
     `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: database and slot`,
@@ -403,7 +416,7 @@ test('a node with a shape written without its label, or with a key holo does not
 });
 
 test('what a mark cannot be or have is a problem with its line, for a shape too: a shape is only for a card, a corner word only for a card with none', () => {
-  const block = ['A{"x"}:::persona', 'B@{ shape: person, label: "x" }', 'C{"x<br><small>corner</small>"}', 'D@{ shape: text, label: "x<br><small>corner</small>" }', 'E{"x"}:::slot', 'class B text'];
+  const block = ['A{"x"}:::persona', 'B@{ shape: person, label: "x" }', 'C{"x<br><sub>corner</sub>"}', 'D@{ shape: text, label: "x<br><small>corner</small>" }', 'E{"x"}:::slot', 'class B text'];
   assert.deepEqual(problemsOf(...block), [
     `line ${lineOf(block, block[0])}: "A" is a person: only a card has a shape`,
     `line ${lineOf(block, block[1])}: "B" is given two kinds of mark: person and text`,
@@ -760,7 +773,7 @@ test('words Mermaid shows other than as they are written are refused wherever a 
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
   for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`', '100%%', '< nome>.holo.md']) assertWordsSaid(everywhere, words);
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %% {y}');
-  assertWordsSaid([(words) => [[`a["x<br><small>${words}</small>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"');
+  assertWordsSaid([(words) => [[`a["x<br><sub>${words}</sub>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"');
 });
 
 test('words that start with a backtick are refused between quotes, where Mermaid reads Markdown, and read with none', () => {
@@ -794,8 +807,8 @@ test('a thing that is refused is declared all the same: what names it is not ref
 });
 
 test('a corner word in the label of an arrow, which holo would not draw, is refused', () => {
-  for (const written of ['a -->|"x<br><small>y</small>"| b', 'a -- <small>y</small> --> b']) {
-    assertRefused(declaring('a', 'b'), written, 'the label of an arrow has no corner word: write it without <small>');
+  for (const written of ['a -->|"x<br><sub>y</sub>"| b', 'a -- <sub>y</sub> --> b', 'a -->|"x<br><small>y</small>"| b', 'a -- <small>y</small> --> b']) {
+    assertRefused(declaring('a', 'b'), written, 'the label of an arrow has no corner word: write it without <sub> or <small>');
   }
 });
 

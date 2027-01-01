@@ -50,7 +50,7 @@ Distribution, correlation and geography have no Mermaid: say so and do not draw 
 
 A thing that has a figure is written with its figure, whoever looks, also whoever meets it for the first time: it is known by sight, with the words covered (AT_A_GLANCE, PADAWAN). The card is for what has none: a step, a state, a word, a piece of code. A reader learns these marks once:
 
-- **Card** = a thing with no figure, named with the project's words; a final `<small>…</small>` in its label is its small corner word: when, or how often (`every time`, `written once`, `16 Sep`).
+- **Card** = a thing with no figure, named with the project's words; a final `<sub>…</sub>` in its label is its small corner word: when, or how often (`every time`, `written once`, `16 Sep`).
 - **Figure** = a thing known by sight, drawn with its name under it:
 
 | The thing | How it is written | What is drawn |
