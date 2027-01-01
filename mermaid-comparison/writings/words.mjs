@@ -11,7 +11,10 @@ const HASHES = [
 const MARKDOWN = [
   '`**x**`', '`x`', '`x', '`x` y', 'x `y` z', '"`x`"', '"`x` y"', '**x**', '*x*', 'x **y** z', '__init__', '_x_', 'a_b_c', '2*3*4', 'a * b * c',
   '*.mjs e *.md', '`a*b*`', 'https://x.y/_a_', '**/*.mjs', 'src/**/*.mjs', 'lancia **/*.test.mjs', '**/*.mjs e **/*.md', '**nota*',
-  '2**3*4', '2*3**4', 'test_*.py e spec_*.py', '_a__b', '[x](y)', '~~x~~', '- x', '1. x',
+  '2**3*4', '2*3**4', 'test_*.py e spec_*.py', '_a__b', '[x](y)', '~~x~~', '- x', '1. x', '* x',
+  // The "\" that hides a sign, where both Mermaid read it and where one does not.
+  'src/\\*\\*/\\*.mjs', '\\_a\\_', '\\_\\_init\\_\\_', '\\* x', '1\\. \\*x', '1. \\*x', '# \\*x', '> \\*x', '~\\*x~', '[a]: \\*x', 'https://x.y/\\_a\\_',
+  'x.y/\\_a\\_', 'fa\\:fa-car x', '\\$\\$x\\$\\$', 'x &\\#35 y',
 ];
 const TAGS = [
   '<b', 'a <b', 'a<b', 'a < b', '<3', 'a <', '<', '<-', '<>', '</ b', '</', '<!-- x -->', '<?x', '<b>x</b>', '<br', 'x<br>y', 'x<br/>y',

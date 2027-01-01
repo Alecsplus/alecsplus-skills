@@ -1,6 +1,5 @@
-// The words where Markdown may find an emphasis: a state named with each. They are drawn at random, always the same ones.
-// No "`" among the signs: inside a run of two of them holo lets a rare emphasis pass (`NOT_MARKDOWN` in markdown-words.mjs
-// knows only the single one), a defect already known, that would hide any other here.
+// The words where Markdown may find an emphasis, or a piece of code: a state named with each. They are drawn at random, always
+// the same ones.
 
 /** The numbers under a `ceiling`, at random, that a `seed` always gives the same (mulberry32). */
 function randomFrom(seed) {
@@ -18,5 +17,5 @@ function wordsOf(signs) {
   return Array.from({ length: 200000 }, () => Array.from({ length: 2 + random(9) }, () => signs[random(signs.length)]).join('').trim());
 }
 
-const WORDS = ['*a .b(', '_a .b('].flatMap(wordsOf).filter((words) => words !== '');
+const WORDS = ['*a .b(\\`', '_a .b(\\`'].flatMap(wordsOf).filter((words) => words !== '');
 export const EMPHASES = WORDS.map((words) => ['stateDiagram-v2', `state "${words}" as s`]);

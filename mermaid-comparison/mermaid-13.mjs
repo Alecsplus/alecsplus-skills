@@ -21,11 +21,14 @@ const STRUCTURES = {
 export const MERMAID_13 = {
   name: 'as Mermaid 13',
   structureOf: async (mermaid, type, text) => STRUCTURES[type]((await mermaid.prepare(text)).parse.model),
-  /** Mermaid 13 reads the emphasis of a label by itself, in the package it exports for whoever lays out labels. */
+  /**
+   * Mermaid 13 reads the emphasis of a label by itself, in the package it exports for whoever lays out labels: asked as the
+   * state diagrams ask it, in `markdown`, where it takes the backticks of a piece of code away too.
+   */
   emphasisFinder: async (importOfMermaid) => {
     const { layoutLabel, tableMeasurer, Style, DEFAULT_FONT_FAMILY } = await importOfMermaid('@mermaid-js/core/text');
     const font = { family: DEFAULT_FONT_FAMILY, size: 14 };
-    const emphasized = Style.Bold | Style.Italic;
-    return (words) => layoutLabel(words, font, Infinity, tableMeasurer, { markup: 'emphasis' }).lines.flat().some(({ style }) => (style & emphasized) !== 0);
+    const emphasized = Style.Bold | Style.Italic | Style.Mono;
+    return (words) => layoutLabel(words, font, Infinity, tableMeasurer, { markup: 'markdown' }).lines.flat().some(({ style }) => (style & emphasized) !== 0);
   },
 };
