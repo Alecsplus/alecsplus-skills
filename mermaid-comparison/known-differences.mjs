@@ -3,8 +3,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { shown, withCorner } from './shown-words.mjs';
 
-/** The words of a thing, with what is written in a `<small>` as the corner word it is for holo. */
-const withSmallAsCorner = (words) => shown(words.replace(/<small>([^<]*)<\/small>$/, (_, corner) => withCorner('', corner)));
+/** The words of a thing, with what is written in a final `<small>`, whatever it is, as the corner word it is for holo. */
+const withSmallAsCorner = (words) => shown(words.replace(/<small>(.*)<\/small>$/s, (_, corner) => withCorner('', corner)));
 
 const KNOWN = [
   {

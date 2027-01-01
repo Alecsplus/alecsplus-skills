@@ -100,8 +100,9 @@ function percent(opacity) {
   return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
-// The corner word of a card. Mermaid 13 draws `<sub>` and not `<small>`, in which the texts saved before it have theirs.
-const CORNER_WORD = /<(sub|small)>([^<]*)<\/\1>$/;
+// The corner word of a card, where a "<" opens no tag with a space after it. Mermaid 13 draws `<sub>` and not `<small>`, in
+// which the texts saved before it have theirs.
+const CORNER_WORD = /<(sub|small)>((?:[^<]|< )*)<\/\1>$/;
 
 /** The lines the command says of the corner words of a block, from its `written` lines: in a block with no problem a `<small>` is always one. */
 const cornersSaid = (written) => (written.some(({ text }) => text.includes('<small>'))

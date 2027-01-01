@@ -57,6 +57,20 @@ test('a final <sub> is the corner word of a card, and a final <small> is read as
   }
 });
 
+test('a "<" with a space after it is read in a corner word, and one that opens a tag is refused there', () => {
+  for (const tag of ['sub', 'small']) {
+    for (const words of ['< 5 s', 'a < b', '5 < ', '< < 5', '< b>']) {
+      const { blocks, problems } = readHoloText(textWith(`a["wait<br><${tag}>${words}</${tag}>"]`));
+      assert.deepEqual(problems, [], words);
+      assert.deepEqual(blocks[0].diagram.things.map(({ text, corner }) => [text, corner]), [['wait', words]]);
+    }
+    for (const words of ['<b>5 s</b>', '< 5 <b', '<5 s', '5 <']) {
+      const block = [`a["wait<br><${tag}>${words}</${tag}>"]`];
+      assert.deepEqual(problemsOf(...block), [`line ${lineOf(block, block[0])}: ${NO_OTHER_TAG}`], words);
+    }
+  }
+});
+
 const NO_THING = 'the flowchart has no thing: a["the cashier"]';
 // A page of one block for each `[title, ...lines]` of `blocks`.
 const pageOfBlocks = (...blocks) => ['Says: a', '', 'Sources:', '- a:1', '',

@@ -58,9 +58,12 @@ test('the code of a character is refused in every block, with "#" or "&", and wi
 const inFlowchart = (line) => ['flowchart TB', 'b["w"]', 'c["w"]', line];
 const inChart = ({ title = '"w"', category = 'one', axis = '"w"' }) => ['xychart-beta', `title ${title}`, `x-axis [${category}, two]`, `y-axis ${axis} 0 --> 10`, 'bar [1, 2]'];
 const inFrontmatter = (line, block) => ['---', line, '---', ...block];
+/** The label with `words` as its corner word: quotes around them go around the whole label. */
+const asCornerWord = (words) => words.replace(/^("?)(.*)\1$/, '$1x<br><sub>$2</sub>$1');
 // Every place a block has words in, by how it is written around them.
 const WITH_QUOTES = {
   'a card': (words) => inFlowchart(`a[${words}]`),
+  'a corner word': (words) => inFlowchart(`a[${asCornerWord(words)}]`),
   'a diamond': (words) => inFlowchart(`a{${words}}`),
   'a label between bars': (words) => inFlowchart(`b -->|${words}| c`),
   'a label in line': (words) => inFlowchart(`b -- ${words} --> c`),
