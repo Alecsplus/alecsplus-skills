@@ -11,13 +11,17 @@ const BARE_CODES = 'AElig|AMP|Aacute|Acirc|Agrave|Aring|Atilde|Auml|COPY|Ccedil|
   + 'brvbar|ccedil|cedil|cent|copy|curren|deg|divide|eacute|ecirc|egrave|eth|euml|frac12|frac14|frac34|gt|iacute|icirc|iexcl|igrave|iquest|iuml|'
   + 'laquo|lt|macr|micro|middot|nbsp|not|ntilde|oacute|ocirc|ograve|ordf|ordm|oslash|otilde|ouml|para|plusmn|pound|quot|raquo|reg|sect|shy|sup1|'
   + 'sup2|sup3|szlig|thorn|times|uacute|ucirc|ugrave|uml|uuml|yacute|yen|yuml';
-// The codes of the quote, the one character words between quotes cannot hold as it is: it would close them.
-const QUOTE_CODE = /^(?:#|&#?)(?:quot|34);?$/i;
-// The codes of the characters that the words of some places cannot hold, by the character.
+// The codes of the characters that some words cannot hold, or not as they are, by the character.
 const CODES_OF = {
+  '"': /^(?:#|&#?)(?:quot|QUOT|0*34|[xX]0*22);?$/,
   '<': /^(?:#|&#?)(?:lt|LT|0*60|[xX]0*3[cC]);?$/,
   ';': /^(?:#|&#?)(?:semi|0*59|[xX]0*3[bB]);?$/,
   '#': /^(?:#|&#?)(?:num|0*35|[xX]0*23);?$/,
+};
+// What to write for a character that, as it is, would be read as something else where its code stood.
+const WRITTEN_AS = {
+  '"': '\' or “ ”, since words between quotes cannot hold the quote itself',
+  '<': '"<" with a space after it',
 };
 
 /** How to write the signs of `code` in words that hold none of the characters `notHeld`: undefined when they cannot stand there. */
@@ -34,12 +38,11 @@ function signsSaid(code, notHeld) {
  * `notHeld`, each one of `CODES_OF`: how to write the character, or its signs, only in the ways that are read there.
  */
 const codeSaidWithout = (notHeld) => (code) => {
-  const isNotHeld = [...notHeld].some((each) => CODES_OF[each].test(code));
-  const character = QUOTE_CODE.test(code) ? '\' or “ ”, since words between quotes cannot hold the quote itself' : 'the character itself';
+  const character = Object.keys(CODES_OF).find((each) => CODES_OF[each].test(code));
   const signs = signsSaid(code, notHeld);
-  const write = isNotHeld
+  const write = character !== undefined && notHeld.includes(character)
     ? (signs === undefined ? 'write the words without it' : `to show the signs, write ${signs}`)
-    : `write ${character}${signs === undefined ? '' : `, or, to show the signs, ${signs}`}`;
+    : `write ${WRITTEN_AS[character] ?? 'the character itself'}${signs === undefined ? '' : `, or, to show the signs, ${signs}`}`;
   return `Mermaid reads "${code}" as one character, where holo would write its signs: ${write}`;
 };
 // The code of a character as Mermaid writes it, and as HTML does.

@@ -36,12 +36,13 @@ test('the code of a character is refused in every block, with "#" or "&", and wi
   assertSaid(SEQUENCE, '&#35', oneCharacterSaid('&#35', 'write the words without it'));
   // A chart, a timeline and a sequence hold no "<": only its signs can be written there.
   for (const [code, inSequence] of [['&lt;', 'a space after "&" and no ";"'], ['&lt', 'a space after "&"']]) {
-    assertSaid(FLOWCHART_AND_STATE, `x ${code} y`, codeSaid(code, 'a space after "&"'));
+    assertSaid(FLOWCHART_AND_STATE, `x ${code} y`, codeSaid(code, 'a space after "&"', '"<" with a space after it'));
     assertSaid({ 'a chart': problemInChart, 'a timeline': problemInTimeline }, `x ${code} y`, oneCharacterSaid(code, 'to show the signs, write a space after "&"'));
     assertSaid(SEQUENCE, `x ${code} y`, oneCharacterSaid(code, `to show the signs, write ${inSequence}`));
   }
   for (const [code, signs] of [
     ['#quot;', '"#quot" with no ";" stuck to it'], ['#34;', '"#34" with no ";" stuck to it'], ['&quot;', 'a space after "&"'], ['&#34;', 'a space after "&#"'], ['&quot', 'a space after "&"'],
+    ['&#x22;', 'a space after "&#"'], ['&#034;', 'a space after "&#"'],
   ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
   // What the refusals say to write.
   for (const words of ['issue #94 then', 'issue #94 ; then', 'x & amp; y', 'x &# 8364; y', '&# 35', '&# x41 x', 'dice #34 ;ciao']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
@@ -56,6 +57,8 @@ function advisedBy(said, words, code, character) {
   const spaced = opening && `${opening} ${code.slice(opening.length)}`;
   return [
     ...(said.includes('the character itself') ? [words.replace(code, character)] : []),
+    ...(said.includes('"<" with a space after it') ? [words.replace(code, '< ')] : []),
+    ...(said.includes('write \' or “ ”') ? [words.replace(code, '\''), words.replace(code, '“')] : []),
     ...(said.includes('the words without it') ? [words.replace(code, '')] : []),
     ...(spaced ? [words.replace(code, noSemicolon ? spaced.replace(';', '') : spaced)] : []),
   ];
@@ -66,11 +69,15 @@ test('what the refusal of a code with "&" says to write is read where the code s
   for (const [words, code, character] of [
     ['x &lt; y', '&lt;', '<'], ['x &lt y', '&lt', '<'], ['x &gt; y', '&gt;', '>'], ['x &amp; y', '&amp;', '&'], ['a&region', '&reg', '®'], ['x &nbsp; y', '&nbsp;', '\u00a0'],
     ['x &semi; y', '&semi;', ';'], ['x &#8364; y', '&#8364;', '€'], ['x &#35; y', '&#35;', '#'], ['x &#x3C; y', '&#x3C;', '<'],
+    ['a&lt;b', '&lt;', '<'], ['a&#60;/b', '&#60;', '<'], ['x &quot; y', '&quot;', '"'], ['x &#x22; y', '&#x22;', '"'],
   ]) {
     for (const [where, problemIn] of Object.entries(places)) {
       const writings = advisedBy(problemIn(words), words, code, character);
       assert.notDeepEqual(writings, [], `${words}, in ${where}`);
-      for (const writing of writings) assert.equal(problemIn(writing), undefined, `${writing}, advised for ${words}, in ${where}`);
+      for (const writing of writings) {
+        assert.equal(problemIn(writing), undefined, `${writing}, advised for ${words}, in ${where}`);
+        assert.ok(!writing.includes('"'), `${writing}, advised for ${words}, in ${where}, would close the quotes around it`);
+      }
     }
   }
 });
