@@ -99,12 +99,16 @@ const IN_SEQUENCE = [
   ], NOT_IN_SEQUENCE),
 ];
 
-// A chart shows as they are written the icons, the formulas and the signs of Markdown. Words with a "<" pass through what
-// cleans HTML: Mermaid shows `a < b` as `a &lt; b`.
+// Words with a "<" pass, in some places, through what cleans HTML: Mermaid 12 shows `a < b` as `a &lt; b`.
+const noAngleIn = (where) => [
+  [WHOLE_TAG, (tag) => `holo reads no tag in ${where}: write the words without "${tag}"`],
+  [/</, () => `Mermaid does not show "<" as it is written in ${where}: write the words without it`],
+];
+// A chart and a frontmatter show as they are written the icons, the formulas and the signs of Markdown.
+const IN_FRONTMATTER = withEveryBlock(noAngleIn('a frontmatter'), '<');
 const IN_CHART = withEveryBlock([
   BETWEEN_BACKTICKS,
-  [WHOLE_TAG, (tag) => `holo reads no tag in a chart: write the words without "${tag}"`],
-  [/</, () => 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
+  ...noAngleIn('a chart'),
   [/^%%/, () => 'Mermaid does not read words of a chart that start with "%%": write them without it'],
 ], '<');
 
@@ -156,6 +160,13 @@ export const problemInState = (words) => problemAsState(IN_STATE, words);
 
 /** What is wrong with the `label` of a transition of a state diagram. */
 export const problemInTransitionLabel = (label) => problemAsState(IN_TRANSITION_LABEL, label) ?? problemOf(ONLY_IN_TRANSITION_LABEL, label);
+
+/** What is wrong with `words` of the frontmatter of a block, once their quotes are gone. */
+export const problemInFrontmatter = (words) => problemOf(IN_FRONTMATTER, words);
+
+/** What is wrong with `words` as the title a frontmatter gives a state diagram: Mermaid 13 alone reads them as Markdown, and Mermaid 12 shows a "\" too. */
+export const problemInStateTitle = (words) => (problemInStateMarkdown(words) === undefined && shownInState(words) === words ? undefined
+  : 'Mermaid 13 reads the signs of Markdown in the title of a state diagram, and does not show them: write the words without them');
 
 /** What is wrong with `words` of a sequence: those of a participant, of a message or of a note. */
 export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);

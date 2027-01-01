@@ -9,7 +9,7 @@
 import { describedSaid, readDescribedFigures, unusedProblems } from './described-figures.mjs';
 import { drawerFor, drawnTypes } from './drawers.mjs';
 import { boxesOf, headOf, isClosed, linesOf } from './drawn-part.mjs';
-import { FRONTMATTER_KEYS, frontmatterOf } from './frontmatter.mjs';
+import { FRONTMATTER_KEYS, readFrontmatter, splitFrontmatter } from './frontmatter.mjs';
 import { problemInLine } from './interpreted-words.mjs';
 import { at } from './problem-at.mjs';
 
@@ -53,14 +53,17 @@ export const savedNamingOf = (title, count) => {
 const lineProblems = (written) => written.map(({ line, text }) => ({ line, said: problemInLine(text) }))
   .filter(({ said }) => said !== undefined).map(({ line, said }) => at(line, said));
 
+/** The type of a block, the first word of its `written` lines after the frontmatter: undefined with none. */
+const typeOf = (written = []) => written[0]?.text.split(/\s+/)[0];
+
 /**
- * What the `written` lines of a block after its frontmatter say, `{ type, diagram, problems, saying }`: its type, its first word,
- * and what the drawer of that type reads, the names of its things as `named` calls them, with the figures `described` in the
+ * What the `written` lines of a block after its frontmatter say, `{ diagram, problems, saying }`:
+ * what the drawer of its type reads, the names of its things as `named` calls them, with the figures `described` in the
  * text; a type holo does not draw is a problem, said on the line of the type or, in an empty block, on the line `opening`
  * that opens it. A block its drawer reads whole is then looked at line by line (`lineProblems`).
  */
 function diagramOf(written, opening, named, described) {
-  const type = written[0]?.text.split(/\s+/)[0];
+  const type = typeOf(written);
   const drawer = drawerFor(type);
   const types = drawnTypes.join(', ');
   const { problems, saying = [], ...diagram } = drawer === undefined ? { problems: [] } : drawer.read(written, named, described);
@@ -68,16 +71,21 @@ function diagramOf(written, opening, named, described) {
     : drawer === undefined ? [at(written[0].line, `holo does not draw "${type}": it draws ${types}`)] : [];
   const refused = [...typeProblem, ...problems];
   // Only with no other problem: the ";" of a line already refused may be in none of its words, as in `style a fill:#f00;`.
-  return { type, diagram, problems: refused.length > 0 ? refused : lineProblems(written), saying };
+  return { diagram, problems: refused.length > 0 ? refused : lineProblems(written), saying };
 }
 
-/** What a block says, by the drawer of its type, from its lines as they are written, with no blank line and no comment. */
+/** Whether the line `{ text }` of a block says something: it is not blank, nor a comment. */
+const isStatement = ({ text }) => text.trim() !== '' && !COMMENT.test(text.trim());
+
+/** What a block says, by the drawer of its type, from its lines as they are written. */
 function readBlock(lines, { opening, first, last }, count, described) {
-  const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text: text.trim() }))
-    .filter(({ text }) => text !== '' && !COMMENT.test(text));
-  const { title, subtitle, rest, problems: frontmatterProblems } = frontmatterOf(written);
-  const { type, diagram, problems, saying } = rest === undefined ? { problems: [], saying: [] } : diagramOf(rest, opening + 1, namingOf(title, count), described);
-  return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...frontmatterProblems, ...problems], saying };
+  const written = lines.slice(first, last + 1).map((text, offset) => ({ line: first + offset + 1, text }));
+  const { frontmatter, rest, problems: splitProblems } = splitFrontmatter(written, isStatement);
+  const statements = rest?.filter(isStatement).map(({ line, text }) => ({ line, text: text.trim() }));
+  const type = typeOf(statements);
+  const { title, subtitle, problems: frontmatterProblems } = readFrontmatter(frontmatter, drawerFor(type)?.problemInTitle);
+  const { diagram, problems, saying } = statements === undefined ? { problems: [], saying: [] } : diagramOf(statements, opening + 1, namingOf(title, count), described);
+  return { block: { title, subtitle, type, line: opening + 1, diagram }, problems: [...splitProblems, ...frontmatterProblems, ...problems], saying };
 }
 
 /** The problems of the titles of `blocks` on a page of more than one: each needs its own, said on the line of the block. */

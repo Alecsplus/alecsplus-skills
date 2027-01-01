@@ -103,7 +103,7 @@ test('the frontmatter gives the title and the subtitle of a block, their words w
     return [title, subtitle, problems];
   };
   assert.deepEqual(read(block('title: la strada', 'subtitle: how a ticket goes')), ['la strada', 'how a ticket goes', []]);
-  assert.deepEqual(read(block('title: "la strada: oggi"', "subtitle: 'l\\'uno: l\\'altro'")), ['la strada: oggi', "l\\'uno: l\\'altro", []]);
+  assert.deepEqual(read(block('title: "la strada: oggi"', "subtitle: 'l''uno: l''altro'")), ['la strada: oggi', "l'uno: l'altro", []]);
   assert.deepEqual(read(block('title: l\'avvio "vero"', 'subtitle:')), ['l\'avvio "vero"', undefined, []]);
   assert.notEqual(drawnPartOf(block('title: a', 'subtitle: one')), drawnPartOf(block('title: a', 'subtitle: two')));
 });

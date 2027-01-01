@@ -4,7 +4,8 @@
 // a flowchart is, as Mermaid lays out both with the same engine of graphs.
 
 import { flowchartDrawer } from './flowchart.mjs';
+import { problemInStateTitle } from './interpreted-words.mjs';
 import { STATE_READS, readState } from './state-text.mjs';
 
 /** The drawer of a state diagram block, by the contract at the top of drawers.mjs. */
-export const stateDrawer = { ...flowchartDrawer, reads: STATE_READS, read: readState };
+export const stateDrawer = { ...flowchartDrawer, reads: STATE_READS, read: readState, problemInTitle: problemInStateTitle };
