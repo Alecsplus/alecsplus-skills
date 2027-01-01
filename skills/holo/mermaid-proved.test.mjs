@@ -1,3 +1,6 @@
+// The proof that every construct a reader of holo says it reads has an example, and that holo reads it. Mermaid is not called here:
+// that it shows each example as holo does, on the versions the title of references/mermaid.md names, but for the differences it
+// knows, the comparison says (mermaid-comparison/compare.mjs, from the root of the repo).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawerFor, drawnTypes } from './drawers.mjs';

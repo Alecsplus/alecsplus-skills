@@ -1,7 +1,8 @@
-// One example of Mermaid for each construct that holo reads, in one place for every type of block (mermaid-proved.test.mjs
-// reads each and asks every construct a drawer says it reads to have its own). The examples are written as the Mermaid
-// docs write them (the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md, read from the source of Mermaid
-// 12.4.1), not pasted from a run on mermaid.live: a difference seen on a real holo is a ticket.
+// One example of Mermaid for each construct that holo reads, in one place for every type of block. mermaid-proved.test.mjs reads
+// each with holo and asks every construct a drawer says it reads to have its own; the comparison with Mermaid
+// (mermaid-comparison/compare.mjs) draws each on the Mermaid of every version the title of references/mermaid.md names. The
+// examples are written as the Mermaid docs write them (the catalogue of .scratch/holo-mermaid/research/01-catalogo-mermaid.md,
+// read from the source of Mermaid 12.4.1).
 //
 // A construct is named as its reader names it in `reads` (a drawer has it, holo-text.mjs has `BLOCK_READS`): the key of
 // each type is that name and its value the examples of the construct, each the lines of a whole block. A new construct
@@ -93,7 +94,7 @@ export const EXAMPLES = {
     'label in line -- … --x': [arrowBetween('-- stops here --x')],
     'label in line == … ==>': [arrowBetween('== the main road ==>')],
     // The order of the arrows of a chain and of a group is what Mermaid counts for linkStyle, read from its grammar: the example
-    // colours the second arrow of each; looking at it on mermaid.live is not done yet (the proof only asks that holo reads it).
+    // colours the second arrow of each. The comparison with Mermaid looks at the order of the arrows, not at their colours.
     'chain a --> b --> c': [threeCards('card --> store --> shelf'), threeCards('card -- reads --> store -.-> shelf', 'linkStyle 1 stroke:#cc3333')],
     'group a & b': [threeCards('card & store --> shelf'), threeCards('card --> store & shelf', 'linkStyle 1 stroke:#cc3333')],
     'statement classDef': [propertyOf('fill:#5e2a4b')],
