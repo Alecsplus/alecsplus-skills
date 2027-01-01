@@ -107,7 +107,7 @@ const barsOver = (list, count) => ['xychart-beta', `x-axis ${list}`, 'y-axis 0 -
 
 test('a category without quotes that Mermaid does not read, for a sign, a letter or a word of its own, is refused with its line and the same words in quotes, which are read', () => {
   const taken = ['bar', 'Bar', 'LINE', 'title', 'x-axis', 'y-axis', 'xychart', 'bar-code', 'a.line', '1title', 'vertical', 'verticale', 'Horizontal'];
-  for (const word of ['venerdì', 'perché', 'я', 'a/b', 'a:b', '10%', 'l\'altro', 'a;b', 'a(b)', 'a>b', '-->', '10€', 'a–b', '🚀', '`x`', ...taken]) {
+  for (const word of ['venerdì', 'perché', 'я', 'a/b', 'a:b', '10%', 'l\'altro', 'a;b', 'a(b)', 'a>b', '-->', '10€', 'a–b', '🚀', '`x', ...taken]) {
     assert.deepEqual(readOf(...barsOver(`[z, ${word}]`, 2)).problems, [`line 8: Mermaid does not read ${word} without quotes in a category: write "${word}"`]);
     const { diagram, problems } = readOf(...barsOver(`[z, "${word}"]`, 2));
     assert.deepEqual([diagram.categories, problems], [['z', word], []]);

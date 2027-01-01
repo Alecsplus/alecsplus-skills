@@ -128,10 +128,12 @@ test('a formula, which Mermaid draws in place of its signs, is refused in the wo
   assert.deepEqual(problemsOfLine('b->>c: $5, `x`, **x** & y'), []);
 });
 
-test('"%%{", and "wrap:" at the start, which Mermaid does not show, are refused in the words of a participant, of a message and of a note', () => {
+test('words Mermaid shows other than as they are written are refused in the words of a participant, of a message and of a note', () => {
   for (const [words, said] of [
+    ['a&region', 'Mermaid reads "&reg" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"'],
+    ['x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"'],
     ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
     ['wrap: ciao', 'Mermaid takes "wrap:" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"'],
   ]) for (const line of [`participant e as ${words}`, `b->>c: ${words}`, `Note over b: ${words}`]) assert.deepEqual(problemsOfLine(line), [`line 9: ${said}`], line);
-  for (const words of ['100%% {y}', 'wrap : ciao', 'the wrap: ciao']) assert.deepEqual(problemsOfLine(`b->>c: ${words}`), [], words);
+  for (const words of ['100%% {y}', 'wrap : ciao', 'the wrap: ciao', 'a & region']) assert.deepEqual(problemsOfLine(`b->>c: ${words}`), [], words);
 });

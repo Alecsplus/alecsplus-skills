@@ -16,7 +16,8 @@
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
-import { betweenQuotes, problemInMarkdown } from './markdown-words.mjs';
+import { problemInNodeLabel } from './interpreted-words.mjs';
+import { betweenQuotes } from './markdown-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -90,7 +91,7 @@ function unreadShapeSaid(shape, name, words, declared) {
 /** What Mermaid shows otherwise of the `label` a thing `name` has in `@{ … }`. */
 const problemOfLabel = (label, name) => (label === '' ? `Mermaid writes "${name}", the name of the thing, in place of empty words: write its words, or label: " " for none`
   : label.includes('\\') ? 'Mermaid reads "\\" in the label of @{ … } as the start of a code: write <br> for a new line, or the words without it'
-    : problemInMarkdown(label));
+    : problemInNodeLabel(label));
 
 /** What holo reads, by the name of each construct as its reader says it, as the form of a line that has it (the proof asks each an example). */
 export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap(([short, { brackets }]) => [

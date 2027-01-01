@@ -9,7 +9,7 @@ const HASHES = [
   'https://x.y/restyle#a b;', 'restyle https://x.y/#a b; c', 'classDef x:#a b;', 'classDef x: #a b;',
 ];
 const MARKDOWN = [
-  '`**x**`', '`x`', '`x', '`x` y', 'x `y` z', '**x**', '*x*', 'x **y** z', '__init__', '_x_', 'a_b_c', '2*3*4', 'a * b * c',
+  '`**x**`', '`x`', '`x', '`x` y', 'x `y` z', '"`x`"', '"`x` y"', '**x**', '*x*', 'x **y** z', '__init__', '_x_', 'a_b_c', '2*3*4', 'a * b * c',
   '*.mjs e *.md', '`a*b*`', 'https://x.y/_a_', '**/*.mjs', 'src/**/*.mjs', 'lancia **/*.test.mjs', '**/*.mjs e **/*.md', '**nota*',
   '2**3*4', '2*3**4', 'test_*.py e spec_*.py', '_a__b', '[x](y)', '~~x~~', '- x', '1. x',
 ];
@@ -25,7 +25,7 @@ const DIRECTIVES = [
   'x %%{y}', '%%{y} x', 'x %%{ y', 'x %% {y}', '%% x', '%%x', '50%', '100%%', '100%% x',
   'wrap: ciao', 'nowrap:ciao', ':wrap: ciao', 'wrap : ciao', 'x wrap: ciao', 'Wrap: ciao',
 ];
-const OTHERS = ['fa:fa-car x', 'fa-car', '$$x$$', '$x$', 'x\\ny', 'x\\y', 'x\\.y', 'x\\', '\\\\x', 'x > y', 'x::y', 'x: y', "x'y"];
+const OTHERS = ['fa:fa-car x', 'fa-car', '$$x$$', '$x$', 'x\\ny', 'C:\\New', 'x\\y', 'x\\.y', 'x\\', '\\\\x', 'x > y', 'x::y', 'x: y', "x'y"];
 
 /** The words Mermaid interprets (codes, tags, icons, formulas, line breaks, Markdown, directives), and those that look like them and show as they are. */
 export const INTERPRETED = [...HASHES, ...MARKDOWN, ...TAGS, ...CODES, ...DIRECTIVES, ...OTHERS];

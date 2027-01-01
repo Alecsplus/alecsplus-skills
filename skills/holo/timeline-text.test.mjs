@@ -73,7 +73,7 @@ test('a ":" with no space after it is part of the words of an event and of the t
 });
 
 test('a ";" is part of the words in every place of a timeline, as Mermaid reads it', () => {
-  assert.deepEqual(saidOf('title a; b', 'section c; d', 'e;f : prima; poi', ': x &amp; y;'), ['a; b', '§ c; d', '• e;f', 'prima; poi', 'x &amp; y;']);
+  assert.deepEqual(saidOf('title a; b', 'section c; d', 'e;f : prima; poi', ': x & y;'), ['a; b', '§ c; d', '• e;f', 'prima; poi', 'x & y;']);
 });
 
 test('a "#" is part of the words of the title, of a section and of an event, as Mermaid reads it', () => {
