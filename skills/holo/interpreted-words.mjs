@@ -13,16 +13,38 @@ const BARE_CODES = 'AElig|AMP|Aacute|Acirc|Agrave|Aring|Atilde|Auml|COPY|Ccedil|
   + 'sup2|sup3|szlig|thorn|times|uacute|ucirc|ugrave|uml|uuml|yacute|yen|yuml';
 // The codes of the quote, the one character words between quotes cannot hold as it is: it would close them.
 const QUOTE_CODE = /^(?:#|&#?)(?:quot|34);?$/i;
+// The codes of the characters that the words of some places cannot hold, by the character.
+const CODES_OF = {
+  '<': /^(?:#|&#?)(?:lt|LT|0*60|[xX]0*3[cC]);?$/,
+  ';': /^(?:#|&#?)(?:semi|0*59|[xX]0*3[bB]);?$/,
+  '#': /^(?:#|&#?)(?:num|0*35|[xX]0*23);?$/,
+};
 
-/** What a refusal says of `code`, the code of a character: what to write for the character, and for the signs, as in `issue #94;`. */
-function codeSaid(code) {
-  const character = QUOTE_CODE.test(code) ? '\' or “ ”, since words between quotes cannot hold the quote itself' : 'the character itself';
-  const signs = code.startsWith('#') ? `"${code.slice(0, -1)}" with no ";" stuck to it` : `a space after "${/^&#?/.exec(code)[0]}"`;
-  return `Mermaid reads "${code}" as one character, where holo would write its signs: write ${character}, or, to show the signs, ${signs}`;
+/** How to write the signs of `code` in words that hold none of the characters `notHeld`: undefined when they cannot stand there. */
+function signsSaid(code, notHeld) {
+  const [opening] = /^(?:&#?|#)/.exec(code);
+  const noSemicolon = code.endsWith(';') && notHeld.includes(';') ? ' and no ";"' : '';
+  return opening.endsWith('#') && notHeld.includes('#') ? undefined
+    : opening === '#' ? `"${code.slice(0, -1)}" with no ";" stuck to it`
+      : `a space after "${opening}"${noSemicolon}`;
 }
+
+/**
+ * What a refusal says of `code`, the code of a character, as in `issue #94;`, in words that hold none of the characters
+ * `notHeld`, each one of `CODES_OF`: how to write the character, or its signs, only in the ways that are read there.
+ */
+const codeSaidWithout = (notHeld) => (code) => {
+  const isNotHeld = [...notHeld].some((each) => CODES_OF[each].test(code));
+  const character = QUOTE_CODE.test(code) ? '\' or “ ”, since words between quotes cannot hold the quote itself' : 'the character itself';
+  const signs = signsSaid(code, notHeld);
+  const write = isNotHeld
+    ? (signs === undefined ? 'write the words without it' : `to show the signs, write ${signs}`)
+    : `write ${character}${signs === undefined ? '' : `, or, to show the signs, ${signs}`}`;
+  return `Mermaid reads "${code}" as one character, where holo would write its signs: ${write}`;
+};
 // The code of a character as Mermaid writes it, and as HTML does.
-const CODE = [/#\w+;/, codeSaid];
-const HTML_CODE = [new RegExp(`&(?:#\\d+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]+;|${BARE_CODES})`), codeSaid];
+const CODE = /#\w+;/;
+const HTML_CODE = new RegExp(`&(?:#\\d+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]+;|${BARE_CODES})`);
 
 const SPACE_KEEPS_IT = 'write the words without it, or a space after "<" to show it';
 // Mermaid looks for a directive, `%%{init: …}%%`, in the whole text of a block, before it reads the block.
@@ -38,8 +60,12 @@ const BETWEEN_BACKTICKS = [/^\s*`[^`]*`\s*$/, betweenBackticksSaid];
 const QUOTED_BETWEEN_BACKTICKS = [/^\s*"`[^`]*`"\s*$/, betweenBackticksSaid];
 
 // The rows that hold in every block, around the `rows` of one type: the code of a character is looked for before them, as HTML
-// writes it first, since `&#35;` ends as one of Mermaid; a line break and a directive after.
-const withEveryBlock = (rows) => [HTML_CODE, CODE, ...rows, lineBreak('the words without it'), DIRECTIVE];
+// writes it first, since `&#35;` ends as one of Mermaid; a line break and a directive after. `notHeld` are the characters the
+// words of the type cannot hold.
+const withEveryBlock = (rows, notHeld = '') => {
+  const codeSaid = codeSaidWithout(notHeld);
+  return [[HTML_CODE, codeSaid], [CODE, codeSaid], ...rows, lineBreak('the words without it'), DIRECTIVE];
+};
 
 const IN_FLOWCHART_AND_STATE = [
   [/<(?:[a-z!?]|\/.)\S*/i, (opening) => `Mermaid reads "${opening}" as the start of a tag, and does not show it: write a space after "<"`],
@@ -51,19 +77,23 @@ const IN_FLOWCHART = [
   ...withEveryBlock([...IN_FLOWCHART_AND_STATE, lineBreak('<br> for a new line, or the words without it')]),
 ];
 
-const IN_STATE = [
+const stateRows = (notHeld) => [
   [WHOLE_TAG, (tag) => `holo reads no tag in a state diagram, as Mermaid does with "${tag}": ${SPACE_KEEPS_IT}`],
-  ...withEveryBlock(IN_FLOWCHART_AND_STATE),
+  ...withEveryBlock(IN_FLOWCHART_AND_STATE, notHeld),
 ];
+const IN_STATE = stateRows();
+// The label of a transition holds no ";" (ONLY_IN_TRANSITION_LABEL).
+const IN_TRANSITION_LABEL = stateRows(';');
 
+const NOT_IN_SEQUENCE = ';#<';
 const IN_SEQUENCE = [
-  HTML_CODE, // before the ";" it may end with
-  [/[;#<]/, () => 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag'],
+  [HTML_CODE, codeSaidWithout(NOT_IN_SEQUENCE)], // before the ";" it may end with
+  [new RegExp(`[${NOT_IN_SEQUENCE}]`), () => 'a text holds no ";", "#" or "<": Mermaid ends a statement at ";" and "#", and holo reads no tag'],
   ...withEveryBlock([
     FORMULA,
     [/^:?(?:no)?wrap:/, (sign) => `Mermaid takes "${sign}" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"`],
     QUOTED_BETWEEN_BACKTICKS,
-  ]),
+  ], NOT_IN_SEQUENCE),
 ];
 
 // A chart shows as they are written the icons, the formulas and the signs of Markdown. Words with a "<" pass through what
@@ -73,12 +103,12 @@ const IN_CHART = withEveryBlock([
   [WHOLE_TAG, (tag) => `holo reads no tag in a chart: write the words without "${tag}"`],
   [/</, () => 'Mermaid does not show "<" as it is written in a chart: write the words without it'],
   [/^%%/, () => 'Mermaid does not read words of a chart that start with "%%": write them without it'],
-]);
+], '<');
 
 const IN_TIMELINE = withEveryBlock([
   [/</, () => 'holo reads no tag and no "<" in a timeline: write the words without it'],
   QUOTED_BETWEEN_BACKTICKS,
-]);
+], '<');
 const IN_MOMENT = [
   [/^(?:%(?!\{)|[^}]%%)/, (start) => `Mermaid takes a moment that starts with "${start}" for a comment, and does not show it: write its words without "%" there`],
   [/#/, () => 'Mermaid reads a "#" in a moment as the start of a comment or of the code of a character, and does not show it: write the words without it'],
@@ -89,6 +119,7 @@ const IN_MOMENT = [
 const ONLY_IN_TRANSITION_LABEL = [
   [/;/, () => 'Mermaid ends a statement at ";": write the label without it'],
   [/::/, () => 'Mermaid does not read "::" in the label of a transition: write the label without it'],
+  [/:$/, () => 'Mermaid does not read a ":" at the end of the label of a transition: write the label without it'],
 ];
 
 // Before it reads any block, Mermaid takes the last ";" away from a line that looks like `style a fill:#f00;`, whatever stands between its pieces.
@@ -101,6 +132,9 @@ function problemOf(rows, words) {
   const [form, said] = rows.find(([each]) => each.test(words)) ?? [];
   return form === undefined ? undefined : said(form.exec(words)[0]);
 }
+
+/** What `rows` or Markdown find wrong with `words` of a state diagram, as they are written and once a "\" is gone. */
+const problemAsState = (rows, words) => problemOf(rows, words) ?? problemInStateMarkdown(words) ?? problemOf(rows, shownInState(words));
 
 /** What is wrong with a whole `line` of a block of any type, its names and its words together. */
 export const problemInLine = (line) => problemOf(IN_LINE, line);
@@ -115,10 +149,10 @@ export const problemInNodeLabel = (label) => problemOf([BETWEEN_BACKTICKS], labe
  * What is wrong with `words` of a state diagram, all read as Markdown: as they are written, and once a "\" is gone, since
  * Mermaid looks for an icon, a formula and a code after that too.
  */
-export const problemInState = (words) => problemOf(IN_STATE, words) ?? problemInStateMarkdown(words) ?? problemOf(IN_STATE, shownInState(words));
+export const problemInState = (words) => problemAsState(IN_STATE, words);
 
 /** What is wrong with the `label` of a transition of a state diagram. */
-export const problemInTransitionLabel = (label) => problemInState(label) ?? problemOf(ONLY_IN_TRANSITION_LABEL, label);
+export const problemInTransitionLabel = (label) => problemAsState(IN_TRANSITION_LABEL, label) ?? problemOf(ONLY_IN_TRANSITION_LABEL, label);
 
 /** What is wrong with `words` of a sequence: those of a participant, of a message or of a note. */
 export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);

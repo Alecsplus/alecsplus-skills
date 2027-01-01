@@ -131,7 +131,7 @@ test('a formula, which Mermaid draws in place of its signs, is refused in the wo
 test('words Mermaid shows other than as they are written are refused in the words of a participant, of a message and of a note', () => {
   for (const [words, said] of [
     ['a&region', 'Mermaid reads "&reg" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"'],
-    ['x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"'],
+    ['x &amp; y', 'Mermaid reads "&amp;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&" and no ";"'],
     ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
     ['wrap: ciao', 'Mermaid takes "wrap:" away from the start of the words, and does not show it: write the words without it, or a space before its last ":"'],
   ]) for (const line of [`participant e as ${words}`, `b->>c: ${words}`, `Note over b: ${words}`]) assert.deepEqual(problemsOfLine(line), [`line 9: ${said}`], line);

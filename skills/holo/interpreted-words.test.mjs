@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   problemInChart, problemInFlowchart, problemInLine, problemInMoment, problemInNodeLabel, problemInSequence, problemInState, problemInTimeline,
+  problemInTransitionLabel,
 } from './interpreted-words.mjs';
 import { assertSaid } from './said-for-tests.mjs';
 
@@ -9,20 +10,36 @@ const FLOWCHART_AND_STATE = { 'a flowchart': problemInFlowchart, 'a state diagra
 // A sequence reads no ";" and no "#", which the codes and what is written in their place may hold.
 const EVERYWHERE_BUT_SEQUENCE = { ...FLOWCHART_AND_STATE, 'a chart': problemInChart, 'a timeline': problemInTimeline };
 const EVERYWHERE = { ...EVERYWHERE_BUT_SEQUENCE, 'a sequence': problemInSequence };
+const SEQUENCE = { 'a sequence': problemInSequence };
 
-/** What every block says of the code of a character, by the code and what to write to show its signs. */
-const codeSaid = (code, signs, character = 'the character itself') => `Mermaid reads "${code}" as one character, where holo would write its signs: write ${character}, or, to show the signs, ${signs}`;
+/** What a block says of the code of a character, by the code and what it says to write. */
+const oneCharacterSaid = (code, write) => `Mermaid reads "${code}" as one character, where holo would write its signs: ${write}`;
+/** The same where the character and its signs can both be written. */
+const codeSaid = (code, signs, character = 'the character itself') => oneCharacterSaid(code, `write ${character}, or, to show the signs, ${signs}`);
 
 test('the code of a character is refused in every block, with "#" or "&", and with no ";" where HTML reads it so', () => {
   for (const [words, code, signs] of [
     ['x #35; y', '#35;', '"#35" with no ";" stuck to it'], ['x #amp; y', '#amp;', '"#amp" with no ";" stuck to it'], ['issue #94; then', '#94;', '"#94" with no ";" stuck to it'],
   ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, words, codeSaid(code, signs));
   for (const [words, code, signs] of [
-    ...['&amp;', '&lt;', '&nbsp;', '&eacute;'].map((code) => [`x ${code} y`, code, 'a space after "&"']),
-    ...['&#8364;', '&#x20AC;'].map((code) => [`x ${code} y`, code, 'a space after "&#"']),
-    ['x &lt y', '&lt', 'a space after "&"'], ['&amp', '&amp', 'a space after "&"'], ['?a=1&copy=2', '&copy', 'a space after "&"'], ['a&region', '&reg', 'a space after "&"'],
-    ['&#35', '&#35', 'a space after "&#"'], ['&#x41 x', '&#x41', 'a space after "&#"'],
+    ['&amp', '&amp', 'a space after "&"'], ['?a=1&copy=2', '&copy', 'a space after "&"'], ['a&region', '&reg', 'a space after "&"'],
   ]) assertSaid(EVERYWHERE, words, codeSaid(code, signs));
+  for (const code of ['&amp;', '&nbsp;', '&eacute;']) {
+    assertSaid(EVERYWHERE_BUT_SEQUENCE, `x ${code} y`, codeSaid(code, 'a space after "&"'));
+    assertSaid(SEQUENCE, `x ${code} y`, codeSaid(code, 'a space after "&" and no ";"'));
+  }
+  for (const [words, code] of [['x &#8364; y', '&#8364;'], ['x &#x20AC; y', '&#x20AC;'], ['&#x41 x', '&#x41']]) {
+    assertSaid(EVERYWHERE_BUT_SEQUENCE, words, codeSaid(code, 'a space after "&#"'));
+    assertSaid(SEQUENCE, words, oneCharacterSaid(code, 'write the character itself'));
+  }
+  assertSaid(EVERYWHERE_BUT_SEQUENCE, '&#35', codeSaid('&#35', 'a space after "&#"'));
+  assertSaid(SEQUENCE, '&#35', oneCharacterSaid('&#35', 'write the words without it'));
+  // A chart, a timeline and a sequence hold no "<": only its signs can be written there.
+  for (const [code, inSequence] of [['&lt;', 'a space after "&" and no ";"'], ['&lt', 'a space after "&"']]) {
+    assertSaid(FLOWCHART_AND_STATE, `x ${code} y`, codeSaid(code, 'a space after "&"'));
+    assertSaid({ 'a chart': problemInChart, 'a timeline': problemInTimeline }, `x ${code} y`, oneCharacterSaid(code, 'to show the signs, write a space after "&"'));
+    assertSaid(SEQUENCE, `x ${code} y`, oneCharacterSaid(code, `to show the signs, write ${inSequence}`));
+  }
   for (const [code, signs] of [
     ['#quot;', '"#quot" with no ";" stuck to it'], ['#34;', '"#34" with no ";" stuck to it'], ['&quot;', 'a space after "&"'], ['&#34;', 'a space after "&#"'], ['&quot', 'a space after "&"'],
   ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
@@ -31,6 +48,31 @@ test('the code of a character is refused in every block, with "#" or "&", and wi
   for (const words of ['x & lt y', '?a=1& copy=2', 'a & region']) assertSaid(EVERYWHERE, words);
   for (const words of ['a & b', 'a&b', 'x&y', 'R&D', '&', '&&', 'x &', 'x & lt', '& reg', '&Region']) assertSaid(EVERYWHERE, words);
   for (const words of ['2>&1; x', '&;', '&#', '&#;', '# 35; y', '#35', 'a;b']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
+});
+
+/** The writings of `words`, where `code` writes `character`, that the refusal `said` of it says to write. */
+function advisedBy(said, words, code, character) {
+  const [, opening, noSemicolon] = /a space after "(&#?)"( and no ";")?/.exec(said) ?? [];
+  const spaced = opening && `${opening} ${code.slice(opening.length)}`;
+  return [
+    ...(said.includes('the character itself') ? [words.replace(code, character)] : []),
+    ...(said.includes('the words without it') ? [words.replace(code, '')] : []),
+    ...(spaced ? [words.replace(code, noSemicolon ? spaced.replace(';', '') : spaced)] : []),
+  ];
+}
+
+test('what the refusal of a code with "&" says to write is read where the code stood', () => {
+  const places = { ...EVERYWHERE, 'a moment': problemInMoment, 'the label of a transition': problemInTransitionLabel };
+  for (const [words, code, character] of [
+    ['x &lt; y', '&lt;', '<'], ['x &lt y', '&lt', '<'], ['x &gt; y', '&gt;', '>'], ['x &amp; y', '&amp;', '&'], ['a&region', '&reg', '®'], ['x &nbsp; y', '&nbsp;', '\u00a0'],
+    ['x &semi; y', '&semi;', ';'], ['x &#8364; y', '&#8364;', '€'], ['x &#35; y', '&#35;', '#'], ['x &#x3C; y', '&#x3C;', '<'],
+  ]) {
+    for (const [where, problemIn] of Object.entries(places)) {
+      const writings = advisedBy(problemIn(words), words, code, character);
+      assert.notDeepEqual(writings, [], `${words}, in ${where}`);
+      for (const writing of writings) assert.equal(problemIn(writing), undefined, `${writing}, advised for ${words}, in ${where}`);
+    }
+  }
 });
 
 test('in a sequence every ";", "#" and "<" is refused, a code with "#" too', () => {
