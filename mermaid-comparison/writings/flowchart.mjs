@@ -7,10 +7,12 @@ const BAR = 'q["Bar"]';
 const PAIR = [OVEN, COUNTER];
 const INSIDE = ['n["N"]', 'end'];
 const named = (name) => `${name}["Cassa"]`;
+// "~~~" is a link to Mermaid also where it starts words with no quotes, and not where it stands elsewhere or is shorter.
+const TILDES = ['~~~', '~~~~ x', ' ~~~', '~~', 'x ~~~ y'];
 
 const THINGS = [
   ['a ["x"]'], ['a [x]'], ['a {"x"}'], ['a [("x")]'], ['a["x"]'], ['a @{ shape: cyl, label: "x" }'], ['subgraph g ["x"]', OVEN, 'end'],
-  ...['x (y)', 'x {y}', 'x [y]', 'x | y', '/x', '\\x', 'x/', 'x\\', 'x; y', 'x < y', 'x-->y', "it's", 'x @ y', 'x #35; y', 'end', '1. x']
+  ...['x (y)', 'x {y}', 'x [y]', 'x | y', '/x', '\\x', 'x/', 'x\\', 'x; y', 'x < y', 'x-->y', "it's", 'x @ y', 'x #35; y', 'end', '1. x', ...TILDES]
     .flatMap((words) => [
       [`a[${words}]`], [`a["${words}"]`], [`a{${words}}`], [`a[(${words})]`],
       [`subgraph g[${words}]`, OVEN, 'end'], [`subgraph g["${words}"]`, OVEN, 'end'],
@@ -33,7 +35,7 @@ const GROUPS = ['a&b --> q', 'a &b --> q', 'a& b --> q', 'a & b --> q', 'q --> a
 
 const LABELS = [
   'l', 'x (y)', 'x [y]', 'x {y}', 'x-y', 'x -- y', 'x - y', 'x = y', 'x == y', 'x.y', 'x .- y', 'x/y', 'x; y', 'x "y"', 'end', '', ' ',
-  '""', '" "', '"x (y)"', '"x -- y"', '"x = y"', '"x.y"', 'x #35; y',
+  '""', '" "', '"x (y)"', '"x -- y"', '"x = y"', '"x.y"', 'x #35; y', ...TILDES, '"~~~"',
 ].flatMap((words) => [`a -->|${words}| b`, `a -- ${words} --> b`, `a -. ${words} .-> b`, `a == ${words} ==> b`, `a -- ${words} --- b`])
   .map((row) => [...PAIR, row]);
 

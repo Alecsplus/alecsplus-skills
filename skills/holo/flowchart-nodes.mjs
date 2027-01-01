@@ -16,7 +16,7 @@
 // branch: a new one is a row (Strategy pattern).
 import { FIGURES, holoFigureNamed } from './figures.mjs';
 import { problemOfFollowing, wordsBetween } from './bracketed-words.mjs';
-import { problemInNodeLabel } from './interpreted-words.mjs';
+import { IN_QUOTES, problemInNodeLabel } from './interpreted-words.mjs';
 import { betweenQuotes } from './markdown-words.mjs';
 
 const NAME = '[A-Za-z0-9_]+';
@@ -100,8 +100,8 @@ export const NODE_READS = Object.fromEntries(Object.entries(NODE_SHAPES).flatMap
 ]));
 
 /**
- * What a written node says, from its `name` and the `line` that starts with it: `{ words, shape, kind, figureName }`, its words with its
- * tags as written, the `shape` of the card it makes, or the `kind` of thing it makes instead and, for a figure, the name of the figure, none
+ * What a written node says, from its `name` and the `line` that starts with it: `{ words, places, shape, kind, figureName }`, its words with
+ * its tags as written, their places (interpreted-words.mjs), the `shape` of the card it makes, or the `kind` of thing it makes instead and, for a figure, the name of the figure, none
  * of them for a plain card; or `{ problem }`, what to say of the first thing in the line that holo does not read.
  */
 export function nodeOf(name, line) {
@@ -126,5 +126,6 @@ export function nodeOf(name, line) {
             ?? (spaced ? `Mermaid does not read a space between a name and its bracket: write ${name}${written}`
               : named !== undefined && className !== undefined ? `Mermaid does not read a class after @{ … }, as in "${declared}": write "class ${name} ${className}" on its own line, outside every subgraph`
                 : problemOfFollowing(following, declared));
-  return problem === undefined ? { words, ...(bracketed?.makes ?? named[1].makes) } : { problem };
+  const places = bracketed?.inside.places ?? [{ ...IN_QUOTES, problemThere: (each) => problemOfLabel(each, name) }];
+  return problem === undefined ? { words, places, ...(bracketed?.makes ?? named[1].makes) } : { problem };
 }

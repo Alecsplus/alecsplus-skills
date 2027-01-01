@@ -12,7 +12,7 @@
 // Words Mermaid shows other than as they are written are a problem too, whether of a title or of a category (interpreted-words.mjs), and so
 // is what Mermaid does not read, or draws as another chart: a category that needs quotes, one written twice, a bar or a line above the x-axis.
 
-import { problemInChart } from './interpreted-words.mjs';
+import { IN_QUOTES, QUOTES_ADDED, problemInChart } from './interpreted-words.mjs';
 import { isTakenInChart } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
 
@@ -48,7 +48,8 @@ export const XYCHART_READS = {
 };
 
 const itemsOf = (list) => [...list.matchAll(new RegExp(ITEM, 'g'))].map(([item]) => item);
-const categoriesOf = (list) => itemsOf(list).map((item) => item.replace(/^"|"$/g, ''));
+const unquoted = (item) => item.replace(/^"|"$/g, '');
+const categoriesOf = (list) => itemsOf(list).map(unquoted);
 const numbersOf = (list) => [...list.matchAll(new RegExp(NUMBER, 'g'))].map(([number]) => Number(number));
 
 /** What each statement gives the chart, from the match of its form. */
@@ -60,11 +61,18 @@ const GIVES = {
   line: ([, list]) => ({ line: numbersOf(list) }),
 };
 
-/** What is wrong with what a statement `keyword` has `given`, undefined when its line has not its form: nothing where words are needed, or words Mermaid shows otherwise. */
-function problemOfGiven(keyword, given) {
+// The signs Mermaid reads in a category without quotes.
+const BARE_SIGNS = /^[A-Za-z0-9+=*#._&-]+$/;
+const isReadBare = (words) => BARE_SIGNS.test(words) && !isTakenInChart(words);
+const needQuotesSaid = (items) => `Mermaid does not read ${items.join(', ')} without quotes in a category: write ${items.map((item) => `"${item}"`).join(', ')}`;
+// The places (interpreted-words.mjs) of the words of a category with no quotes.
+const BARE_PLACES = [{ problemThere: (words) => (isReadBare(words) ? undefined : needQuotesSaid([words])) }, QUOTES_ADDED];
+
+/** What is wrong with what a statement `keyword` has `given` in the line `text`, undefined when that has not its form: nothing where words are needed, or words Mermaid shows otherwise. */
+function problemOfGiven(keyword, given, text) {
   const isEmpty = given?.title === '' || given?.categories?.includes('');
-  const words = Object.values(given ?? {}).flat().filter((each) => typeof each === 'string');
-  return given === undefined || isEmpty ? FORMS[keyword] : words.map(problemInChart).find((problem) => problem !== undefined);
+  const problemOfItem = (item) => problemInChart(unquoted(item), item.startsWith('"') ? [IN_QUOTES] : BARE_PLACES);
+  return given === undefined || isEmpty ? FORMS[keyword] : itemsOf(text.slice(keyword.length)).map(problemOfItem).find((problem) => problem !== undefined);
 }
 
 /** The statements of the block, `{ keyword, line, match, given }` one per line, each keyword once; the problems of their form and of their words. */
@@ -75,7 +83,7 @@ function statementsOf(rest, problems) {
     const keyword = KEYWORD.exec(text)?.[1];
     const match = keyword === undefined ? null : STATEMENTS[keyword].exec(text);
     const given = match === null ? undefined : GIVES[keyword](match);
-    const problem = problemOfGiven(keyword, given);
+    const problem = problemOfGiven(keyword, given, text);
     if (keyword === undefined) problems.push(at(line, `holo does not read "${text}"`));
     else if (first.has(keyword)) problems.push(at(line, `a second "${keyword}": the first is on line ${first.get(keyword)}, and holo draws one bar and one line, each once`));
     else if (problem !== undefined) problems.push(at(line, problem));
@@ -85,18 +93,14 @@ function statementsOf(rest, problems) {
   return { statements, said: new Set(first.keys()) };
 }
 
-// The signs Mermaid reads in a category without quotes.
-const BARE_SIGNS = /^[A-Za-z0-9+=*#._&-]+$/;
-const needsQuotes = (item) => !item.startsWith('"') && (!BARE_SIGNS.test(item) || isTakenInChart(item));
-
 /** The problems of the categories of the x-axis among `statements`: the ones Mermaid reads only in quotes, and the first written twice. */
 function categoryProblems(statements) {
   return statements.filter(({ keyword }) => keyword === 'x-axis').flatMap(({ line, match: [, , list] }) => {
-    const bare = itemsOf(list).filter(needsQuotes);
+    const bare = itemsOf(list).filter((item) => !item.startsWith('"') && !isReadBare(item));
     const names = categoriesOf(list).map((name) => name.trim());
     const twice = names.find((name, index) => names.indexOf(name) < index);
     return [
-      ...(bare.length === 0 ? [] : [at(line, `Mermaid does not read ${bare.join(', ')} without quotes in a category: write ${bare.map((item) => `"${item}"`).join(', ')}`)]),
+      ...(bare.length === 0 ? [] : [at(line, needQuotesSaid(bare))]),
       ...(twice === undefined ? [] : [at(line, `"${twice}" is a category twice, and Mermaid puts their values one on the other: write two names, such as "${twice} 2025" and "${twice} 2026"`)]),
     ];
   });

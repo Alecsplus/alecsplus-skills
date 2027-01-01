@@ -30,12 +30,13 @@ function problemOfTitle(name, title, text) {
 }
 
 /**
- * What the line `text` of a subgraph, matched by `SUBGRAPH`, says: `{ name, words, problem }`, its words those in its brackets,
- * or its name. With no name that is read, `name` is undefined and `words` what stands in its place.
+ * What the line `text` of a subgraph, matched by `SUBGRAPH`, says: `{ name, words, places, problem }`, its words those in its
+ * brackets, with their places (bracketed-words.mjs), or its name. With no name that is read, `name` is undefined and `words`
+ * what stands in its place.
  */
 export function subgraphOf([, name, after = ''], text) {
   const title = after.startsWith('[') ? wordsBetween(['[', ']'], after) : undefined;
   const problem = name === undefined || !/^(?:\[|$)/.test(after) ? problemOfName(`${name ?? ''}${after}`)
     : after === '' ? undefined : problemOfTitle(name, title, text);
-  return { name, words: title?.words ?? name ?? after, problem };
+  return { name, words: title?.words ?? name ?? after, places: title?.places, problem };
 }

@@ -784,6 +784,18 @@ test('words that start with a backtick are refused between quotes, where Mermaid
   assertWordsSaid(QUOTED_IN, '**x**');
 });
 
+test('words that start with "~~~" and have no quotes are refused, where Mermaid reads a link, and read between quotes or in line', () => {
+  const inPlace = (write) => [(words) => [[...declaring('b', 'c'), ...write(words)], 2]];
+  const places = [(words) => [`a[${words}]`], (words) => [`a{${words}}`], (words) => [`subgraph g[${words}]`, 'end'], (words) => [`b -->|${words}| c`]];
+  for (const write of places) {
+    for (const [words, link] of [['~~~', '~~~'], ['~~~~ x', '~~~~'], [' ~~~', '~~~']]) {
+      assertWordsSaid(inPlace(write), words, `Mermaid reads "${link}" at the start of words with no quotes as a link: write them as "${write === places.at(-1) ? words.trim() : words}"`);
+    }
+    for (const words of ['"~~~"', '~~', 'x ~~~ y']) assertWordsSaid(inPlace(write), words);
+  }
+  assertWordsSaid(inPlace((words) => [`b -- ${words} --> c`]), '~~~');
+});
+
 test('between the quotes of @{ … }, empty words, a "\\" and the signs of Markdown are refused in every shape', () => {
   for (const shape of ['cyl', 'diam', 'doc', 'person', 'text']) {
     const inShape = [(words) => [[`a@{ shape: ${shape}, label: "${words}" }`], 0]];

@@ -49,15 +49,28 @@ test('the words of a title Mermaid may not read as they are written are refused,
 });
 
 test('the codes, the tags and the line breaks in a title are refused as in the words of a block, before its quotes', () => {
-  for (const [words, said] of [
+  for (const [words, said, quotes = ['', '"', '\'']] of [
     ['a&region', 'Mermaid reads "&reg" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"'],
-    ['#35; x', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself, or, to show the signs, "#35" with no ";" stuck to it'],
+    ['x #35;y', 'Mermaid reads "#35;" as one character, where holo would write its signs: write the character itself, or, to show the signs, "#35" with no ";" stuck to it', ['"', '\'']],
     ['x &lt; y', 'Mermaid reads "&lt;" as one character, where holo would write its signs: to show the signs, write a space after "&"'],
     ['<b>x</b>', 'holo reads no tag in a frontmatter: write the words without "<b>"'], ['a < b', 'Mermaid does not show "<" as it is written in a frontmatter: write the words without it'],
     ['C:\\new', 'Mermaid breaks the line at "\\n": write the words without it'],
-  ]) for (const key of ['title', 'subtitle']) for (const written of [words, `"${words}"`, `'${words}'`]) {
-    assert.deepEqual(readWith([`${key}: ${written}`]).problems, [`line 3: ${said}`], `${key}: ${written}`);
+  ]) for (const key of ['title', 'subtitle']) for (const quote of quotes) {
+    assert.deepEqual(readWith([`${key}: ${quote}${words}${quote}`]).problems, [`line 3: ${said}`], `${key}: ${quote}${words}${quote}`);
   }
+});
+
+test('the refusal of a code in a title says the quotes to put around the words, where the character or its signs are read only between them', () => {
+  const codeSaid = (code, write) => [`line 3: Mermaid reads "${code}" as one character, where holo would write its signs: ${write}`];
+  for (const [written, code, write] of [
+    ['#35; x', '#35;', 'write the character itself, with "…" around the words, or, to show the signs, "#35" with no ";" stuck to it, with "…" around the words'],
+    ['x&colon; y', '&colon;', 'write the character itself, with "…" around the words, or, to show the signs, a space after "&"'],
+    ['&quot;x&quot; y', '&quot;', 'write the character itself, with \'…\' around the words, or, to show the signs, a space after "&", with "…" around the words'],
+    ['x &quot; y', '&quot;', 'write the character itself, or, to show the signs, a space after "&"'],
+    ['"x &quot; y"', '&quot;', 'write \' or “ ”, since words between quotes cannot hold the quote itself, or, to show the signs, a space after "&"'],
+    ['\'x &apos; y\'', '&apos;', 'to show the signs, write a space after "&"'],
+    ['"C:\\dir &amp; x"', '&amp;', 'write the character itself, with \'…\' around the words, or, to show the signs, a space after "&", with \'…\' around the words'],
+  ]) assert.deepEqual(readWith([`title: ${written}`]).problems, codeSaid(code, write), written);
 });
 
 test('words that stand all between two "`" with quotes of their own are refused in a title, and read with none', () => {
@@ -88,5 +101,8 @@ test('a frontmatter is read at the top of its block only, between two "---" with
   const atTop = 'Mermaid reads a frontmatter only at the top of its block: write its "---" on the first line';
   for (const above of ['', '%% x']) assert.deepEqual(readOf(above, '---', 'title: x', '---', ...FLOWCHART).problems, [`line 3: ${atTop}`]);
   assert.deepEqual(readOf('---', 'title: x', '  ---', ...FLOWCHART).problems, ['line 2: the frontmatter has no closing "---"']);
+  const empty = ['line 2: Mermaid does not read a frontmatter with nothing in it: write a title: in it, or the block without its two "---"'];
+  for (const indent of ['', '  ']) assert.deepEqual(readOf(`${indent}---`, `${indent}---`, ...FLOWCHART).problems, empty);
+  for (const blank of ['', ' ', 'title:']) assert.deepEqual(readWith([blank]), { title: undefined, subtitle: undefined, problems: [] });
   assert.deepEqual(readOf('  --- ', '  title: x', '  ---', '', '%% x', ...FLOWCHART), { title: 'x', subtitle: undefined, problems: [] });
 });

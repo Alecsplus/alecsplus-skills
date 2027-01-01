@@ -62,7 +62,7 @@ function problemOfLink(row, group, link) {
 
 /**
  * What the row of links `text` says, undefined when no link stands in it outside the words of a thing: `{ steps, groups, problem }`.
- * The `steps`, left to right, are `{ from, to, written, label, labelledTwice }`, with `from` and `to` the names of the two groups
+ * The `steps`, left to right, are `{ from, to, written, label, places, labelledTwice }`, with `from` and `to` the names of the two groups
  * each joins and the rest as `linkAt` gives it; `groups` says where each group stands in `text`, as `[start, end]`. `problem` is
  * what to say of the first thing holo, or Mermaid, does not read, or Mermaid reads as something else; the row is good only when it
  * is undefined.
@@ -80,6 +80,6 @@ export function rowOf(text) {
     if (link !== undefined) links.push(link);
   } while (link !== undefined && problem === undefined);
   const steps = links.slice(0, groups.length - 1)
-    .map(({ written, label, labelledTwice }, index) => ({ from: groups[index].names, to: groups[index + 1].names, written, label, labelledTwice }));
+    .map(({ written, label, places, labelledTwice }, index) => ({ from: groups[index].names, to: groups[index + 1].names, written, label, places, labelledTwice }));
   return links.length === 0 ? undefined : { steps, groups: groups.map(({ start, end }) => [start, end]), problem };
 }

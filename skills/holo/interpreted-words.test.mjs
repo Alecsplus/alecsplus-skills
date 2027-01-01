@@ -4,6 +4,7 @@ import {
   problemInChart, problemInFlowchart, problemInLine, problemInMoment, problemInNodeLabel, problemInSequence, problemInState, problemInTimeline,
   problemInTransitionLabel,
 } from './interpreted-words.mjs';
+import { readHoloText } from './holo-text.mjs';
 import { assertSaid } from './said-for-tests.mjs';
 
 const FLOWCHART_AND_STATE = { 'a flowchart': problemInFlowchart, 'a state diagram': problemInState };
@@ -43,7 +44,10 @@ test('the code of a character is refused in every block, with "#" or "&", and wi
   for (const [code, signs] of [
     ['#quot;', '"#quot" with no ";" stuck to it'], ['#34;', '"#34" with no ";" stuck to it'], ['&quot;', 'a space after "&"'], ['&#34;', 'a space after "&#"'], ['&quot', 'a space after "&"'],
     ['&#x22;', 'a space after "&#"'], ['&#034;', 'a space after "&#"'],
-  ]) assertSaid(EVERYWHERE_BUT_SEQUENCE, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
+  ]) {
+    assertSaid({ ...FLOWCHART_AND_STATE, 'a chart': problemInChart }, `dice ${code}ciao`, codeSaid(code, signs, '\' or “ ”, since words between quotes cannot hold the quote itself'));
+    assertSaid({ 'a timeline': problemInTimeline }, `dice ${code}ciao`, codeSaid(code, signs));
+  }
   // What the refusals say to write.
   for (const words of ['issue #94 then', 'issue #94 ; then', 'x & amp; y', 'x &# 8364; y', '&# 35', '&# x41 x', 'dice #34 ;ciao']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
   for (const words of ['x & lt y', '?a=1& copy=2', 'a & region']) assertSaid(EVERYWHERE, words);
@@ -51,33 +55,84 @@ test('the code of a character is refused in every block, with "#" or "&", and wi
   for (const words of ['2>&1; x', '&;', '&#', '&#;', '# 35; y', '#35', 'a;b']) assertSaid(EVERYWHERE_BUT_SEQUENCE, words);
 });
 
-/** The writings of `words`, where `code` writes `character`, that the refusal `said` of it says to write. */
-function advisedBy(said, words, code, character) {
-  const [, opening, noSemicolon] = /a space after "(&#?)"( and no ";")?/.exec(said) ?? [];
-  const spaced = opening && `${opening} ${code.slice(opening.length)}`;
-  return [
-    ...(said.includes('the character itself') ? [words.replace(code, character)] : []),
-    ...(said.includes('"<" with a space after it') ? [words.replace(code, '< ')] : []),
-    ...(said.includes('write \' or “ ”') ? [words.replace(code, '\''), words.replace(code, '“')] : []),
-    ...(said.includes('the words without it') ? [words.replace(code, '')] : []),
-    ...(spaced ? [words.replace(code, noSemicolon ? spaced.replace(';', '') : spaced)] : []),
+const inFlowchart = (line) => ['flowchart TB', 'b["w"]', 'c["w"]', line];
+const inChart = ({ title = '"w"', category = 'one', axis = '"w"' }) => ['xychart-beta', `title ${title}`, `x-axis [${category}, two]`, `y-axis ${axis} 0 --> 10`, 'bar [1, 2]'];
+const inFrontmatter = (line, block) => ['---', line, '---', ...block];
+// Every place a block has words in, by how it is written around them.
+const WITH_QUOTES = {
+  'a card': (words) => inFlowchart(`a[${words}]`),
+  'a diamond': (words) => inFlowchart(`a{${words}}`),
+  'a label between bars': (words) => inFlowchart(`b -->|${words}| c`),
+  'a label in line': (words) => inFlowchart(`b -- ${words} --> c`),
+
+  'a title': (words) => inFrontmatter(`title: ${words}`, inFlowchart('a["w"]')),
+  'a subtitle': (words) => inFrontmatter(`subtitle: ${words}`, inFlowchart('a["w"]')),
+  'the title of a state diagram': (words) => inFrontmatter(`title: ${words}`, ['stateDiagram-v2', 's1']),
+  'a category': (words) => inChart({ category: words }),
+};
+const WITH_QUOTES_ALWAYS = {
+  'a shape': (words) => inFlowchart(`a@{ shape: cyl, label: ${words} }`),
+  'a state': (words) => ['stateDiagram-v2', `state ${words} as s1`],
+  'the title of a chart': (words) => inChart({ title: words }),
+  'the title of an axis': (words) => inChart({ axis: words }),
+};
+const WITH_NO_QUOTES = {
+  'a transition': (words) => ['stateDiagram-v2', `s1 --> s2 : ${words}`],
+  'a participant': (words) => ['sequenceDiagram', `participant A as ${words}`],
+  'a message': (words) => ['sequenceDiagram', `A->>B: ${words}`],
+  'a note': (words) => ['sequenceDiagram', `Note over A: ${words}`],
+  'the title of a timeline': (words) => ['timeline', `title ${words}`, 'z : y'],
+  'a section': (words) => ['timeline', `section ${words}`, 'z : y'],
+  'a moment': (words) => ['timeline', `${words} : y`],
+  'an event': (words) => ['timeline', `z : ${words} : y`],
+};
+const quoting = (quote, places) => Object.fromEntries(Object.entries(places).map(([name, write]) => [`${name} in ${quote}`, (words) => write(`${quote}${words}${quote}`)]));
+const inSingleQuotes = quoting('\'', Object.fromEntries(Object.entries(WITH_QUOTES).filter(([name]) => name.includes('title'))));
+const PLACES = { ...WITH_QUOTES, ...WITH_NO_QUOTES, ...quoting('"', { ...WITH_QUOTES, ...WITH_QUOTES_ALWAYS }), ...inSingleQuotes };
+
+/** What holo reads of a text with one block, of these `lines`. */
+const readOf = (lines) => readHoloText(['```mermaid', ...lines, '```', ''].join('\n'));
+
+/** What the refusal `said` of `code`, which writes `character`, says to write in its place: each `{ written, quote }`, with the quote to put around the words too, if any. */
+function advisedBy(said, code, character) {
+  const [opening] = /^(?:&#?|#)/.exec(code);
+  const spaced = `${opening} ${code.slice(opening.length)}`;
+  const forms = [
+    ['the character itself', [character]], ['"<" with a space after it', ['< ']], ['\' or “ ”(?:, since words between quotes cannot hold the quote itself)?', ['\'', '“']],
+    ['the words without it', ['']], [`a space after "${opening}"(?! and)`, [spaced]], [`a space after "${opening}" and no ";"`, [spaced.replace(';', '')]],
+    [`"${code.slice(0, -1)}" with no ";" stuck to it`, [code.slice(0, -1)]],
   ];
+  return forms.flatMap(([form, writings]) => {
+    const [found, quote = ''] = new RegExp(`${form}(?:, with (["'])…\\1 around the words)?`).exec(said) ?? [];
+    return found === undefined ? [] : writings.map((written) => ({ written, quote }));
+  });
 }
 
-test('what the refusal of a code with "&" says to write is read where the code stood', () => {
-  const places = { ...EVERYWHERE, 'a moment': problemInMoment, 'the label of a transition': problemInTransitionLabel };
-  for (const [words, code, character] of [
-    ['x &lt; y', '&lt;', '<'], ['x &lt y', '&lt', '<'], ['x &gt; y', '&gt;', '>'], ['x &amp; y', '&amp;', '&'], ['a&region', '&reg', '®'], ['x &nbsp; y', '&nbsp;', '\u00a0'],
-    ['x &semi; y', '&semi;', ';'], ['x &#8364; y', '&#8364;', '€'], ['x &#35; y', '&#35;', '#'], ['x &#x3C; y', '&#x3C;', '<'],
-    ['a&lt;b', '&lt;', '<'], ['a&#60;/b', '&#60;', '<'], ['x &quot; y', '&quot;', '"'], ['x &#x22; y', '&#x22;', '"'],
-  ]) {
-    for (const [where, problemIn] of Object.entries(places)) {
-      const writings = advisedBy(problemIn(words), words, code, character);
-      assert.notDeepEqual(writings, [], `${words}, in ${where}`);
-      for (const writing of writings) {
-        assert.equal(problemIn(writing), undefined, `${writing}, advised for ${words}, in ${where}`);
-        assert.ok(!writing.includes('"'), `${writing}, advised for ${words}, in ${where}, would close the quotes around it`);
-      }
+const CODES = {
+  '&num;': '#', '#35;': '#', '&colon;': ':', '&percnt;': '%', '&ast;': '*', '&grave;': '`', '&#x22;': '"', '&quot;': '"', '&lt;': '<', '&gt;': '>', '&amp;': '&', '&nbsp;': '\u00a0', '&semi;': ';',
+  '&apos;': '\'', '&bsol;': '\\', '&lpar;': '(', '&#45;': '-', '&period;': '.', '&equals;': '=', '&eacute;': 'é', '&check;': undefined,
+};
+// The words around a code, with "@" where it stands.
+const AROUND = ['x @ y', 'a@b', '@ x', 'x @', '@', 'n@@', '-@- y', '@lt;'];
+
+test('what the refusal of a code says to write is read where the code stood, with the same words, in every place of every block', () => {
+  for (const [where, write] of Object.entries(PLACES)) for (const [code, character] of Object.entries(CODES)) for (const around of AROUND) {
+
+    const wordsWith = (written) => around.replaceAll('@', () => written);
+    const refused = readOf(write(wordsWith(code))).problems;
+    const [said] = refused.filter((problem) => problem.includes(`"${code}" as one character`));
+    const advised = said === undefined ? [] : advisedBy(said, code, character);
+    assert.ok(refused.length > 0, `${wordsWith(code)}, in ${where}, is refused`);
+    assert.ok(said === undefined || advised.length > 0, `${said} says what to write`);
+    // Nothing takes a letter for its own.
+    assert.ok(said === undefined || character !== 'é' || advised.some(({ written }) => written === character), `${wordsWith(code)}, in ${where}, can be written with the character`);
+    for (const { written, quote } of advised) {
+      const words = wordsWith(written);
+      const { blocks, problems } = readOf(write(`${quote}${words}${quote}`));
+      const told = `${quote}${words}${quote}, advised for ${wordsWith(code)}, in ${where}`;
+      // Words that were only the code are no words without it.
+      assert.ok(problems.length === 0 || words.trim() === '', `${told}: ${problems}`);
+      assert.ok(problems.length > 0 || JSON.stringify(blocks).includes(JSON.stringify(words.trim()).slice(1, -1)), `${told}, is read with the same words: ${JSON.stringify(blocks)}`);
     }
   }
 });
