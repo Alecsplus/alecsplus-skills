@@ -15,6 +15,7 @@ const STRUCTURES = {
     lines: statements.flatMap((statement) => LINES[statement.kind]?.(statement) ?? []),
   }),
   xychart: ({ yAxis, plots }) => ({ range: [yAxis.min, yAxis.max], bar: valuesOf(plots, 'bar'), line: valuesOf(plots, 'line') }),
+  title: () => undefined, // the drawing says it all
   timeline: ({ periods }) => ({ sectionsOfMoments: periods.map(({ section = -1 }) => section) }),
 };
 

@@ -59,6 +59,9 @@
 //                    (`dropped bends:`, `crosses:` in a flowchart); and `seen`, what its arrows pass over that whoever
 //                    draws has been told of, which the measure of the page lets stand (MEASURED: `drawingFor`).
 //
+// A drawer of a type whose title, in the frontmatter, Mermaid reads otherwise than those of the others (state.mjs) also has
+// `problemInTitle(words)`, what is wrong with the words of a title there alone, undefined with nothing.
+//
 // A drawer whose blocks can have a legend (flowchart.mjs) also has `legend`, by which a page of more blocks gathers the entries of
 // them all in one (page-legend.mjs); for a drawer without it a block has none:
 //   legend.entries(diagram)            the entries `read` found in the block, each `{ name, text, style, ... }`.

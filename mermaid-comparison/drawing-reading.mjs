@@ -50,5 +50,10 @@ function readTimeline(page, { sectionsOfMoments }) {
   return reading;
 }
 
+/** The title a frontmatter gives a block, of any type: of its words, Mermaid writes only these outside of every group, or in the one of the title of a chart. */
+const readTitle = (page) => ({ title: shown(all(page, 'svg > text, .chart-title text').map(wordsIn).join('\n')) });
+
 /** For each type of block, its reading from the page that holds the drawing and from the structure of the block. */
-export const DRAWING_READINGS = { flowchart: readThings, state: readThings, sequence: readSequence, xychart: readXychart, timeline: readTimeline };
+export const DRAWING_READINGS = {
+  flowchart: readThings, state: readThings, sequence: readSequence, xychart: readXychart, timeline: readTimeline, title: readTitle,
+};

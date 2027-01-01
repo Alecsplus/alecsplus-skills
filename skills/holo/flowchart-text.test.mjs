@@ -773,7 +773,7 @@ test('words Mermaid shows other than as they are written are refused wherever a 
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"');
   for (const words of ['a & b', 'a < b', 'x<br>y', 'x `y`', '100%%', '< nome>.holo.md']) assertWordsSaid(everywhere, words);
   assertWordsSaid([...QUOTED_IN, IN_SHAPE], 'x %% {y}');
-  assertWordsSaid([(words) => [[`a["x<br><sub>${words}</sub>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write the character itself, or, to show the signs, a space after "&"');
+  assertWordsSaid([(words) => [[`a["x<br><sub>${words}</sub>"]`], 0]], '&lt;', 'Mermaid reads "&lt;" as one character, where holo would write its signs: write "<" with a space after it, or, to show the signs, a space after "&"');
 });
 
 test('words that start with a backtick are refused between quotes, where Mermaid reads Markdown, and read with none', () => {

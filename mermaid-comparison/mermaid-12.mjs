@@ -16,6 +16,7 @@ const STRUCTURES = {
     const { yAxis, plots } = database.getXYChartData();
     return { range: [yAxis.min, yAxis.max], bar: valuesOf(plots, 'bar'), line: valuesOf(plots, 'line') };
   },
+  title: () => undefined, // the drawing says it all
   timeline: (database) => ({ sectionsOfMoments: database.getTasks().map(({ section }) => database.getSections().indexOf(section)) }),
 };
 

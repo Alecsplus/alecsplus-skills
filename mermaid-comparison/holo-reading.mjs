@@ -29,6 +29,7 @@ const READINGS = {
       section: sections.findIndex(({ name }) => name === section), words: shownOnOneLine(text), events: events.map(shownOnOneLine),
     })),
   }),
+  title: (diagram, { title }) => ({ title: shown(title) }),
   // Holo writes every sign: words it accepts have no emphasis.
   emphasis: () => ({ emphasis: false }),
 };
@@ -39,7 +40,7 @@ const pageOf = (block) => ['Says: x', '', 'Sources:', '- a.md:1', '', '```mermai
 export function holoReads(type, text) {
   try {
     const { problems, blocks } = readHoloText(pageOf(text));
-    return problems.length > 0 ? { refused: problems[0] } : { reading: READINGS[type](blocks[0].diagram) };
+    return problems.length > 0 ? { refused: problems[0] } : { reading: READINGS[type](blocks[0].diagram, blocks[0]) };
   } catch (error) {
     throw brokenOn('holo', type, text, error);
   }
