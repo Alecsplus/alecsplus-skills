@@ -14,6 +14,7 @@ import { DASHED_GRAY, INK } from './colors.mjs';
 import { CARD_COLOR, measure } from './holo.mjs';
 import { blockCorner } from './block-corner.mjs';
 import { ORIGIN, bounds } from './thing-room.mjs';
+import { unseenInChartSaid } from './unseen-names.mjs';
 import { XYCHART_READS, readXychart } from './xychart-text.mjs';
 
 export const PLOT_HEIGHT = 240;
@@ -128,6 +129,7 @@ function drawXychart({ parts, offset }, page) {
 export const xychartDrawer = {
   reads: XYCHART_READS,
   read: readXychart,
+  unseenNameSaid: unseenInChartSaid,
   names: () => [],
   readPositions: (lines) => ({ positions: undefined, problems: lines.map((_, index) => ({ index, problem: 'an xychart saves no positions, only where it stands' })) }),
   place: placeXychart,

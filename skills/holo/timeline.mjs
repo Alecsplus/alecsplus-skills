@@ -31,6 +31,7 @@ import { FENCE_SIDE, fenceBeside, fenceOf } from './timeline-fences.mjs';
 import { LINE_BEFORE, lineThrough } from './timeline-line.mjs';
 import { naturalLefts, roomOf } from './timeline-room.mjs';
 import { TIMELINE_READS, readTimeline } from './timeline-text.mjs';
+import { unseenInTimelineSaid } from './unseen-names.mjs';
 
 const SIZES = { title: 18, moment: 16, event: 16 };
 
@@ -118,6 +119,7 @@ function drawTimeline({ columns, fences, line, title, said }, page) {
 export const timelineDrawer = {
   reads: TIMELINE_READS,
   read: readTimeline,
+  unseenNameSaid: unseenInTimelineSaid,
   names: ({ moments }) => moments.map(({ name }) => name),
   readPositions: (lines, named) => readColumnLines(lines, named, MOMENTS),
   place: (read, options) => placeColumns(MOMENTS, read, options),

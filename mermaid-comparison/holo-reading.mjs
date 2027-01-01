@@ -32,7 +32,8 @@ const READINGS = {
       section: sections.findIndex(({ name }) => name === section), words: shownOnOneLine(text), events: events.map(shownOnOneLine),
     })),
   }),
-  title: (diagram, { title }) => ({ title: shown(title) }),
+  // On a page of more blocks holo writes the title of the frontmatter above the block, and the block its own: words in both are seen once in Mermaid.
+  title: (diagram, { title }) => ({ title: [...new Set([shown(title), shown(diagram.title)])].filter((words) => words !== '').join('\n') }),
   // Holo writes every sign: words it accepts have no emphasis.
   emphasis: () => ({ emphasis: false }),
 };

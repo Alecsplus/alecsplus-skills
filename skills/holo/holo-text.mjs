@@ -99,6 +99,10 @@ function titleProblems(blocks) {
   });
 }
 
+/** The lines the command says of the names of `blocks`, those of a text with no problem, that holo writes and Mermaid does not show: with one block holo writes none. */
+const unseenNamesSaid = (blocks) => (blocks.length === 1 ? []
+  : blocks.map(({ title, type, diagram }) => drawerFor(type).unseenNameSaid?.(title, diagram)).filter((said) => said !== undefined));
+
 /**
  * What a holo text says: `{ says, sources, blocks, saying, problems }`. A block is `{ title, subtitle, type, line, diagram }`, in the order
  * of the text: the title and the subtitle its frontmatter gives (each undefined with none), its type, the line of the text that opens it, and
@@ -118,6 +122,7 @@ export function readHoloText(markdown) {
   const problems = [...blockProblems(mermaid), ...figureProblems, ...read.flatMap((each) => each.problems), ...titleProblems(blocks)];
   // Only with no other problem: a line already refused may be the one that uses the figure.
   const unused = problems.length > 0 ? [] : unusedProblems(figures, blocks.flatMap(({ diagram }) => diagram.things ?? []));
-  const saying = [...describedSaid(figures), ...new Set(read.flatMap((each) => each.saying))];
+  const unseen = problems.length > 0 ? [] : unseenNamesSaid(blocks);
+  const saying = [...describedSaid(figures), ...new Set(read.flatMap((each) => each.saying)), ...unseen];
   return { says, sources, blocks, saying, problems: [...problems, ...unused] };
 }

@@ -61,6 +61,29 @@ test('a text that writes a corner word in <small> is told once, however many it 
   assert.deepEqual(sayingWith('sub'), []);
 });
 
+test('on a page of more blocks the name of one that Mermaid does not show is said, by what hides it, and the block is read all the same', () => {
+  const chart = (opening, ...lines) => [opening, ...lines, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]'];
+  const timeline = (...lines) => ['timeline', ...lines, 'a : b'];
+  const flowchart = ['flowchart TB', 'A["x"]'];
+  const named = (block) => ['---', 'title: la strada', '---', ...block];
+  const sayingOf = (...blocks) => {
+    const { saying, problems } = readHoloText(pageOf(...blocks));
+    assert.deepEqual(problems, []);
+    return saying;
+  };
+  const beside = ['---', 'title: another', '---', ...flowchart];
+  const ofChart = 'Mermaid shows only "altro titolo", the title written in the chart, and not "la strada", the name of its block: if the name is enough, take the title of the chart away';
+  const ofTimeline = 'Mermaid shows only "altro titolo", the title written in the timeline, and not "la strada", the name of its block: '
+    + 'if the name is enough, take the title of the timeline away, though Mermaid 12 does not show the name even then';
+  const shown = [chart('xychart-beta'), chart('xychart-beta', 'title "la strada"'), timeline('title la strada'), flowchart, ['sequenceDiagram', 'participant a'], ['stateDiagram-v2', 's1']];
+  const unseen = [
+    [chart('xychart-beta', 'title "altro titolo"'), ofChart], [chart('xychart', 'title "altro titolo"'), ofChart], [timeline('title altro titolo'), ofTimeline],
+    [timeline(), 'Mermaid 12 does not show "la strada", the name of its block, above a timeline; Mermaid 13 does'],
+  ];
+  for (const [block, said] of unseen) assert.deepEqual([sayingOf(named(block), beside), sayingOf(named(block))], [[said], []], block.join(' / '));
+  for (const block of shown) assert.deepEqual(sayingOf(named(block), beside), [], block.join(' / '));
+});
+
 test('a line Mermaid takes for one of style is refused in every block, once, and only where it is in the words', () => {
   const inFlowchart = (...lines) => ['flowchart TB', 'a["A"]', 'b["B"]', 'c["C"]', ...lines];
   const inChart = (axis, ...lines) => ['xychart-beta', axis, 'y-axis 0 --> 10', 'bar [1, 2]', ...lines];

@@ -1,5 +1,5 @@
 // The titles to try, in the frontmatter of a block: the words, as they are and between quotes, and how each line may be written.
-// A timeline is not here: Mermaid 12 never shows the title its frontmatter gives.
+// A timeline is tried with few: Mermaid 12 never shows the title its frontmatter gives, so each is a known difference.
 import { INTERPRETED, SIGNS_IN_WORDS, inEveryCase } from './words.mjs';
 
 const FLOWCHART = ['flowchart LR', 'a["x"]'];
@@ -33,10 +33,18 @@ const PLACES = [
   ['  ---', '    title: x', '  ---'], ['  ---', 'title: x', '---'], ['---', 'title: x', '  ---'], ['---', 'title: x', '---', '', '%% y'], ['  ---', '  ---'],
 ];
 
+// The blocks that write a title of their own, which Mermaid shows in place of the one of the frontmatter, `x`; and a timeline with none.
+const chartWith = (opening, ...lines) => [opening, ...lines, 'x-axis [a, b]', 'y-axis 0 --> 10', 'bar [1, 2]'];
+const WITH_OWN_TITLE = ['y', 'x'].flatMap((words) => [
+  chartWith('xychart-beta', `title "${words}"`), chartWith('xychart', `title "${words}"`), ['timeline', `title ${words}`, 'a : b'], ['timeline', `title ${words}`, 'section S', 'a : b'],
+]);
+const TIMELINES_WITH_NONE = [['timeline', 'a : b'], ['timeline', 'section S', 'a : b']];
+
 const between = (lines) => ['---', ...lines, '---'];
 
 // How a line is read does not depend on the block under it, how its words are shown does.
 export const TITLED = [
   ...[...[...TITLES, ...LINES].map(between), ...PLACES].map((lines) => [...lines, ...FLOWCHART]),
   ...OTHER_BLOCKS.flatMap((block) => WORDS.map((words) => [...between([`title: ${quoted(words)}`]), ...block])),
+  ...[...WITH_OWN_TITLE, ...TIMELINES_WITH_NONE].map((block) => [...between(['title: x']), ...block]),
 ];

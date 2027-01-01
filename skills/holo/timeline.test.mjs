@@ -119,7 +119,7 @@ test('the command draws a page of a timeline and a chart in one SVG, a --move of
     const textPath = join(directory, 'road.holo.md');
     writeFileSync(textPath, textOf(titled('le versioni', ...VERSIONS), titled('quanto aspetti', 'xychart-beta', 'x-axis ["oggi", "da costruire"]', 'y-axis "secondi" 0 --> 600', 'bar [600, 1]')));
     const run = (...args) => printedBy(directory, textPath, '--no-png', ...args);
-    assert.match(run(), /^.*road\.svg\nsays: the plugin went out in two months\nsource: \.claude-plugin\/plugin\.json:3\n$/);
+    assert.match(run(), /^.*road\.svg\nMermaid shows only "le versioni del plugin".* and not "le versioni".*\nsays: the plugin went out in two months\nsource: \.claude-plugin\/plugin\.json:3\n$/);
     assert.match(readFileSync(join(directory, 'road.svg'), 'utf8'), />1\.4\.1<\/text>/);
     assert.match(run(), /^unchanged: .*road\.svg\n/);
     const momentOf = (name) => readZone(readFileSync(textPath, 'utf8')).zone.lines.map(({ line }) => line).find((line) => line.name === `le versioni.${name}`);

@@ -62,6 +62,10 @@
 // A drawer of a type whose title, in the frontmatter, Mermaid reads otherwise than those of the others (state.mjs) also has
 // `problemInTitle(words)`, what is wrong with the words of a title there alone, undefined with nothing.
 //
+// A drawer of a type whose name, the title of the frontmatter, Mermaid does not always show (xychart.mjs, timeline.mjs) also has
+// `unseenNameSaid(name, diagram)`, the line the command says of a block with that name that `read` gave as `diagram`, undefined when
+// Mermaid shows it. It is asked only on a page of more blocks, where holo writes the name too.
+//
 // A drawer whose blocks can have a legend (flowchart.mjs) also has `legend`, by which a page of more blocks gathers the entries of
 // them all in one (page-legend.mjs); for a drawer without it a block has none:
 //   legend.entries(diagram)            the entries `read` found in the block, each `{ name, text, style, ... }`.
