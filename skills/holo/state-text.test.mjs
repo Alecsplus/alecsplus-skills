@@ -130,17 +130,26 @@ test('words Mermaid shows other than as they are written are refused as the word
     ['a <b', 'Mermaid reads "<b" as the start of a tag, and does not show it: write a space after "<"'],
     ['x<br>y', 'holo reads no tag in a state diagram, as Mermaid does with "<br>": write the words without it, or a space after "<" to show it'],
     ['x %%{y}', 'Mermaid reads "%%{" as the start of a directive, and does not show it: write a space after "%%"'],
-    ['**x**', 'Mermaid reads "*" around words as Markdown, and does not show it: write the words without it'],
+    ['**x**', 'Mermaid reads "*" as Markdown, and does not show it: write \\*\\*x\\*\\*'],
   ]) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [`line 11: ${said}`], line);
-  for (const words of ['a & b', 'a < b', '`x`', 'a_b', '**/*.mjs', 'lancia **/*.test.mjs', 'List< String>', '100%%', 'x %% {y}']) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [], line);
+  for (const words of ['a & b', 'a < b', 'a_b', 'src/\\*\\*/\\*.mjs', 'List< String>', '100%%', 'x %% {y}']) for (const line of [`state "${words}" as s1`, `s1 --> s2 : ${words}`]) assert.deepEqual(problemsOfLine(line), [], line);
+});
+
+test('a "\\" before a sign is read as that sign, in the words of a state and in a label', () => {
+  const { things, arrows, problems } = readState(written('stateDiagram-v2', 'state "src/\\*\\*/\\*.mjs" as s1', 's1 --> s2 : \\_a\\_'));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things, [state('s1', 'src/**/*.mjs'), state('s2')]);
+  assert.deepEqual(arrows, [arrow('s1', 's2', '_a_')]);
 });
 
 test('a name Mermaid would show without its "_" is refused where the state has no words, and read where it has', () => {
   const block = ['stateDiagram-v2', '[*] --> __init__', '__init__ --> b'];
   assert.deepEqual(readState(written(...block)).problems, [
-    'line 11: Mermaid reads "_" around words as Markdown, and does not show it: write the words without it, state "init" as __init__',
+    'line 11: Mermaid reads "_" as Markdown, and does not show it: write state "\\_\\_init\\_\\_" as __init__',
   ]);
-  assert.deepEqual(readState(written(...block, 'state "init" as __init__')).problems, []);
+  const { problems, things } = readState(written(...block, 'state "\\_\\_init\\_\\_" as __init__'));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(things.find(({ name }) => name === '__init__'), state('__init__'));
 });
 
 test('"::" in the label of a transition is refused, which Mermaid does not read, and read in the words of a state', () => {

@@ -3,7 +3,7 @@
 // the signs, and does not know which Mermaid will show the markdown, so the drawing and the markdown would say two things: each
 // is refused with what to write instead. A writing is a row of a table, its form and what a refusal says of it; the exported
 // functions say which rows hold where the words stand. The signs of Markdown are in markdown-words.mjs.
-import { problemInMarkdown } from './markdown-words.mjs';
+import { problemInMarkdown, problemInStateMarkdown, shownInState } from './markdown-words.mjs';
 
 // The names of characters HTML reads also with no ";" after them, whatever follows: `&copy=2` is `©=2`.
 const BARE_CODES = 'AElig|AMP|Aacute|Acirc|Agrave|Aring|Atilde|Auml|COPY|Ccedil|ETH|Eacute|Ecirc|Egrave|Euml|GT|Iacute|Icirc|Igrave|Iuml|LT|Ntilde|'
@@ -105,8 +105,11 @@ export const problemInFlowchart = (words) => problemOf(IN_FLOWCHART, words);
 /** What is wrong with the `label` a thing of a flowchart has in `@{ … }`, for the signs of Markdown Mermaid reads only there. */
 export const problemInNodeLabel = (label) => problemOf([BETWEEN_BACKTICKS], label) ?? problemInMarkdown(label);
 
-/** What is wrong with `words` of a state diagram: Mermaid reads all of them as Markdown. */
-export const problemInState = (words) => problemOf(IN_STATE, words) ?? problemInMarkdown(words);
+/**
+ * What is wrong with `words` of a state diagram, all read as Markdown: as they are written, and once a "\" is gone, since
+ * Mermaid looks for an icon, a formula and a code after that too.
+ */
+export const problemInState = (words) => problemOf(IN_STATE, words) ?? problemInStateMarkdown(words) ?? problemOf(IN_STATE, shownInState(words));
 
 /** What is wrong with `words` of a sequence: those of a participant, of a message or of a note. */
 export const problemInSequence = (words) => problemOf(IN_SEQUENCE, words);
