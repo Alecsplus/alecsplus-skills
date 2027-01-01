@@ -11,8 +11,8 @@
 // or a sign Mermaid takes for its own; and so is one in line that Mermaid closes at a sign holo does not read there.
 
 import assert from 'node:assert/strict';
-import { betweenQuotes, problemOfQuoted } from './markdown-words.mjs';
-import { problemOfUnquoted } from './unquoted-words.mjs';
+import { betweenQuotes } from './markdown-words.mjs';
+import { labelPlaces, problemOfUnquoted } from './unquoted-words.mjs';
 
 const escaped = (written) => written.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -65,15 +65,27 @@ export const problemOfUnreadLink = (written) => `holo does not read the link "${
 const emptyLabelSaid = (written) => `Mermaid does not read a label with no words: write "${written}" alone`;
 const innerQuotesSaid = (words) => `Mermaid does not read quotes inside words with none around them: write them as ${betweenQuotes(words.trim().replace(QUOTED, '$1'))}`;
 
-/** What Mermaid does not read in `words` written in line in the link `written`, quotes included. */
+/** What Mermaid does not read in `words` with no quotes around them, written in line in the link `written`. */
 function problemOfLineWords(written, words) {
   const { sign } = STROKES[LINKS[written].stroke];
+  return words.includes('"') ? innerQuotesSaid(words)
+    : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as ${betweenQuotes(words)}`
+      : undefined;
+}
+
+/** What Mermaid does not read in `words` with no quotes around them, written between the bars of a link. */
+const problemOfBarsWords = (words) => (words.includes('"') ? innerQuotesSaid(words) : problemOfUnquoted(words.trim()));
+
+/**
+ * The label of the link `written` whose words, the quotes they may have included, are `words`: `{ label, places, problem }`, its
+ * words without the quotes, undefined for only spaces, their places (`labelPlaces`) and what Mermaid does not read in them,
+ * `problemOfBare(words)` when they have no quotes.
+ */
+function labelOf(written, words, problemOfBare) {
   const quoted = QUOTED.exec(words)?.[1];
-  return words === '' || quoted === '' ? emptyLabelSaid(written)
-    : quoted !== undefined ? problemOfQuoted(quoted)
-      : words.includes('"') ? innerQuotesSaid(words)
-        : words.includes(sign) ? `Mermaid does not read "${sign}" in the words of a "${written}" link: write them as ${betweenQuotes(words)}`
-          : undefined;
+  const label = quoted ?? words.trim();
+  const places = labelPlaces(quoted !== undefined, problemOfBare);
+  return { label: label || undefined, places, problem: words === '' || quoted === '' ? emptyLabelSaid(written) : places[0].problemThere(label) };
 }
 
 /**
@@ -98,23 +110,21 @@ function lineLabelled(opening, text) {
   const isStuck = !/\s$/.test(spaced);
   // Right before what follows it, a sign with no words before it is as much the start of the words: `-- --xml -->`.
   const mayStartWords = words === '' && /^\S/.test(text.slice(spaced.length + sign.length));
+  const isClosed = written !== undefined && !isStuck && !mayStartWords;
+  const { label, places, problem: problemOfWords } = isClosed ? labelOf(written, words, (bare) => problemOfLineWords(written, bare)) : { label: words };
   const problem = sign === '' ? `the label that "${opening}" opens is never closed: write "${close}" after its words, or "${whole}" in place of "${opening}" if it has none`
     : !/^\s/.test(spaced) ? `Mermaid reads what is stuck after "${opening}" as a label, which holo reads only after a space`
-      : written === undefined || isStuck || mayStartWords ? problemOfClosing(sign, { opening, close, isStuck: written !== undefined && isStuck, isQuoted: QUOTED.test(words) })
-        : problemOfLineWords(written, words);
-  return { written, sign, label: words.replace(QUOTED, '$1'), length: spaced.length + sign.length, problem };
+      : isClosed ? problemOfWords
+        : problemOfClosing(sign, { opening, close, isStuck: written !== undefined && isStuck, isQuoted: QUOTED.test(words) });
+  return { written, sign, label, places, length: spaced.length + sign.length, problem };
 }
 
-/** The label between bars of the link `written`, `text` being what follows the first bar: `{ label, length, problem }`, with no `label` for only spaces. */
+/** The label between bars of the link `written`, `text` being what follows the first bar: as `labelOf` says it, with the `length` it takes of `text`. */
 function barsLabelled(written, text) {
   const { 0: bar = '', index } = firstOutsideQuotes(text, '\\|') ?? {};
   const words = text.slice(0, index);
-  const quoted = QUOTED.exec(words)?.[1];
-  const problem = bar === '' ? 'the label that "|" opens is never closed: write "|" after its words'
-    : words === '' || quoted === '' ? emptyLabelSaid(written)
-      : quoted !== undefined ? problemOfQuoted(quoted)
-        : words.includes('"') ? innerQuotesSaid(words) : problemOfUnquoted(words.trim());
-  return { label: quoted ?? (words.trim() || undefined), length: words.length + bar.length, problem };
+  const { problem, ...label } = labelOf(written, words, problemOfBarsWords);
+  return { ...label, length: words.length + bar.length, problem: bar === '' ? 'the label that "|" opens is never closed: write "|" after its words' : problem };
 }
 
 /** The link `text` starts with, before any label between bars: as `linkAt` says it, with the `length` it takes of `text`. */
@@ -130,10 +140,10 @@ function linkBeforeBars(text) {
 
 /**
  * The link that starts at `start` in `text`, where `LINK_START` stands, read from left to right as Mermaid does:
- * `{ written, sign, label, labelledTwice, end, problem }`, with `written` its row in the table, `sign` the writing it ends
- * with, before its bars, `label` its label, from the bars or in line, without the quotes it may have, `labelledTwice` when it
- * has both, and `end` where what follows starts. A `problem` is the first thing in it that holo, or Mermaid, does not read: a
- * link with one in its `sign` ends right after that sign.
+ * `{ written, sign, label, places, labelledTwice, end, problem }`, with `written` its row in the table, `sign` the writing it
+ * ends with, before its bars, `label` its label, from the bars or in line, without the quotes it may have, `places` those of
+ * its words (`labelPlaces`), `labelledTwice` when it has both, and `end` where what follows starts. A `problem` is the first
+ * thing in it that holo, or Mermaid, does not read: a link with one in its `sign` ends right after that sign.
  */
 export function linkAt(text, start) {
   const rest = text.slice(start);
@@ -144,6 +154,7 @@ export function linkAt(text, start) {
     written: link.written,
     sign: link.sign,
     label: link.label ?? bars.label,
+    places: link.places ?? bars.places,
     labelledTwice: link.label !== undefined && bars.label !== undefined,
     end: start + link.length + bar.length + bars.length,
     problem: link.problem ?? bars.problem,

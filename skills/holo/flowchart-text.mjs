@@ -107,13 +107,13 @@ const CORNER_WORD = /<(sub|small)>([^<]*)<\/\1>$/;
 const cornersSaid = (written) => (written.some(({ text }) => text.includes('<small>'))
   ? ['Mermaid 13 shows the signs of <small>…</small>: write the corner word of a card in <sub>…</sub>'] : []);
 
-/** The words of a label, with `<br>` as a line break and a final `<sub>…</sub>`, or `<small>…</small>`, as its corner word; words Mermaid shows otherwise are a problem. */
-function wordsOf(raw, line, problems) {
+/** The words of a label, with `<br>` as a line break and a final `<sub>…</sub>`, or `<small>…</small>`, as its corner word; words Mermaid shows otherwise are a problem, with what can be written in their `places`. */
+function wordsOf(raw, line, problems, places) {
   const broken = raw.replace(/<br\s*\/?>/gi, '\n');
   const found = CORNER_WORD.exec(broken);
   const text = found ? broken.slice(0, found.index).replace(/\n$/, '') : broken;
   const corner = found?.[2];
-  const problem = problemInFlowchart(text) ?? problemInFlowchart(corner ?? '');
+  const problem = problemInFlowchart(text, places) ?? problemInFlowchart(corner ?? '', places);
   if (problem !== undefined) problems.push(at(line, problem));
   return { text, corner };
 }
@@ -220,9 +220,9 @@ function declarationsOf(statements, problems) {
   const declared = new Map();
   for (const { kind, match, line, parent, node, subgraph } of statements.filter(({ kind }) => kind === 'thing' || kind === 'subgraph')) {
     const fence = kind === 'subgraph';
-    const raw = (subgraph ?? node).words;
+    const { words: raw, places } = subgraph ?? node;
     const { shape, kind: madeKind, figureName } = node ?? {};
-    const thing = { name: match[1], ...wordsOf(raw, line, problems), parent, line, fence, declaredClass: fence ? undefined : match[2], shape, madeKind, figureName };
+    const thing = { name: match[1], ...wordsOf(raw, line, problems, places), parent, line, fence, declaredClass: fence ? undefined : match[2], shape, madeKind, figureName };
     const before = declared.get(thing.name);
     const same = before && ['text', 'corner', 'parent', 'fence', 'declaredClass', 'shape', 'madeKind', 'figureName'].every((field) => before[field] === thing[field]);
     if (before && !same) problems.push(at(line, `"${thing.name}" is declared again, differently from line ${before.line}: one name, one thing`));
@@ -247,9 +247,9 @@ function arrowsOf(statements, declared, problems) {
       for (const start of from) if (to.includes(start)) found.add(`an arrow from "${start}" to itself cannot be drawn straight`);
     }
     found.forEach((problem) => problems.push(at(line, problem)));
-    return steps.flatMap(({ from, to, written, label }) => {
+    return steps.flatMap(({ from, to, written, label, places }) => {
       const { stroke, start, end } = LINKS[written];
-      const words = label ? wordsOf(label, line, problems) : undefined;
+      const words = label ? wordsOf(label, line, problems, places) : undefined;
       if (words?.corner !== undefined) problems.push(at(line, 'the label of an arrow has no corner word: write it without <sub> or <small>'));
       return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words?.text, line })));
     });

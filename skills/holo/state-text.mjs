@@ -13,11 +13,12 @@
 // A composite state, a fork, a join, a choice, a note, concurrent states, a direction, colours, a description under a state
 // and every other line of the block are a problem with its line number in the file, so nothing is drawn by half; the forms
 // refused by name are a row each of `REFUSED`, until a holo asks for one (Strategy pattern). So is a state named by a word
-// Mermaid takes for its own (mermaid-words.mjs), words it shows other than as they are written, a name shown as words too
-// (interpreted-words.mjs), and what it does not read, or reads as something else: empty words, a ";" or a "::" in a label.
+// Mermaid takes for its own (mermaid-words.mjs), words it shows other than as they are written (interpreted-words.mjs), a name
+// shown as words too (markdown-words.mjs), and what it does not read, or reads as something else: empty words, and a ";", a
+// "::" or a ":" at the end in a label.
 
 import { LINKS } from './flowchart-links.mjs';
-import { problemInState, problemInTransitionLabel } from './interpreted-words.mjs';
+import { IN_QUOTES, problemInState, problemInTransitionLabel } from './interpreted-words.mjs';
 import { problemInStateMarkdown, shownInState } from './markdown-words.mjs';
 import { isTakenInState, takenInStateSaid } from './mermaid-words.mjs';
 import { at } from './problem-at.mjs';
@@ -36,8 +37,9 @@ const STATEMENTS = {
 const NAMED = { state: [1], words: [2], transition: [1, 2] };
 // What Mermaid draws of a state diagram and holo does not, by its form, with why, in the order they are tried: colours first,
 // since `s1:::hot` is written as a description is.
+const coloursSaid = () => 'holo does not colour states: it does not read classDef, class or :::';
 const REFUSED = [
-  [/:::|^classDef\s|^class\s/, () => 'holo does not colour states: it does not read classDef, class or :::'],
+  [/:::|^classDef\s|^class\s/, coloursSaid],
   [new RegExp(`^(${NAME})\\s*:`), ([, name]) => (isTakenInState(name) ? takenInStateSaid(name)
     : `holo does not draw the description of a state: give the state its words with state "words" as ${name}`)],
   [/^direction\s/, () => 'holo draws a state diagram top to bottom: it does not read "direction"'],
@@ -46,6 +48,8 @@ const REFUSED = [
   [/^--$/, () => 'holo does not draw concurrent states ("--") yet'],
   [/^(?:end\s+)?note\b/, () => 'holo does not draw a note yet'],
 ];
+// The place (interpreted-words.mjs) of the words of a state: a ":::" is refused in its whole line.
+const WORDS_PLACE = { ...IN_QUOTES, problemThere: (words) => (words.includes(':::') ? coloursSaid() : undefined) };
 // The names holo gives the start and the end, Mermaid's own: the things a --move names.
 const ENDS = { start: 'root_start', end: 'root_end' };
 
@@ -96,7 +100,7 @@ export function readState(written, named = (name) => name) {
     words: ([, text, name], line) => {
       thingOf(name, line);
       const before = words.get(name);
-      const interpreted = problemInState(text);
+      const interpreted = problemInState(text, WORDS_PLACE);
       const shown = shownInState(text);
       if (before === undefined) words.set(name, { text: shown, line });
       if (text.trim() === '') problem(line, `Mermaid does not keep empty words for a state: give it words, or write ${name} alone`);

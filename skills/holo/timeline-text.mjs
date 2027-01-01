@@ -41,22 +41,27 @@ export const TIMELINE_READS = {
   'statement event continuing a moment': /^:\s+\S/,
 };
 
-/** The problem of the words `words` of a statement `kind`: none for words that are read. */
-const wordsProblem = (kind, words) => (words === undefined || words === '' ? `${kind} needs its words` : problemInTimeline(words));
+// What is wrong with words only because of where a timeline has them, by the place: undefined for words that can stand there.
+const THERE = {
+  title: () => undefined,
+  section: (words) => (words.includes(':') ? 'the name of a section holds no ":", which Mermaid does not read there: write the name without it' : undefined),
+  moment: (words) => (words.includes(':')
+    ? `"${words}" holds a ":" with no space after it, which Mermaid does not read there: write a space after it where an event begins, or the moment without it`
+    : isTakenInTimeline(words) ? takenInTimelineSaid(words)
+      : words.includes('.') ? `"${words}" holds a ".": a name of a thing holds no dot` : undefined),
+  event: (words) => (EVENT_START.test(words) ? 'another event begins at a ":" with a space after it: write the words without it' : undefined),
+};
 
-/** The problem of the words `words` of a section: none for words that are read. */
-const sectionProblem = (words) => wordsProblem('section', words)
-  ?? (words.includes(':') ? 'the name of a section holds no ":", which Mermaid does not read there: write the name without it' : undefined);
+/** The problem of the words `words` of a statement `kind`, the title or a section: none for words that are read. */
+const wordsProblem = (kind, words) => (words === undefined || words === '' ? `${kind} needs its words`
+  : THERE[kind](words) ?? problemInTimeline(words, { problemThere: THERE[kind] }));
 
 /** The problem of the words `first` of a line before its first event, the name of a moment: none for words that are read, nor for no words. */
-const momentProblem = (first) => (first.includes(':')
-  ? `"${first}" holds a ":" with no space after it, which Mermaid does not read there: write a space after it where an event begins, or the moment without it`
-  : problemInMoment(first) ?? (isTakenInTimeline(first) ? takenInTimelineSaid(first) : undefined)
-    ?? (first.includes('.') ? `"${first}" holds a ".": a name of a thing holds no dot` : undefined));
+const momentProblem = (first) => THERE.moment(first) ?? problemInMoment(first, { problemThere: THERE.moment });
 
 /** The problem of the `events` of a line that begins with the words `first`: none for events that are read. */
 const eventsProblem = (first, events) => (events.length === 0 ? `a moment needs an event: write "${first} : what happened"`
-  : events.includes('') ? 'an event needs its words' : events.map(problemInTimeline).find(Boolean));
+  : events.includes('') ? 'an event needs its words' : events.map((event) => problemInTimeline(event, { problemThere: THERE.event })).find(Boolean));
 
 /**
  * What a timeline block says, from its `written` lines (`{ line, text }`), each name as `named` gives it: `{ title, sections, moments, problems }`.
@@ -92,7 +97,7 @@ export function readTimeline(written, named) {
       else problem(line, said);
     } else if (kind === 'section') {
       const words = match[1]?.trim();
-      const said = sectionProblem(words) ?? claim('section', words, line);
+      const said = wordsProblem('section', words) ?? claim('section', words, line);
       closeSection();
       section = { line, text: words, name: said === undefined ? named(words) : undefined, moments: 0, failed: said !== undefined };
       last = undefined;

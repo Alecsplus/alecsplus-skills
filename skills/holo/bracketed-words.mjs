@@ -1,7 +1,6 @@
 // The words between the brackets of a thing or a subgraph of a flowchart, and where they end: as in Mermaid (tried on 12.4.1)
 // at the first bracket that closes theirs, whatever the line writes after it.
-import { problemOfQuoted } from './markdown-words.mjs';
-import { problemOfUnquoted } from './unquoted-words.mjs';
+import { labelPlaces, problemOfUnquoted } from './unquoted-words.mjs';
 
 const QUOTED = /^"([^"]*)"/;
 const QUOTES = /"[^"]*"/g;
@@ -38,9 +37,9 @@ function endOfUnquoted(text, closing) {
 }
 
 /**
- * The words that `text` starts with between the brackets `[opening, closing]`: `{ words, after, problem }`, with `after` what
- * follows the closing one and `problem` what Mermaid does not read, or reads as something else, for the quotes the words have
- * or have not; undefined when `text` does not start so.
+ * The words that `text` starts with between the brackets `[opening, closing]`: `{ words, places, after, problem }`, with `places`
+ * those of the words (`labelPlaces`), `after` what follows the closing one and `problem` what Mermaid does not read, or reads as
+ * something else, for the quotes the words have or have not; undefined when `text` does not start so.
  */
 export function wordsBetween([opening, closing], text) {
   const inside = text.slice(opening.length);
@@ -48,11 +47,8 @@ export function wordsBetween([opening, closing], text) {
   const end = quotes === undefined ? endOfUnquoted(inside, closing) : quotes.length;
   const words = quoted ?? inside.slice(0, end);
   const isRead = text.startsWith(opening) && end !== undefined && inside.startsWith(closing, end) && !words.includes('"');
-  return isRead ? {
-    words,
-    after: inside.slice(end + closing.length),
-    problem: quoted === undefined ? problemOfUnquoted(words, { afterSquare: opening === '[' }) : problemOfQuoted(words),
-  } : undefined;
+  const places = labelPlaces(quoted !== undefined, (bare) => problemOfUnquoted(bare, { afterSquare: opening === '[' }));
+  return isRead ? { words, places, after: inside.slice(end + closing.length), problem: places[0].problemThere(words) } : undefined;
 }
 
 /** What is wrong with what `follows` a thing or a subgraph on the line that declares it, as `declared`: undefined with nothing there. */
