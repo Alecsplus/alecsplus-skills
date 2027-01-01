@@ -102,6 +102,7 @@ export function splitFrontmatter(lines, isStatement) {
   const indent = fence.slice(0, -FENCE.length);
   const closing = lines.findIndex(({ text }, index) => index > opening && text.trimEnd() === fence);
   const closed = opens && closing > 0;
+  const isEmpty = closed && closing === opening + 1;
   const inside = closed ? lines.slice(opening + 1, closing).filter(({ text }) => text.trim() !== '') : [];
   return {
     frontmatter: inside.map(({ line, text }) => ({ line, text: text.startsWith(indent) ? text.slice(indent.length) : text })),
@@ -109,6 +110,7 @@ export function splitFrontmatter(lines, isStatement) {
     problems: [
       ...(opens && opening > 0 ? [at(lines[opening].line, 'Mermaid reads a frontmatter only at the top of its block: write its "---" on the first line')] : []),
       ...(opens && !closed ? [at(lines[opening].line, 'the frontmatter has no closing "---"')] : []),
+      ...(isEmpty ? [at(lines[opening].line, 'Mermaid does not read a frontmatter with nothing in it: write a title: in it, or the block without its two "---"')] : []),
     ],
   };
 }

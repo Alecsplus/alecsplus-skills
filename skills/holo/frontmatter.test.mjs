@@ -101,5 +101,8 @@ test('a frontmatter is read at the top of its block only, between two "---" with
   const atTop = 'Mermaid reads a frontmatter only at the top of its block: write its "---" on the first line';
   for (const above of ['', '%% x']) assert.deepEqual(readOf(above, '---', 'title: x', '---', ...FLOWCHART).problems, [`line 3: ${atTop}`]);
   assert.deepEqual(readOf('---', 'title: x', '  ---', ...FLOWCHART).problems, ['line 2: the frontmatter has no closing "---"']);
+  const empty = ['line 2: Mermaid does not read a frontmatter with nothing in it: write a title: in it, or the block without its two "---"'];
+  for (const indent of ['', '  ']) assert.deepEqual(readOf(`${indent}---`, `${indent}---`, ...FLOWCHART).problems, empty);
+  for (const blank of ['', ' ', 'title:']) assert.deepEqual(readWith([blank]), { title: undefined, subtitle: undefined, problems: [] });
   assert.deepEqual(readOf('  --- ', '  title: x', '  ---', '', '%% x', ...FLOWCHART), { title: 'x', subtitle: undefined, problems: [] });
 });

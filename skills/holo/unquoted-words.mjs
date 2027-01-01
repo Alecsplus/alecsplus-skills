@@ -6,6 +6,7 @@ import { betweenQuotes, problemOfQuoted } from './markdown-words.mjs';
 
 const SIGNS = /[()[\]{}|"]/;
 const SLANTS = /^[/\\]/;
+const LINK_WITH_NO_LINE = /^\s*(~{3,})/;
 
 /**
  * What is wrong with `words` written with no quotes, undefined when Mermaid reads them as they are. With `afterSquare` the
@@ -14,10 +15,12 @@ const SLANTS = /^[/\\]/;
 export function problemOfUnquoted(words, { afterSquare = false } = {}) {
   const sign = SIGNS.exec(words)?.[0];
   const slant = afterSquare ? SLANTS.exec(words)?.[0] : undefined;
+  const [, link] = LINK_WITH_NO_LINE.exec(words) ?? [];
   const quoted = `write them as ${betweenQuotes(words)}`;
   return sign !== undefined ? `Mermaid does not read "${sign}" in words with no quotes: ${quoted}`
     : slant !== undefined ? `Mermaid reads "${slant}" at the start of words with no quotes as another shape: ${quoted}`
-      : undefined;
+      : link !== undefined ? `Mermaid reads "${link}" at the start of words with no quotes as a link: ${quoted}`
+        : undefined;
 }
 
 /**
