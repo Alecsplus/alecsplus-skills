@@ -3,7 +3,10 @@ import { readHoloText } from '../skills/holo/holo-text.mjs';
 import { shown, shownOnOneLine, withCorner } from './shown-words.mjs';
 import { brokenOn } from './writing-name.mjs';
 
-const wordsOfThings = ({ things }) => things.map(({ text, corner }) => shown(withCorner(text, corner))).sort();
+// The start and the end of a state diagram have `[*]` for words in what holo reads, and are drawn as marks with none.
+const DRAWN_WITHOUT_WORDS = ['start', 'end'];
+const wordsOfThing = ({ kind, text, corner }) => (DRAWN_WITHOUT_WORDS.includes(kind) ? '' : shown(withCorner(text, corner)));
+const wordsOfThings = ({ things }) => things.map(wordsOfThing).sort();
 const readThings = (diagram) => ({ things: wordsOfThings(diagram), arrows: diagram.arrows.map(({ from, to, label }) => [from, to, shown(label)]) });
 
 const READINGS = {

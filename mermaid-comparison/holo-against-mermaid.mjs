@@ -11,22 +11,25 @@ import { WRITINGS } from './writings.mjs';
 
 const VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 
-/** The version of Mermaid holo says it reads, in the title of its reference. */
-function versionHoloReads() {
+/** The versions of Mermaid holo says it reads, in the title of its reference: `12.4.1 and 13.0.0`, with commas before the last two. */
+function versionsHoloReads() {
   const reference = readFileSync(new URL('../skills/holo/references/mermaid.md', import.meta.url), 'utf8');
-  const [, version] = /^# What holo reads of Mermaid (\S+)$/m.exec(reference) ?? [];
-  if (version === undefined) throw new Error('skills/holo/references/mermaid.md does not say in its title which Mermaid holo reads');
-  return version;
+  const [, named] = /^# What holo reads of Mermaid (.+)$/m.exec(reference) ?? [];
+  const versions = named?.split(/, | and /);
+  if (!versions?.every((version) => VERSION.test(version))) {
+    throw new Error('skills/holo/references/mermaid.md does not say in its title which versions of Mermaid holo reads');
+  }
+  return versions;
 }
 
 function readArguments(given) {
   const types = Object.keys(WRITINGS);
-  const [version = versionHoloReads(), ...otherVersions] = given.filter((argument) => VERSION.test(argument));
+  const asked = given.filter((argument) => VERSION.test(argument));
   const chosen = given.filter((argument) => types.includes(argument));
-  if (otherVersions.length > 0 || chosen.length > 1 || given.some((argument) => !VERSION.test(argument) && !types.includes(argument))) {
+  if (asked.length > 1 || chosen.length > 1 || given.some((argument) => !VERSION.test(argument) && !types.includes(argument))) {
     throw new Error(`usage: node mermaid-comparison/compare.mjs [version, as 12.4.1] [${types.join('|')}]`);
   }
-  return { version, types: chosen.length > 0 ? chosen : types };
+  return { versions: asked.length > 0 ? asked : versionsHoloReads(), types: chosen.length > 0 ? chosen : types };
 }
 
 /** Holo that refuses everything would differ from Mermaid in nothing. */
@@ -82,13 +85,8 @@ async function compareType(version, type, mermaidReads) {
   return differences.length;
 }
 
-/**
- * Compares holo with Mermaid as the arguments `given` ask, printing what differs, and gives back how many writings differ,
- * without the differences already known (known-differences.mjs).
- * With nothing to compare them by it throws.
- */
-export async function compare(given) {
-  const { version, types } = readArguments(given);
+/** Compares holo with Mermaid `version` on the writings of `types`, printing what differs, and gives back how many writings differ. */
+async function compareVersion(version, types) {
   console.log(`Mermaid ${version}`);
   const folder = installMermaid(version);
   console.log(`in ${folder}; it asks for Node ${nodeAskedIn(folder)}, this is ${process.version}`);
@@ -100,5 +98,17 @@ export async function compare(given) {
   }
   let differences = 0;
   for (const [index, type] of types.entries()) differences += await compareType(version, type, readers[index]);
+  return differences;
+}
+
+/**
+ * Compares holo with Mermaid as the arguments `given` ask, one version after the other, printing what differs, and gives back how
+ * many writings differ in all of them, without the differences already known (known-differences.mjs).
+ * With nothing to compare them by it throws.
+ */
+export async function compare(given) {
+  const { versions, types } = readArguments(given);
+  let differences = 0;
+  for (const version of versions) differences += await compareVersion(version, types);
   return differences;
 }
