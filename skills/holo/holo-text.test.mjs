@@ -47,6 +47,20 @@ test('every block of the text is read, in its order, with its title, its type an
   assert.deepEqual(wait.things.map(({ name }) => name), ['quanto aspetti.A']);
 });
 
+test('a text that writes a corner word in <small> is told once, however many it has and in however many blocks, to write <sub>', () => {
+  const sayingWith = (tag) => {
+    const card = (name) => `${name}["x<br><${tag}>every time</${tag}>"]`;
+    const { saying, problems } = readHoloText(pageOf(
+      ['---', 'title: one', '---', 'flowchart TB', card('a'), card('b')], ['---', 'title: two', '---', 'flowchart TB', card('a')],
+      ['---', 'title: three', '---', 'sequenceDiagram', 'participant a as x'],
+    ));
+    assert.deepEqual(problems, []);
+    return saying;
+  };
+  assert.deepEqual(sayingWith('small'), ['Mermaid 13 shows the signs of <small>…</small>: write the corner word of a card in <sub>…</sub>']);
+  assert.deepEqual(sayingWith('sub'), []);
+});
+
 test('a line Mermaid takes for one of style is refused in every block, once, and only where it is in the words', () => {
   const inFlowchart = (...lines) => ['flowchart TB', 'a["A"]', 'b["B"]', 'c["C"]', ...lines];
   const inChart = (axis, ...lines) => ['xychart-beta', axis, 'y-axis 0 --> 10', 'bar [1, 2]', ...lines];

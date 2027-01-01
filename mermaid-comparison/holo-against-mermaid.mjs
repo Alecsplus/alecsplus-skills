@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { holoReads } from './holo-reading.mjs';
+import { whyKnown } from './known-differences.mjs';
 import { installMermaid, loadMermaid, nodeAskedIn } from './mermaid-packages.mjs';
 import { mermaidReader } from './mermaid-reading.mjs';
 import { SAMPLES } from './samples.mjs';
@@ -58,20 +59,32 @@ const written = (type, { text, reading, mermaid }) => [
     : [`  holo    ${JSON.stringify(reading)}`, `  Mermaid ${JSON.stringify(mermaid.reading)}`]),
 ].join('\n');
 
-/** Prints the writings of `type` that differ, then their count; gives back how many they are. */
-async function compareType(type, mermaidReads) {
+/** Prints the `known` differences of `type` under the reason of each. */
+function printKnown(type, known) {
+  for (const why of new Set(known.map((difference) => difference.why))) {
+    console.log(`Known, not counted: ${why}`);
+    known.filter((difference) => difference.why === why).forEach((difference) => console.log(written(type, difference)));
+  }
+}
+
+/** Prints the writings of `type` that differ, those known for this `version` apart, then their count; gives back how many they are, without the known ones. */
+async function compareType(version, type, mermaidReads) {
   const accepted = WRITINGS[type].map((text) => ({ text, reading: holoReads(type, text).reading })).filter(({ reading }) => reading !== undefined);
-  const differences = await differencesOf(type, accepted, mermaidReads);
+  const found = (await differencesOf(type, accepted, mermaidReads)).map((difference) => ({ ...difference, why: whyKnown(version, type, difference) }));
+  const known = found.filter(({ why }) => why !== undefined);
+  const differences = found.filter(({ why }) => why === undefined);
   const printed = PRINTED[type]?.(differences) ?? differences;
   const refused = differences.filter(({ mermaid }) => mermaid.reading === undefined).length;
+  printKnown(type, known);
   for (const difference of printed) console.log(written(type, difference));
   console.log(`${type}: ${WRITINGS[type].length} writings, ${accepted.length} accepted by holo; Mermaid refuses ${refused}, shows otherwise `
-    + `${differences.length - refused}${printed.length < differences.length ? ` (printed the ${printed.length} shortest)` : ''}`);
+    + `${differences.length - refused}${printed.length < differences.length ? ` (printed the ${printed.length} shortest)` : ''}${known.length > 0 ? `; known, not counted ${known.length}` : ''}`);
   return differences.length;
 }
 
 /**
- * Compares holo with Mermaid as the arguments `given` ask, printing what differs, and gives back how many writings differ.
+ * Compares holo with Mermaid as the arguments `given` ask, printing what differs, and gives back how many writings differ,
+ * without the differences already known (known-differences.mjs).
  * With nothing to compare them by it throws.
  */
 export async function compare(given) {
@@ -86,6 +99,6 @@ export async function compare(given) {
     readers.push(await mermaidReader(type, packages));
   }
   let differences = 0;
-  for (const [index, type] of types.entries()) differences += await compareType(type, readers[index]);
+  for (const [index, type] of types.entries()) differences += await compareType(version, type, readers[index]);
   return differences;
 }

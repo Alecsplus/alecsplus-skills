@@ -89,8 +89,8 @@ test('a "<" that Mermaid takes for the start of a tag is refused, and one it sho
 });
 
 test('a whole tag is refused, with what each block reads of tags and how a word in "< >" is kept', () => {
-  for (const tag of ['<b>', '</b>', '<a href=x>', '<small>', '<nome>']) {
-    assert.equal(problemInFlowchart(`x ${tag} y`), 'a label holds words, <br> and a final <small> corner word; no other tag: write the words without it, or a space after "<" to show it');
+  for (const tag of ['<b>', '</b>', '<a href=x>', '<sub>', '<small>', '<nome>']) {
+    assert.equal(problemInFlowchart(`x ${tag} y`), 'a label holds words, <br> and a final <sub> corner word; no other tag: write the words without it, or a space after "<" to show it');
   }
   for (const tag of ['<b>', '<br>', '<br/>', '<String>']) {
     assert.equal(problemInState(`x${tag}y`), `holo reads no tag in a state diagram, as Mermaid does with "${tag}": write the words without it, or a space after "<" to show it`);

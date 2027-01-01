@@ -73,7 +73,7 @@ const IN_FLOWCHART_AND_STATE = [
   FORMULA,
 ];
 const IN_FLOWCHART = [
-  [WHOLE_TAG, () => `a label holds words, <br> and a final <small> corner word; no other tag: ${SPACE_KEEPS_IT}`],
+  [WHOLE_TAG, () => `a label holds words, <br> and a final <sub> corner word; no other tag: ${SPACE_KEEPS_IT}`],
   ...withEveryBlock([...IN_FLOWCHART_AND_STATE, lineBreak('<br> for a new line, or the words without it')]),
 ];
 

@@ -6,7 +6,7 @@
 //
 // What the block can say, one statement per line, after `flowchart` and its direction (TB, TD, BT, LR or RL: directions.mjs):
 //   name["text"] or name[text], optionally :::class  a thing: a card, or what one of CLASSES makes of it (`<br>` breaks a
-//                                                   line; a final `<small>…</small>` is a card's corner word; with only
+//                                                   line; a final `<sub>…</sub>` is a card's corner word; with only
 //                                                   spaces for words it is a segment, a stretch of a bar); name{…}, name[(…)]
 //                                                   and name@{ shape: …, label: "…" } give it the shape the form says,
 //                                                   or make it a figure (flowchart-nodes.mjs), and the last takes no :::
@@ -100,14 +100,22 @@ function percent(opacity) {
   return opacity === undefined ? undefined : Math.round(opacity * 100);
 }
 
-/** The words of a label, with `<br>` as a line break and a final `<small>…</small>` as its corner word; words Mermaid shows otherwise are a problem. */
+// The corner word of a card. Mermaid 13 draws `<sub>` and not `<small>`, in which the texts saved before it have theirs.
+const CORNER_WORD = /<(sub|small)>([^<]*)<\/\1>$/;
+
+/** The lines the command says of the corner words of a block, from its `written` lines: in a block with no problem a `<small>` is always one. */
+const cornersSaid = (written) => (written.some(({ text }) => text.includes('<small>'))
+  ? ['Mermaid 13 shows the signs of <small>…</small>: write the corner word of a card in <sub>…</sub>'] : []);
+
+/** The words of a label, with `<br>` as a line break and a final `<sub>…</sub>`, or `<small>…</small>`, as its corner word; words Mermaid shows otherwise are a problem. */
 function wordsOf(raw, line, problems) {
   const broken = raw.replace(/<br\s*\/?>/gi, '\n');
-  const corner = /<small>([^<]*)<\/small>$/.exec(broken);
-  const text = corner ? broken.slice(0, corner.index).replace(/\n$/, '') : broken;
-  const problem = problemInFlowchart(text) ?? problemInFlowchart(corner?.[1] ?? '');
+  const found = CORNER_WORD.exec(broken);
+  const text = found ? broken.slice(0, found.index).replace(/\n$/, '') : broken;
+  const corner = found?.[2];
+  const problem = problemInFlowchart(text) ?? problemInFlowchart(corner ?? '');
   if (problem !== undefined) problems.push(at(line, problem));
-  return { text, corner: corner?.[1] };
+  return { text, corner };
 }
 
 /** The properties of a classDef, style or linkStyle, by their name in a holo; a property holo does not read is a problem. */
@@ -242,7 +250,7 @@ function arrowsOf(statements, declared, problems) {
     return steps.flatMap(({ from, to, written, label }) => {
       const { stroke, start, end } = LINKS[written];
       const words = label ? wordsOf(label, line, problems) : undefined;
-      if (words?.corner !== undefined) problems.push(at(line, 'the label of an arrow has no corner word: write it without <small>'));
+      if (words?.corner !== undefined) problems.push(at(line, 'the label of an arrow has no corner word: write it without <sub> or <small>'));
       return from.flatMap((first) => to.map((last) => ({ from: first, to: last, stroke, start, end, label: words?.text, line })));
     });
   });
@@ -300,7 +308,7 @@ function styledThings(statements, declared, arrows, fenceDirections, described, 
 
 /**
  * What a flowchart block says, from its `written` lines (`{ line, text }`: the line in the file and its trimmed words, with
- * no blank line and no comment): `{ things, arrows, direction, problems }`.
+ * no blank line and no comment): `{ things, arrows, direction, problems, saying }`, its `saying` the lines the command says of it.
  * A thing is `{ name, kind, text, corner, parent, style }`, in the order the block declares it, with kind one of
  * card, segment, slot, person, claude, figure, text, legend, fence (a state diagram has two more, start and end: state-text.mjs) and parent
  * the name of its fence or null; a card of a shape (flowchart-nodes.mjs)
@@ -331,5 +339,6 @@ export function readFlowchart(written, named = (name) => name, described = new M
     arrows: arrows.map(({ line, ...arrow }) => ({ ...arrow, from: named(arrow.from), to: named(arrow.to) })),
     direction,
     problems,
+    saying: cornersSaid(written),
   };
 }
