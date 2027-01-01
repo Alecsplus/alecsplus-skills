@@ -4,7 +4,7 @@ import { INTERPRETED } from './words.mjs';
 
 const NAMED = NAMES.flatMap((name) => [[name], ['b', name], [`${name} --> b`], [`b --> ${name}`], [`state "X" as ${name}`]]);
 const WORDS = [
-  ['state "" as s1'], ['state " " as s1'], ['s1 --> s2 : x; y'], ['s1 --> s2 : x # y'], ['s1 --> s2 : x: y'], ['state "x; y" as s1'],
+  ['state "" as s1'], ['state " " as s1'], ['s1 --> s2 : x; y'], ['s1 --> s2 : x # y'], ['s1 --> s2 : x: y'], ['s1 --> s2 : x:'], ['s1 --> s2 : x :'], ['s1 --> s2 : x:.'], ['state "x; y" as s1'],
   ...INTERPRETED.flatMap((words) => [[`state "${words}" as s`], [`s --> t : ${words}`]]),
 ];
 const NAMES_AS_WORDS = [
