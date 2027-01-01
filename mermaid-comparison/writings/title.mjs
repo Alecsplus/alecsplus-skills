@@ -25,12 +25,12 @@ const TITLES = [
 const LINES = [
   ['title:x'], ['title:\tx'], ['title:\u00a0x'], ['title:  x  '], ['title: "x"\u00a0'], ['title: x\u00a0'], ['Title: x'], ['title : x'], ['  title: x'], ['\ttitle: x'], ['', 'title: x', ''],
   ['title: x', 'title: y'], ['title: x', 'subtitle: y'], ['subtitle: y', 'title: x'], ['title: x', '  subtitle: y'], ['  title: x', 'subtitle: y'], ['  title: x', '  subtitle: y'],
-  ['title: x', '%% y'], ['%% y', 'title: x'], ['title: x', '# y'],
+  ['title: x', '%% y'], ['%% y', 'title: x'], ['title: x', '# y'], [], [''], [' '],
   ...WORDS.map((words) => ['title: x', `subtitle: ${words}`]),
 ];
 const PLACES = [
   ['', '---', 'title: x', '---'], ['%% y', '---', 'title: x', '---'], ['--- ', 'title: x', '---  '], ['  ---', 'title: x', '  ---'], ['  ---', '  title: x', '  ---'],
-  ['  ---', '    title: x', '  ---'], ['  ---', 'title: x', '---'], ['---', 'title: x', '  ---'], ['---', 'title: x', '---', '', '%% y'],
+  ['  ---', '    title: x', '  ---'], ['  ---', 'title: x', '---'], ['---', 'title: x', '  ---'], ['---', 'title: x', '---', '', '%% y'], ['  ---', '  ---'],
 ];
 
 const between = (lines) => ['---', ...lines, '---'];
