@@ -54,7 +54,7 @@ const STYLES = [
   ['mystyle["x:#a b;"]'], ['mystyle[x:#a b;]'], [...PAIR, named('mystyle'), 'mystyle -->|x:#a b;| b'],
   [...PAIR, BAR, 'a -->|style| b -->|x:#a b;| q'], [...PAIR, BAR, 'a -- style --> b -- x:#a b; --> q'],
   [...PAIR, BAR, 'a -- style --> b -- x: #a b; --> q'],
-  ['a["style<br>x:#a b;"]'], ['a["style <small>x:#a b;</small>"]'], ['a["style x:#a b"]', 'b["c;"]'],
+  ['a["style<br>x:#a b;"]'], ['a["style <sub>x:#a b;</sub>"]'], ['a["style <small>x:#a b;</small>"]'], ['a["style x:#a b"]', 'b["c;"]'],
   [OVEN, 'style a fill:#f00'], [OVEN, 'style a fill:#f00;'], [OVEN, 'class a c', 'classDef c fill:#f00;'],
 ];
 

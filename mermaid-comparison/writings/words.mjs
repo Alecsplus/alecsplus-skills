@@ -18,7 +18,8 @@ const MARKDOWN = [
 ];
 const TAGS = [
   '<b', 'a <b', 'a<b', 'a < b', '<3', 'a <', '<', '<-', '<>', '</ b', '</', '<!-- x -->', '<?x', '<b>x</b>', '<br', 'x<br>y', 'x<br/>y',
-  'x<small>y</small>', '<small>y</small>', 'x<small>y', '<nome>.holo.md', '< nome>.holo.md', 'List<String>', 'List< String>',
+  ...['sub', 'small'].flatMap((tag) => [`x<${tag}>y</${tag}>`, `x<br><${tag}>y</${tag}>`, `<${tag}>y</${tag}>`, `x<${tag}>y`]),
+  '<nome>.holo.md', '< nome>.holo.md', 'List<String>', 'List< String>',
 ];
 const CODES = [
   'x &amp; y', '&lt;', '&nbsp;', '&quot;', '&amp', 'x &lt y', '?a=1&copy=2', 'a&region', '&#35;', '&#35', '#35;', '#35', 'x & y', 'x&y',

@@ -4,7 +4,8 @@
 //   node mermaid-comparison/compare.mjs [version] [type]
 //
 // With no version, the one holo says it reads; with no type, all of them (writings.mjs). It gets Mermaid by itself, out of the repo
-// (mermaid-packages.mjs). It ends with 0 when there is no difference, 1 when there is one, 2 when it could not compare.
+// (mermaid-packages.mjs). It ends with 0 when there is no difference, 1 when there is one, 2 when it could not compare; those
+// already known (known-differences.mjs) it prints apart, and does not count.
 //
 // Nothing is imported at the top: an import that fails there would end the program with 1, before any line of it has run.
 
